@@ -1,0 +1,1 @@
+export function director({elapsed,players,horde,seed=0}){const pressure=Math.min(1,Math.max(0,elapsed/1200+horde/10000));const events=['migration','blackout','supply','distress','evacuation'];return {pressure,spawnBudget:Math.ceil((2+pressure*18)*Math.max(1,players)),event:events[Math.abs(Math.trunc(seed+Math.floor(elapsed/90)))%events.length]}}
