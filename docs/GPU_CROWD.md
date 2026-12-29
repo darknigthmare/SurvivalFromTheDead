@@ -1,0 +1,2 @@
+# GPU crowd prototype
+Four shared instanced meshes represent zombie body parts; instance indices map to zombie array indices for hit detection. Capacity remains 100. No animated skinning or measured performance improvement. Validate raycasting after movement/removal, reset, visibility and draw calls in browser. Instanced bounds may need recomputation for raycasting as agents move. Next: animated assets, spatial tiles, aggregate populations and measured benchmarks.
