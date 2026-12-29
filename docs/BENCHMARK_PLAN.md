@@ -1,0 +1,2 @@
+# Benchmark plan
+Browser WebGL HUD exposes rolling FPS over up to 120 frames and renderer draw calls. Record browser, GPU, resolution, device pixel ratio, scene, duration and active count. Compare 0/25/50/100 agents after warmup; record median and p95 frame time, draw calls, memory where available. Do not extrapolate to thousands. Verify moving instance raycasts, reset, extraction and collision. Aggregate population module is standalone; 10,000 is a test ledger count, not rendered entities. No benchmark executed yet.
