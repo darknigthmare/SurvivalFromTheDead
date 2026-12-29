@@ -1,0 +1,2 @@
+# Tactical GPS prototype
+WebGL overlay displays 9x9 sector reserve plus origin-accounted active counts, player sector, extraction sector and noisy sectors. Gunfire adds noise capped at 12, decays by 0.65 each 2-second migration tick. Noise biases reserve migration; active zombie pursuit remains player-directed. Map is currently omniscient debug data, not a physical wrist device or intelligence system. Active density is origin-based, not exact live position. No browser validation. Next: last-known observations, radio reports, sound propagation and actual physical GPS model.
