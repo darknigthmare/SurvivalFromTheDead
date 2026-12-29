@@ -1,0 +1,5 @@
+import {createExit,tickExit} from './extraction.mjs';
+export function createEvacNetwork(specs){const ids=new Set();return specs.map(s=>{if(ids.has(s.id)||![s.x,s.z,s.radius].every(Number.isFinite)||s.radius<=0)throw Error('invalid site');ids.add(s.id);return {...s,state:createExit(s)}})}
+export function availableSites(network,time){return network.filter(s=>time>=s.state.opens&&time<s.state.closes&&s.state.completed.length<s.state.capacity)}
+export function updateEvac(network,{player,time,x,z,request,alive=true,threatAt=()=>false}){let result=null;for(const site of network){const present=request===site.id&&Math.hypot(x-site.x,z-site.z)<=site.radius;const state=tickExit(site.state,{player,time,present,alive,threat:threatAt(site)});if(present&&state==='extracted')result=site.id}return result}
+export const defaultSites=[{id:'helicopter',x:0,z:-45,radius:3,opens:10,closes:180,capacity:4,hold:4},{id:'convoy',x:45,z:0,radius:3,opens:35,closes:145,capacity:4,hold:6},{id:'bunker',x:-45,z:0,radius:3,opens:60,closes:220,capacity:2,hold:8}];
