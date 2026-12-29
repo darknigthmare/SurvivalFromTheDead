@@ -1,0 +1,3 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {createMatch,board,jump,begin,settle,loot,survivors} from '../src/match.mjs';
+test('extraction keeps loot once, death loses loot',()=>{const m=createMatch();board(m,'a');board(m,'b');jump(m,'a');begin(m);loot(m,'a',5);loot(m,'b',8);settle(m,'a','extracted');assert.equal(m.stash.a,5);assert.throws(()=>settle(m,'a','extracted'));assert.equal(survivors(m).length,1);settle(m,'b','dead');assert.equal(m.stash.b,undefined)});
+test('reject invalid transitions',()=>{const m=createMatch();board(m,'a');assert.throws(()=>board(m,'a'));assert.throws(()=>loot(m,'a',1));begin(m);assert.throws(()=>loot(m,'a',-1));assert.throws(()=>jump(m,'a'))});
