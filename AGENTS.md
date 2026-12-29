@@ -1,0 +1,2 @@
+# Instructions projet
+Préserver les trois piliers: avion contaminé jouable, hordes physiques remplaçant le gaz, extraction persistante ou victoire BR. Ne pas substituer un cercle de dégâts. Préserver la DA originale. Travailler en PR, tests reproductibles, pas de secrets, pas de ressources sans licence. Réutiliser Earth Centralisation après audit; remonter les améliorations génériques. Documenter les limites et ne jamais qualifier un prototype d'AAA final.
