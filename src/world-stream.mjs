@@ -1,0 +1,3 @@
+export function tileKey(x,z,size=64){if(!Number.isFinite(size)||size<=0)throw Error('invalid size');return Math.floor(x/size)+','+Math.floor(z/size)}
+export function desiredTiles(x,z,{size=64,radius=2}={}){if(!Number.isInteger(radius)||radius<0||radius>32)throw Error('invalid radius');const [cx,cz]=tileKey(x,z,size).split(',').map(Number),out=new Set();for(let i=-radius;i<=radius;i++)for(let j=-radius;j<=radius;j++)out.add((cx+i)+','+(cz+j));return out}
+export function reconcileTiles(active,desired){return {load:[...desired].filter(k=>!active.has(k)),unload:[...active].filter(k=>!desired.has(k))}}
