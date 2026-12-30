@@ -1,6 +1,6 @@
-import { actions, ascend, descend, restoreMetroSpace, surfaceStop } from './metro.mjs'
+import { actions, ascend, descend, enterTrain, surfaceStop } from './metro.mjs'
 import { metroStops, platform, terminal, service } from './metro-layout.mjs'
-import { clear, distance, navigator, walkingSpace } from './sim-space.mjs'
+import { clear, distance, walkingSpace } from './sim-space.mjs'
 import { spawn } from './sim-actors.mjs'
 import { readyForTransit, releasePatients } from './team-carry.mjs'
 
@@ -69,28 +69,17 @@ export function lift(g, input) {
   return true
 }
 export function subwayUse(g, input, transport = false) {
-  if (g.metro.aboard || g.extraction || lift(g, input)) return
+  if (!g.metro.aboard && (g.extraction || lift(g, input))) return
   const old = g.prompt
   actions(g, input, transport)
   g.prompt ??= old
 }
 
 function board(g, crew) {
-  const m = g.metro
   const x = terminal.x,
     z = platform.rail
   releasePatients(g)
-  m.aboard = true
-  m.boardedAt = m.clock
-  restoreMetroSpace(m)
-  // La rame fermée est le dernier espace jouable. Aucun acteur ni aucun
-  // tir provenant du quai ne peut traverser les flancs du train.
-  g.actors = []
-  g.horde = 0
-  g.crates = []
-  g.wave = 4
-  g.navigate = navigator(g)
-  g.decoy = g.noise = g.prompt = null
+  enterTrain(g)
   for (const [i, p] of crew.entries()) {
     const side = i % 2 === 0 ? -1 : 1
     const row = i < 2 ? -0.4 : 0.36
@@ -156,5 +145,6 @@ export function teamTrain(g, dt) {
 
 export function metroSnapshot(m) {
   if (!m) return null
-  return { power: m.power, clock: m.clock, aboard: m.aboard, boardedAt: m.boardedAt }
+  const { power, clock, aboard, boardedAt, linked, linkedAt, joliette, backup } = m
+  return { power, clock, aboard, boardedAt, linked, linkedAt, joliette, backup }
 }

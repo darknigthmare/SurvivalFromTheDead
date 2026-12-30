@@ -73,21 +73,23 @@ const base = createSpace(obstacles)
 // No mutable map state is shared by two matches. The local cache isn't part
 // of snapshots, and is rebuilt only on construction or destruction.
 function space(g) {
+  if (g?.flight?.space) return g.flight.space
   if (g?.phase === 'heights') return g.heights.space
   if (g?.phase === 'metro' && g.metro?.space) return g.metro.space
-  if (!g?.destructibles?.length) return base
+  if (!g?.destructibles?.length) return g?.baseSpace ?? base
   if (g._space && g._space.version === g.coverVersion) return g._space
   const extra = g.destructibles.filter((b) => b.hp > 0 && !b.open).map(footprint)
-  const road = base.road.slice()
+  const origin = g.baseSpace ?? base
+  const road = origin.road.slice()
   block(road, extra)
-  const solids = base.boxes.concat(extra)
+  const solids = origin.boxes.concat(extra)
   const current = { version: g.coverVersion, road, boxes: solids, cells: partition(solids) }
   Object.defineProperty(g, '_space', { value: current, configurable: true })
   return current
 }
 
 export function move(body, dx, dz, cabin, g) {
-  if (cabin) {
+  if (cabin && !g?.flight) {
     body.x = clamp(body.x + dx, -2.6, 2.6)
     body.z = clamp(body.z + dz, -8, 8)
     return
@@ -129,7 +131,7 @@ function entry(a, dx, dz, from, to, p, left, right, back, front, height) {
 }
 
 export function clear(a, b, startHeight, endHeight, padding = 0, g) {
-  if (g?.phase === 'heights' && !g.heights.local)
+  if (g?.phase === 'heights' && !g.heights.local && (startHeight || endHeight))
     return g.heights.sight(a, b, startHeight, endHeight, padding)
   const dx = b.x - a.x,
     dz = b.z - a.z
@@ -238,11 +240,13 @@ export function street(x, z, g) {
 // physical colliders so the active vehicle can drive and the driver can exit.
 const walkingMaps = new WeakMap()
 export function walkingSpace(g) {
-  if (!g?.vehicles?.length) return g
+  if (!g?.vehicles?.length || (g.phase === 'heights' && g.heights.floor)) return g
+  const baseSpace = g.phase === 'heights' ? g.heights.space : null
   const cached = walkingMaps.get(g)
   if (
     cached?.version === g.parkingVersion &&
     cached?.coverVersion === g.coverVersion &&
+    cached?.baseSpace === baseSpace &&
     cached?.fleet === g.vehicles
   )
     return cached
@@ -261,6 +265,7 @@ export function walkingSpace(g) {
       }
     })
   const overlay = {
+    baseSpace,
     destructibles: g.destructibles.concat(parked),
     coverVersion: g.coverVersion,
     version: g.parkingVersion,

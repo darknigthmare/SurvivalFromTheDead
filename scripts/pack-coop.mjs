@@ -19,7 +19,7 @@ for (const path of ['dist-web', 'node_modules/ws']) {
 const windows = [
   '@echo off',
   'cd /d "%~dp0"',
-  'echo MASSILIA 0.7 - HEBERGER ET JOUER',
+  'echo MASSILIA 0.8 - HEBERGER ET JOUER',
   'choice /c 234 /n /m "Nombre de joueurs [2,3,4] : "',
   'set /a N=%errorlevel%+1',
   'if exist "runtime\\node.exe" (',
@@ -34,13 +34,22 @@ await writeFile(folder + '/Jouer.cmd', windows.join('\r\n'))
 const resumeWindows = [
   windows[0],
   windows[1],
-  'echo MASSILIA 0.7 - REPRISE',
+  'echo MASSILIA 0.8 - REPRISE',
   ...windows.slice(5).map((line) => line.replace('--listen %N%', '--resume')),
 ]
 await writeFile(folder + '/Reprendre.cmd', resumeWindows.join('\r\n'))
 await writeFile(
   folder + '/Reprendre.command',
   '#!/bin/sh\ncd "$(dirname "$0")" || exit 1\nexec node scripts/serve.mjs --resume\n',
+  { mode: 0o755 },
+)
+await writeFile(
+  folder + '/Secours.cmd',
+  resumeWindows.map((s) => s.replace('REPRISE', 'SECOURS').replace('--resume', '--standby')).join('\r\n'),
+)
+await writeFile(
+  folder + '/Secours.command',
+  '#!/bin/sh\ncd "$(dirname "$0")" || exit 1\nexec node scripts/serve.mjs --standby\n',
   { mode: 0o755 },
 )
 const unix = `#!/bin/sh
@@ -53,7 +62,7 @@ exec node scripts/serve.mjs --listen "$size"
 await writeFile(folder + '/Jouer.command', unix, { mode: 0o755 })
 await writeFile(
   folder + '/LIRE-MOI.txt',
-  `SURVIVAL FROM THE DEAD    /    MASSILIA 0.7    /    HÉBERGER ET JOUER
+  `SURVIVAL FROM THE DEAD    /    MASSILIA 0.8    /    HÉBERGER ET JOUER
 
 Un seul ordinateur héberge la partie et peut aussi jouer. Les autres rejoignent
 le salon avec un navigateur compatible WebGL 2 sur le même réseau de confiance.
@@ -81,6 +90,15 @@ le salon avec un navigateur compatible WebGL 2 sur le même réseau de confiance
    radio 22 s. X construit une barricade avec trois pièces. Le sac propose aussi
    la construction et le portage. La défense est facultative.
 
+8. Sur invitation, cochez la préparation au refuge. Chaque joueur choisit son
+   arme et un seul lot avec E puis valide au panneau de départ. Les objets
+   extraits vont dans le navigateur ou le casier choisi sur le serveur hôte.
+9. Voix facultative. Maintenez Y pour la proximité ou U pour la radio.
+   Le micro nécessite HTTPS ou localhost. Sur un autre PC en HTTP, écoute seule.
+10. Pour passer l’A7, rejoignez la même barrière, freinez, relâchez puis appuyez
+    sur E. K permet de charger un blessé à l’arrière d’une ambulance à l’arrêt.
+    Le convoi s’arrête au point C. Le kit K permet de réparer l’hydravion en A.
+
 Le menu ne met pas la simulation réseau en pause. Ctrl+C dans le terminal ferme
 le serveur. Une coupure courte réserve votre place pendant 12 s. Les bilans sont
 enregistrés dans .massilia sur l’hôte et associés au navigateur de chaque joueur.
@@ -90,13 +108,22 @@ L’équipement solo reste dans le navigateur.
 CHANGER DE PC HÔTE OU REPRENDRE
 Pendant la partie sur invitation, dans la fenêtre du serveur, tapez S puis Entrée.
 Le serveur s’arrête. Conservez le fichier Relais.massilia ou copiez-le à côté du
-lanceur sur le nouveau PC, dans une nouvelle extraction du paquet 0.7. Lancez
+lanceur sur le nouveau PC, dans une nouvelle extraction du paquet 0.8. Lancez
 Reprendre.cmd ou sh Reprendre.command et partagez la nouvelle invitation.
 Rejoignez dans le même ordre pour retrouver vos places. Il faut au moins deux
 joueurs. Le dernier point automatique date normalement de moins de 5 s de jeu.
 Utilisez votre propre fichier de confiance. Les bilans individuels restent sur
 l’hôte initial. Le poste partagé accompagne la partie. Le prochain lancement de
 Jouer peut remplacer le point de reprise dès que le salon est complet.
+
+RELÈVE AUTOMATIQUE
+Sur le premier serveur, tapez R puis Entrée. Donnez le lien /veille du réseau à un
+seul hôte de confiance. Sur le deuxième ordinateur, décompressez le jeu dans
+un dossier vierge et ouvrez Secours.cmd ou sh Secours.command. Collez le lien
+dans les deux minutes. Attendez la confirmation « Partie synchronisée ».
+Si le premier hôte s’arrête brutalement, les navigateurs restés ouverts rejoignent
+le second automatiquement. Pour le faire volontairement, tapez B puis Entrée sur le
+premier. S arrête la partie pour une reprise manuelle. Les comptes restent locaux.
 
 Ce serveur HTTP écoute sur le réseau local, port 3000 par défaut. Gardez-le sur
 un réseau privé de confiance. Pour Internet, définissez MASSILIA_ORIGIN avec

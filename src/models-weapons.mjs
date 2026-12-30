@@ -1,3 +1,4 @@
+import { finishes } from './models-finish.mjs'
 import { animateView } from './models-view.mjs'
 import * as THREE from 'three'
 import { Assembly, falloff, tint } from './models-geometry.mjs'
@@ -22,21 +23,25 @@ const materials = {
   weapon: new THREE.MeshStandardMaterial({
     vertexColors: true,
     map: paint,
-    bumpMap: paint,
-    bumpScale: 0.21,
+    bumpMap: finishes,
+    bumpScale: 0.00193,
+    roughnessMap: finishes,
+    metalnessMap: finishes,
     color: new THREE.Color(2.42, 2.48, 2.6),
-    metalness: 0.31,
-    roughness: 0.37,
+    metalness: 0.67,
+    roughness: 0.95,
     fog: false,
   }),
   fabric: new THREE.MeshStandardMaterial({
     vertexColors: true,
     map: paint,
-    bumpMap: paint,
-    bumpScale: 0.17,
+    bumpMap: finishes,
+    bumpScale: 0.00238,
+    roughnessMap: finishes,
+    metalnessMap: finishes,
     color: new THREE.Color(1.7, 1.71, 1.76),
-    metalness: 0.04,
-    roughness: 0.76,
+    metalness: 0.71,
+    roughness: 1,
     fog: false,
   }),
   glass: new THREE.MeshBasicMaterial({
@@ -63,6 +68,27 @@ const materials = {
     depthWrite: false,
     fog: false,
   }),
+}
+
+// Close gloves and gunmetal sample the same calibrated red-channel
+// relief at a second scale. Fine cross-weave fades into the standard mip.
+for (const material of [materials.weapon, materials.fabric]) {
+  material.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <roughnessmap_fragment>',
+        `
+     #include <roughnessmap_fragment>
+     float groove=texelRoughness.r-.5;
+     vec2 tile=floor(vRoughnessMapUv*3.);
+     vec2 grainUv=(tile+.044+.912*fract(vRoughnessMapUv*6.37))/3.;
+     float micro=texture2D(roughnessMap,grainUv).r-.5;
+     diffuseColor.rgb*=1.+groove*.84+micro*.33;
+     roughnessFactor=clamp(roughnessFactor+groove*.081+.09*micro,.22,.935);
+   `,
+      )
+      .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = metalness * texelRoughness.b;')
+  }
 }
 
 function mesh(g, parent, material = materials.weapon) {
@@ -310,6 +336,35 @@ function grip(g, left, z, fingers) {
       ],
       20,
     )
+    // Raised stitching follows the cuff on its curved rest surface.
+    const axis = new THREE.Vector3(...elbow).sub(new THREE.Vector3(...wrist))
+    const across = new THREE.Vector3(-0.25, 0.84, 0.21).projectOnPlane(axis.clone().normalize()).normalize()
+    const out = new THREE.Vector3().crossVectors(across, axis).normalize()
+    function thread(t, angle, r) {
+      return new THREE.Vector3(...wrist)
+        .addScaledVector(axis, t)
+        .addScaledVector(across, Math.cos(angle) * r)
+        .addScaledVector(out, Math.sin(angle) * r)
+        .toArray()
+    }
+    for (const t of [0.043, 0.097])
+      for (let i = -9; i < 11; i++) {
+        const a = i * 0.144
+        g.tube(0xbfb28e, thread(t, a, 0.0612), thread(t, a + 0.103, 0.0612), 0.00076, 4)
+      }
+    // Elbow-side reinforcement and keeper loop around the watch strap.
+    for (const t of [0.356, 0.403]) {
+      for (let i = 0; i < 9; i++) {
+        const a = i * 0.131 - 0.65
+        g.tube(
+          0x474236,
+          thread(t, a, t === 0.356 ? 0.068 : 0.072),
+          thread(t, a + 0.131, t === 0.356 ? 0.068 : 0.072),
+          0.0023,
+          4,
+        )
+      }
+    }
     g = fingers
     g.sleeve(
       glove,
@@ -334,6 +389,23 @@ function grip(g, left, z, fingers) {
       const d = z + 0.032 - i * 0.021
       g.oval(0x34352d, -0.079, -0.04, d, 0.029, 0.035, 0.021, 7)
       g.tube(0x655b46, [-0.091, -0.046, d], [-0.084, -0.026, d], 0.003, 5)
+    }
+    // Segmented impact pad. Individual registration ribs keep the pad
+    // readable while the hand closes on the magazine and the pump.
+    for (let i = 0; i < 4; i++) {
+      const x = -0.096 + i * 0.0068,
+        y = -0.059 + i * 0.0094
+      g.tube(0x343936, [x, y, z + 0.016], [x + 0.009, y - 0.003, z + 0.061], 0.0079, 8, 0.0068)
+      for (let j = 0; j < 4; j++) {
+        const d = z + 0.024 + j * 0.009
+        g.tube(
+          0x82775f,
+          [x - 0.004 + j * 0.0017, y + 0.005, d],
+          [x - 0.003 + j * 0.0017, y + 0.005, d + 0.004],
+          0.00116,
+          4,
+        )
+      }
     }
     // Thumb on the left side, four fingers wrap around the lower rail.
     g.tube(glove, [-0.062, -0.058, z + 0.026], [-0.053, -0.007, z + 0.062], 0.017, 7, 0.015)
@@ -393,6 +465,10 @@ function watch(g, z) {
   g.tube(black, point(0, 0, 0.052), point(0, 0, 0.079), 0.0316, 24)
   g.tube(steel, point(0, 0, 0.079), point(0, 0, 0.081), 0.029, 24)
   g.tube(0x0b1417, point(0, 0, 0.081), point(0, 0, 0.082), 0.0267, 48)
+  for (let i = 0; i < 36; i++) {
+    const a = (2 * Math.PI * i) / 36
+    g.tube(i % 3 ? 0x2d3031 : 0x62615c, point(0.0374, a, 0.073), point(0.0382, a, 0.077), 0.00104, 4)
+  }
   for (let i = 0; i < 60; i++) {
     const a = (i * Math.PI) / 30
     g.tube(i % 5 ? 0x92968d : 0xc3b9ab, point(0.03, a, 0.082), point(0.032, a, 0.082), 0.00042, 4)

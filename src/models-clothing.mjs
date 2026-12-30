@@ -9,6 +9,7 @@ const lining = 0x65594b,
   alloy = 0xb6b8af
 
 export function shellTone(kind, variant) {
+  if (kind === 'passenger') return [0xcd8b49, 0x7d99a2, 0xa2ad87, 0xc39789][variant]
   return kind === 'walker'
     ? canvas[variant]
     : kind === 'runner'
@@ -192,4 +193,39 @@ export function headRig(g, accent) {
   g.tile = metal
   g.tube(0x494848, [0, 1.722, -0.178], [0, 1.722, -0.198], 0.021, 12)
   g.tube(0x283a4b, [0, 1.722, -0.195], [0, 1.722, -0.199], 0.014, 12)
+}
+
+// A split foam vest and an inflation pull tab distinguish passengers from
+// the infected before their skin or facial expression can be resolved.
+export function lifeVest(g) {
+  g.tile = nylon
+  const amber = 0xffae33,
+    edge = 0xc66c28
+  for (const s of sides) {
+    const x = s * 0.104
+    g.loft(
+      amber,
+      [
+        [x, 1.094, -0.154, 0.128, 0.088],
+        [x, 1.131, -0.167, 0.165, 0.108],
+        [x, 1.314, -0.164, 0.163, 0.116],
+        [s * 0.123, 1.423, -0.098, 0.124, 0.198],
+        [s * 0.111, 1.489, -0.027, 0.102, 0.164],
+      ],
+      8,
+    )
+    g.tube(edge, [x, 1.111, 0.169], [x, 1.469, 0.021], 0.064, 8, 0.048)
+    if (!g.distant) {
+      g.box(0xe4ddca, x, 1.237, -0.226, 0.099, 0.063, 0.01)
+      g.box(0x413b32, x, 1.239, -0.232, 0.057, 0.009, 0.006)
+      g.box(0xffcc66, x, 1.343, 0.12, 0.099, 0.061, 0.045)
+      g.tube(0x343936, [x, 1.168, 0.171], [s * 0.159, 1.124, 0.162], 0.013, 5)
+    }
+  }
+  g.tube(0xe68c36, [-0.115, 1.444, 0.046], [0.115, 1.444, 0.046], 0.056, 8)
+  if (g.distant) return
+  g.box(weave, 0, 1.148, -0.224, 0.292, 0.039, 0.013)
+  g.box(0x252d2c, 0, 1.148, -0.236, 0.052, 0.044, 0.018)
+  g.tube(0xce3e27, [-0.128, 1.109, -0.195], [-0.099, 1.052, -0.188], 0.01, 6)
+  g.box(0xd44026, -0.094, 1.047, -0.187, 0.046, 0.026, 0.014)
 }

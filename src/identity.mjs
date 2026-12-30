@@ -1,7 +1,9 @@
 import { catalog, add, createBag, weight } from './scavenger-inventory.mjs'
+import { location, rise } from './heights-layout.mjs'
+import { floorMap } from './heights-space.mjs'
 import { distance, street, walkingSpace } from './sim-space.mjs'
 
-const modes = ['classic', 'signal', 'royale', 'horde']
+const modes = ['classic', 'signal', 'royale', 'horde', 'rescue', 'endless']
 export const tracksIdentity = (mode) => modes.includes(mode)
 
 // Un seul ancien sac par profil. On ne garde ni l'arme prêtée ni les
@@ -15,17 +17,43 @@ export function readIdentity(raw) {
   }
   const cash = Number.isSafeInteger(raw.cash) && raw.cash > 0 ? Math.min(raw.cash, 120) : 0
   if (!weight(bag) && !cash) return null
-  return { x: raw.x, z: raw.z, cash, items: bag.items }
+  const site = ['metro', 'heights'].includes(raw.site) ? raw.site : 'ground'
+  const place = site === 'heights' ? location(raw) : null
+  const floor =
+    place && Number.isInteger(raw.floor) && raw.floor >= -1 && raw.floor <= place.top ? raw.floor : 0
+  return { x: raw.x, z: raw.z, cash, items: bag.items, site, floor }
 }
 export function lastBag(g) {
-  if (!tracksIdentity(g.mode) || g.outcome !== 'dead' || g.deathSite !== 'ground') return null
+  if (
+    !tracksIdentity(g.mode) ||
+    g.outcome !== 'dead' ||
+    !['metro', 'ground', 'heights'].includes(g.deathSite)
+  )
+    return null
   const { x, z, loot } = g.player
-  return readIdentity({ x, z, cash: loot, items: g.raid?.bag?.items })
+  return readIdentity({
+    x,
+    z,
+    site: g.deathSite,
+    floor: g.player.floor,
+    cash: loot,
+    items: g.raid?.bag?.items,
+  })
 }
 export function returnInfected(g, spawn) {
   if (!g.memory) return
+  if (g.memory.site !== g.phase) {
+    if (g.phase === 'ground')
+      g.events.push({
+        type: 'radio',
+        text:
+          'Votre ancien sac · ' + (g.memory.site === 'metro' ? 'Sous terre, ligne M2' : 'Hautes-Terres · A7'),
+      })
+    return
+  }
   const origin = g.memory
-  const place = walkingSpace(g)
+  const high = g.phase === 'heights'
+  const place = high ? { baseSpace: floorMap(origin.floor, location(origin), true) } : walkingSpace(g)
   const choices = [
     [0, 0],
     [0, -14],
@@ -37,9 +65,14 @@ export function returnInfected(g, spawn) {
   ]
   for (const [x, z] of choices) {
     const pos = street(origin.x + x, origin.z + z, place)
-    if (distance(pos, g.player) < 10 || g.actors.some((a) => distance(a, pos) < 1.25)) continue
+    if (
+      (!high && distance(pos, g.player) < (g.phase === 'metro' ? 4 : 10)) ||
+      g.actors.some((a) => distance(a, pos) < 1.25 && (!high || a.floor === origin.floor))
+    )
+      continue
     const a = spawn(g, 'armored', pos)
     if (!a) return
+    if (high) Object.assign(a, { floor: origin.floor, y: origin.floor * rise })
     a.memory = g.memory
     g.events.push({ type: 'radio', text: 'Ancien signal NEX-13 · Repère D sur la carte' })
     return
@@ -49,7 +82,12 @@ export function dropIdentity(g, actor) {
   if (!actor.memory) return
   const { cash, items } = actor.memory
   actor.memory = null
-  const pos = street(actor.x, actor.z, walkingSpace(g))
+  const floor = actor.floor ?? 0
+  const high = g.phase === 'heights'
+  const place =
+    high && floor && location(actor) ? { baseSpace: floorMap(floor, location(actor), true) } : walkingSpace(g)
+  const pos = street(actor.x, actor.z, place)
+  if (high) Object.assign(pos, { floor, y: floor * rise })
   g.crates.push({
     id: ++g.nextId,
     kind: 'treasure',
@@ -61,6 +99,6 @@ export function dropIdentity(g, actor) {
   g.events.push({ type: 'radio', text: 'Identité retrouvée · Récupérez votre ancien sac' })
 }
 export function tracker(g) {
-  if (g?.phase !== 'ground' || !g.memory) return
+  if (!g?.memory || g.phase !== g.memory.site) return
   return g.actors.find((a) => a.memory && a.hp) ?? g.crates.find((c) => c.identity)
 }

@@ -61,11 +61,65 @@ export function lineOfSight(a, b, from, to, pad = 0) {
   return true
 }
 
+// The network carries only the floor number and objective. Reconstruct the
+// immutable level map locally, never serialize its grids inside a snapshot.
+export function restoreHeights(h, p) {
+  if (p) h.site = location(p)
+  if (h.floor && !h.site) h.floor = 0
+  Object.defineProperties(h, {
+    space: { value: floorMap(h.floor, h.site), writable: true, configurable: true },
+    sight: { value: lineOfSight, configurable: true },
+  })
+  return h
+}
+
+export function heightsSnapshot(g, p) {
+  if (g.phase !== 'heights') return null
+  return {
+    floor: p.floor ?? 0,
+    stairs: p.stairs ?? false,
+    radio: g.heights.radio,
+    station: g.heights.station,
+  }
+}
+
+// Only the currently simulated survivor owns the projection for movement.
+// Store each member's altitude, stamina and jump separately between turns.
+export function selectHeight(g, p) {
+  if (g.phase !== 'heights') return
+  const h = g.heights
+  h.site = location(p)
+  h.floor = h.site ? (p.floor ?? 0) : 0
+  h.stairs = !!p.stairs
+  h.jump = p.jumpHeight ?? 0
+  h.space = floorMap(h.floor, h.site)
+}
+
 export function followStairs(g, input, dt) {
   const h = g.heights,
     p = g.player
-  h.site = location(p)
-  h.stairs = false
+  const surface = atSurface(p, h.floor)
+  const ground = surface.y
+  h.stairs = surface.stairs
+  h.site = surface.site
+  h.floor = surface.floor
+  h.space = floorMap(h.floor, h.site)
+  if (input.jump && !h.jump && !h.stairs && p.stamina >= 10) {
+    p.vy = 5.2
+    p.stamina -= 10
+    g.events.push({ type: 'jump' })
+  }
+  p.vy -= 14 * dt
+  h.jump = h.stairs ? 0 : Math.max(0, h.jump + p.vy * dt)
+  if (!h.jump) p.vy = 0
+  p.y = ground + h.jump
+  p.floor = h.floor
+  p.stairs = h.stairs
+  p.jumpHeight = h.jump
+}
+
+export function atSurface(p, floor) {
+  const h = { site: location(p), floor, stairs: false }
   let ground = h.floor * rise
   if (h.site) {
     const u = p.x - h.site.x,
@@ -83,14 +137,6 @@ export function followStairs(g, input, dt) {
       }
     }
   }
-  h.space = floorMap(h.floor, h.site)
-  if (input.jump && !h.jump && !h.stairs && p.stamina >= 10) {
-    p.vy = 5.2
-    p.stamina -= 10
-    g.events.push({ type: 'jump' })
-  }
-  p.vy -= 14 * dt
-  h.jump = h.stairs ? 0 : Math.max(0, h.jump + p.vy * dt)
-  if (!h.jump) p.vy = 0
-  p.y = ground + h.jump
+
+  return { site: h.site, floor: h.floor, stairs: h.stairs, y: ground }
 }

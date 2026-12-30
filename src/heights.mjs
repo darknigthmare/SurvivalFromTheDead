@@ -1,9 +1,11 @@
 import { movement, combat, distraction, pickup } from './simulation.mjs'
-import { distance, navigator, walkingSpace, street } from './sim-space.mjs'
-import { cacheSpots, hostiles, portals, uplinks, landings, rise, levelName } from './heights-layout.mjs'
+import { distance } from './sim-space.mjs'
+import { uplinks, landings, rise, levelName } from './heights-layout.mjs'
 import { floorMap, lineOfSight, followStairs } from './heights-space.mjs'
-import { spawn, updateActors } from './sim-actors.mjs'
-import { placeCrate, infect, treatPlayer, ration } from './sim-supplies.mjs'
+import { roadGate, roadControl } from './heights-transit.mjs'
+import { patrol } from './heights-patrol.mjs'
+import { readyForTransit } from './team-carry.mjs'
+import { infect, treatPlayer, ration } from './sim-supplies.mjs'
 import { advanceTrauma, antidote } from './medical.mjs'
 import { canExtract } from './mission.mjs'
 import { settle } from './match.mjs'
@@ -17,100 +19,9 @@ const near = (g, p, r = 2.53) =>
   p.floor === g.heights.floor &&
   distance(g.player, p) < r &&
   lineOfSight(g.player, p, g.player.y + 1.5, p.floor * rise + 0.81)
-const cityGate = (g) =>
-  g.phase === 'ground' &&
-  !g.vehicle &&
-  !g.squad &&
-  !g.net &&
-  g.mode !== 'coop' &&
-  !g.extraction &&
-  g.player.hp > 0 &&
-  g.player.y <= 0.1 &&
-  !g.player.parkour?.busy &&
-  !g.mission.transmitting &&
-  portals.find((e) => distance(e, g.player) <= 3.49)
-export function heightsPrompt(g) {
-  const dest = cityGate(g)
-  if (!dest) return false
-  return prompt(g, g.siege?.remaining > 0 ? 'A7 fermée · Terminez le siège' : 'Hautes-Terres · ' + dest.name)
-}
-
-function swap(g, save, load) {
-  for (const key of [
-    'actors',
-    'crates',
-    'vehicles',
-    'destructibles',
-    'phaseTime',
-    'horde',
-    'wave',
-    'noise',
-    'decoy',
-  ]) {
-    save[key] = g[key]
-    g[key] = load[key]
-  }
-  g.prompt = null
-  g.extraction = null
-  g.navigate = navigator(g)
-  Object.assign(g.player, { y: 0, vy: 0, pitch: 0, sprint: 0, speed: 0, aim: 0, parkour: null })
-}
-function arrive(g, e) {
-  const first = !g.uplands
-  const region = g.uplands ?? {
-    actors: [],
-    crates: [],
-    vehicles: [],
-    destructibles: [],
-    horde: 0,
-    wave: 1,
-    phaseTime: 0,
-    floor: 0,
-    jump: 0,
-    stairs: false,
-    site: null,
-    radio: false,
-    local: false,
-  }
-  if (first)
-    Object.defineProperties(region, {
-      space: { value: floorMap(0), writable: true },
-      sight: { value: lineOfSight },
-    })
-  const city = {}
-  swap(g, city, region)
-  region.city = city
-  region.jump = 0
-  g.heights = region
-  g.uplands = null
-  g.phase = 'heights'
-  const s = Math.sign(e.entry.z)
-  Object.assign(g.player, { x: e.entry.x, z: e.entry.z - s * 4.43, yaw: s > 0 ? 0 : Math.PI })
-  if (first) {
-    for (const c of cacheSpots) {
-      placeCrate(g, c.kind, c)
-      Object.assign(g.crates.at(-1), { floor: c.floor, y: c.y })
-    }
-    for (const p of hostiles) {
-      const a = spawn(g, p.kind, p)
-      if (a) Object.assign(a, { floor: p.floor, y: p.y })
-    }
-  }
-  note(g, 'Hautes-Terres · ' + e.name + ' · Port derrière vous')
-}
-function returnPort(g, e) {
-  const h = g.heights
-  swap(g, h, h.city)
-  delete h.city
-  g.uplands = h
-  g.heights = null
-  g.phase = 'ground'
-  const start = street(e.x + Math.sin(e.yaw) * 2, e.z + Math.cos(e.yaw) * 2, walkingSpace(g))
-  Object.assign(g.player, start, { yaw: e.yaw + Math.PI })
-  note(g, 'Massilia · Retour au port')
-}
-
 function lock(g) {
+  if (g.mode === 'rescue' && !canExtract(g)) return 'Secourez le contact au port'
+  if (g.mode === 'endless' && !canExtract(g)) return 'Tenez jusqu’à la vague 4 au port'
   if (g.mode === 'signal' && !g.mission.transmitted) return 'Transmettez le signal au port'
   if (g.mode === 'royale') return 'Retournez au port par l’A7'
   if (!canExtract(g)) return 'Éliminez ' + (g.quota - g.player.infectedKills) + ' infectés'
@@ -124,7 +35,14 @@ function closest(p, points) {
 export function heightsGoal(g) {
   const h = g.heights,
     p = g.player
-  if (g.extraction) return 'Tenez la piste · ' + Math.ceil(8 * (1 - g.extraction.progress)) + ' s'
+  if (p.down) return 'À terre · ' + Math.ceil(p.down) + ' s pour vous relever'
+  if (g.extraction) {
+    const people = g.mates ? [p, ...g.mates] : crew(g)
+    const ready = people.filter((a) => aboard(g, a)).length
+    if (ready < people.length)
+      return 'Tous à pied · ' + g.extraction.exit.name + ' · ' + ready + '/' + people.length
+    return 'Tenez la piste · ' + Math.ceil(8 * (1 - g.extraction.progress)) + ' s'
+  }
   const area = h.site ? h.site.name + ' · ' + levelName(h.site, h.floor) + '   /   ' : ''
   if (!canExtract(g)) return area + lock(g)
   const target = closest(p, h.radio ? landings : uplinks)
@@ -134,30 +52,20 @@ export function heightsGoal(g) {
   return (h.radio ? area : '') + label + ' · ' + Math.ceil(distance(p, target)) + ' m'
 }
 
-function actions(g, input) {
+export function heightsActions(g, input, carrying = false) {
   const p = g.player,
     h = g.heights
-  g.prompt = null
-  if (g.extraction) {
-    const e = g.extraction.exit
-    if (h.floor !== e.floor || distance(p, e) > e.radius || lock(g)) {
-      g.extraction = null
-      note(g, 'Piste quittée · Retour de l’hélicoptère')
-    }
-    return
-  }
-  if (!h.floor)
-    for (const e of portals)
-      if (distance(p, e.entry) < 3.63) {
-        if (input.use) returnPort(g, e)
-        else prompt(g, 'Revenir au port · ' + e.name)
-        return
-      }
+  if (!carrying) g.prompt = null
+  if (g.extraction || roadGate(g, input)) return
+  if (!carrying && !h.floor && !h.stairs && g.hooks.interact?.(g, input)) return
+  const bag = !carrying && !g.squad && g.crates.find((c) => c.identity && near(g, c, 1.55))
+  if (bag) return input.use ? pickup(g, bag) : prompt(g, 'Reprendre mon ancien sac')
   if (!h.radio)
     for (const r of uplinks)
       if (near(g, r)) {
         if (input.use) {
           h.radio = true
+          h.station = r.site.id
           g.wave = 2
           g.noise = { x: p.x, z: p.z, until: g.time + 6 }
           note(g, 'Fréquence trouvée · Bellevue et Fort Méridien', 'call')
@@ -178,6 +86,7 @@ function actions(g, input) {
       } else prompt(g, reason ?? 'Appeler l’hélicoptère · ' + e.name)
       return
     }
+  if (carrying) return
   let best,
     r = 2.53
   for (const c of g.crates)
@@ -190,45 +99,18 @@ function actions(g, input) {
     else
       prompt(
         g,
-        {
-          supply: 'Prendre les provisions',
-          medical: 'Soins et antidote',
-          ammo: 'Munitions',
-          treasure: 'Récupérer le butin',
-        }[best.kind],
+        best.identity
+          ? 'Reprendre mon ancien sac'
+          : {
+              supply: 'Prendre les provisions',
+              medical: 'Soins et antidote',
+              ammo: 'Munitions',
+              treasure: 'Récupérer le butin',
+            }[best.kind],
       )
   }
 }
 
-// Combat rays use absolute height. Infection and AI operate on the active
-// floor in local coordinates so an upper room obeys all ordinary attack
-// rules. Distant actors remain physical targets, including through windows.
-function patrol(g, input, dt) {
-  const h = g.heights,
-    p = g.player,
-    all = g.actors,
-    offset = h.floor * rise
-  const active = all.filter((a) => a.floor === h.floor && distance(a, p) < (h.floor ? 31 : 47))
-  const worldY = p.y
-  const space = h.space
-  h.local = true
-  h.space = floorMap(h.floor, h.site, true)
-  p.y = worldY - offset
-  g.actors = active
-  for (const a of active) a.y -= offset
-  if (g.decoy && (g.time >= g.decoy.until || h.floor !== g.decoy.floor)) g.decoy = null
-  if (input.decoy) {
-    distraction(g)
-    if (g.decoy) Object.assign(g.decoy, { floor: h.floor, y: offset })
-  }
-  updateActors(g, dt)
-  for (const a of active) a.y += offset
-  for (let i = all.length - 1; i >= 0; i--) if (all[i].sinceDeath > 2.6) all.splice(i, 1)
-  g.actors = all
-  p.y = worldY
-  h.local = false
-  h.space = space
-}
 function finish(g, result) {
   settle(g.match, 'local', result)
   if (result === 'dead') g.deathSite = 'heights'
@@ -241,11 +123,10 @@ function finish(g, result) {
 }
 export function stepHeights(g, input, dt) {
   if (g.phase !== 'heights') {
-    if (!input.use) return false
-    const e = cityGate(g)
-    if (!e || g.siege?.remaining > 0) return false
-    arrive(g, e)
-    return true
+    if (!input.use || g.vehicle) return false
+    const here = g.phase
+    roadGate(g, input)
+    return here !== g.phase
   }
   const p = g.player
   g.time += dt
@@ -260,16 +141,66 @@ export function stepHeights(g, input, dt) {
   if (input.antidote) antidote(g, p)
   if (input.ration) ration(g)
   if (input.build) note(g, 'Barricades disponibles au port')
-  movement(g, input, dt)
-  followStairs(g, input, dt)
-  actions(g, input)
+  const driving = roadControl(g, input, dt)
   if (g.phase !== 'heights') return true
-  combat(g, input, dt)
-  patrol(g, input, dt)
-  if (!p.hp) finish(g, 'dead')
-  else if (g.extraction) {
-    g.extraction.progress = Math.min(1, g.extraction.progress + dt / 8)
-    if (g.extraction.progress >= 1 - 1e-8) finish(g, 'extracted')
+  if (!driving) {
+    movement(g, input, dt)
+    followStairs(g, input, dt)
+    heightsActions(g, input)
+    if (g.phase !== 'heights') return true
+    if (!g.vehicle) {
+      combat(g, input, dt)
+      heightsDecoy(g, input)
+    }
   }
+  heightsTraffic(g, input, dt)
+  patrol(g, dt)
+  if (!p.hp) finish(g, 'dead')
+  else heightsExit(g, dt)
   return true
+}
+
+const crew = (g) => g.squad?.filter((p) => !p.left) ?? [g.player]
+const aboard = (g, p) => {
+  const e = g.extraction.exit
+  return readyForTransit(p) && (p.floor ?? 0) === e.floor && !p.stairs && distance(p, e) <= e.radius
+}
+export function heightsExit(g, dt) {
+  if (!g.extraction) return
+  const people = crew(g),
+    count = people.filter((p) => aboard(g, p)).length
+  if (!count || lock(g)) {
+    g.extraction = null
+    note(g, 'Piste quittée · Retour de l’hélicoptère')
+    return
+  }
+  if (count !== people.length) {
+    g.extraction.progress = 0
+    return
+  }
+  g.extraction.progress = Math.min(1, g.extraction.progress + dt / 8)
+  if (g.extraction.progress < 1 - 1e-8) return
+  if (g.squad) {
+    g.rescues += people.filter((p) => p.carriedBy != null).length
+    g.outcome = 'extracted'
+  } else finish(g, 'extracted')
+}
+export function heightsDecoy(g, input) {
+  const h = g.heights
+  if (g.decoy && g.time >= g.decoy.until) g.decoy = null
+  if (!input.decoy) return
+  const old = g.decoy
+  h.local = true
+  distraction(g)
+  h.local = false
+  if (g.decoy !== old && g.decoy) Object.assign(g.decoy, { floor: h.floor, y: h.floor * rise })
+}
+export function heightsTraffic(g, input, dt) {
+  const h = g.heights
+  const { floor, space } = h
+  h.floor = 0
+  h.space = floorMap(0)
+  g.hooks.simulate?.(g, input, dt)
+  h.floor = floor
+  h.space = space
 }

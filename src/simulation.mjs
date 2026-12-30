@@ -1,5 +1,16 @@
-import { heightsPrompt, stepHeights } from './heights.mjs'
+import { rendezvous } from './evac-layout.mjs'
+import { formPatrols, controlRelay } from './factions.mjs'
+import { transform, hunt } from './turn.mjs'
+import { advanceFront, callFront } from './sim-front.mjs'
+import { reveal, staminaRecovery } from './survival.mjs'
+import { initialRoutes, portAction, stepRoutes } from './evac-routes.mjs'
+import { openChannel, followContact, helpContact } from './channels.mjs'
+import { stepHeights } from './heights.mjs'
+import { roadGate, roadControl } from './heights-transit.mjs'
 import { projectile, traceSurface } from './combat-ballistics.mjs'
+import { boarding, recordFlight, stepFlight } from './flight.mjs'
+import { cargoDuration } from './flight-layout.mjs'
+import { approach } from './flight-aid.mjs'
 import { missingAt } from './combat-limbs.mjs'
 import { traumaState, advanceTrauma, antidote } from './medical.mjs'
 import { parkour } from './parkour.mjs'
@@ -8,7 +19,7 @@ import { floodAt } from './hazards.mjs'
 import { doorAction } from './sim-cover.mjs'
 import { begin, board, createMatch, jump, loot, settle } from './match.mjs'
 import { exits, bounds } from './world-layout.mjs'
-import { clamp, clear, distance, move, navigator, street, traceCover } from './sim-space.mjs'
+import { clamp, clear, distance, move, navigator, street, traceCover, walkingSpace } from './sim-space.mjs'
 import { random, safeSpawn, spawn, spawnPack, updateActors, wound } from './sim-actors.mjs'
 import { consume, createRaid, describe, supplyAmmo } from './scavenger-raid.mjs'
 import { collect, equip, infect, placeCrate, ration, treatPlayer } from './sim-supplies.mjs'
@@ -18,7 +29,7 @@ import { initMission, missionStep, missionInteract, canExtract } from './mission
 
 import { returnInfected, readIdentity, tracksIdentity } from './identity.mjs'
 
-export const PLANE_TIME = 24
+export const PLANE_TIME = cargoDuration
 export const DROP_TIME = 6
 export const EXTRACTION_TIME = 8
 export const EXTRACTION_RADIUS = 5
@@ -39,6 +50,7 @@ const crateLabels = {
 
 export function createGame({
   mode = 'classic',
+  flight,
   weapon = 'rifle',
   seed = Date.now(),
   armor = 25,
@@ -46,6 +58,7 @@ export function createGame({
   raid,
   archive = 0,
   memory = null,
+  channel = 0,
   hooks = {},
   actorBudget = mode === 'siege' ? 72 : 40,
 } = {}) {
@@ -55,6 +68,7 @@ export function createGame({
     siege: mode === 'siege' ? createSiege() : null,
     weapon,
     hooks,
+    channel,
     memory: tracksIdentity(mode) ? readIdentity(memory) : null,
     actorBudget: Number.isFinite(actorBudget) ? clamp(Math.round(actorBudget), 16, 112) : 40,
     seed: seed >>> 0,
@@ -70,7 +84,7 @@ export function createGame({
     actors: [],
     crates: [],
     nextId: 0,
-    rivals: ['horde', 'signal', 'siege', 'coop'].includes(mode) ? 0 : 7,
+    rivals: ['horde', 'signal', 'siege', 'coop', 'rescue', 'endless'].includes(mode) ? 0 : 7,
     horde: 0,
     wave: 0,
     quota: 12,
@@ -109,9 +123,16 @@ export function createGame({
   equip(g.player, g.raid.bag)
   // Reserve numeric IDs for the rival roster before spawning cabin actors.
   for (let i = 0; i < g.rivals; i++) board(g.match, ++g.nextId)
-  spawn(g, 'walker', { x: random(g) - 0.5, z: -3.2 })
-  placeCrate(g, 'supply', { x: -1.35, z: 2.65 })
+  if ((flight === 'civil' || flight === 'aid') && mode !== 'coop') boarding(g, flight)
+  else {
+    spawn(g, 'walker', { x: random(g) - 0.5, z: -3.2 })
+    placeCrate(g, 'supply', { x: -1.35, z: 2.65 })
+  }
   initMission(g, archive)
+  if (g.mode === 'zero') {
+    g.raid.bag.items = {}
+    Object.assign(g.player, { armor: 0, medkits: 0, ammo: 0, reserve: 0 })
+  }
   hooks.init?.(g)
   return g
 }
@@ -122,6 +143,11 @@ function emit(g, type, text) {
 
 function deploy(g) {
   const p = g.player
+  recordFlight(g)
+  if (g.flight) {
+    g.flight = null
+    p.yaw = 0
+  }
   jump(g.match, SELF)
   g.phase = 'drop'
   g.phaseTime = 0
@@ -149,6 +175,7 @@ function land(g) {
   begin(g.match)
   if (p.loot) loot(g.match, SELF, p.loot)
   g.phase = 'ground'
+  g.transport = initialRoutes()
   g.phaseTime = 0
   g.wave = 1
   g.nextPack = 10
@@ -193,7 +220,11 @@ function land(g) {
   const sample = () => (random(g) * 2 - 1) * (bounds - 10)
   for (let i = 0; i < 32; ++i) {
     const loc = street(sample(), sample(), g)
-    if (g.crates.every((c) => distance(c, loc) > 5) && exits.every((e) => distance(e, loc) > 6)) {
+    if (
+      g.crates.every((c) => distance(c, loc) > 5) &&
+      exits.every((e) => distance(e, loc) > 6) &&
+      rendezvous.every((e) => distance(e, loc) > 4.5)
+    ) {
       addCrate(kinds[i % kinds.length], loc, Math.floor(i / kinds.length))
     }
   }
@@ -231,10 +262,16 @@ function land(g) {
   }
   g.hooks.land?.(g)
   returnInfected(g, spawn)
+  approach(g)
+  if (g.mode === 'rescue') openChannel(g, g.channel)
+  if (g.mode === 'endless') g.portWave = 1
+  if (g.mode === 'factions') formPatrols(g)
+  if (g.mode === 'infected') transform(g)
 }
 
 function finish(g, outcome) {
   const p = g.player
+  if (g.phase === 'plane') recordFlight(g, true)
   // A death in the cabin occurs before the match's ground settlement phase.
   if (g.phase === 'ground') settle(g.match, SELF, outcome === 'dead' ? 'dead' : 'extracted')
   if (outcome === 'dead') g.deathSite = g.phase
@@ -290,7 +327,7 @@ function movement(g, input, dt) {
   p.speed = Math.hypot(p.x - x, p.z - z) / dt
   p.sprint += (Number(Boolean(sprint)) - p.sprint) * Math.min(dt * 9, 1)
   p.aim += (Number(Boolean(input.aim && !p.reload && !p.melee)) - p.aim) * Math.min(dt * 15, 1)
-  const regeneration = p.infection >= 75 ? 6 : p.infection >= 45 ? 9 : 12
+  const regeneration = (p.infection >= 75 ? 6 : p.infection >= 45 ? 9 : 12) * staminaRecovery(p)
   p.stamina = clamp(p.stamina + (sprint && p.speed > 0 ? -16 : regeneration) * dt, 0, 100)
   if (!p.stamina) p.exhausted = true
   if (p.stamina > 25) p.exhausted = false
@@ -328,6 +365,7 @@ export function traceShot(g, yaw, pitch, gun, excluded) {
     if (Math.abs(x * cz - z * sx) > radius) continue
     const point = { x: p.x - sx * depth, y, z: p.z - cz * depth }
     if (a.lost && missingAt(a, point)) continue
+    if (g.flight && !clear(p, point, eye, y, 0, g)) continue
     if (
       (g.phase === 'ground' || g.phase === 'metro' || g.phase === 'heights') &&
       !clear(p, point, eye, y, 0, g.phase === 'ground' ? undefined : g)
@@ -338,7 +376,7 @@ export function traceShot(g, yaw, pitch, gun, excluded) {
     impact = point
     headshot = head
   }
-  if (g.phase === 'ground') {
+  if (g.phase === 'ground' || g.phase === 'heights') {
     const end = { x: p.x - sx * nearest, z: p.z - cz * nearest }
     const surface = traceSurface(g, p, end, eye, eye + slope * nearest, excluded)
     if (surface) return surface
@@ -357,6 +395,7 @@ function combat(g, input, dt) {
     return
   }
   if (input.melee) {
+    reveal(g, p)
     p.melee = 0.001
     p.reload = 0
     emit(g, 'melee')
@@ -366,6 +405,7 @@ function combat(g, input, dt) {
       const d = distance(p, a)
       if (!a.hp || d >= reach || a.y > p.y + 0.8) continue
       const facing = (p.x - a.x) * Math.sin(p.yaw) + (p.z - a.z) * Math.cos(p.yaw)
+      if (g.flight && !clear(p, a, 1, 1, 0, g)) continue
       if (g.phase === 'heights' && (Math.abs(a.y - p.y) > 0.88 || !clear(p, a, p.y + 1, a.y + 1, 0, g)))
         continue
       if (facing < d * 0.4 || (g.phase === 'ground' && !clear(p, a, 1, 1, 0, g))) continue
@@ -409,6 +449,7 @@ function combat(g, input, dt) {
     emit(g, 'empty')
     return
   }
+  reveal(g, p)
   --p.ammo
   p.cooldown = 1 / gun.rate
   p.recoil = 1
@@ -421,8 +462,8 @@ function combat(g, input, dt) {
       g,
       traceShot,
       gun,
-      p.yaw + Math.cos(angle) * radius,
-      p.pitch + Math.sin(angle) * radius,
+      p.yaw + (p.survival?.yaw || 0) + Math.cos(angle) * radius,
+      p.pitch + (p.survival?.pitch || 0) + Math.sin(angle) * radius,
       input.aim,
     )
   }
@@ -454,15 +495,27 @@ function pickup(g, crate) {
 
 function interact(g, input) {
   const p = g.player
+  if (g.flight && (g.prompt || g.flight.consumed)) return
   g.prompt = null
   if (p.parkour?.busy) return
-  if (heightsPrompt(g)) return
+  const oldBag =
+    g.memory &&
+    !g.extraction &&
+    g.crates.find((c) => c.identity && distance(c, p) < 1.55 && clear(p, c, 0.8, 0.8, 0, g))
+  if (oldBag) {
+    if (input.use) pickup(g, oldBag)
+    else g.prompt = { action: 'use', text: 'Reprendre mon ancien sac' }
+    return
+  }
+  if (g.phase === 'ground' && helpContact(g, input)) return
+  if (roadGate(g)) return
   if (g.phase === 'ground' && ((!g.squad && metroPrompt(g)) || doorAction(g, input))) return
-  if (g.phase === 'plane' && p.z <= -4) {
+  if (g.phase === 'plane' && !g.flight && p.z <= -4) {
     g.prompt = { action: 'jump', text: 'Sauter en parachute' }
     return
   }
-  if (g.phase === 'ground' && !g.extraction && missionInteract(g, input)) return
+  if (g.phase === 'ground' && !g.war && !g.extraction && missionInteract(g, input)) return
+  if (portAction(g, input)) return
   if (g.phase === 'ground' && !g.extraction && g.hooks.interact?.(g, input)) return
   if (g.phase === 'ground' && !g.extraction && canExtract(g)) {
     const exit = exits.find((e) => canExtract(g, e) && distance(e, p) <= EXTRACTION_RADIUS)
@@ -484,7 +537,7 @@ function interact(g, input) {
     range = 2.6
   for (const c of g.crates) {
     const d = distance(p, c)
-    if (d >= range || (g.phase === 'ground' && !clear(p, c, 0.8, 0.8, 0, g))) continue
+    if (d >= range || ((g.phase === 'ground' || g.flight) && !clear(p, c, 0.8, 0.8, 0, g))) continue
     nearest = c
     range = d
   }
@@ -493,14 +546,25 @@ function interact(g, input) {
     else
       g.prompt = {
         action: 'use',
-        text: nearest.identity ? 'Reprendre mon ancien sac' : crateLabels[nearest.kind],
+        text: nearest.flight
+          ? 'Aster 07 · ' + crateLabels[nearest.kind]
+          : nearest.identity
+            ? 'Reprendre mon ancien sac'
+            : crateLabels[nearest.kind],
       }
   }
 }
 
 function groundRules(g, dt) {
-  if (!['horde', 'signal', 'siege', 'coop'].includes(g.mode) && !g.rivals) return finish(g, 'victory')
-  if (g.extraction) {
+  if (g.war) {
+    const result = controlRelay(g, dt)
+    if (result) return finish(g, result)
+  }
+  if (!['horde', 'signal', 'siege', 'coop', 'rescue', 'endless'].includes(g.mode) && !g.rivals)
+    return finish(g, 'victory')
+  const service = stepRoutes(g, dt)
+  if (service === 'departed') return finish(g, 'extracted')
+  if (g.extraction && !service) {
     if (distance(g.extraction.exit, g.player) > EXTRACTION_RADIUS) {
       g.extraction = null
       emit(g, 'message', 'Extraction annulée · Zone quittée')
@@ -510,9 +574,27 @@ function groundRules(g, dt) {
     }
   }
   if (g.siege) return stepSiege(g)
+  advanceFront(g)
   if (g.phaseTime >= g.nextPack) {
     ++g.wave
-    g.nextPack += Math.max(6, 16 - g.wave)
+    if (g.mode === 'endless') {
+      g.portWave = g.wave
+      if (g.wave % 3 === 0) {
+        const pos = street(g.player.x + 4, g.player.z + 3, walkingSpace(g))
+        placeCrate(g, 'medical', pos)
+        placeCrate(g, 'ammo', street(pos.x - 2, pos.z, walkingSpace(g)))
+        emit(g, 'radio', 'Ravitaillement · Récupérez soins et munitions')
+      }
+      if (g.wave % 5 === 0) {
+        const brute = spawn(g, 'brute', street(g.player.x > 0 ? -14 : 14, g.player.z - 7, walkingSpace(g)))
+        if (brute) {
+          brute.hp = 410
+          brute.plates = 1
+          brute.pace *= 1.37
+        }
+      }
+    }
+    g.nextPack += g.mode === 'endless' ? Math.max(4, 11 - g.wave * 0.5) : Math.max(6, 16 - g.wave)
     const amount = Math.min(12, g.wave + (g.mode === 'horde' ? 6 : 3))
     // At the end of a competitive raid, fire from the remaining rivals also
     // draws a flank of the wave. Only actual infected can harm survivors.
@@ -522,7 +604,7 @@ function groundRules(g, dt) {
         : null
     const flank = rival ? Math.floor(amount / 2) : 0
     if (rival) spawnPack(g, flank, rival, 12)
-    spawnPack(g, amount - flank, g.player, Math.max(14, 25 - g.wave))
+    if (!callFront(g, amount - flank)) spawnPack(g, amount - flank, g.player, Math.max(14, 25 - g.wave))
     emit(g, 'message', 'Horde en approche · Vague ' + g.wave)
   }
 }
@@ -548,6 +630,18 @@ function distraction(g) {
 // Called at a fixed 60 Hz. The caller owns the aim angles and consumes events.
 export function step(g, input, dt) {
   if (g.phase === 'end' || dt <= 0) return
+  if (g.turned) {
+    g.time += dt
+    g.phaseTime += dt
+    const p = g.player
+    movement(g, { forward: input.forward, right: input.right, sprint: input.sprint, jump: input.jump }, dt)
+    hunt(g, input, dt)
+    missionStep(g, dt)
+    updateActors(g, dt)
+    if (p.hp <= 0 || g.phaseTime >= 150) return finish(g, 'dead')
+    if (g.rivals <= 0) return finish(g, g.hunt > 0 ? 'victory' : 'dead')
+    return
+  }
   if (stepHeights(g, input, dt)) return
   if (stepMetro(g, input, dt)) return
   const p = g.player
@@ -561,9 +655,13 @@ export function step(g, input, dt) {
   if (input.ration) ration(g)
   if (g.phase === 'drop') return movement(g, input, dt)
 
-  const riding = g.phase === 'ground' && g.hooks.control?.(g, input, dt)
+  const riding = g.phase === 'ground' && roadControl(g, input, dt)
+  if (g.phase === 'heights') return
   if (!riding) movement(g, input, dt)
-  if (g.phase === 'plane') {
+  if (g.flight) {
+    if (stepFlight(g, input, dt)) return deploy(g)
+    if (!p.hp) return finish(g, 'dead')
+  } else if (g.phase === 'plane') {
     if (g.phaseTime >= PLANE_TIME || (input.jump && p.z <= -4)) return deploy(g)
     if (g.phaseTime >= 11 && !g.reinforcement) {
       g.reinforcement = true
@@ -574,7 +672,10 @@ export function step(g, input, dt) {
   if (g.decoy && g.time >= g.decoy.until) g.decoy = null
   if (!riding && g.phase === 'ground' && input.build) buildCover(g)
   if (!riding && g.phase === 'ground' && input.decoy) distraction(g)
-  if (g.phase === 'ground') missionStep(g, dt)
+  if (g.phase === 'ground') {
+    missionStep(g, dt)
+    if (g.sos) followContact(g, dt)
+  }
   if (!riding && !p.parkour?.busy) {
     interact(g, input)
     if (!g.vehicle) combat(g, input, dt)

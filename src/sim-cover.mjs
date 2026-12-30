@@ -1,3 +1,4 @@
+import { rendezvous } from './evac-layout.mjs'
 import { ignite } from './hazards.mjs'
 import { metroStops } from './metro-layout.mjs'
 import { bounds, obstacles, exits, relays, bunker, wreck } from './world-layout.mjs'
@@ -119,7 +120,9 @@ export function buildCover(g) {
         inside(c, a.x, a.z, (a.length ? a.length / 2 : (a.radius ?? 0.65)) + 0.18) ||
         (a.vault && inside(c, a.vault.end.x, a.vault.end.z, 1)),
     ) ||
-    [...exits, ...relays, ...metroStops, bunker, wreck.radio].some((e) => inside(c, e.x, e.z, 1.3))
+    [...exits, ...rendezvous, ...relays, ...metroStops, bunker, wreck.radio].some((e) =>
+      inside(c, e.x, e.z, 1.3),
+    )
   )
     return fail('Dégagez l’emplacement de la barricade')
   if (!consume(g.raid.bag, 'parts', 3)) return false

@@ -1,7 +1,13 @@
+import { returnInfected } from './identity.mjs'
 import { movement, combat, distraction } from './simulation.mjs'
 import {
   metroSolids,
   coachSolids,
+  throughSolids,
+  rearOffset,
+  gangway,
+  joliette,
+  platform,
   metroStops,
   breaker,
   current,
@@ -20,11 +26,12 @@ import { advanceTrauma, antidote } from './medical.mjs'
 
 const floor = createSpace(metroSolids, 0, 6)
 const coach = createSpace(coachSolids, terminal.x, -6)
+const through = createSpace(throughSolids, terminal.x, -6)
 // Grilles immuables partagées. Elles n'entrent ni dans les trames de jeu
 // ni dans l'état persistant en cas de migration de l'hôte.
 export function restoreMetroSpace(metro) {
   if (!metro) return metro
-  const value = metro.aboard ? coach : floor
+  const value = metro.aboard ? (metro.linked ? through : coach) : floor
   if (metro.space !== value) Object.defineProperty(metro, 'space', { value, configurable: true })
   return metro
 }
@@ -42,6 +49,7 @@ const stopAt = (g) =>
   )
 
 export function surfaceStop(g) {
+  if (g.war) return
   if (
     g.phase !== 'ground' ||
     g.net ||
@@ -132,7 +140,10 @@ export function descend(g, stop) {
   g.metro.surface = surface
   g.subway = null
   Object.assign(g.player, { x: stop.lift.x, z: 5.74, yaw: 0 })
-  if (first) initialState(g)
+  if (first) {
+    initialState(g)
+    returnInfected(g, spawn)
+  }
   message(g, 'M2 · ' + stop.name + ' · Sortie derrière vous')
 }
 
@@ -150,6 +161,7 @@ export function ascend(g, stop) {
 
 function finish(g, outcome) {
   settle(g.match, 'local', outcome)
+  if (outcome === 'dead') g.deathSite = 'metro'
   g.outcome = outcome
   g.phase = 'end'
   g.phaseTime = 0
@@ -171,10 +183,16 @@ function lootCache(g, c) {
   }
   if (Object.keys(items).length) rewards.push(describe({ items }))
   equip(g.player, g.raid.bag)
+  if (c.identity && rewards.length) {
+    g.recoveredIdentity = true
+    rewards.unshift('Ancien sac')
+  }
   message(g, rewards.join(' · ') || 'Sac plein', rewards.length ? 'loot' : 'message')
 }
 
 function lock(g) {
+  if (g.mode === 'rescue' && !canExtract(g)) return 'Secourez le contact au port'
+  if (g.mode === 'endless' && !canExtract(g)) return 'Tenez jusqu’à la vague 4 au port'
   if (g.mode === 'royale') return 'Train fermé · Retour en surface'
   if (g.mode === 'signal' && !g.mission.transmitted) return 'Train fermé · Transmettez le signal'
   if (g.mode === 'horde' && g.player.infectedKills < g.quota)
@@ -194,7 +212,12 @@ export function metroGoal(g) {
       if (g.extraction.progress >= 1 && g.mates?.some((a) => a.disconnected))
         return 'Rame en attente · Liaison perdue'
       if (g.extraction.progress >= 1 && g.mates?.some((a) => a.down)) return 'Secourez les blessés de la rame'
-      return 'Défendez la rame · ' + Math.ceil(8 * (1 - g.extraction.progress)) + ' s'
+      const location = !m.linked
+        ? 'Défendez la rame · Sas à l’arrière'
+        : p.x < terminal.x + rearOffset / 2
+          ? 'Voiture 02 · Fret'
+          : 'Sas ouvert · Voiture 02'
+      return location + ' · ' + Math.ceil(8 * (1 - g.extraction.progress)) + ' s'
     }
     if (
       g.mates &&
@@ -206,16 +229,84 @@ export function metroGoal(g) {
       ? 'Tenez le quai · Rame dans ' + left + ' s'
       : 'Embarquement · ' + Math.ceil(8 * (1 - g.extraction.progress)) + ' s'
   }
+  if (p.z > 16.2) {
+    if (!m.backup) return 'Joliette-Basse · Groupe de secours · ' + Math.ceil(distance(p, joliette)) + ' m'
+    return 'Retour par le dépôt A ou B'
+  }
   if (g.mode === 'royale') return lock(g)
   if (!m.power) return 'Réarmez le poste central · ' + Math.ceil(distance(p, breaker)) + ' m'
   if (!canExtract(g, terminal)) return lock(g)
   return 'Quai Saint-Roch · ' + Math.ceil(distance(p, terminal)) + ' m'
 }
 
+// La branche facultative se peuple à la première entrée dans l'une des
+// galeries. Les réserves et les adversaires ne reviennent pas après remontée.
+function branch(g) {
+  const m = g.metro
+  if (m.joliette || g.player.z < 16.22) return
+  m.joliette = true
+  for (const sign of [-1, 1]) {
+    spawn(g, 'sleeper', { x: 18 * sign, z: 38.25 })
+    spawn(g, sign > 0 ? 'armored' : 'runner', { x: 10 * sign, z: 32.25 })
+    placeCrate(g, sign > 0 ? 'ammo' : 'medical', { x: 25.55 * sign, z: 38.55 })
+  }
+  spawn(g, 'brute', { x: 0.52, z: 32.7 })
+  message(g, 'Joliette-Basse · Alimentation de secours au bout du souterrain', 'radio')
+}
+export function enterTrain(g) {
+  const m = g.metro
+  m.aboard = true
+  m.boardedAt = m.clock
+  restoreMetroSpace(m)
+  g.actors = []
+  g.horde = 0
+  g.crates = []
+  g.wave = 4
+  g.navigate = navigator(g)
+  g.decoy = g.noise = g.prompt = null
+}
+function aboard(g, input, transport) {
+  const m = g.metro
+  if (!m.linked && near(g, gangway, 2.1)) {
+    if (!input.use) return prompt(g, 'Déverrouiller le sas · Fret voiture 02')
+    m.linked = true
+    m.linkedAt = m.clock
+    restoreMetroSpace(m)
+    g.navigate = navigator(g)
+    const x = terminal.x + rearOffset
+    const z = platform.rail
+    spawn(g, 'runner', { x: x + 2.1, z })
+    placeCrate(g, 'treasure', { x: x - 0.9, z: z - 0.72 })
+    message(g, 'Sas ouvert · Menace dans la seconde voiture', 'door')
+    return
+  }
+  if (!transport) search(g, input)
+}
+function boardAlone(g) {
+  enterTrain(g)
+  const x = terminal.x,
+    z = platform.rail
+  Object.assign(g.player, {
+    x,
+    y: 0,
+    z,
+    yaw: Math.PI / 2,
+    pitch: 0,
+    vy: 0,
+    speed: 0,
+    sprint: 0,
+    aim: 0,
+  })
+  spawn(g, 'walker', { x: x - 5.76, z })
+  message(g, 'À bord · Surveillez la porte arrière', 'door')
+}
+
 export function actions(g, input, transport = false) {
   const p = g.player,
     m = g.metro
   g.prompt = null
+  if (m.aboard) return aboard(g, input, transport)
+  branch(g)
   if (g.extraction) {
     if (g.squad) return
     if (!atGate(g) || !canExtract(g, terminal)) {
@@ -224,6 +315,8 @@ export function actions(g, input, transport = false) {
     }
     return
   }
+  const bag = !g.squad && g.crates.find((c) => c.identity && near(g, c, 1.55))
+  if (bag) return input.use ? lootCache(g, bag) : prompt(g, 'Reprendre mon ancien sac')
   if (!g.squad)
     for (const s of metroStops) {
       if (near(g, s.lift)) {
@@ -232,6 +325,16 @@ export function actions(g, input, transport = false) {
         return
       }
     }
+  if (!transport && !m.backup && near(g, joliette)) {
+    if (!input.use) return prompt(g, 'Groupe auxiliaire · Libérer le fret')
+    m.backup = m.power = true
+    g.wave = 2
+    g.noise = { ...joliette, until: g.time + 5 }
+    placeCrate(g, 'treasure', { x: -3.4, z: 39.1 })
+    placeCrate(g, 'medical', { x: 3.4, z: 39.1 })
+    message(g, 'Groupe démarré · Fret et soins disponibles · Quai alimenté', 'call')
+    return
+  }
   if (!transport && !m.power && near(g, breaker)) {
     if (input.use) {
       m.power = true
@@ -257,16 +360,20 @@ export function actions(g, input, transport = false) {
     } else prompt(g, wait > 0 ? 'Réserver le train · ' + Math.ceil(wait) + ' s' : 'Embarquer · Tenir 8 s')
     return
   }
-  if (transport) return
+  if (!transport) search(g, input)
+}
+
+function search(g, input) {
   let nearest,
     range = 2.6
   for (const c of g.crates) {
     if (!near(g, c, range)) continue
     nearest = c
-    range = distance(p, c)
+    range = distance(g.player, c)
   }
   if (nearest) {
     if (input.use) lootCache(g, nearest)
+    else if (nearest.identity) prompt(g, 'Reprendre mon ancien sac')
     else
       prompt(
         g,
@@ -321,7 +428,7 @@ export function stepMetro(g, input, dt) {
   if (input.antidote) antidote(g, p)
   if (input.heal) treatPlayer(g)
   if (input.ration) ration(g)
-  movement(g, input, dt)
+  movement(g, m.aboard && input.jump ? { ...input, jump: false } : input, dt)
   if (g.decoy && g.time >= g.decoy.until) g.decoy = null
   if (input.decoy) distraction(g)
   if (input.build) message(g, 'Construction en surface uniquement')
@@ -338,6 +445,7 @@ export function stepMetro(g, input, dt) {
   else if (g.extraction) {
     const amount = (m.clock - g.extraction.opens) / 8
     g.extraction.progress = Math.min(1, Math.max(0, amount))
+    if (!m.aboard && amount >= 0 && service(m.clock).doors >= 0.95) boardAlone(g)
     if (amount >= 1 - 1e-8) finish(g, 'extracted')
   }
   return true

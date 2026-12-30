@@ -52,6 +52,9 @@ export function objective(g) {
   return m.recovered ? reports[m.chapter] : wreck.radio
 }
 export function canExtract(g, exit) {
+  if (['factions', 'infected'].includes(g.mode)) return false
+  if (g.mode === 'rescue' && g.sos?.phase !== 'saved') return false
+  if (g.mode === 'endless' && (g.phase === 'ground' ? g.wave : (g.portWave ?? 0)) < 4) return false
   if (g.mode === 'royale' || (g.mode === 'horde' && g.player.infectedKills < g.quota)) return false
   if (g.mode === 'siege' && g.siege?.remaining !== 0) return false
   if (signalMode(g) || exit?.kind === 'bunker') return !!g.mission.transmitted

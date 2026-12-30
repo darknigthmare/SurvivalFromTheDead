@@ -1,8 +1,36 @@
-# Massilia 0.7 — notes techniques du solo et de l’Escouade
+# Massilia 0.8 — validation du solo et de l’Escouade
 
-## Points de contrôle de la 0.7
+## Comment reproduire les contrôles
 
-Les documents suivants décrivent les règles actuelles. Les notes des versions précédentes sont conservées plus bas pour comparer les résultats.
+Le client complet est disponible sous la forme d’un HTML autonome et d’un site statique. Le paquet d’hébergement contient la version web et le serveur de jeu. Les fichiers Blender exportés sont chargés par le moteur. Les scènes du dortoir, de l’évacuation et du transport médical sont générées par les scripts Python du répertoire `scripts`. Les modèles de personnages sont produits par le code Three.js.
+
+| Test | Résultat local | Ce que le test établit |
+| --- | --- | --- |
+| `npm test` | 295 contrôles réussis sous Node.js 22.24.0 | Logique de combat, règles, trajets déterministes, sauvegardes, réseau, poses et structures des modèles. |
+| `npm run smoke` et `npm run smoke -- --web` | Deux parcours Chromium terminés | Recrutement, refuge, cargo, saut, collecte, évacuation, sauvegarde, contrat et départ de nuit. Écran tactile émulé. |
+| `npm run smoke:coop -- --hub` | Deux profils de navigateur et le serveur du paquet | Présence au refuge, vote, casier, chargement du cargo et arrivée dans le port. Déplacement au refuge piloté sur les trames reçues. |
+| `npm run smoke:relay` | HTTPS, WSS, refus sans invitation et reprise sur un autre port | Les clients retrouvent leur siège et leur équipement en rejoignant dans l’ordre. Les caisses dans un rayon de 112 m sont transmises. Le nouveau fichier de relais garde aussi les caisses éloignées. |
+| `npm run smoke:standby` | Arrêt forcé puis bascule volontaire sur deux sorties distinctes | Deux processus serveur, deux clients sans moteur graphique. Chaque client garde sa place au refuge après la relève et fournit au secours son propre ticket. |
+| `npm run smoke:voice` et `npm run smoke:audio` | Voix synthétique de proximité, radio et signal stéréo | Émission et réception dans deux navigateurs, distinction gauche/droite et silence au volume nul. La qualité perçue reste à vérifier au casque. |
+| `npm run smoke:scale` | 8, 32, 64 et 100 clients WebSocket | Vingt trames par connexion reçues en 1,63 s, 1,75 s, 1,74 s et 2,30 s sur une exécution locale. Chaque simulation regroupe quatre clients. |
+
+Pour les tests du serveur compilé, utiliser `npm run build:coop` puis préfixer les commandes coop, relay et standby par `COOP_PACKAGE=dist-coop`. Les tests de simulation ne mesurent pas la fluidité réelle du moteur. Un essai de 100 connexions sur la boucle locale ne prédit ni la charge d’un monde partagé à 100, ni celle d’une partie longue avec des migrations et des voix actives. Une relève nécessite un second serveur joignable et une synchronisation préalable. L’écart de temps simulé après reprise ne mesure pas la pause ressentie par les joueurs.
+
+### Parcours et limites
+
+- [Vols](VOL.md) couvre le cargo, ML 218 et Aster 07. Le transport médical permet de secourir les quatre blessés et de larguer les trois colis sur les six configurations vérifiées.
+- [Évacuations](SORTIES.md) explique les contrôles aux points C, K et A. Les deux défenses sont testées avec renforts actifs. Les évacuations se concluent par le bilan.
+- [Hautes-Terres](HAUTEURS.md) mesure le parcours de Bellevue, de l’entrée sud à l’extraction, en 35,63 secondes à deux et 35,82 à quatre sur la graine 113. Les déplacements sont connus d’avance et sans latence.
+- [Escouade](ESCOUADE.md) précise les cas de portage, l’ambulance et les tests de la M2. [Hébergement](HEBERGEMENT.md) précise la portée des comptes et des sauvegardes.
+- [Survie](SURVIE.md) décrit la perception et les réserves de population. [Personnages](PERSONNAGES.md) distingue les détails visibles des volumes réellement touchés.
+- Les sept escortes de `tests/channels.test.mjs` vérifient l’arrivée de chaque témoin par un trajet praticable, sans combat. Une autre épreuve couvre la mise à terre, la réanimation, la mort et la perte du témoignage. La difficulté de ces trajets sous la pression d’une horde demande des essais humains.
+- Les captures WebGL sont produites dans Chromium avec rendu logiciel, parfois à partir d’un état de partie ou d’une caméra préparés. Les essais ne qualifient pas le photoréalisme, les performances sur GPU physique, le comportement sur mobile réel ni les lanceurs sur un bureau Windows ou macOS.
+
+La [bible de jeu](GAME_BIBLE.md) et la [feuille de route](ROADMAP.md) distinguent le contenu livré des objectifs à atteindre. Les vérifications de parcours utilisent [Level Design Master 9152722](https://github.com/darknigthmare/Skills-LevelDesignMaster/tree/9152722b1e9949e9b0beed80fcf79d127e9e0e2e) et les guides audio et sauvegardes accessibles depuis le projet.
+
+## Historique de la 0.7
+
+Les mesures qui suivent décrivent les versions précédentes.
 
 - [Personnages et combat](PERSONNAGES.md) détaille les matériaux, les vêtements, le portage et la pénétration des panneaux.
 - [Escouade](ESCOUADE.md) couvre la défense des accès, les blessés et le métro, avec les mesures à deux et quatre joueurs.

@@ -1,4 +1,9 @@
+import { scent } from './turn.mjs'
+import { conditionText, concealment } from './survival.mjs'
+import { routeGoal } from './evac-routes.mjs'
+import { rescueGoal } from './channels.mjs'
 import { heightsGoal } from './heights.mjs'
+import { flightStatus } from './flight.mjs'
 import { weight } from './scavenger-inventory.mjs'
 import { Vector3 } from 'three'
 import { metroGoal } from './metro.mjs'
@@ -118,11 +123,16 @@ export class HUD {
     if (!drop && (!g.vehicle || p.role === 'gunner') && !p.down && !p.carryPose && g.mode !== 'hardcore') {
       c.save()
       // In shoulder view the camera and barrel rays diverge at close range.
-      const aim = third && traceShot(g, p.yaw, p.pitch, weapons[g.weapon])
+      const dx = p.survival?.yaw || 0,
+        dy = p.survival?.pitch || 0
+      const aim = third && traceShot(g, p.yaw + dx, p.pitch + dy, weapons[g.weapon])
       if (aim) {
         const point = new Vector3().copy(aim.impact).project(camera)
         c.translate(x * (1 + point.x), y * (1 - point.y))
-      } else c.translate(x, y)
+      } else {
+        const focal = y / Math.tan((camera.fov * Math.PI) / 360)
+        c.translate(x - dx * focal * Math.cos(p.pitch), y - dy * focal)
+      }
       const gap = 5 + p.recoil * 8 + Math.min(3, p.speed)
       c.shadowColor = 'black'
       c.shadowBlur = 3
@@ -133,6 +143,8 @@ export class HUD {
           rect(-1, gap, 2, 7, color)
           c.rotate(Math.PI / 2)
         }
+      } else if (p.survival?.tremor > 0.1 && !this.settings.motion) {
+        rect(-1.5, -1.5, 3, 3, color)
       }
       if (this.hit > t) {
         c.rotate(Math.PI / 4)
@@ -144,16 +156,78 @@ export class HUD {
       c.restore()
     }
     const top = edge + 10
-    if (g.phase === 'refuge') {
-      label(g.watch ? 'REFUGE  //  VEILLE DE NUIT' : 'REFUGE  //  STAND DE TIR', edge, top, size + 2, orange)
+    const right = w - 62
+    if (g.turned) {
+      const prey = scent(g)
+      label('NEX-13   /   ' + g.rivals + ' SURVIVANTS', edge, top, size + 1, orange)
+      label(Math.max(0, Math.ceil(150 - g.phaseTime)) + ' s', right, top, size + 3, white, 'right')
+      label('+ ' + p.hp + ' PV  ·  ' + g.hunt + ' IMPACTS', edge, h - edge - 12, size + 3, white)
+      const cooldown = Math.ceil(g.callAt - g.time)
       label(
-        g.watch
-          ? `${g.watch.kills} / 15  ·  GRILLE ${g.watch.life} %`
-          : `${g.hits} / ${g.shots}  ·  ${g.score} PTS`,
-        edge,
-        top + size + 7,
-        size,
+        cooldown > 0 ? 'CRI · ' + cooldown + ' s' : 'CRI DISPONIBLE',
+        right,
+        h - edge - 12,
+        size + 2,
+        orange,
+        'right',
       )
+      if (prey)
+        label(
+          (Math.abs(prey.angle) < 0.25 ? '↑' : prey.angle > 0 ? '←' : '→') + '  ' + prey.meters + ' m',
+          x,
+          h * 0.2,
+          size + 3,
+          orange,
+          'center',
+          true,
+        )
+      label(
+        this.mobile
+          ? 'Tirer · Griffes    /    Viser · Cri'
+          : 'Clic gauche · Griffes    /    Clic droit · Rallier la horde',
+        x,
+        h * 0.84,
+        size,
+        white,
+        'center',
+        true,
+      )
+      return
+    }
+    const speaker = g.tx || (g.rx?.until > performance.now() && g.rx.text)
+    if (speaker) label(speaker, x, h * 0.33, size + 1, g.tx ? orange : white, 'center', true)
+    if (g.phase === 'refuge') {
+      const prep = g.gathering
+      if (prep) {
+        label('REFUGE  //  ' + prep.ready + ' / ' + prep.count + ' PRÊTS', edge, top, size + 2, orange)
+        label(prep.weapon + '   ·   ' + prep.lot, edge, top + size + 7, size)
+        label(
+          prep.note || (p.ready ? 'En attente de l’équipe' : 'Hangar au fond · Départ à droite'),
+          x,
+          h * 0.22,
+          size + 1,
+          white,
+          'center',
+          true,
+        )
+        label('Stand · ' + g.score + ' / 15 pts', w - edge, top, size, white, 'right')
+      } else {
+        label(
+          g.watch ? 'REFUGE  //  VEILLE DE NUIT' : 'REFUGE  //  STAND DE TIR',
+          edge,
+          top,
+          size + 2,
+          orange,
+        )
+        label(
+          g.watch
+            ? `${g.watch.kills} / 15  ·  GRILLE ${g.watch.life} %`
+            : `${g.hits} / ${g.shots}  ·  ${g.score} PTS`,
+          edge,
+          top + size + 7,
+          size,
+        )
+      }
       label(`FA-47    ${p.ammo} / ∞`, w - edge, h - edge - 10, size + 4, white, 'right')
       if (g.prompt)
         label(
@@ -165,7 +239,7 @@ export class HUD {
           'center',
           true,
         )
-      if (!small)
+      if (!small && !prep)
         label(
           g.watch
             ? 'Défendez la grille du stand de tir'
@@ -180,7 +254,28 @@ export class HUD {
       if (p.reload) label('RECHARGEMENT', x, y + 49, 15, white, 'center')
       return
     }
-    if (flight) {
+    if (flight && g.flight) {
+      const f = g.flight
+      label((f.aid ? 'ASTER 07' : 'ML 218') + '   /   ' + f.altitude + ' m', edge, top, size + 2, orange)
+      label('Secours dans ' + Math.ceil(f.duration - t) + ' s', edge, top + size + 5, size)
+      label('Évacués   ' + f.saved + ' / 4', edge, top + 2 * size + 10, size - 1, mint)
+      if (f.aid) label('Colis   ' + f.supplies.length + ' / 3', edge, top + 3 * size + 14, size - 1, mint)
+      if (!compact && f.hole)
+        label(
+          'Pression   ' + Math.round(f.pressure * 100) + ' %',
+          edge,
+          top + (f.aid ? 4 : 3) * (size + 5),
+          size - 2,
+        )
+      if (!small)
+        label(
+          (this.mobile ? '' : '[' + key('map') + ']   ') + 'PLAN DE CABINE',
+          edge,
+          top + 5 * (size + 5),
+          size - 3,
+        )
+      if (!g.prompt) label(flightStatus(g), x, h * 0.21, size, mint, 'center', true)
+    } else if (flight) {
       label('VOL CONTAMINÉ', edge, top, size + 3, orange)
       label(`Largage dans ${Math.ceil(PLANE_TIME - t)} s`, edge, top + size + 5, size)
       if (!g.prompt) label('Rejoignez la rampe', x, h * 0.235, size + 2, white, 'center', true)
@@ -198,7 +293,10 @@ export class HUD {
         if (!this.mobile) label('[' + key('map') + ']  CARTE', edge, edge + dim + 13, size - 4)
       }
       let goal
-      if (g.phase === 'heights') goal = heightsGoal(g)
+      if (g.vehicle?.clinic?.patient != null) {
+        const c = g.vehicle.clinic
+        goal = 'Réanimation J' + (c.patient + 1) + ' · ' + Math.floor(c.progress * 100) + ' %'
+      } else if (g.phase === 'heights') goal = heightsGoal(g)
       else if (g.phase === 'metro') goal = metroGoal(g)
       else if (drop) goal = 'Parachute  ·  ' + Math.ceil(p.y) + ' m'
       else if (g.extraction && g.mates && [p, ...g.mates].some((a) => a.vehicleId != null))
@@ -212,6 +310,20 @@ export class HUD {
         goal = 'Regroupez toute l’escouade'
       else if (g.extraction)
         goal = `${g.extraction.exit.kind === 'boat' ? 'Bateau en approche' : g.extraction.exit.kind === 'bunker' ? 'Ouverture du sas' : 'Tenez la zone'}  ·  ${Math.ceil((1 - g.extraction.progress) * EXTRACTION_TIME)} s`
+      else if (g.war)
+        goal =
+          'Relais ' +
+          g.war.status +
+          ' · ' +
+          Math.ceil(distance(p, g.war.position)) +
+          ' m · ' +
+          Math.floor(g.war.blue) +
+          ' / ' +
+          Math.floor(g.war.red) +
+          ' s'
+      else if (g.sos && rescueGoal(g)) goal = rescueGoal(g)
+      else if (g.mode === 'endless')
+        goal = g.wave < 4 ? 'Survivez jusqu’à la vague 4' : 'Évacuez ou tentez la vague suivante'
       else if (m.transmitting) goal = 'Défendez le relais · ' + Math.ceil((1 - m.progress) * sendTime) + ' s'
       else if (g.siege?.remaining > 0) goal = 'Résistez · ' + Math.ceil(g.siege.remaining) + ' s'
       else if ((signalMode(g) || m.recovered) && target)
@@ -225,7 +337,10 @@ export class HUD {
       else if (g.mode === 'royale') goal = 'Restez le dernier en vie'
       else if (m.transmitted) goal = 'Évacuez par le sas ou une balise'
       else goal = 'Rejoignez une balise'
+      if (!p.down && g.vehicle?.clinic?.patient == null) goal = routeGoal(g) ?? goal
       label(goal, x, top + 4, size, white, 'center', true)
+      if (g.phase === 'ground' && g.transport?.technician != null)
+        rect(x - 90, top + 23, 180 * g.transport.repair, 4, mint)
       if (m.transmitting) rect(x - 90, top + 23, 180 * m.progress, 4, '#ffbb60')
       if (g.extraction) rect(x - 90, top + 23, 180 * g.extraction.progress, 4, mint)
       if (!compact) {
@@ -292,7 +407,6 @@ export class HUD {
     }
     if (this.settings.captions && this.subtitle?.until > t)
       label(this.subtitle.text, x, h * (compact ? 0.585 : 0.56), size - 2, white, 'center', true)
-    const right = w - 62
     if (g.mates) {
       const team =
         (g.leader === p.slot ? '★ J' : 'J') +
@@ -304,15 +418,21 @@ export class HUD {
               (g.leader === a.slot ? '★ J' : 'J') +
               (a.slot + 1) +
               ' ' +
-              (a.down ? '✚ ' + Math.ceil(a.down) + ' s' : a.hp + ' PV'),
+              (a.role === 'patient' ? '✚ Soins' : a.down ? '✚ ' + Math.ceil(a.down) + ' s' : a.hp + ' PV'),
           )
           .join('   ')
       label(team, x, h * (compact ? 0.21 : 0.178), size - 2, ally, 'center', true)
       for (const mate of g.mates) {
-        const marker = new Vector3(mate.x, mate.down ? 1.1 : 2.12, mate.z).project(camera)
+        if (g.vehicle && mate.vehicleId === g.vehicle.id) continue
+        const marker = new Vector3(mate.x, (mate.y || 0) + (mate.down ? 1.1 : 2.12), mate.z).project(camera)
         if (marker.z >= -1 && marker.z <= 1 && Math.abs(marker.x) < 0.91 && Math.abs(marker.y) < 0.69)
           label(
-            (mate.down ? '✚ ' : '') + 'J' + (mate.slot + 1),
+            (mate.down ? '✚ ' : '') +
+              'J' +
+              (mate.slot + 1) +
+              (g.phase === 'heights' && mate.floor !== p.floor
+                ? (mate.floor > p.floor ? ' ▲' : ' ▼') + Math.abs(mate.floor - p.floor)
+                : ''),
             x * (1 + marker.x),
             y * (1 - marker.y),
             size - 3,
@@ -341,8 +461,27 @@ export class HUD {
         true,
       )
     }
-    const counters =
-      g.mode === 'horde' || g.mates || g.siege || signalMode(g) ? 'VAGUE ' + g.wave : `${g.rivals + 1} EN VIE`
+    if (g.war) {
+      for (const a of [...g.actors, g.war.position]) {
+        if (a !== g.war.position && (a.side !== 1 || !a.hp)) continue
+        const point = new Vector3(a.x, 2.45, a.z).project(camera)
+        if (point.z > 0 && point.z < 1 && Math.abs(point.x) < 0.9 && Math.abs(point.y) < 0.74)
+          label(
+            a.side ? 'R' + a.id : 'POSTE',
+            x * (1 + point.x),
+            y * (1 - point.y),
+            size - 1,
+            a.side ? ally : orange,
+            'center',
+            true,
+          )
+      }
+    }
+    const counters = g.war
+      ? g.war.blueCount + ' vs ' + g.war.redCount
+      : ['rescue', 'endless', 'horde'].includes(g.mode) || g.mates || g.siege || signalMode(g)
+        ? 'VAGUE ' + g.wave
+        : `${g.rivals + 1} EN VIE`
     label(counters, right, compact ? top + 39 : top, size, white, 'right')
     label(
       `${p.kills} ÉLIM.  /  ${p.loot} CR`,
@@ -377,6 +516,11 @@ export class HUD {
     ]
       .filter(Boolean)
       .join(' · ')
+    const condition = conditionText(p, g)
+    if (condition && !flight && !drop) {
+      const level = wounds ? 128 : p.infection || tmt?.immune ? 107 : 84
+      label(condition, edge, h - edge - level, size - 4, concealment(g, p) > 0.13 ? mint : orange)
+    }
     if (wounds) label(wounds, edge, h - edge - 107, size - 3, '#ff896c')
     if (g.phase === 'ground' && floodAt(g, p.x, p.z) > 0.1)
       label('ZONE INONDÉE', x, h * 0.76, size - 2, '#90ddf0', 'center', true)
@@ -387,7 +531,8 @@ export class HUD {
       align = 'right'
     if (g.vehicle) {
       const v = g.vehicle
-      const role = { gunner: 'TIREUR', passenger: 'PASSAGER', driver: 'PILOTE' }[p.role] || 'PILOTE'
+      const role =
+        { gunner: 'TIREUR', passenger: 'PASSAGER', driver: 'PILOTE', patient: 'PATIENT' }[p.role] || 'PILOTE'
       const parts = [
         ['MOT.', v.engine],
         ['PNEUS', v.tires],
@@ -396,7 +541,9 @@ export class HUD {
         .filter(([, n]) => n < 99)
         .map(([k, n]) => k + ' ' + Math.round(n) + ' %')
       label(
-        role + (parts.length ? ' · ' + parts.join('  ') : ''),
+        role +
+          (v.clinic ? ' · ' + v.clinic.kits + ' SOINS' : '') +
+          (parts.length ? ' · ' + parts.join('  ') : ''),
         ax,
         h - edge - 84,
         size - 3,
@@ -467,8 +614,15 @@ export class HUD {
       label(message, right, top + size * 2 + 10, size - 2, orange, 'right')
     }
     if (this.settings.help && !this.mobile && !small) {
-      const help =
-        g.vehicle && g.net
+      const help = g.vehicle?.clinic
+        ? p.role === 'patient'
+          ? 'Surveillance médicale en cours'
+          : key('heal') +
+            '   Soin embarqué      ' +
+            key('use') +
+            '   Descendre      ' +
+            (g.net ? key('jump') + '   Changer de place' : key('reload') + '   Réparer')
+        : g.vehicle && g.net
           ? key('use') +
             '  Descendre     ' +
             key('jump') +
@@ -480,11 +634,13 @@ export class HUD {
                 : 'Surveillez les flancs')
           : g.vehicle
             ? `${key('use')}   Descendre     Clic droit   Freiner     ${key('reload')}   Réparer   ·   ${key('melee')}   Plein`
-            : flight
-              ? `${key('forward')} · ${key('left')} · ${key('back')} · ${key('right')}   Bouger      Clic gauche   Tirer      ${key('use')}   Fouiller      ${key('jump')}   Sauter`
-              : drop
-                ? 'Dirigez la voile avec les touches de déplacement'
-                : `${key('reload')}   Recharger      ${key('melee')}   Frapper      ${g.phase !== 'ground' ? '' : key('build') + '   Barricade      '}${key('view')}   Vue      ${key('torch')}   Lampe      ÉCHAP   Pause`
+            : g.flight
+              ? `${key('forward')} · ${key('left')} · ${key('back')} · ${key('right')}   Bouger      ${key('use')}   Aider ou agir      ${key('jump')}   Sauter à une porte`
+              : flight
+                ? `${key('forward')} · ${key('left')} · ${key('back')} · ${key('right')}   Bouger      Clic gauche   Tirer      ${key('use')}   Fouiller      ${key('jump')}   Sauter`
+                : drop
+                  ? 'Dirigez la voile avec les touches de déplacement'
+                  : `${key('reload')}   Recharger      ${key('melee')}   Frapper      ${g.phase !== 'ground' ? '' : key('build') + '   Barricade      '}${key('view')}   Vue      ${key('torch')}   Lampe      ÉCHAP   Pause`
       label(help, x, h - 26, 15, white, 'center')
     } else if (this.settings.help && flight && this.mobile && !g.prompt)
       label(

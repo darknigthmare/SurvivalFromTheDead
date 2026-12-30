@@ -1,3 +1,4 @@
+import { advanceCondition, reveal } from './survival.mjs'
 import { consume } from './scavenger-raid.mjs'
 import { clamp } from './sim-space.mjs'
 
@@ -38,6 +39,7 @@ export function impactWound(g, source, target, amount, headshot, impact) {
     }
     return
   }
+  reveal(g, target, 1.65)
   if (g.phase === 'plane' || amount < 8 || source.kind === 'fire') return
   const t = (target.trauma ??= traumaState())
   if (region === 'leg' && amount >= 16) {
@@ -54,6 +56,7 @@ export function impactWound(g, source, target, amount, headshot, impact) {
   t.bruise = 6
 }
 export function advanceTrauma(g, p, dt) {
+  advanceCondition(g, p, dt)
   const t = (p.trauma ??= traumaState())
   if (t.bleed > 0) {
     const elapsed = Math.min(dt, t.bleed)

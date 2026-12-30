@@ -1,3 +1,5 @@
+import { prepareEvac } from './evac-art.mjs'
+import { ambulanceShell, ambulanceEquipment } from './ambulance-art.mjs'
 import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { shadow } from './models-geometry.mjs'
@@ -10,7 +12,8 @@ let cache, loading
 export async function prepareFleet() {
   loading ??= new GLTFLoader().loadAsync(source)
   try {
-    cache = (await loading).scene
+    const [fleet] = await Promise.all([loading, prepareEvac()])
+    cache = fleet.scene
   } catch (error) {
     loading = null
     throw error
@@ -81,7 +84,7 @@ function poseFor(g, v) {
 
 export function instantiateVehicle(v, economy, source = cache) {
   const root = new T.Group()
-  const shell = source.getObjectByName(v.kind).clone()
+  const shell = v.kind === 'ambulance' ? ambulanceShell() : source.getObjectByName(v.kind).clone()
   const body = (shell.material = shell.material.clone())
   const paint = coachwork(body, economy)
   shell.traverse((part) => {
@@ -102,8 +105,10 @@ export function instantiateVehicle(v, economy, source = cache) {
     return { pivot, wheel, index, height, front }
   })
   root.add(shell, shadow(v.radius * 3, v.length * 1.3))
+  const clinic = v.clinic ? ambulanceEquipment(shell, v) : null
   const effects = vehicleEffects(root, v, economy)
   root.userData.dispose = () => {
+    clinic?.dispose()
     effects.dispose()
     body.dispose()
   }
@@ -127,13 +132,14 @@ export function instantiateVehicle(v, economy, source = cache) {
       ? 0
       : (v.wheels[1] - v.wheels[0]) * 0.00048 + v.turning * clamp(v.v * 0.0016, -0.035, 0.035)
     paint(v, shell.scale)
+    clinic?.update(g, settings)
     effects.update(g, settings, camera)
   }
   return root
 }
 
 export function renderFleet(client, g, active) {
-  if (!cache || g.phase !== 'ground') return
+  if (!cache || (g.phase !== 'ground' && g.phase !== 'heights')) return
   for (const v of g.vehicles || []) {
     if (v !== g.vehicle && distance(g.player, v) > (client.economy ? 52 : 85)) continue
     active.add(v)
@@ -155,17 +161,21 @@ export function chaseCamera(g, camera) {
     camera.rotation.set(p.pitch, p.yaw, 0, 'YXZ')
     return
   }
-  const observer = p.role === 'passenger'
+  const observer = p.role === 'passenger' || p.role === 'patient'
   const pose = poseFor(g, v)
   const yaw = observer ? p.yaw : pose.yaw
   const s = Math.sin(yaw),
     c = Math.cos(yaw)
-  const roof = v.kind === 'truck' ? 2.86 : 1.88
-  const dist = v.kind === 'bike' ? 4.2 : v.kind === 'truck' ? 7.8 : 6.4
+  const roof = v.clinic ? 2.98 : v.kind === 'truck' ? 2.86 : 1.88
+  const dist = v.kind === 'bike' ? 4.2 : v.clinic ? 8.6 : v.kind === 'truck' ? 7.8 : 6.4
   const slope = observer ? clamp(0.24 - p.pitch * 0.8, 0.08, 1.15) : 0.36
   let d = dist
   while (d > 0.5 && !clear(pose, { x: pose.x + s * d, z: pose.z + c * d }, roof, roof + slope * d, 0.21, g))
     d -= 0.4
   camera.position.set(pose.x + s * d, roof + slope * d, pose.z + c * d)
   camera.lookAt(pose.x - s * 3.2, roof - 0.18, pose.z - c * 3.2)
+}
+
+export function parkedModel(name) {
+  return cache?.getObjectByName(name)?.clone()
 }

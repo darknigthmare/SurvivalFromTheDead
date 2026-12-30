@@ -1,3 +1,4 @@
+import { optics, reflections } from './models-optics.mjs'
 import { limbBit } from './combat-limbs.mjs'
 import { Vector3, Vector4 } from 'three'
 import { skin } from './models-surface.mjs'
@@ -7,8 +8,8 @@ const sides = [-1, 1]
 const sq = (x) => x * x
 
 // Lip, eyelid and glabella controllers are registered on both LODs. Fine
-// geometry is restricted to the near mesh. The atlas supplies the iris
-// colour and its cloudy centre, avoiding a detached plastic eyeball.
+// geometry is restricted to the near mesh. The distant mesh uses the painted eyes. Nearby,
+// the iris shader and lid bones share the same closure coefficient.
 export function features(g, skull) {
   for (const s of sides) {
     g.joint('brow' + s, skull, s * 0.031, 1.654, -0.144)
@@ -106,10 +107,12 @@ export function expression(b, time, seed, strain, hurt, alarm, breath, sleep) {
 // Localized discolouration and skin sheen. Bind-space coordinates follow
 // deformation of the wounded region. No decals, screen-space masks or
 // per-frame changes to the shared geometry are needed.
-export function skinResponse(material, human) {
+export function skinResponse(material, human, passenger = false) {
+  const gaze = new Vector4(0, 0, 0, passenger ? 1 : 0)
   const stain = new Vector4(0, 0, 0, 0)
   const complexion = human ? 0 : 1
   material.onBeforeCompile = (shader) => {
+    shader.uniforms.gaze = { value: gaze }
     shader.uniforms.contactMark = { value: stain }
     shader.uniforms.exposedFace = { value: complexion }
     shader.vertexShader =
@@ -119,7 +122,7 @@ export function skinResponse(material, human) {
         '#include <begin_vertex>\nrestPosition=position;',
       )
     shader.fragmentShader =
-      'varying vec3 restPosition;\nuniform vec4 contactMark;\nuniform float exposedFace;\n' +
+      'varying vec3 restPosition;\nuniform vec4 contactMark;\nuniform vec4 gaze;\nuniform float exposedFace;\n' +
       shader.fragmentShader
         .replace(
           '#include <roughnessmap_fragment>',
@@ -129,18 +132,6 @@ export function skinResponse(material, human) {
       vec3 tissue=restPosition;
       float faceZone=exposedFace*smoothstep(1.48,1.54,tissue.y)*(1.-smoothstep(1.671,1.71,tissue.y))
         *(1.-smoothstep(-.116,-.057,tissue.z));
-      float scalp=exposedFace*smoothstep(1.669,1.699,tissue.y);
-      #ifdef USE_MAP
-      scalp*=step(.667,vMapUv.y);
-      #endif
-      if(scalp>.01){
-        float fibreAngle=atan(tissue.x,.0001-tissue.z-.052);
-        float fibre=fibreAngle*113.+tissue.y*164.+2.*sin(fibreAngle*11.-tissue.y*21.);
-        float sheen=.6*sin(fibre)+.4*sin(fibre*2.9);
-        float fade=1.-smoothstep(.35,1.1,fwidth(fibre));
-        diffuseColor.rgb*=1.+scalp*fade*sheen*.36;
-        roughnessFactor=mix(roughnessFactor,.656-.15*fade*sheen,scalp);
-      }
       if(faceZone>.01){
         float radius=abs(tissue.x);
         float line=tissue.y-1.655-.0046*sin((radius-.014)*83.);
@@ -151,6 +142,7 @@ export function skinResponse(material, human) {
       float moist=1.-smoothstep(.004,.012,abs(tissue.y-1.638));
       moist*=1.-smoothstep(.007,.017,abs(abs(tissue.x)-.033));
       roughnessFactor=mix(roughnessFactor,.481-.099*moist+.24*thread,faceZone);
+      ${optics}
       if(contactMark.w>.001){
         vec3 delta=(tissue-contactMark.xyz)*vec3(1.,.8,.557);
         float fibrous=sin(tissue.y*163.+sin(tissue.x*219.))*sin(tissue.x*74.+tissue.z*115.);
@@ -169,10 +161,14 @@ export function skinResponse(material, human) {
           `
         float skinEdge=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),2.);
         outgoingLight+=faceZone*diffuseColor.rgb*vec3(.163,.088,.054)*skinEdge;
+        ${reflections}
         #include <opaque_fragment>`,
         )
   }
-  return (impact, trauma, pain, hit, lost = 0) => {
+  return (impact, trauma, pain, hit, lost = 0, time = 0, closure = 0) => {
+    gaze.z = closure
+    gaze.x = 0.944 * Math.tanh(3.21 * Math.sin(time * 1.15)) + 0.263 * Math.sin(7.7 * time)
+    gaze.y = 0.28 * Math.cos(time * 2.22) + 0.221 * Math.sin(time * 7.4)
     const part = impact?.region,
       side = impact?.side === -1 ? -1 : 1
     const strength = Math.max(pain, hit, ramp(trauma?.bruise || 0), ramp(trauma?.bleed || 0))

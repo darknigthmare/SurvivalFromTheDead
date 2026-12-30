@@ -1,3 +1,4 @@
+import { audible, wakeRadius, followScent } from './survival.mjs'
 import { clamp, clear, distance, navigator } from './sim-space.mjs'
 import { obstacles } from './world-layout.mjs'
 
@@ -40,21 +41,28 @@ export function waveKind(g, odds, place) {
 function nearbySurvivor(g, a) {
   if (
     g.squad
-      ? g.squad.some((p) => p.hp && !p.left && distance(a, p) < (p.speed > 5 ? 10 : 5))
-      : distance(a, g.player) < (g.player.speed > 5 ? 10 : 5)
+      ? g.squad.some((p) => p.hp && !p.left && distance(a, p) < wakeRadius(g, p))
+      : distance(a, g.player) < wakeRadius(g, g.player)
   )
     return true
   return g.actors.some((b) => b.kind === 'rival' && b.hp && distance(a, b) < 5)
+}
+
+function smell(g, a) {
+  if (!g.scents?.length || a.sniffAt > g.time) return false
+  a.sniffAt = g.time + 0.32
+  return Boolean(followScent(g, a))
 }
 
 function disturbed(g, a) {
   return (
     a.hit ||
     a.rally?.until > g.time ||
-    (g.noise?.until > g.time && distance(a, g.noise) < 30) ||
+    (g.noise?.until > g.time && distance(a, g.noise) < audible(g, 30)) ||
     (g.decoy && g.time >= g.decoy.start + 0.6 && distance(a, g.decoy) < 32) ||
     (g.extraction && distance(a, g.extraction.exit) < 24) ||
-    nearbySurvivor(g, a)
+    nearbySurvivor(g, a) ||
+    smell(g, a)
   )
 }
 
@@ -67,7 +75,7 @@ function broadcast(g, a) {
   // caller as a fixed sound, so killing it after the cry cannot undo it.
   const rally = { x, z, until: g.time + 6, navigate: navigator(g) }
   for (const other of g.actors) {
-    if (other === a || !other.hp || other.kind === 'rival' || distance(a, other) > 38) continue
+    if (other === a || !other.hp || other.kind === 'rival' || distance(a, other) > audible(g, 38)) continue
     other.rally = rally
     other.think = 0
   }

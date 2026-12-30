@@ -57,6 +57,8 @@ export function animateView({
     pitch = 0,
     parkour,
     trauma,
+    survival,
+    sightScale = 1,
   } = {}) => {
     const resumed = previous == null || time < previous || time - previous > 0.35
     const dt = resumed ? 0 : time - previous
@@ -180,6 +182,16 @@ export function animateView({
     gun.rotation.y += 0.179 * brace
     gun.rotation.z +=
       0.655 * brace + strain * (0.049 + 0.008 * Math.sin(40 * time) + 0.004 * Math.sin(59 * time))
+    if (survival?.tremor) {
+      // Project the same angular offset through the world and weapon lenses.
+      // Pivot at the eye so every reflex sight follows the ray, including ADS.
+      const horizontal = sightScale * survival.yaw * Math.cos(pitch)
+      const vertical = sightScale * survival.pitch
+      gun.position.x += gun.position.z * horizontal
+      gun.position.y -= gun.position.z * vertical
+      gun.rotation.x += vertical
+      gun.rotation.y += horizontal
+    }
     const grip = feed.grasp
     if (pump) {
       // A shotgun is fed from below. Insertions repeat during the reload

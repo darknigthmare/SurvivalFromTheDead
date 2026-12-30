@@ -1,4 +1,37 @@
-# Massilia 0.7 — personnages, secours et tirs
+# Massilia 0.8 — personnages, secours et tirs
+
+## Visages et matières en 0.8
+
+Le maillage proche concentre davantage de sommets autour du nez, des pommettes et des orbites. Dans `models-optics.mjs`, chaque iris comporte une pupille, des fibres radiales, un anneau périphérique et deux reflets. La teinte change entre les infectés et les passagers. Le regard varie avec le temps et l’identité. Le clignement des paupières réduit aussi la partie visible de l’iris. À distance, la version légère conserve les yeux peints dans l’atlas.
+
+La peau utilise une seconde échelle de détail pour les pores, les écarts de teinte et la rugosité. Le nez, les lèvres et les paupières ont des réponses différentes à la lumière. Les coiffures combinent des mèches courbes, des pointes irrégulières et des fibres calculées à la surface. Les fibres fines s’atténuent à distance pour limiter le scintillement. Les verres des lunettes des combattants reprennent un reflet rasant.
+
+Les gants, les poignets et le métal de l’arme en vue subjective utilisent le relief du matériau à deux échelles. Des coutures, des nervures et des détails du bracelet complètent la géométrie des mains. Les effets optiques de proximité partagent les textures de finition existantes. Ils ne nécessitent aucune passe transparente par œil.
+
+## Passagers et blessés
+
+Le rôle `passenger` possède quatre variantes, des vêtements moins usés et un gilet de sauvetage orange avec boucles, sangle et tirette. Dans [les deux nouveaux avions](VOL.md), `seated` passe de 1 à 0 lors de la libération. Le passager assis replie les jambes avec le solveur des genoux. Sur un lit, `litter` active la pose allongée, le redressement du torse, la flexion des jambes puis la mise en appui. Les yeux, la respiration et la rotation de tête restent animés pendant la transition.
+
+Les passagers restent distincts des cibles de combat. Lors d’une contamination, le moteur remplace une personne encore attachée par un infecté dans l’allée. Les chutes des infectés utilisent les volumes de collision propres à chaque appareil.
+
+## Budget des maillages en 0.8
+
+| Corps complet | Triangles proches | Triangles éloignés |
+| --- | ---: | ---: |
+| Passager ou blessé | 10 582 à 10 866 | 1 762 |
+| Survivant ou rival | 9 728 | 2 832 |
+| Marcheur | 10 536 à 10 904 | 1 638 |
+| Coureur | 10 820 | 1 638 |
+| Brute | 9 874 | 2 458 |
+| Blindé | 10 666 | 2 826 |
+| Hurleur | 10 828 | 2 066 |
+| Dormeur | 10 578 | 1 858 |
+| Grimpeur | 10 078 | 2 146 |
+| Nocturne | 9 484 | 1 908 |
+
+Les valeurs proviennent des index de triangles des deux maillages avant blessure. Un test local a animé 40 acteurs sur 160 pas avec alternance de distance, vérification des sommets et contrôle de l’unicité du niveau visible. Ce test vérifie les poses sur processeur. Il ne mesure pas la fréquence d’affichage WebGL. Les portraits de contrôle ont été cadrés sous un éclairage de studio. Les vues des passagers et des blessés proviennent du client de jeu.
+
+## Historique 0.7 — secours et tirs
 
 ## Dans la partie
 

@@ -1,9 +1,11 @@
+import { clinicReady, beginCare, stopCare } from './ambulance.mjs'
 import { bounds, exits } from './world-layout.mjs'
 import { clear, distance } from './sim-space.mjs'
 import { overlaps, point } from './vehicle-impact.mjs'
 
 const roles = ['driver', 'gunner', 'passenger', 'passenger']
 const labels = ['Pilote', 'Tireur', 'Passager gauche', 'Passager droit']
+const label = (v, i) => (v.clinic && i === 1 ? 'Accompagnant' : labels[i])
 const verbs = ['Conduire', 'Monter au poste de tir', 'Monter à l’arrière', 'Monter à l’arrière']
 
 export function initRider(p) {
@@ -45,7 +47,7 @@ function occupy(g, v, p, seat) {
   Object.assign(p, {
     vehicleId: v.id,
     seat,
-    role: roles[seat],
+    role: v.clinic && seat ? 'passenger' : roles[seat],
     ridingBike: v.kind === 'bike',
     yaw: v.yaw,
     pitch: seat === 1 ? -0.06 : -0.19,
@@ -104,7 +106,8 @@ function exitPoint(g, v, p, emergency = false) {
       continue
     fallback ??= a
     if (g.squad?.some((q) => q !== p && !q.left && q.vehicleId == null && distance(q, a) < 0.73)) continue
-    if (!emergency && g.actors.some((b) => b.hp && distance(b, a) < b.radius + 0.35)) continue
+    if (!emergency && g.actors.some((b) => b.hp && Math.abs(b.y) < 1.3 && distance(b, a) < b.radius + 0.35))
+      continue
     return a
   }
   if (emergency) return fallback ?? { x: v.x, z: v.z }
@@ -128,7 +131,7 @@ export function enter(g, input) {
     p.parkour ||
     p.vehicleId != null ||
     g.mission.transmitting ||
-    exits.some((e) => distance(p, e) <= 5)
+    (g.phase === 'heights' ? p.floor || p.stairs : exits.some((e) => distance(p, e) <= 5))
   )
     return false
   let v
@@ -144,12 +147,13 @@ export function enter(g, input) {
   }
   if (!v) return false
   const seat = v.seats.indexOf(null)
-  if (!input.use) g.prompt = { action: 'use', text: verbs[seat] + ' · ' + v.name }
+  const verb = v.clinic && seat ? 'Accompagner' : verbs[seat]
+  if (!input.use) g.prompt = { action: 'use', text: verb + ' · ' + v.name }
   else {
     occupy(g, v, p, seat)
     notify(
       g,
-      v.name + ' · ' + (seat === 0 ? 'Frein au clic droit' : labels[seat]),
+      v.name + ' · ' + (seat === 0 ? 'Frein au clic droit' : label(v, seat)),
       seat === 0 ? 'motor' : 'door',
     )
   }
@@ -174,21 +178,44 @@ export function switchSeat(g, v) {
     const req = v.request
     if (!req || req.until < g.time || req.slot === p.slot) {
       v.request = { slot: p.slot, seat: current, until: g.time + 4 }
-      g.events.push({ type: 'message', text: 'J' + (p.slot + 1) + ' propose sa place · ' + labels[current] })
+      g.events.push({
+        type: 'message',
+        text: 'J' + (p.slot + 1) + ' propose sa place · ' + label(v, current),
+      })
       return
     }
     const other = g.squad[req.slot]
     if (!other.hp || other.left || other.disconnected || v.seats[req.seat] !== req.slot) return
     next = req.seat
     occupy(g, v, other, current)
-    notify(g, 'Nouvelle place · ' + labels[current], 'door', other)
+    notify(g, 'Nouvelle place · ' + label(v, current), 'door', other)
   } else {
     v.seats[current] = null
     if (current === 0) dismount(v)
   }
   occupy(g, v, p, next)
   v.request = null
-  notify(g, 'Nouvelle place · ' + labels[next], 'door')
+  notify(g, 'Nouvelle place · ' + label(v, next), 'door')
+}
+
+export function admit(g, v, p) {
+  if (!clinicReady(v) || p.hp || p.left) return false
+  const seat = v.seats.lastIndexOf(null)
+  if (seat < 1) return false
+  occupy(g, v, p, seat)
+  beginCare(g, v, p)
+  return true
+}
+
+function replaceDriver(g, v) {
+  const other = v.seats.find(
+    (n) => n != null && g.squad[n].hp && !g.squad[n].left && !g.squad[n].disconnected,
+  )
+  if (other == null) return
+  const replacement = g.squad[other]
+  v.seats[replacement.seat] = null
+  occupy(g, v, replacement, 0)
+  notify(g, 'Pilote indisponible · Vous prenez le volant', 'motor', replacement)
 }
 
 // Les places ne contiennent que des indices du serveur, jamais de référence
@@ -196,23 +223,24 @@ export function switchSeat(g, v) {
 export function reconcileSeats(g) {
   for (const v of g.vehicles) {
     if (v.request?.until <= g.time) v.request = null
-    for (const slot of v.seats) {
+    for (const slot of [...v.seats]) {
       if (slot == null) continue
       const p = g.squad[slot]
       if (p.hp > 0 && !p.left) continue
+      if (v.clinic?.patient === slot) {
+        if (v.hp && !p.left) continue
+        stopCare(v)
+        if (!p.left) {
+          p.down = Math.max(5, p.down)
+          g.events.push({ type: 'message', text: 'Cellule détruite · Relevez J' + (slot + 1) + ' au sol' })
+        }
+      }
       const spot = exitPoint(g, v, p, true)
       const driver = p.role === 'driver'
       vacate(g, v, p)
-      Object.assign(p, spot)
-      if (!driver) continue
-      const other = v.seats.find(
-        (n) => n != null && g.squad[n].hp && !g.squad[n].left && !g.squad[n].disconnected,
-      )
-      if (other == null) continue
-      const replacement = g.squad[other]
-      v.seats[replacement.seat] = null
-      occupy(g, v, replacement, 0)
-      notify(g, 'Pilote indisponible · Vous prenez le volant', 'motor', replacement)
+      if (driver) replaceDriver(g, v)
+      // Un occupant tombé en route rejoint la civière si elle est libre.
+      if (!admit(g, v, p)) Object.assign(p, spot)
     }
   }
 }

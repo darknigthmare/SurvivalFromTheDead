@@ -1,0 +1,315 @@
+import { aidInteraction, boardPatients } from './flight-aid.mjs'
+import { createFlight, advanceFlight } from './aircraft.mjs'
+import { createSpace, move, clamp, distance } from './sim-space.mjs'
+import { spawn } from './sim-actors.mjs'
+import { wound } from './sim-damage.mjs'
+import { placeCrate } from './sim-supplies.mjs'
+import {
+  rows,
+  deck,
+  clinic,
+  seatX,
+  sections,
+  stations,
+  doorway,
+  outlet,
+  burner,
+  cargoDuration,
+  flightDuration,
+  aidDuration,
+} from './flight-layout.mjs'
+
+let cabinSpace, aidSpace
+const ramp = (n) => clamp(n, 0, 1)
+const message = (g, text, type = 'message', pos) => g.events.push({ type, text, ...pos })
+// Leave reaction time even if the outbreak starts at the back of the plane.
+const positions = [-7.93, 1.34, 6.17]
+function outbreak(g, section, first = false) {
+  const index = sections.indexOf(section)
+  const f = g.flight
+  const target = f.passengers.find((a) => a.section === section && a.seated === 1 && !a.rescued)
+  if (!first && target) {
+    // A seat opens onto the aisle. Convert the occupant, never an
+    // additional copy of the same passenger or somebody already running.
+    f.passengers.splice(f.passengers.indexOf(target), 1)
+    spawn(g, 'walker', { x: Math.sign(target.x) * 0.267, z: target.z })
+  } else {
+    spawn(g, index === 0 && !first ? 'runner' : 'walker', { x: 0, z: positions[index] })
+  }
+  if (!first)
+    message(g, 'NEX-13 · ' + section + ' contaminé' + (index === 1 ? 'e' : ''), 'scream', {
+      x: 0,
+      z: positions[index],
+    })
+}
+
+export function boarding(g, kind) {
+  const aid = kind === 'aid'
+  const side = (g.seed >>> 1) & 1 ? -1 : 1
+  const origin = sections[g.seed % 3]
+  const f = (g.flight = {
+    ...createFlight({ sections, duration: aid ? aidDuration : flightDuration, seed: origin }),
+    kind,
+    aid,
+    supplies: [],
+    side,
+    altitude: 2350,
+    pressure: 1,
+    hole: 0,
+    opened: false,
+    crank: 0,
+    saved: 0,
+    blaze: 0,
+    extinguished: false,
+    scorch: 0,
+    jolt: 0,
+    passengers: [],
+  })
+  const space = aid ? (aidSpace ??= createSpace(clinic, 0, 0)) : (cabinSpace ??= createSpace(deck, 0, 0))
+  Object.defineProperty(f, 'space', { value: space })
+  g.player.z = 9.79
+  if (aid) boardPatients(g)
+  else
+    for (const [row, s, section] of [
+      [1, -1, 'arrière'],
+      [4, 1, 'cabine'],
+      [6, -1, 'cabine'],
+      [9, 1, 'poste'],
+    ]) {
+      const x = side * s * seatX[0],
+        z = rows[row]
+      f.passengers.push({
+        id: ++g.nextId,
+        kind: 'passenger',
+        x,
+        y: 0,
+        z,
+        yaw: 0,
+        hp: 100,
+        speed: 0,
+        seated: 1,
+        section,
+        startX: x,
+        startZ: z,
+        rescued: false,
+      })
+    }
+  outbreak(g, origin, true)
+  if (!aid) placeCrate(g, 'supply', { x: side * 1.35, z: 9.19 })
+  placeCrate(g, 'medical', { x: -side * 1.56, z: -9.03 })
+}
+
+function escort(g, dt) {
+  const f = g.flight
+  for (let i = f.passengers.length - 1; i >= 0; i--) {
+    const a = f.passengers[i]
+    if (!a.rescued) continue
+    if (a.seated > 0) {
+      a.seated = ramp(a.seated - dt / (a.litter ? 1.12 : 0.54))
+      a.x = a.startX * (a.seated * a.seated * (3 - 2 * a.seated))
+      a.yaw = Math.sign(a.startX) * Math.sin(a.seated * Math.PI) * 0.74
+      if (!a.seated) a.goal = f.opened && Math.abs(a.z - stations[0]) < Math.abs(a.z - stations[1]) ? 0 : 1
+      continue
+    }
+    const door = doorway(f, a.goal)
+    const target = Math.abs(door.z - a.z) > 0.067 ? { x: 0, z: door.z } : door
+    const d = distance(a, target)
+    const factor = Math.min(1, (dt * 3.06) / Math.max(0.001, d))
+    a.yaw = Math.atan2(a.x - target.x, a.z - target.z)
+    a.x += (target.x - a.x) * factor
+    a.z += (target.z - a.z) * factor
+    a.speed = 3.06
+    if (distance(a, door) < 0.29) {
+      f.passengers.splice(i, 1)
+      ++f.saved
+      if (f.aid) {
+        g.player.loot += 20
+        if (f.saved % 2 === 0) g.player.medkits++
+        message(g, 'Blessé évacué · 20 CR' + (f.saved % 2 === 0 ? ' + 1 soin' : ''), 'loot')
+      } else {
+        g.player.loot += 35
+        message(g, 'Passager évacué · 35 CR dans le sac', 'loot')
+      }
+    }
+  }
+}
+
+function conditions(g, dt) {
+  const p = g.player,
+    f = g.flight,
+    t = g.phaseTime
+  // Work from absolute simulation time. A suspended tab cannot run the
+  // altimeter, door motor or decompression faster than the match clock.
+  f.altitude = Math.round(2350 - 2290 * (t / f.duration) ** 1.17)
+  f.jolt = Math.max(0, f.jolt - dt * 0.72)
+  if (t >= 8 && !f.hole) {
+    f.hole = 1
+    f.jolt = 1
+    message(g, 'Dépressurisation · Éloignez-vous de la brèche', 'breachAir', outlet(f))
+  }
+  if (f.hole) {
+    f.pressure = 1 - 0.78 * ramp((t - 8) / 9)
+    const leak = outlet(f)
+    const wind = ramp((t - 8) * 3) * ramp((20 - t) / 6)
+    for (const a of [p, ...g.actors]) {
+      if (!a.hp) continue
+      const d = distance(a, leak)
+      // The galley bulkheads shield the ends of the cabin. Grasping a
+      // rail, restraint or door handle allows a short action under pressure.
+      const braced = a === p && (f.task || (!f.opened && f.crank > 0))
+      const force = (wind * dt * 3.46 * ramp((6.4 - d) / 4) * (braced ? 0.139 : 1)) / (0.64 + d * d * 0.58)
+      move(a, (leak.x - a.x) * force, (leak.z - a.z) * force, true, g)
+    }
+  }
+  if (t >= 17 && !f.ignition) {
+    f.ignition = true
+    f.jolt = 0.59
+    message(g, 'Feu près de la porte 1 · Extincteur dans l’allée', 'onFire', burner(f))
+  }
+  if (f.ignition) {
+    f.blaze = ramp(f.blaze + (f.extinguished ? -2.4 : 0.49) * dt)
+    const source = burner(f)
+    if (f.blaze > 0.39 && distance(p, source) < 1.55 && g.time >= f.scorch) {
+      wound(g, { ...source, kind: 'fire' }, p, 5)
+      f.scorch = g.time + 0.64
+    }
+  }
+  if (!f.warned && t >= f.duration - 6) {
+    f.warned = true
+    message(g, 'Altitude critique · Parachute de secours armé', 'lowFlight')
+  }
+}
+
+export function nearDoor(g, i) {
+  const d = doorway(g.flight, i)
+  const p = g.player
+  return Math.abs(p.z - d.z) < 0.92 && Math.sign(d.x) * p.x > 0.76
+}
+
+function control(g, input, dt) {
+  const f = g.flight,
+    p = g.player
+  const prompt = (text, action = 'use') => {
+    g.prompt = { action, text }
+  }
+  g.prompt = null
+  for (const i of [1, 0]) {
+    if (!nearDoor(g, i)) continue
+    f.task = null
+    if (i || f.opened) {
+      prompt('Sauter · Porte ' + (i ? '1' : '2'), 'jump')
+      if (input.jump) {
+        f.exit = i ? '1' : '2'
+        return true
+      }
+      return
+    }
+    if (input.use || f.crank) {
+      f.crank = ramp(f.crank + dt / 1.53)
+      prompt('Déverrouillage · ' + Math.ceil(f.crank * 100) + ' %')
+      if (f.crank >= 1) {
+        f.opened = true
+        message(g, 'Porte 2 ouverte · Saut autorisé', 'airDoor', doorway(f, 0))
+        prompt('Sauter · Porte 2', 'jump')
+      }
+    } else prompt('Débloquer la porte 2')
+    return
+  }
+  if (!f.opened) f.crank = 0
+  if (f.ignition && !f.extinguished && distance(p, burner(f)) < 2.88) {
+    f.task = null
+    prompt('Éteindre le feu de cabine')
+    if (input.use) {
+      f.extinguished = f.consumed = true
+      message(g, 'Incendie maîtrisé', 'sprayAir', burner(f))
+      g.prompt = null
+    }
+    return
+  }
+  if (f.aid) return aidInteraction(g, input, dt)
+  let best = 0.99,
+    guest
+  for (const a of f.passengers) {
+    if (a.rescued) continue
+    const d = Math.hypot((p.x - a.x) * 0.61, p.z - a.z)
+    if (d < best) {
+      best = d
+      guest = a
+    }
+  }
+  if (guest) {
+    prompt('Libérer le passager · Rang ' + (rows.indexOf(guest.startZ) + 1))
+    if (input.use) {
+      guest.rescued = f.consumed = true
+      g.prompt = null
+      message(g, 'Passager en route vers la sortie', 'airDoor', { x: guest.x, z: guest.z })
+    }
+  }
+}
+
+export function stepFlight(g, input, dt) {
+  const f = g.flight
+  f.consumed = false
+  conditions(g, dt)
+  if (!g.player.hp) return false
+  escort(g, dt)
+  // Reuse the section spread clock. Only when a 15 s boundary is crossed
+  // does a new set of affected compartments need to be allocated.
+  if (Math.floor(g.phaseTime / 15) !== Math.floor(f.elapsed / 15)) {
+    const next = advanceFlight(f, g.phaseTime - f.elapsed)
+    for (const section of next.infected) if (!f.infected.includes(section)) outbreak(g, section)
+    f.infected = next.infected
+  }
+  f.elapsed = g.phaseTime
+  if (g.phaseTime >= f.duration - 1e-8) {
+    f.exit = 'secours'
+    return true
+  }
+  return control(g, input, dt)
+}
+
+export function flightStatus(g) {
+  const f = g.flight,
+    p = g.player
+  const early = Math.abs(p.z - stations[0]) < (f.opened ? Math.abs(p.z - stations[1]) : 1.18)
+  const door = doorway(f, early ? 0 : 1)
+  const dx = door.x - p.x,
+    dz = door.z - p.z
+  const forward = -dx * Math.sin(p.yaw) - dz * Math.cos(p.yaw)
+  const lateral = dx * Math.cos(p.yaw) - dz * Math.sin(p.yaw)
+  const heading =
+    Math.abs(forward) > Math.abs(lateral)
+      ? forward > 0
+        ? 'Devant'
+        : 'Derrière'
+      : lateral < 0
+        ? 'Gauche'
+        : 'Droite'
+  return (
+    'Porte ' +
+    door.name +
+    (early && !f.opened ? ' bloquée' : '') +
+    '  ·  ' +
+    heading +
+    '  ·  ' +
+    Math.ceil(distance(p, door)) +
+    ' m'
+  )
+}
+
+export function recordFlight(g, failed = false) {
+  const f = g.flight
+  if (g.flightReport || g.squad) return
+  g.flightReport = {
+    kind: f?.kind ?? 'cargo',
+    time: g.phaseTime,
+    exit: failed ? null : (f?.exit ?? (g.phaseTime >= cargoDuration ? 'secours' : 'rampe')),
+    saved: f?.saved ?? 0,
+    supplies: f?.supplies.length ?? 0,
+    manifest: [...(f?.supplies ?? [])],
+    infected: f ? [...f.infected] : ['soute'],
+    extinguished: f?.extinguished ?? false,
+    fire: !!f?.ignition,
+    leak: !!f?.hole,
+  }
+}

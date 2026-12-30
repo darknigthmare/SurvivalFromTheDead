@@ -5,7 +5,8 @@ import * as T from 'three'
 import { $ } from './brand.mjs'
 import { environmentMap } from './port-media.mjs'
 import { Photograph } from './photography.mjs'
-import { createRefuge, visitStep } from './refuge.mjs'
+import { fixtures, target, visitStep } from './refuge.mjs'
+import { createShelter } from './refuge-art.mjs'
 import { createWorld } from './world.mjs'
 import { createActor, createWeapon, createCrate } from './models.mjs'
 import { Controls } from './input.mjs'
@@ -88,7 +89,9 @@ export class GameClient {
       this.economy = economy
       this.scene.environment = this.gunScene.environment = economy ? null : this.probe
       this.scene.environmentIntensity = 0.25
-      this.world = visit ? createRefuge(this.scene) : createWorld(this.scene, { night, economy })
+      this.world = visit
+        ? createShelter(this.scene, fixtures, target)
+        : createWorld(this.scene, { night, economy })
       this.visit = visit
       this.night = night
     }
@@ -211,8 +214,12 @@ export class GameClient {
     const bob = s.motion ? Math.sin(g.time * 14) * 0.005 * p.speed * (1 - p.aim) : 0
     camera.position.set(p.x, p.y + 1.6 + bob, p.z)
     camera.rotation.set(p.pitch, p.yaw, 0, 'YXZ')
+    if (g.flight && s.motion) {
+      camera.rotation.z = Math.sin(g.time * 2.13) * 0.008 + g.flight.jolt * Math.sin(g.time * 18) * 0.026
+    }
     if (g.vehicle) chaseCamera(g, camera)
-    let showSelf = !g.vehicle && s.third && ['ground', 'heights', 'metro'].includes(g.phase) && p.aim < 0.15
+    let showSelf =
+      !g.vehicle && (s.third || g.turned) && ['ground', 'heights', 'metro'].includes(g.phase) && p.aim < 0.15
     if (showSelf) {
       const eye = camera.position.clone()
       camera.translateZ(2.35)
@@ -252,6 +259,8 @@ export class GameClient {
         severAt: body.severAt,
         sever: body.sever,
         carryPose: body.carryPose,
+        seated: body.seated,
+        litter: body.litter,
         hp: body.hp,
         pitch: body.pitch,
         melee: body.melee,
@@ -270,7 +279,11 @@ export class GameClient {
         y: body.y,
       })
     }
-    for (const actor of g.mates ? [...g.actors, ...g.mates] : g.actors) {
+    const extras =
+      g.mates ||
+      g.flight?.passengers ||
+      (g.phase === 'ground' && g.sos && g.sos.phase !== 'saved' ? [g.sos.ally] : null)
+    for (const actor of extras ? [...g.actors, ...extras] : g.actors) {
       if (
         !showSelf &&
         ((actor.carriedBy === p.slot && actor.carriedBy != null) ||
@@ -309,9 +322,14 @@ export class GameClient {
       }
       update(crate, this.models.get(crate))
     }
-    if ((s.third || g.vehicle?.kind === 'bike') && !this.visit) {
+    if ((s.third || g.turned || g.vehicle?.kind === 'bike') && !this.visit) {
+      if (g.turned && this.models.has(p) && !this.models.get(p).userData.turned) {
+        this.remove(this.models.get(p))
+        this.models.delete(p)
+      }
       if (!this.models.has(p)) {
-        const mesh = createActor('player', 0)
+        const mesh = createActor(g.turned ? 'runner' : 'player', 0)
+        mesh.userData.turned = !!g.turned
         this.addModel(mesh)
         this.models.set(p, mesh)
       }
@@ -340,7 +358,14 @@ export class GameClient {
       renderer.clear()
       renderer.render(scene, camera)
     }
-    if (!showSelf && (!g.vehicle || p.role === 'gunner') && !p.down && !p.carryPose && g.phase !== 'drop') {
+    if (
+      !g.turned &&
+      !showSelf &&
+      (!g.vehicle || p.role === 'gunner') &&
+      !p.down &&
+      !p.carryPose &&
+      g.phase !== 'drop'
+    ) {
       this.keylight.position.set(-32, 51, -167).applyQuaternion(camera.quaternion.clone().invert())
       this.keylight.color.set(cabin ? 0xff654b : this.night ? 0xa2c8ff : 0xffd7aa)
       const rain = cabin ? 0 : g.weather?.rain || 0
@@ -356,6 +381,8 @@ export class GameClient {
         time: g.time,
         aspect,
         speed: s.motion ? p.speed : 0,
+        survival: s.motion ? p.survival : null,
+        sightScale: camera.projectionMatrix.elements[5] / this.gunCamera.projectionMatrix.elements[5],
       })
       renderer.clearDepth()
       renderer.render(this.gunScene, this.gunCamera)

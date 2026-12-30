@@ -1,3 +1,4 @@
+import { restoreHeights } from '../src/heights-space.mjs'
 import { randomUUID } from 'node:crypto'
 import {
   existsSync,
@@ -46,7 +47,8 @@ export function decode(text) {
     typeof id !== 'string' ||
     g?.mode !== 'coop' ||
     g.outcome ||
-    !['plane', 'ground', 'metro', 'drop'].includes(g.phase) ||
+    !['refuge', 'plane', 'ground', 'metro', 'heights', 'drop'].includes(g.phase) ||
+    (g.phase === 'heights' && !g.heights?.city) ||
     !Array.isArray(g.squad) ||
     ![2, 3, 4].includes(g.squad.length) ||
     !validBase(g.post?.base) ||
@@ -61,7 +63,7 @@ export function decode(text) {
         [p.x, p.z, p.hp].every(Number.isFinite),
     )
   )
-    throw Error('Relais 0.7 invalide')
+    throw Error('Relais de partie invalide')
   for (const p of g.squad) p.disconnected = false
   g.player = g.squad.find((p) => !p.left && p.hp > 0)
   if (!g.player) throw Error('Partie terminée')
@@ -72,7 +74,9 @@ export function decode(text) {
   g.navigate = navigator(g)
   const metro = g.metro ?? g.subway
   if (metro) restoreMetroSpace(metro)
-  for (const map of [g, g.metro?.surface, g.subway].filter(Boolean)) {
+  if (g.heights) restoreHeights(g.heights, g.player)
+  if (g.uplands) restoreHeights(g.uplands)
+  for (const map of [g, g.metro?.surface, g.subway, g.heights?.city, g.uplands].filter(Boolean)) {
     if (map.decoy) map.decoy.navigate = navigator(g)
     for (const a of map.actors) {
       a.think = 0

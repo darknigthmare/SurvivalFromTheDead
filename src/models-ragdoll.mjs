@@ -62,6 +62,11 @@ function barriers(world, actor) {
       return
     walls.push({ x: box.x - x, z: box.z - z, halfX: box.w * 0.5, halfZ: box.d * 0.5, top: base + box.h - y })
   }
+  if (world.flight?.space) {
+    for (const { left, right, back, front, height } of world.flight.space.boxes)
+      add({ x: (left + right) / 2, z: (back + front) / 2, w: right - left, d: front - back, h: height })
+    return walls
+  }
   if (world.phase === 'metro') {
     for (const box of world.metro?.aboard ? coachSolids : metroSolids) add(box)
     return walls

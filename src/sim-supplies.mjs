@@ -1,3 +1,4 @@
+import { refresh } from './survival.mjs'
 import { bandage } from './medical.mjs'
 import { advanceInfection, infectionStage } from './infection.mjs'
 import { add, catalog, createBag, weight } from './scavenger-inventory.mjs'
@@ -91,6 +92,15 @@ export function treatPlayer(g) {
     g.events.push({ type: 'message', text: 'Santé maximale' })
     return
   }
+  const clinic = g.vehicle?.hp && g.vehicle.clinic
+  if (clinic?.kits) {
+    --clinic.kits
+    bandage(p)
+    p.hp = 100
+    infect(g, { treatment: 100 })
+    g.events.push({ type: 'heal', text: 'Ambulance · Soins complets · ' + clinic.kits + ' restants' })
+    return
+  }
   if (p.medkits) --p.medkits
   else if (!consume(g.raid.bag, 'medkit')) {
     g.events.push({ type: 'message', text: 'Aucun soin disponible' })
@@ -106,7 +116,7 @@ export function treatPlayer(g) {
 export function ration(g) {
   const p = g.player,
     bag = g.raid.bag
-  if (p.stamina === 100 && p.hp === 100) {
+  if (p.stamina === 100 && p.hp === 100 && !(p.survival?.fatigue > 0.1)) {
     g.events.push({ type: 'message', text: 'Santé et endurance maximales' })
     return
   }
@@ -118,5 +128,6 @@ export function ration(g) {
   p.hp = Math.min(100, p.hp + (drink ? 4 : 12))
   p.stamina = Math.min(100, p.stamina + (drink ? 60 : 35))
   p.exhausted = false
+  refresh(p, drink)
   g.events.push({ type: 'heal', text: drink ? 'Eau consommée' : 'Ration consommée' })
 }

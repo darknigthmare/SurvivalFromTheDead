@@ -1,5 +1,6 @@
+import { tracker } from './identity.mjs'
 import { tactical } from './tactical.mjs'
-import { sites, portals, uplinks, landings, objects, levelName, side } from './heights-layout.mjs'
+import { sites, portals, uplinks, landings, objects, levelName, side, location } from './heights-layout.mjs'
 import { canExtract } from './mission.mjs'
 import { distance } from './sim-space.mjs'
 
@@ -84,7 +85,7 @@ export function drawHeights(c, g, size, mini = false, palette) {
     label('PINÈDE', -82, -9, 30, '#9ccfa8')
     label('LES VIGNES', 58, 83, 52, '#d7c88e')
     for (const a of sites) label(a.name, a.x, a.z - 13, 46)
-    label('◆   Radio      H   Hélicoptère      A7   Vers le port', 0, 110, 178, cream, 4.76)
+    label('◆ Radio     H Hélicoptère     V Véhicule     A7 Port', 0, 110, 178, cream, 4.76)
   }
   if (local) {
     const { x, z, top } = h.site
@@ -128,6 +129,31 @@ export function drawHeights(c, g, size, mini = false, palette) {
         c.arc(a.x, a.z, local ? 0.433 : mini ? 2.45 : 1.518, 0, Math.PI * 2)
         c.fill()
       }
+  }
+  if (!local || !h.floor) {
+    for (const v of g.vehicles ?? []) {
+      if (v === g.vehicle || !v.hp || (g.mode === 'hardcore' && distance(v, p) > 36)) continue
+      icon(c, v.x, v.z, local ? 0.85 : mini ? 4.7 : 3.72, v.clinic ? '#fff5ce' : amber, v.clinic ? '✚' : 'V')
+    }
+  }
+  const old = tracker(g)
+  if (old && (!local || h.floor === old.floor)) {
+    icon(c, old.x, old.z, local ? 1.04 : mini ? 5.36 : 4.22, '#ffbfa2', 'D')
+    if (!mini)
+      label('D · ' + levelName(location(old) ?? {}, old.floor), old.x, old.z - 5.8, 29, '#ffdfbb', 4.2)
+  }
+  for (const a of g.mates ?? []) {
+    if (p.vehicleId != null && a.vehicleId === p.vehicleId) continue
+    const radius = local ? 1.12 : mini ? 5.12 : 3.72
+    const status = a.down ? '✚' : a.disconnected ? '?' : String(a.slot + 1)
+    icon(c, a.x, a.z, radius, a.down ? amber : blue, status)
+    if (!mini || (local && a.floor !== h.floor)) {
+      const difference = a.floor - h.floor
+      const floor = local
+        ? (difference > 0 ? '▲' : '▼') + Math.abs(difference)
+        : 'J' + (a.slot + 1) + ' · ' + levelName(location(a) ?? {}, a.floor)
+      label(floor, a.x, a.z - radius * 1.35, local ? 3.5 : 28, blue, local ? 1.36 : 4.15)
+    }
   }
   c.translate(p.x, p.z)
   c.rotate(-p.yaw)

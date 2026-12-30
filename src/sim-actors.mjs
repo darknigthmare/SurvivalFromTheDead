@@ -1,3 +1,5 @@
+import { order } from './factions.mjs'
+import { audible, visibility, followScent, concealment } from './survival.mjs'
 import { bounds } from './world-layout.mjs'
 import { aimAt, wound } from './sim-damage.mjs'
 import { createWeapon, fire, reload, updateWeapon } from './combat.mjs'
@@ -76,17 +78,37 @@ function armed(a) {
   return a.kind === 'rival' && (a.weapon.ammo || a.weapon.reserve || a.bag.items.ammo)
 }
 
+function priority(g, a, p) {
+  if (!p.hp || p.left) return Infinity
+  const d = distance(p, a)
+  return d < 2.8 ? d : d * (1 + 2.7 * concealment(g, p))
+}
+
 function decide(g, a) {
   a.obstruction = null
   let p = g.player
   if (g.squad) {
+    let best = priority(g, a, p)
     for (const other of g.squad) {
-      if (other.hp > 0 && !other.left && (!p.hp || p.left || distance(other, a) < distance(p, a))) p = other
+      const score = priority(g, a, other)
+      if (score < best) {
+        best = score
+        p = other
+      }
     }
   }
   const rival = a.kind === 'rival'
   const inFlight = g.phase === 'plane'
   const d = distance(p, a)
+  if (g.flight) {
+    // The cabin has one continuous aisle. Reach the nearest cross-aisle
+    // before turning into either door, without using the city pathfinder.
+    const sight = clear(a, p, 0, 0, a.radius, g)
+    a.target = sight ? p : null
+    a.waypoint = sight ? (d > 1.05 ? p : null) : Math.abs(a.x) > 0.3 ? { x: 0, z: a.z } : { x: 0, z: p.z }
+    a.think = 0.105
+    return
+  }
   // Noise temporarily outweighs sight unless an infected is already in reach.
   if (!rival && g.decoy && g.time >= g.decoy.start + 0.6 && d > 2.25 && distance(a, g.decoy) < 32) {
     a.target = null
@@ -94,9 +116,11 @@ function decide(g, a) {
     a.think = 0.17
     return
   }
-  const heard = g.noise && g.noise.until > g.time && distance(g.noise, a) < 52
-  const alerted =
-    rival || a.enlisted || inFlight || heard || d < 20 + 6 * g.wave || g.phaseTime > 45 || g.extraction
+  const heard = g.noise && g.noise.until > g.time && distance(g.noise, a) < audible(g, 52)
+  const visible = visibility(g, p, a)
+  const camo = concealment(g, p)
+  const scanning = camo < 0.1 && (rival || g.phaseTime > 45 || d < (20 + 6 * g.wave) * visible)
+  const alerted = scanning || a.enlisted || inFlight || heard || g.extraction
   // Prefer reachable opponents. Melee enemies cannot attack through low walls.
   const ranged = armed(a)
   const sightMap = ranged ? g : walkingSpace(g)
@@ -104,12 +128,22 @@ function decide(g, a) {
   const storming = a.raider && g.phase === 'ground' && g.post?.status === 'alarm'
   let nearest = storming ? 2.45 : ranged ? 42 : 17
   a.target = null
-  if (d < nearest && (inFlight || clear(a, p, sight, sight, ranged ? 0 : a.radius, sightMap))) {
+  const acquisition = Math.max(2.8, nearest * visible)
+  if (
+    a.side !== 1 &&
+    (!g.turned || rival) &&
+    d < nearest &&
+    d < acquisition &&
+    (inFlight || clear(a, p, sight, sight, ranged ? 0 : a.radius, sightMap))
+  ) {
     nearest = d
     a.target = p
+    if (!inFlight) a.lastSeen = { x: p.x, z: p.z, until: g.time + 2.3 }
   }
   if (!inFlight && (rival || g.rivals)) {
     for (const other of g.actors) {
+      if (g.turned && rival && other.kind === 'rival') continue
+      if (a.side && a.side === other.side) continue
       if (other === a || other.hp <= 0 || other.sleep === 1 || (!rival && other.kind !== 'rival')) continue
       const range = distance(a, other)
       if (
@@ -124,7 +158,7 @@ function decide(g, a) {
 
   a.waypoint = null
   if (!a.target && !rival && orders(g, a)) return
-  if (!a.target && !inFlight && d < 11 && !rival) {
+  if (!a.target && !inFlight && d < 11 && !rival && (alerted || d < acquisition)) {
     const blocked = traceCover(g, a, p, 0.85, 0.85)
     if (blocked && blocked.cover.kind !== 'barrel' && distance(a, blocked.impact) < 1.9) {
       a.obstruction = blocked.cover
@@ -150,10 +184,13 @@ function decide(g, a) {
     }
   } else if (!a.waypoint && a.rally) {
     a.waypoint = a.rally.navigate(a, a.rally, g.time)
-  } else if (alerted && !a.waypoint) {
-    // All enemies share one route towards the current source of pressure.
-    const focus = heard && d > 16 ? g.noise : p
-    a.waypoint = g.navigate(a, focus, g.time)
+  } else if (!a.waypoint) {
+    // Un survivant dissimulé ne donne plus sa position en continu.
+    // Les infectés gardent le dernier contact puis suivent une piste datée.
+    const memory = a.lastSeen?.until > g.time ? a.lastSeen : null
+    const noise = heard && (d > 16 || camo > 0.1)
+    const focus = noise ? g.noise : alerted ? p : memory || followScent(g, a)
+    if (focus && distance(a, focus) > 0.33) a.waypoint = g.navigate(a, focus, g.time)
   }
   // An enclosed goal can force the fallback route through a destructible.
   // Stop at its surface and break it before advancing to the next cell.
@@ -170,6 +207,7 @@ function decide(g, a) {
     const side = { x: p.x + (p.z - a.z) * offset, z: p.z - (p.x - a.x) * offset }
     if (clear(a, side, 0, 0, a.radius, walkingSpace(g))) a.waypoint = side
   }
+  if (g.war) order(g, a)
   a.think = 0.16 + random(g) * 0.14
 }
 
@@ -195,7 +233,11 @@ function attack(g, a, target, cabin) {
       wound(g, a, target, survivor ? 9 : damage)
     }
   } else {
-    if (range > a.radius + 1.34 || target.y > 0.8 || (!cabin && !clear(a, target, 0, 0, 0, walkingSpace(g))))
+    if (
+      range > a.radius + 1.34 ||
+      target.y > 0.8 ||
+      ((!cabin || g.flight) && !clear(a, target, 0, 0, 0, walkingSpace(g)))
+    )
       return
     a.cooldown = cabin ? 2 : 1.28 + random(g) * 0.34
     const rival = a.kind === 'rival'

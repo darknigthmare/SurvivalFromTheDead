@@ -1,3 +1,9 @@
+import { advanceFront, callFront, frontSnapshot } from './sim-front.mjs'
+import { portAction, stepRoutes } from './evac-routes.mjs'
+import { heightsActions, heightsExit, heightsDecoy, heightsTraffic } from './heights.mjs'
+import { patrol } from './heights-patrol.mjs'
+import { roadGate, roadControl } from './heights-transit.mjs'
+import { followStairs, selectHeight, heightsSnapshot } from './heights-space.mjs'
 // Simulation d'une sortie coopérative. Seul le serveur avance cette horloge.
 import {
   createGame,
@@ -10,6 +16,7 @@ import {
   EXTRACTION_TIME,
   EXTRACTION_RADIUS,
 } from './simulation.mjs'
+import { prepareStep, loungeState } from './team-refuge.mjs'
 import { updateActors, spawnPack } from './sim-actors.mjs'
 import { infect, treatPlayer, ration } from './sim-supplies.mjs'
 import { missionStep } from './mission.mjs'
@@ -75,6 +82,7 @@ function select(g, p) {
   g.raid = p.raid
   g.weapon = p.gun
   g.vehicle = vehicleFor(g, p)
+  selectHeight(g, p)
 }
 const alive = (p) => p && !p.left && p.hp > 0
 // Un corps en attente de reconnexion reste exposé mais ne fixe pas le
@@ -83,6 +91,7 @@ const chooseLeader = (team) => team.find((p) => alive(p) && !p.disconnected) ?? 
 
 function look(g, p, input) {
   // Le premier paquet reçu à bord peut encore contenir l'angle de visée du quai.
+  if (g.time - g.crossedAt <= 9 * dt) return
   if (g.metro?.aboard && g.metro.clock - g.metro.boardedAt <= 4 * dt) return
   if (Number.isFinite(input.yaw)) p.yaw = input.yaw
   // Le premier instantané du parachute ou du sol impose la nouvelle
@@ -95,7 +104,8 @@ function onFoot(g, p, input, previousYaw) {
     carried = !!p.carryPose
   if (carried) moveCarriers(g, p, input, dt, previousYaw)
   else {
-    if (input.decoy && phase !== 'plane') distraction(g)
+    if (phase === 'heights') heightsDecoy(g, input)
+    else if (input.decoy && phase !== 'plane') distraction(g)
     if (g.metro?.aboard) input.jump = false
     movement(g, input, dt)
     if (phase === 'plane' && ((input.jump && p.z <= -4) || g.phaseTime >= PLANE_TIME)) {
@@ -108,14 +118,17 @@ function onFoot(g, p, input, previousYaw) {
     p.reviving = 0
     return
   }
+  if (phase === 'heights' && p.carryPose !== 'rear') followStairs(g, carried ? {} : input, dt)
   if (phase === 'metro') electricity(g)
   if (!p.hp || p.carryPose === 'rear') return
   if (!carried && revive(g, p, input, dt)) return
   if (!g.prompt || carried) {
     if (phase === 'metro') subwayUse(g, input, carried)
-    else if (!lift(g, input)) {
+    else if (phase === 'heights') heightsActions(g, input, carried)
+    else if (!roadGate(g, input) && !lift(g, input)) {
       const linking = g.mission.transmitting
       if (!carried) interact(g, input)
+      else if (portAction(g, input)) return
       else if (
         phase === 'ground' &&
         !g.extraction &&
@@ -212,10 +225,12 @@ function markDown(g) {
       melee: 0,
       reload: 0,
       aim: 0,
-      y: p.parkour?.top ?? 0,
+      y: g.phase === 'heights' ? p.y - (p.jumpHeight ?? 0) : (p.parkour?.top ?? 0),
+      jumpHeight: 0,
       vy: 0,
     })
-    g.events.push({ type: 'message', text: 'J' + (p.slot + 1) + ' à terre · 25 s pour le relever' })
+    if (p.role !== 'patient')
+      g.events.push({ type: 'message', text: 'J' + (p.slot + 1) + ' à terre · 25 s pour le relever' })
   }
 }
 
@@ -240,21 +255,23 @@ export function teamStep(g, commands = []) {
     return
   }
   const inputs = g.squad.map((p) => readCommand(p.disconnected ? null : commands?.[p.slot]))
+  if (g.phase === 'refuge') return prepareStep(g, inputs, dt)
   if (g.phase === 'drop') {
     // movement() initialise la ville dès que le premier atteint le sol.
     team.sort((a, b) => Number(!!a.disconnected) - Number(!!b.disconnected))
     return descend(g, inputs, team)
   }
   if (g.decoy && g.time >= g.decoy.until) g.decoy = null
-  if (g.phase === 'ground') {
-    radio(g, team[0])
+  if (g.phase === 'ground' || g.phase === 'heights') {
+    if (g.phase === 'ground') radio(g, team[0])
+    else selectHeight(g, {})
     reconcileSeats(g)
     // Le tireur reçoit l'origine du tir après le déplacement du châssis,
     // indépendamment de l'ordre des connexions.
     team.sort((a, b) => Number(b.role === 'driver') - Number(a.role === 'driver'))
   }
   if (g.phase === 'metro') g.metro.clock += dt
-  if (g.phase === 'metro' || g.phase === 'ground') handleCarries(g, inputs)
+  if (g.phase === 'metro' || g.phase === 'ground' || g.phase === 'heights') handleCarries(g, inputs)
   // Faire jouer les survivants du début de la frame avant les délais de
   // secours. Une explosion peut toucher un autre joueur pendant cette boucle.
   for (const p of team) {
@@ -263,7 +280,7 @@ export function teamStep(g, commands = []) {
     select(g, p)
     const previousYaw = p.yaw
     look(g, p, input)
-    if (g.phase === 'ground' || g.phase === 'metro') advanceTrauma(g, p, dt)
+    if (g.phase === 'ground' || g.phase === 'metro' || g.phase === 'heights') advanceTrauma(g, p, dt)
     if (p.infection) infect(g, { seconds: dt })
     if (!p.hp) continue
     const personal = g.events.length
@@ -273,7 +290,9 @@ export function teamStep(g, commands = []) {
     for (let i = personal; i < g.events.length; i++) g.events[i].slot = p.slot
     g.prompt = null
     const begin = g.events.length
-    const riding = g.phase === 'ground' && g.hooks.control(g, input, dt)
+    const before = g.phase
+    const riding = (g.phase === 'ground' || g.phase === 'heights') && roadControl(g, input, dt)
+    if (g.phase !== before) return
     if (riding) {
       if (p.role === 'gunner' && !input.use && !input.jump) {
         // La caméra et les tirs partent de la trappe. Les dégâts reçus
@@ -294,7 +313,7 @@ export function teamStep(g, commands = []) {
     }
   }
   for (const p of g.squad) {
-    if (p.left || p.hp || !p.down) continue
+    if (p.left || p.hp || !p.down || p.role === 'patient') continue
     p.down -= dt * (p.carryPose === 'stretcher' ? 0.2 : p.carryPose === 'shouldered' ? 0.5 : 1)
     if (p.down <= 1e-8) {
       p.down = 0
@@ -309,8 +328,12 @@ export function teamStep(g, commands = []) {
   }
   select(g, leader)
   if (g.phase === 'ground') g.hooks.simulate(g, null, dt)
-  updateActors(g, dt)
-  if (g.phase === 'ground') reconcileSeats(g)
+  if (g.phase === 'heights') {
+    heightsTraffic(g, null, dt)
+    patrol(g, dt)
+    selectHeight(g, {})
+  } else updateActors(g, dt)
+  if (g.phase === 'ground' || g.phase === 'heights') reconcileSeats(g)
   markDown(g)
   checkCarriers(g)
   const survivor = chooseLeader(g.squad)
@@ -319,19 +342,24 @@ export function teamStep(g, commands = []) {
     return
   }
   select(g, survivor)
+  if (g.phase === 'heights') return heightsExit(g, dt)
   if (g.phase === 'metro') return teamTrain(g, dt)
   if (g.phase !== 'ground') return
-  rescue(g)
+  const service = stepRoutes(g, dt)
+  if (service === 'departed') g.outcome = 'extracted'
+  if (!service) rescue(g)
+  advanceFront(g)
   if (!g.outcome && g.phaseTime >= g.nextPack) {
     g.wave++
     g.nextPack += Math.max(7, 15 - g.wave)
-    spawnPack(g, Math.min(14, 3 + g.wave + g.squad.filter((p) => !p.left).length), survivor, 19)
+    const count = Math.min(14, 3 + g.wave + g.squad.filter((p) => !p.left).length)
+    if (!callFront(g, count)) spawnPack(g, count, survivor, 19)
   }
 }
 
 // État de rendu uniquement. Ne pas sérialiser le graphe de navigation ou les cibles IA.
 const actorKeys =
-  'id kind hp x y z yaw speed attack dead hit plates dash climb sleep scream height radius limp impact lost severAt sever'.split(
+  'id kind hp x y z floor yaw speed attack dead hit plates dash climb sleep scream height radius limp impact lost severAt sever'.split(
     ' ',
   )
 const actorState = (a) => Object.fromEntries(actorKeys.map((k) => [k, a[k]]))
@@ -388,8 +416,12 @@ export function snapshot(g, slot) {
     destructibles,
     coverVersion,
     mates,
+    transport: g.transport,
     metro: metroSnapshot(g.metro),
+    front: frontSnapshot(g),
+    heights: heightsSnapshot(g, p),
     rescues: g.rescues,
+    medevac: !!g.medevac,
     vehicles: g.vehicles,
     parkingVersion: g.parkingVersion,
     driven: p.driven,
@@ -397,8 +429,11 @@ export function snapshot(g, slot) {
     rain: g.rain ?? 0,
     flood: g.flood ?? 0,
     fires: g.fires ?? [],
-    actors: g.actors.map(actorState),
-    crates: g.crates.map(({ id, kind, x, z }) => ({ id, kind, x, z })),
+    // La portée du fusil le plus long est de 95 m. Conserver une marge pour le déplacement.
+    actors: g.actors.filter((a) => distance(a, p) <= 112).map(actorState),
+    crates: g.crates
+      .filter((c) => distance(c, p) <= 112)
+      .map(({ id, kind, x, y, z, floor }) => ({ id, kind, x, y, z, floor })),
     player: {
       ...p,
       y: p.role === 'gunner' ? vehicleFor(g, p).gunHeight - 1.6 : p.y,
@@ -406,6 +441,7 @@ export function snapshot(g, slot) {
     },
     prompt: p.prompt,
     weapon: p.gun,
+    ...loungeState(g, p),
     raid: p.raid,
     mode: 'coop',
     rivals: 0,

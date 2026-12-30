@@ -8,8 +8,18 @@ import { placeCrate } from './sim-supplies.mjs'
 import { floodAt } from './hazards.mjs'
 import { blast, impact, traceVehicle, point, local, overlaps, touches } from './vehicle-impact.mjs'
 import { enter, exitCar, switchSeat, syncCrew, notify, initRider } from './vehicle-seats.mjs'
+import { advanceCare } from './ambulance.mjs'
 
 export const fleet = {
+  ambulance: {
+    name: 'Ambulance Calanque',
+    radius: 1.09,
+    length: 5.8,
+    top: 18,
+    accel: 5.6,
+    turn: 1.31,
+    protection: 0.66,
+  },
   car: { name: 'Break Rive', radius: 0.94, length: 4.44, top: 21, accel: 7, turn: 1.55, protection: 0.62 },
   bike: {
     name: 'Moto Sillage',
@@ -38,6 +48,8 @@ export function parking() {
     ['car', 15, 78, -Math.PI / 2],
     ['bike', -79, 29, Math.PI],
     ['truck', 79, -22, Math.PI],
+    ['ambulance', -4.25, 4.5, 0],
+    ['ambulance', -56, 80, -Math.PI / 2],
   ].map(([kind, x, z, yaw], id) => ({
     id,
     kind,
@@ -45,6 +57,7 @@ export function parking() {
     z,
     yaw,
     ...fleet[kind],
+    ...(kind === 'ambulance' ? { clinic: { kits: 3, patient: null, progress: 0 } } : {}),
     seats: Array(kind === 'bike' ? 1 : 4).fill(null),
     gunHeight: kind === 'truck' ? 3.19 : 2.07,
     gunnerYaw: yaw,
@@ -118,7 +131,7 @@ function collision(g, v, speed) {
     if (other !== v && touches(v, other)) return { at: other, other }
   }
   // Un équipier à pied ne peut ni être écrasé ni être poussé dans un mur.
-  if (g.squad?.some((p) => !p.left && p.vehicleId == null && p.y < 1.3 && overlaps(v, p, p.radius)))
+  if (g.squad?.some((p) => !p.left && p.vehicleId == null && Math.abs(p.y) < 1.3 && overlaps(v, p, p.radius)))
     return { ally: true }
   const reach = v.length / 2 - v.radius
   const sign = v.v < 0 ? -1 : 1
@@ -163,7 +176,8 @@ function drive(g, v, input, dt) {
   v.fuel = Math.max(0, v.fuel - moved * (g.duty === 'mechanic' ? 0.18 : 0.27))
   if (speed > 2 && (g.noise?.until ?? 0) <= g.time + 3) g.noise = { x: v.x, z: v.z, until: g.time + 3 }
   for (const a of g.actors) {
-    if (!a.hp || a.y > 1.3 || !overlaps(v, a, a.radius) || a.rammedUntil > g.time || speed < 4) continue
+    if (!a.hp || Math.abs(a.y) > 1.3 || !overlaps(v, a, a.radius) || a.rammedUntil > g.time || speed < 4)
+      continue
     a.rammedUntil = g.time + 0.75
     wound(g, p, a, Math.round(speed * (v.kind === 'bike' ? 6 : 14)))
     impact(g, v, a, v.kind === 'truck' ? 1 : v.kind === 'bike' ? 10 : 4, 'crash')
@@ -202,7 +216,12 @@ function control(g, input, dt) {
 }
 
 function keepOutside(body, v, g) {
-  if (!overlaps(v, body, body.radius) || body.y > 1.25) return
+  if (
+    !overlaps(v, body, body.radius) ||
+    Math.abs(body.y) > 1.25 ||
+    (g.phase === 'heights' && (body.floor || body.stairs || body.flight))
+  )
+    return
   const { x, z } = local(v, body)
   const dx = v.radius + body.radius - Math.abs(x),
     dz = v.length * 0.5 + body.radius - Math.abs(z)
@@ -216,11 +235,13 @@ function keepOutside(body, v, g) {
 function simulate(g, input, dt) {
   for (const v of g.vehicles) {
     if (v.tank < 60) v.fuel = Math.max(0, v.fuel - dt * (60 - v.tank) * 0.045)
+    if (v.clinic?.patient != null) advanceCare(g, v, dt)
     syncCrew(g, v)
   }
   for (const p of g.squad ?? [g.player]) {
     if (!p.hp || p.left || p.vehicleId != null || p.parkour?.busy) continue
     for (const v of g.vehicles) keepOutside(p, v, g)
+    if (g.phase === 'heights') continue
     const visited = g.squad ? p.visited : g.visited
     for (const d of districts) {
       if (Math.abs(d.x - p.x) >= d.w / 2 || Math.abs(d.z - p.z) >= d.d / 2 || visited.includes(d.id)) continue

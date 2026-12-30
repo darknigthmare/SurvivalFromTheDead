@@ -155,8 +155,8 @@ function outskirts(b, random) {
   for (const [x, z, h, angle] of [
     [-25, -88, 27, 0.25],
     [35, -90, 35, -0.3],
-    [118, -15, 25, 2.13],
-    [118, 53, 33, -2.36],
+    [122, -15, 25, 2.13],
+    [122, 53, 33, -2.36],
   ]) {
     crane(b, x, z, h, angle)
   }
@@ -191,9 +191,16 @@ function outskirts(b, random) {
   }
   // Limite physique du port. Une rambarde métallique côté mer.
   for (const sign of [-1, 1]) {
-    box(sign * 111, 0.36, 15, 1.5, 0.9, 192, concrete)
-    box(sign * 111, 1.72, 15, 0.12, 0.1, 192, metal)
-    for (let i = shore; i <= bounds; i += 5) box(111 * sign, 1, i, 0.18, 1.6, 0.14, ink)
+    for (const [a, b] of sign < 0
+      ? [[-81, 111]]
+      : [
+          [-81, 70],
+          [85, 111],
+        ]) {
+      box(sign * 111, 0.36, (a + b) / 2, 1.5, 0.9, b - a, concrete)
+      box(sign * 111, 1.72, (a + b) / 2, 0.12, 0.1, b - a, metal)
+      for (let i = a === -81 ? shore : a; i <= b; i += 5) box(111 * sign, 1, i, 0.18, 1.6, 0.14, ink)
+    }
   }
   for (let j = 0; j < 2; j++) {
     box(-112, 2 + j * 3, 15, 2, 3, 192, 0x7f7c74, 0, 0, 0, 'rough')
@@ -380,6 +387,7 @@ function street(b, r) {
   // Clôture haute des quais et pontons.
   for (let i = shore; i < bounds; i += 5) {
     for (const s of [-1, 1]) {
+      if (s > 0 && i >= 70 && i < 85) continue
       const x = s * 110.35
       decal(b, 'mesh', x, 1.85, i + 2.5, 4.99, 2.37, halfPi)
       pipe(x, 1.76, i, 0.083, 3.52, metal)
@@ -413,13 +421,21 @@ function northQuay(b) {
   }
   box(0, -1.56, -80.67, 222, 3.105, 0.66, 0x6a6b60, 0, 0, 0, 'rough')
   for (const s of [-1, 1]) {
-    // La rambarde se termine à x = ±3 m. L'accostage reste libre à z = -81 m.
-    box(s * 57, 0.11, -80.69, 108, 0.22, 0.59, 0x9b9589, 0, 0, 0, 'rough')
-    for (const h of [0.72, 1.22]) box(s * 57, h, -80.69, 108, 0.069, 0.073, metal)
+    // La vedette et l'hydravion ont chacun un accès séparé.
+    for (const [a, b] of s < 0
+      ? [[3, 111]]
+      : [
+          [3, 55],
+          [61, 111],
+        ]) {
+      box((s * (a + b)) / 2, 0.11, -80.69, b - a, 0.22, 0.59, 0x9b9589, 0, 0, 0, 'rough')
+      for (const h of [0.72, 1.22]) box((s * (a + b)) / 2, h, -80.69, b - a, 0.069, 0.073, metal)
+    }
     for (let i = 0; i <= 36; i++) {
       const x = s * (3.0625 + i * 2.99)
+      if (x > 55 && x < 61) continue
       pipe(x, 0.742, -80.69, 0.105, 1.11, metal)
-      if (i < 36) {
+      if (i < 36 && (x + 1.49 < 55 || x > 61)) {
         b.wall(x + s * 1.49, 0.18, -80.384, 2.978, 0.081, 0, i % 2 ? 0xa78a58 : 0x574e44, 'rough')
         b.wall(x + s * 1.49, -1.12, -81.01, 2.99, 2.38, Math.PI, 0x857a66, 'rough')
       }

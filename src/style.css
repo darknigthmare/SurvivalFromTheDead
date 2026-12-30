@@ -667,3 +667,10 @@ footer svg {
   ) {
   display: none;
 }
+
+#voice-pad {display:none}
+@media (pointer:coarse){
+  #voice-pad {display:flex;gap:5px;position:absolute;bottom:calc(env(safe-area-inset-bottom) + 10px);left:50%;transform:translateX(-50%);z-index:6;pointer-events:auto}
+  #voice-pad button {background:rgba(19,28,33,.85);color:#eae3d1;border:1px solid #b4ac90;border-radius:6px;padding:8px;touch-action:none;font:600 15px 'Barlow Condensed',sans-serif;user-select:none}
+  #voice-pad button:active {background:#984726}
+}

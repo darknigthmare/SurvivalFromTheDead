@@ -1,0 +1,24 @@
+import { flights } from './flight-layout.mjs'
+export function flightResult(f) {
+  if (!f) return ''
+  const name = f.kind === 'aid' ? 'Aster 07' : f.kind === 'civil' ? 'ML 218' : 'Cargo'
+  const exit = !f.exit
+    ? 'Vol interrompu'
+    : f.exit === 'secours'
+      ? 'Parachute de secours'
+      : f.exit === 'rampe'
+        ? 'Rampe arrière'
+        : 'Porte ' + f.exit
+  const log = ['Foyer initial · ' + f.infected[0]]
+  if (f.kind !== 'cargo') {
+    log.push((f.kind === 'aid' ? 'Blessés' : 'Passagers') + ' évacués · ' + f.saved + ' / 4')
+    if (f.leak) log.push('Dépressurisation')
+    if (f.fire) log.push(f.extinguished ? 'Incendie maîtrisé' : 'Feu à bord')
+    if (f.kind === 'aid') {
+      if (f.delivered == null || !f.supplies) log.push('Colis largués · ' + f.supplies + ' / 3')
+      else log.push('Colis reçus au sol · ' + f.delivered + ' / ' + f.supplies + ' largués')
+    }
+  }
+  return `<article class="recording"><small>Rapport de vol · ${flights[f.kind][0]} · ${f.exit === 'secours' ? Math.round(f.time) : Math.floor(f.time)} s</small>
+   <h3>${name}  /  ${exit}</h3><p>${log.join(' &nbsp; / &nbsp; ')}</p></article>`
+}

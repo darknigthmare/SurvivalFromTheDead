@@ -1,6 +1,6 @@
 {
   "name": "survival-from-the-dead",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -10,6 +10,9 @@
     "listen": "node scripts/serve.mjs --listen",
     "resume": "node scripts/serve.mjs --resume",
     "smoke:relay": "node scripts/relay-smoke.mjs",
+    "smoke:standby": "node scripts/standby-smoke.mjs",
+    "smoke:voice": "node scripts/voice-smoke.mjs",
+    "smoke:scale": "node scripts/scale-smoke.mjs",
     "smoke:audio": "node scripts/sound-smoke.mjs",
     "serve:coop": "node scripts/serve.mjs",
     "build": "vite build",

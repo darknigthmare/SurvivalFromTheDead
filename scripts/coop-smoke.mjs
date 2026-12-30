@@ -7,6 +7,7 @@ import assert from 'node:assert/strict'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+const visit = process.argv.includes('--hub')
 const temp = mkdtempSync(join(tmpdir(), 'massilia-test-'))
 const server = spawn(process.execPath, ['scripts/serve.mjs', '--listen', '--no-browser'], {
   cwd: process.env.COOP_PACKAGE || process.cwd(),
@@ -51,17 +52,48 @@ try {
             gate: m.state.post?.base.gate,
             time: m.state.time,
             z: m.state.player.z,
+            x: m.state.player.x,
+            ready: m.state.player.ready,
+            locker: m.state.player.locker,
             hp: m.state.player.hp,
             mates: m.state.mates.length,
             phase: m.state.phase,
           })
       }),
     )
+    if (visit)
+      await page.addInitScript(() => {
+        // Pilotage sur les trames de la simulation, indépendant de la cadence WebGL.
+        const Base = window.WebSocket
+        window.WebSocket = class extends Base {
+          constructor(...args) {
+            super(...args)
+            this.addEventListener('message', (event) => {
+              const { state } = JSON.parse(event.data)
+              if (!state) return
+              this.walking = state.phase === 'refuge'
+              if (!this.walking || !window.march) return
+              const { x, z, ready } = state.player
+              const step = { type: 'input', yaw: 0 }
+              if (z > 1) step.forward = 1
+              else if (x < 6.1) step.right = 1
+              else if (!ready && !this.waiting) {
+                step.use = true
+                this.waiting = true
+              }
+              super.send(JSON.stringify(step))
+            })
+          }
+          send(s) {
+            if (!this.walking || JSON.parse(s).type !== 'input') super.send(s)
+          }
+        }
+      })
     await page.addInitScript(() => {
       const original = CanvasRenderingContext2D.prototype.fillText
       window.seen = []
       CanvasRenderingContext2D.prototype.fillText = function (text, ...args) {
-        if (this.canvas.id === 'hud' && /VOL CONTAMINÉ|Rejoignez une balise|PV/.test(text))
+        if (this.canvas.id === 'hud' && /REFUGE|VOL CONTAMINÉ|Rejoignez une balise|PV/.test(text))
           window.seen.push(text)
         return original.call(this, text, ...args)
       }
@@ -76,6 +108,10 @@ try {
     assert.equal(await page.inputValue('#teamSize'), '2')
     await page.waitForSelector('#postVote')
     await page.selectOption('#postVote', 'gate')
+    if (visit) {
+      await page.check('#teamVisit')
+      await page.selectOption('#locker', 'deposit')
+    }
     await click('join')
     if (!slot)
       await page.waitForFunction(
@@ -87,6 +123,21 @@ try {
     return { page, states }
   }
   const players = [await connect(0), await connect(1)]
+  if (visit) {
+    for (const { page, states } of players) {
+      await page.waitForFunction(() => window.seen.some((s) => s.startsWith('REFUGE')), null, {
+        timeout: 45000,
+      })
+      assert.ok(states[0].locker)
+      if (process.env.SHOT_DIR)
+        await page.screenshot({
+          path: process.env.SHOT_DIR + '/refuge-' + states[0].id + '.jpg',
+          quality: 92,
+        })
+    }
+    console.log('OK · visite du refuge à deux, préparation du casier')
+    await Promise.all(players.map(({ page }) => page.evaluate(() => (window.march = true))))
+  }
   await Promise.all(
     players.map(async ({ page, states }, slot) => {
       await page.waitForFunction(() => window.seen.includes('VOL CONTAMINÉ'), null, { timeout: 60000 })

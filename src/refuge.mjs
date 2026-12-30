@@ -1,7 +1,7 @@
 import { defend, talk, watchShot } from './watch.mjs'
 import { weapons } from './simulation.mjs'
 import { clamp } from './sim-space.mjs'
-import { createShelter } from './refuge-art.mjs'
+import { inAnnex, walkAnnex, hubStation } from './hangar.mjs'
 
 const stations = [
   [-5.8, -4.5, 'arsenal', 'Choisir une arme'],
@@ -35,9 +35,7 @@ function target(lane, time) {
   }
 }
 
-export function createRefuge(scene) {
-  return createShelter(scene, fixtures, target)
-}
+export { fixtures, target }
 
 export function createVisit() {
   const { mag } = weapons.rifle
@@ -78,6 +76,7 @@ export function createVisit() {
 }
 
 function walk(p, dx, dz) {
+  if (inAnnex(p)) return walkAnnex(p, dx, dz)
   const radius = 0.32
   p.x = clamp(p.x + dx, -7.83 + radius, 7.63 - radius)
   for (const [x, z, w, d] of fixtures) {
@@ -92,6 +91,7 @@ function walk(p, dx, dz) {
 }
 
 function fire(g) {
+  if (inAnnex(g.player)) return
   if (g.watch) return watchShot(g)
   const p = g.player
   const forward = Math.cos(p.yaw)
@@ -143,9 +143,10 @@ export function visitStep(g, input, dt) {
   if (!p.y) p.vy = 0
 
   g.prompt = null
-  if (g.watch) defend(g, dt)
+  if (g.prep) hubStation(g, input)
+  else if (g.watch) defend(g, dt)
   else talk(g, input)
-  if (!g.watch && !g.prompt)
+  if (!g.prep && !g.watch && !g.prompt)
     for (const [sx, sz, page, text] of stations) {
       if (Math.hypot(sx - p.x, sz - p.z) > 2.35) continue
       g.prompt = { action: 'use', text }

@@ -160,11 +160,19 @@ try {
   assert.equal(two.a.game.post.base.mill, 1)
   assert.equal(two.b.game.post.base.gate, 0)
   assert.equal(two.a.game.time >= old.time, true)
-  assert.equal(two.a.game.crates.length, old.crates.length)
+  // Les trames réseau filtrent les caisses au-delà de la portée de chaque joueur.
+  // Le fichier de reprise, lui, doit conserver le secteur complet.
+  for (const { game } of [two.a, two.b]) {
+    const visible = old.crates.filter((c) => Math.hypot(c.x - game.player.x, c.z - game.player.z) <= 112)
+    assert.deepEqual(game.crates.map((c) => c.id), visible.map((c) => c.id))
+  }
   assert.equal(two.a.game.vehicles.length, old.vehicles.length)
   assert.equal(two.a.game.player.reserve, old.squad[0].reserve)
   console.log('OK · nouvelle adresse, reprise au sol, inventaires, véhicules et poste conservés')
   await two.end()
+  const restored = JSON.parse(readFileSync(two.relay, 'utf8')).game
+  assert.deepEqual(restored.crates, old.crates)
+  console.log('OK · caisses proches diffusées, stock complet présent sur le second serveur')
 } finally {
   for (const c of clients) c.terminate()
   for (const p of processes)

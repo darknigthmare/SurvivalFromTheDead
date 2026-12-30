@@ -1,3 +1,4 @@
+import { channels } from './channels.mjs'
 import { lastBag, readIdentity, tracksIdentity } from './identity.mjs'
 import { readBase } from './base.mjs'
 import { reports } from './mission.mjs'
@@ -11,6 +12,31 @@ export const modes = {
     'Signal perdu',
     'Opération  ·  PvE',
     'Sous l’orage, retrouvez la boîte noire de l’épave au nord-ouest. Transmettez son contenu au relais puis évacuez. Trois archives à rapporter.',
+  ],
+  factions: [
+    'Guerre de factions',
+    'Solo · 4 contre 4 avec IA',
+    'Combattez avec les Remnants. Contrôlez le poste central pendant 25 secondes ou éliminez toute la patrouille de Black Meridian.',
+  ],
+  infected: [
+    'Infecté',
+    'Solo · Mutant',
+    'À l’atterrissage, devenez un coureur. Blessez au moins un rival puis éliminez les sept avec la horde en 150 secondes.',
+  ],
+  zero: [
+    'Ground Zero',
+    'Solo · Sans équipement',
+    'Aucune munition, trousse ou protection de départ. Utilisez le corps à corps et fouillez le port pour vous équiper.',
+  ],
+  rescue: [
+    'Sauvetage',
+    'Solo · Escorte',
+    'Choisissez un contact du réseau d’urgence. Escortez-le au point SOS, tenez cinq secondes et évacuez.',
+  ],
+  endless: [
+    'Sans répit',
+    'Solo · Survie sans fin',
+    'Des vagues de plus en plus rapides. Partez à partir de la vague 4 ou risquez tout pour un nouveau record.',
   ],
   siege: [
     'Siège de Massilia',
@@ -67,6 +93,14 @@ export const contracts = [
   ['Correspondance', 'Quitter Saint-Roch en escouade', 'departures', 1, 380],
   ['Frères d’armes', 'Réussir une extraction après un sauvetage en équipe', 'saves', 1, 250],
   ['Dead Identity', 'Récupérer son ancien sac et revenir en vie', 'identities', 1, 390],
+  ['Ligne ouverte', 'Ramener le témoignage d’un contact', 'reports', 1, 240],
+  ['Radio mondiale', 'Réunir sept témoignages des factions', 'reports', 7, 950],
+  ['Tenir la digue', 'Atteindre la vague 8 dans Sans répit', 'bestWave', 8, 350],
+  ['Les Hautes-Terres', 'Évacuer depuis le fort ou Bellevue', 'uplands', 1, 310],
+  ['Passagers clandestins', 'Sauver quatre passagers lors des vols et revenir en vie', 'rescued', 4, 360],
+  ['Mécano du ciel', 'Réussir une extraction par hydravion', 'flyouts', 1, 290],
+  ['Voie libre', 'Évacuer en convoi', 'convoys', 1, 260],
+  ['Les gyrophares', 'Secourir une personne dans une ambulance et évacuer', 'medevacs', 1, 310],
 ]
 export const upgrades = {
   vest: ['Plaques balistiques', '+25 d’armure au prochain départ', 80],
@@ -97,12 +131,23 @@ export const initialBindings = {
   build: 'KeyX',
   antidote: 'KeyJ',
   carry: 'KeyK',
+  speak: 'KeyY',
+  radio: 'KeyU',
 }
 const count = (n) => (Number.isSafeInteger(n) && n >= 0 ? n : 0)
 export function profile(data = {}) {
   const p = {
     credits: 250,
     identities: 0,
+    intel: [],
+    reports: 0,
+    channel: 0,
+    bestWave: 0,
+    uplands: 0,
+    rescued: 0,
+    flyouts: 0,
+    convoys: 0,
+    medevacs: 0,
     memory: readIdentity(data?.memory),
     sieges: 0,
     trains: 0,
@@ -128,6 +173,7 @@ export function profile(data = {}) {
     bunkers: 0,
     hardcore: 0,
     insurance: false,
+    flight: 'cargo',
     mode: 'classic',
     weapon: 'rifle',
     vest: false,
@@ -137,6 +183,7 @@ export function profile(data = {}) {
       volume: 65,
       ambience: 78,
       effects: 90,
+      speech: 85,
       spatial: true,
       captions: false,
       palette: 'default',
@@ -159,11 +206,15 @@ export function profile(data = {}) {
     if (typeof p[k] === 'number' && k in data) p[k] = count(data[k])
     if (typeof p[k] === 'boolean') p[k] = data[k] === true
   }
+  p.intel = channels.map((c) => c.index).filter((i) => Array.isArray(data.intel) && data.intel.includes(i))
+  p.reports = p.intel.length
+  if (!channels[p.channel]) p.channel = 0
   p.districts = ['hospital', 'police', 'market', 'metro'].filter(
     (id) => Array.isArray(data.districts) && data.districts.includes(id),
   )
   p.explored = p.districts.length
   if (Object.hasOwn(modes, data.mode)) p.mode = data.mode
+  if (['civil', 'aid'].includes(data.flight)) p.flight = data.flight
   if (['smg', 'shotgun', 'rifle'].includes(data.weapon)) p.weapon = data.weapon
   if (Array.isArray(data.claimed)) p.claimed = data.claimed.filter(Number.isInteger)
   const s = data.settings && typeof data.settings === 'object' ? data.settings : {}
@@ -176,7 +227,7 @@ export function profile(data = {}) {
   p.settings.fov = Math.max(55, p.settings.fov)
   const keys = Object.keys(initialBindings).map((k) => s.keys?.[k] ?? initialBindings[k])
   // Réserver d’abord les affectations existantes, puis choisir une touche libre pour chaque nouvelle action.
-  for (const action of ['torch', 'build', 'antidote', 'carry']) {
+  for (const action of ['torch', 'build', 'antidote', 'carry', 'speak', 'radio']) {
     const i = Object.keys(initialBindings).indexOf(action)
     if (!s.keys?.[action] && keys.some((v, j) => v === keys[i] && j !== i))
       keys[i] = Array.from('LJKNUIOXQWERTYASDFGHZCVB', (letter) => 'Key' + letter).find(
@@ -204,20 +255,22 @@ export function buy(p, item) {
   p.credits -= cost
 }
 export function loadout(p) {
-  const hard = p.mode === 'hardcore',
+  const hard = ['hardcore', 'infected', 'zero'].includes(p.mode),
     coop = p.mode === 'coop'
   return {
     weapon: p.weapon,
     mode: p.mode,
+    flight: coop ? 'cargo' : p.flight,
     archive: p.archives,
+    channel: p.channel,
     memory: tracksIdentity(p.mode) ? p.memory : null,
     armor: hard ? 0 : !coop && p.vest ? 50 : 25,
-    medkits: hard ? 1 : coop ? 2 : (p.kit ? 4 : 2) + Number(p.base.lab),
+    medkits: p.mode === 'zero' ? 0 : hard ? 1 : coop ? 2 : (p.kit ? 4 : 2) + Number(p.base.lab),
   }
 }
 export function commitEquipment(p, g) {
   if (g.memory) p.memory = null
-  if (g.mode !== 'hardcore' && g.mode !== 'coop') {
+  if (!['hardcore', 'infected', 'zero', 'coop'].includes(g.mode)) {
     if (p.insurance) g.insured = p.vest ? 'vest' : p.kit ? 'kit' : null
     p.insurance = p.vest = p.kit = false
   }
@@ -229,8 +282,22 @@ export function record(p, g) {
   const won = g.outcome === 'victory',
     evac = g.outcome === 'extracted'
   let recovered, archive
+  if (g.mode === 'endless') p.bestWave = Math.max(p.bestWave, g.portWave ?? 0)
+  if (evac && g.sos?.phase === 'saved' && channels[g.sos.index]) {
+    if (!p.intel.includes(g.sos.index)) p.intel.push(g.sos.index)
+    p.channel = channels.find((c) => !p.intel.includes(c.index))?.index ?? g.sos.index
+    p.reports = p.intel.length
+  }
+  if (won || evac) p.rescued += count(g.flightReport?.saved)
+  if (evac) {
+    const exit = g.extraction?.exit
+    if (['Toit de Bellevue', 'Piste du fort'].includes(exit?.name)) ++p.uplands
+    if (exit?.kind === 'convoy') ++p.convoys
+    if (exit?.kind === 'floatplane') ++p.flyouts
+    if (g.medevac) ++p.medevacs
+  }
   if (g.recoveredIdentity && (won || evac)) ++p.identities
-  if (g.deathSite === 'ground' && tracksIdentity(g.mode)) p.memory = lastBag(g)
+  if (['ground', 'metro', 'heights'].includes(g.deathSite) && tracksIdentity(g.mode)) p.memory = lastBag(g)
   if (g.outcome === 'dead' && ['vest', 'kit'].includes(g.insured)) {
     p[g.insured] = true
     recovered = upgrades[g.insured][0]

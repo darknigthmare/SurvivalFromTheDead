@@ -1,3 +1,4 @@
+import { annex } from './hangar-art.mjs'
 import * as T from 'three'
 import { batch } from './world-batch.mjs'
 import { fittings, finishMetal, paint, weathering } from './cabin-finish.mjs'
@@ -675,6 +676,7 @@ export function createShelter(scene, fixtures, target) {
   structure(b)
   equipment(b, random)
   range(b)
+  const refreshBay = annex(root, maps, random)
   const refreshBoard = workshop(root, maps, b)
   b.flush()
   finishMetal(room, maps)
@@ -738,6 +740,7 @@ export function createShelter(scene, fixtures, target) {
   )
   root.add(particles)
   function update(time, phase, extraction, game) {
+    refreshBay(game)
     refreshBoard(game?.base)
     for (const { lane, mesh } of targets) {
       const { x, y, z } = target(lane, time)

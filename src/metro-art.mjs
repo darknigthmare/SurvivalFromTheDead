@@ -1,9 +1,20 @@
+import { branchArt } from './metro-branch-art.mjs'
+import { bellows, joinEnd } from './metro-link-art.mjs'
 import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { paint, randomSource } from './world-art.mjs'
 import { batch } from './world-batch.mjs'
 import { canExtract } from './mission.mjs'
-import { metroSolids, metroStops, leaks, current, platform, service, terminal } from './metro-layout.mjs'
+import {
+  metroSolids,
+  metroStops,
+  leaks,
+  current,
+  platform,
+  service,
+  terminal,
+  rearOffset,
+} from './metro-layout.mjs'
 
 let template, loading
 export async function prepareMetro() {
@@ -39,9 +50,16 @@ const signs = [
   ['GALERIE   →', '#104653'],
   ['←   GALERIE', '#104653'],
   ['01   TERMINUS', '#101c28'],
+  ['JOLIETTE-BASSE', '#653825'],
+  ['HORS SERVICE', '#842c1c'],
+  ['GROUPE AUXILIAIRE', '#7b401b'],
+  ['M2   •   DÉPÔT A', '#164049'],
+  ['M2   •   DÉPÔT B', '#164049'],
+  ['02   FRET', '#6c3919'],
+  ['01   TERMINUS', '#01535a'],
 ]
 function atlas() {
-  return paint(768, 2048, (c) => {
+  return paint(768, signs.length * 128, (c) => {
     for (const [i, [name, color]] of signs.entries()) {
       c.save()
       c.translate(0, i * 128)
@@ -86,9 +104,9 @@ function plate(b, x, y, z, w, angle, i, h = w / 6) {
     0xf2f9ef,
     'wayfinding',
     0.992,
-    0.061,
+    0.977 / signs.length,
     0.004,
-    (15 - i) / 16 + 0.0007,
+    (signs.length - 1 - i) / signs.length + 0.0005,
   )
 }
 function entrance(b, x, z, angle, i, street) {
@@ -284,7 +302,7 @@ function furniture(b, o) {
   const { x, z, w, d, h, kind } = o
   const s = x < 0 ? -1 : 1,
     accent = s < 0 ? green : 0xbe5c33
-  if (kind === 'switch' || kind === 'lift') return
+  if (['switch', 'lift', 'generator'].includes(kind)) return
   if (kind === 'column') {
     box(x, h / 2, z, w, h, d, 0xa7ada9, 0, 0, 0, 'rough')
     box(x, 1.46, z, w + 0.06, 0.57, d + 0.06, accent)
@@ -493,13 +511,13 @@ function fixtures(b, random) {
 // Bake contact dirt and fluorescent pools into the floor atlas, leaving
 // only the nearest fixtures as dynamic lights on the player and infected.
 function floor(group, lamps, random, economy) {
-  const scale = economy ? 14 : 28
-  const map = paint(scale * 144, scale * 22, (c, w, h) => {
+  const scale = economy ? 14 : 24
+  const map = paint(scale * 144, scale * 46, (c, w, h) => {
     c.scale(scale, scale)
     c.translate(72, 5)
     c.fillStyle = '#322e2c'
-    c.fillRect(-72, -5, 144, 22)
-    for (let z = -5; z < 17; z += 0.56)
+    c.fillRect(-72, -5, 144, 46)
+    for (let z = -5; z < 41; z += 0.56)
       for (let x = -72; x < 72; x += 0.782) {
         const n = Math.floor(87 + random() * 19)
         c.fillStyle = 'rgb(' + n + ',' + (n + 6) + ',' + (n + 5) + ')'
@@ -517,7 +535,7 @@ function floor(group, lamps, random, economy) {
     }
     for (let i = 0; i < 2190; i++) {
       const x = random() * 138 - 69,
-        z = random() * 20 - 4,
+        z = random() * 44 - 4,
         r = random() * 0.777
       c.fillStyle = random() < 0.936 ? '#1718191a' : '#1f120d55'
       c.beginPath()
@@ -540,46 +558,64 @@ function floor(group, lamps, random, economy) {
     bumpMap: map,
     bumpScale: 0.011,
   })
-  const mesh = new T.Mesh(new T.PlaneGeometry(144, 22), mat)
+  const mesh = new T.Mesh(new T.PlaneGeometry(144, 46), mat)
   mesh.rotation.x = -pi / 2
-  mesh.position.set(0, 0, 6)
+  mesh.position.set(0, 0, 18)
   // Keep the atlas aligned to the grille while cutting the vertical rail pit.
   const uv = mesh.geometry.attributes.uv
   const positions = mesh.geometry.attributes.position
   for (let i = 0; i < uv.count; i++) {
     if (positions.getY(i) > 0) {
-      positions.setY(i, 10.24)
-      uv.setY(i, 1 - 0.76 / 22)
+      positions.setY(i, 22.24)
+      uv.setY(i, 1 - 0.76 / 46)
     }
   }
   group.add(mesh)
 }
-function train(group, signs) {
+function train(group, signsMap) {
   const consist = new T.Group()
   const doors = []
   // Each world disposes its own Three resources. The cached source survives
   // loading a second raid and is never placed directly in a visible scene.
   const geometry = new Map(),
     materials = new Map()
-  for (const offset of [0, -20.01]) {
+  for (const offset of [0, rearOffset]) {
     const coach = template.clone()
     coach.position.x = offset
     coach.traverse((o) => {
       if (!o.isMesh) return
-      if (!geometry.has(o.geometry)) geometry.set(o.geometry, o.geometry.clone())
+      const cab = o.name.startsWith('Massilia-204')
+      if (cab) {
+        o.geometry = o.geometry.clone()
+        joinEnd(o.geometry, offset ? 1 : -1)
+      } else if (!geometry.has(o.geometry)) geometry.set(o.geometry, o.geometry.clone())
       if (!materials.has(o.material)) materials.set(o.material, o.material.clone())
-      o.geometry = geometry.get(o.geometry)
+      if (!cab) o.geometry = geometry.get(o.geometry)
       o.material = materials.get(o.material)
     })
     for (const name of ['Port', 'Starboard'])
       doors.push({ panel: coach.getObjectByName(name), sign: name === 'Port' ? -1 : 1 })
     consist.add(coach)
-    const b = batch(coach, { wayfinding: signs })
+    const b = batch(coach, { wayfinding: signsMap })
     // Marquage au sol sous la porte centrale, ferrures et bandeaux de
     // destination sur les deux cloisons intérieures de la voiture.
     for (const s of [-1, 1]) {
+      if (s === (offset ? 1 : -1)) continue
       const angle = -s * pi * 0.5
-      b.wall(7.86 * s, 1.997, 0, 1.74, 0.224, angle, 0xfffcf4, 'wayfinding', 0.992, 0.061, 0.004, 0.0007)
+      b.wall(
+        7.86 * s,
+        1.997,
+        0,
+        1.74,
+        0.224,
+        angle,
+        0xfffcf4,
+        'wayfinding',
+        0.992,
+        0.977 / signs.length,
+        0.004,
+        (signs.length - 16) / signs.length + 0.0005,
+      )
       b.box(7.843 * s, 0.115, 0, 0.03, 0.19, 0.936, 0x26373a)
       b.box(7.865 * s, 1.003, 0.319, 0.053, 0.155, 0.037, 0xe9a235)
       b.box(0, 0.009, 1.195 * s, 1.98, 0.012, 0.05, 0xd7b661)
@@ -603,7 +639,21 @@ function train(group, signs) {
           )
       }
     }
-    b.wall(9.424, 2.112, 0, 1.68, 0.223, pi / 2, 0xffffff, 'wayfinding', 0.992, 0.061, 0.004, 0.0007)
+    if (!offset)
+      b.wall(
+        9.424,
+        2.112,
+        0,
+        1.68,
+        0.223,
+        pi / 2,
+        0xffffff,
+        'wayfinding',
+        0.992,
+        0.977 / signs.length,
+        0.004,
+        (signs.length - 16) / signs.length + 0.0005,
+      )
     for (const t of [-1, 1]) {
       b.wall(
         2.776 * t,
@@ -615,17 +665,19 @@ function train(group, signs) {
         0xfcf1db,
         'wayfinding',
         0.992,
-        0.061,
+        0.977 / signs.length,
         0.004,
-        7 / 16 + 0.0007,
+        (signs.length - 9) / signs.length + 0.0005,
       )
       b.box(1.09 * t, 1.095, 1.567, 0.107, 0.177, 0.052, 0x62ffba, 0, 0, 0, 'lit')
     }
     b.flush()
   }
+  const link = bellows(consist, signsMap, plate)
   consist.position.z = platform.rail
   group.add(consist)
-  return ({ x, doors: open }) => {
+  return ({ x, doors: open }, m) => {
+    link(m.linked ? Math.min(1, (m.clock - m.linkedAt) * 5 + 0.1) : 0)
     consist.position.x = x
     for (const d of doors)
       if (d.panel) {
@@ -678,6 +730,7 @@ export function createMetro(group, maps, economy, signs) {
   railHall(b)
   for (const o of metroSolids) furniture(b, o)
   const lights = fixtures(b, random)
+  const backup = branchArt(group, b, lights, plate, random)
   const clocks = platformClocks(group, b)
   b.flush()
   const air = economy ? null : platformAir(group, lights, random)
@@ -707,7 +760,8 @@ export function createMetro(group, maps, economy, signs) {
     const journey = m.aboard
       ? { x: terminal.x, doors: Math.max(0, 1 - (m.clock - m.boardedAt) * 1.25), wait: 0 }
       : service(m.clock)
-    updateTrain?.(journey)
+    updateTrain?.(journey, m)
+    backup(m)
     clocks(g, journey)
     air?.(settings?.motion === false ? 0 : m.clock)
     pulse(m, settings?.flashes)
@@ -717,7 +771,9 @@ export function createMetro(group, maps, economy, signs) {
     for (const [i, lamp] of sources.entries()) {
       if (m.aboard) {
         const offset = [-3.85, 3.85, 0, -6.8, 6.8][i]
-        lamp.position.set(terminal.x + offset, 2.1, platform.rail)
+        const cabin = p.x < terminal.x + rearOffset / 2 ? terminal.x + rearOffset : terminal.x
+        const follow = Math.max(cabin - 6, Math.min(cabin + 6, p.x))
+        lamp.position.set(follow + offset, 2.1, platform.rail)
         lamp.color.set(i === 2 ? 0xffc595 : 0xe7fbff)
         lamp.intensity = economy ? 11 : i === 2 ? 5 : 6.7
         continue

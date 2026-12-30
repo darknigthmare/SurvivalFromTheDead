@@ -157,6 +157,25 @@ export class Sound {
       play('lowpass', 920, 160, 0.62 * strength, 0.19, delay)
     }
     switch (type) {
+      case 'breachAir':
+        thud(1.05)
+        play('highpass', 4700, 1150, 0.33, 2.4)
+        play('bandpass', 1400, 430, 0.3, 5.1, 0.16)
+        break
+      case 'airDoor':
+        snap(0, 0.58)
+        thud(0.39, 0.14)
+        break
+      case 'onFire':
+        thud(0.66)
+        play('lowpass', 1800, 380, 0.23, 3.6)
+        break
+      case 'sprayAir':
+        play('highpass', 4000, 2000, 0.29, 1.07)
+        break
+      case 'lowFlight':
+        for (const delay of [0, 0.45, 0.9]) play('sine', 710, 710, 0.061, 0.23, delay)
+        break
       case 'penetrate':
         if (event.material === 'glass') play('highpass', 6400, 2400, 0.22, 0.19)
         else if (event.material === 'sheet') {
@@ -363,6 +382,16 @@ export class Sound {
           loop('triangle', 94, 0.083, 22, -0.16)
           loop('lowpass', 720, 0.54, 14, -0.26)
           loop('bandpass', 2480, 0.17, 0.7, 0.33)
+        }
+        if (scene === 'convoy') {
+          loop('triangle', 48, 0.088, 7.8, -0.25)
+          loop('lowpass', 346, 0.34, 4.1)
+          loop('bandpass', 980, 0.16, 20, 0.43)
+        }
+        if (scene === 'floatplane') {
+          loop('triangle', 118, 0.088, 28, -0.16)
+          loop('bandpass', 880, 0.34, 19, 0.32)
+          loop('lowpass', 1930, 0.19, 0.81)
         }
         if (scene === 'evac') {
           loop('lowpass', 440, 0.9, 9.2)

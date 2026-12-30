@@ -14,6 +14,7 @@ export function aimAt(source, target) {
 export function wound(g, source, target, amount, headshot = false, impact) {
   const p = g.player
   if (target.hp <= 0) return
+  if (g.war && source?.side && source.side === target.side) return
   if (target !== p && g.squad?.includes(target))
     return wound({ ...g, player: target, raid: target.raid }, source, target, amount, headshot, impact)
   const vehicle = g.squad ? g.vehicles?.find((v) => v.id === p.vehicleId) : g.vehicle
@@ -78,6 +79,7 @@ export function wound(g, source, target, amount, headshot = false, impact) {
   } else {
     --g.horde
     if (g.siege && target.enlisted) eliminate(g.siege, 1)
+    if (target.sector && g.front) eliminate(g.front, 1)
   }
   if (source === p) {
     ++p.kills

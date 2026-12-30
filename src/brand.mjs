@@ -88,9 +88,18 @@ export const modeIcon = (mode) =>
   mode === 'classic'
     ? chute
     : icon(
-        { coop: 'Users', siege: 'ShieldHalf', horde: 'Biohazard', signal: 'Radio', hardcore: 'ShieldAlert' }[
-          mode
-        ] || 'Skull',
+        {
+          factions: 'Users',
+          zero: 'ShieldAlert',
+          infected: 'Biohazard',
+          rescue: 'Radio',
+          endless: 'Skull',
+          coop: 'Users',
+          siege: 'ShieldHalf',
+          horde: 'Biohazard',
+          signal: 'Radio',
+          hardcore: 'ShieldAlert',
+        }[mode] || 'Skull',
       )
 export function initArt() {
   for (const el of document.querySelectorAll('[data-icon]')) el.innerHTML = icon(el.dataset.icon)

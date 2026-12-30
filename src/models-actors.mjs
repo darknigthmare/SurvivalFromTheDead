@@ -23,7 +23,8 @@ const sides = [-1, 1]
 export function createActor(kind, variant = 0) {
   // Bot ids can also arrive as strings such as "ia-2".
   const serial = Number.isFinite(variant) ? variant : parseInt(String(variant).split('-').at(-1), 10) || 0
-  const v = serial & (kind === 'walker' ? 3 : kind === 'rival' ? 1 : 0)
+  const passenger = kind === 'passenger'
+  const v = serial & (kind === 'walker' || passenger ? 3 : kind === 'rival' ? 1 : 0)
   const key = kind + v
   if (!rigs.has(key)) rigs.set(key, rig(kind, v))
   const farKey = 'far-' + key
@@ -51,7 +52,7 @@ export function createActor(kind, variant = 0) {
   const human = kind === 'rival' || kind === 'player',
     fast = kind === 'runner' || kind === 'nocturnal' || kind === 'climber',
     brute = kind === 'brute'
-  const updateSkin = skinResponse(material, human)
+  const updateSkin = skinResponse(material, human, passenger)
   const size = brute ? 1.17 : fast ? 0.968 : 1
   const shade = shadow(1.37, 1.11)
   actor.scale.set(identities[kind]?.width ?? (brute ? 1.37 : fast ? 0.91 : 1), size, size)
@@ -66,7 +67,7 @@ export function createActor(kind, variant = 0) {
   lod.addLevel(far, 16, 0.14)
   actor.add(lod, shade)
   const support = human ? patientSupport(actor) : null
-  const updatePieces = human ? null : fragments(actor, mesh, far, b, lod)
+  const updatePieces = human || passenger ? null : fragments(actor, mesh, far, b, lod)
   const spark = human ? new THREE.Sprite(flash) : null
   if (spark) {
     spark.position.set(0.132, 1.4, -0.906)
@@ -107,6 +108,8 @@ export function createActor(kind, variant = 0) {
     flashes = true,
     riding = false,
     carryPose,
+    seated = 0,
+    litter,
     hit = 0,
     trauma,
     parkour,
@@ -263,8 +266,8 @@ export function createActor(kind, variant = 0) {
             hurtSide * kick * (part === 'head' ? 0.434 : 0.136),
     )
     b.jaw.rotation.x = human ? 0 : -0.009 - 0.018 * breath - 0.147 * punch - 0.348 * calling - 0.057 * charge
-    updateSkin(impact, trauma, pain, kick, lost)
     if (!human) expression(b, time, seed, punch + charge * 0.61 + pace * 0.165, kick, calling, breath, curled)
+    updateSkin(impact, trauma, pain, kick, lost, time + seed, human ? 0 : (b.lid1.scale.y - 1) / 0.833)
     if (armored) {
       shell = mix(shell, plates, response)
       const broken = 1 - ramp(shell)
@@ -368,6 +371,39 @@ export function createActor(kind, variant = 0) {
       }
     }
     if (lost && !human) compensate(b, lost, time, pace)
+    if (passenger) {
+      const tuck = ramp(seated)
+      b.hips.position.y = mix(b.hips.position.y, 0.575, tuck)
+      b.chest.rotation.set(-0.174 - 0.136 * tuck + 0.023 * breath, 0.08 * walk, 0.022 * breath)
+      b.head.rotation.set(0.13 + 0.101 * breath, 0.774 * tuck * Math.sign(actor.position.x), 0.089 * breath)
+      b.jaw.rotation.x = -0.032 - breath * 0.022
+      if (litter) {
+        // Curl at the spine first, lower the feet beside the stretcher,
+        // then stand. Stabilise the hips on the cushion during the turn.
+        const sitUp = pulse(seated, 0.12, 0.58, 1)
+        b.hips.position.y = mix(pelvis, 0.936, tuck) - sitUp * 0.023
+        b.hips.rotation.x = 1.56 * ramp(seated, 0.047, 0.861)
+        b.head.rotation.x -= 0.081 * tuck + 0.167 * sitUp
+        b.head.rotation.y += 0.21 * tuck * Math.sin(seed + time * 0.92)
+        b.chest.rotation.x += 0.254 * tuck - 0.296 * sitUp
+      }
+      for (const s of sides) {
+        const arm = b['arm' + s]
+        arm.rotation.set(0.173 + 0.74 * walk * s + 0.514 * tuck, 0, s * 0.147)
+        b['elbow' + s].rotation.set(0.837 + 0.895 * tuck, -s * 0.12, -s * 0.274)
+        b['hand' + s].rotation.set(0.047, s * 0.203, 0)
+        if (tuck && litter) {
+          const flex = pulse(seated, 0.01, 0.448, 0.966)
+          b['leg' + s].rotation.set(0.106 * tuck + 0.409 * flex, 0, s * 0.029 * tuck)
+          b['knee' + s].rotation.set(-0.159 * tuck - 0.873 * flex, 0, 0)
+          b['ankle' + s].rotation.set(-0.226 * tuck + 0.121 * flex, s * 0.224 * tuck, 0)
+          arm.rotation.x = mix(arm.rotation.x, 0.179 + 0.071 * s, tuck)
+          arm.rotation.z = mix(arm.rotation.z, s * 0.095, tuck)
+          b['elbow' + s].rotation.set(mix(0.837, 0.652 + 0.085 * s, tuck), 0, -s * mix(0.274, 0.568, tuck))
+        } else if (tuck)
+          foot(b, s, s * 0.023, b.hips.position.y - 0.118, -0.403 * tuck, 0, -s * 0.033, s * 0.102)
+      }
+    }
     if (human) {
       b.receiver.rotation.set(0, 0, 0)
       b.receiver.scale.setScalar(1)

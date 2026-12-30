@@ -12,19 +12,23 @@ export function hair(g, index, v, covered) {
   g.tile = faceB
   const tone = [0xc9ac91, 0xb9a894, 0xe7dacc, 0xe7be96][v]
   const long = index === faceB
-  const drop = long ? 0.082 : 0.026
-  const crown = long ? 1.787 : 1.777
+  const drop = long ? 0.082 : 0.037
+  const crown = long ? 1.804 : 1.788
   function strand(a, t, offset = 0, extra = 0) {
     const f = Math.cos(a),
-      wave = Math.sin(a * 7 + v)
-    const edge = 1.665 + 0.05 * f + 0.006 * wave - (drop * (1 - f)) / 2 - (long ? 0.009 : 0)
+      wave = Math.sin(a * 7 + v) + 0.61 * Math.sin(a * 13 + 1.3 * v)
+    const edge = 1.658 + 0.045 * f + 0.008 * wave - (drop * (1 - f)) / 2 - (long ? 0.009 : 0)
     const y = edge + (crown - edge) * t - extra
     const radius =
       Math.sqrt(1 - Math.min(0.985, sq(Math.max(0, y - 1.687) / (crown - 1.686)))) +
       0.018 * wave +
       offset -
       0.118 * (1 - t) ** 3
-    const p = [0.09 * Math.sin(a) * radius, y, -0.052 - 0.109 * f * radius]
+    const p = [
+      0.091 * Math.sin(a) * radius + 0.0071 * t * Math.cos(v),
+      y + 0.0031 * t * (1 - t) * wave,
+      -0.052 - 0.111 * f * radius + 0.004 * t,
+    ]
     p.uv = [0.042 + 0.027 * Math.sin(a * 7) + t * 0.017, 0.028 + 0.34 * (1 - t)]
     p.shade = 1.4 + 0.22 * wave
     return p
@@ -43,9 +47,9 @@ export function hair(g, index, v, covered) {
   for (let i = 0; i < n; ++i) {
     const a = (2 * Math.PI * i) / n + 0.029 * Math.sin(13 * i)
     const jitter = Math.sin(i * 37.57 + v)
-    const length = (long ? 0.024 : 0.011) * (1 + 0.9 * jitter)
+    const length = (long ? 0.037 : 0.016) * (1 + 0.86 * jitter)
     const depth = 0.036 + 0.021 * Math.sin(a * 11)
-    const bend = 0.183 + 0.229 * Math.sin(4 * a + v)
+    const bend = 0.321 * Math.cos(v + 0.4) + 0.243 * Math.sin(4 * a + v)
     const c = tint(tone, 1.31 + 0.39 * jitter)
     let last
     for (let k = 0; k < 4; k++) {
@@ -54,7 +58,7 @@ export function hair(g, index, v, covered) {
       const r = [0.047, 0.082, 0.04, 0.001][k] * (0.91 + 0.26 * jitter)
       const h = (0.76 + 0.168 * jitter) * (1 - t) ** 1.44
       const tip = length * t ** 5
-      const bulge = depth * Math.sin(t * Math.PI) - 0.005 + 0.104 * t
+      const bulge = depth * Math.sin(t * Math.PI) + 0.013 + 0.088 * t
       const row = [
         strand(dir - r, h, bulge, tip),
         strand(dir + r, h, bulge, tip),
@@ -75,6 +79,17 @@ export function hair(g, index, v, covered) {
       }
       if (last) for (let l = 0; l < 3; l++) g.face(c, last[l], row[l], row[(l + 1) % 3], last[(l + 1) % 3])
       last = row
+    }
+    // A tapered flyaway grows from alternate locks. Its silhouette breaks
+    // up the hairline, while the shader supplies the much finer fibres.
+    if (i % 2 === 0) {
+      const theta = a + bend * 0.86
+      const root = strand(theta - 0.011, 0.51, 0.093)
+      const other = strand(theta + 0.024, 0.51, 0.092)
+      const mid = strand(theta + 0.117, 0.246, 0.143)
+      const tip = strand(theta + 0.158, 0.045, 0.149, length + 0.011)
+      g.face(tint(c, 1.58), root, mid, other)
+      g.face(tint(c, 1.37), mid, tip, other)
     }
   }
 }

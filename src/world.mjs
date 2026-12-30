@@ -1,3 +1,4 @@
+import { routeScenery } from './evac-art.mjs'
 import * as T from 'three'
 import { randomSource, textureSet } from './world-art.mjs'
 import { createHeights, heightsEntrances } from './heights-art.mjs'
@@ -7,6 +8,7 @@ import { airdrop, rescue } from './world-aircraft.mjs'
 import { rescueBoat } from './rescue-boat.mjs'
 import { exits } from './world-layout.mjs'
 import { cabin } from './world-cabin.mjs'
+import { civilCabin } from './flight-cabin.mjs'
 import { wreckSite } from './crash-art.mjs'
 import { missionSite } from './mission-art.mjs'
 import { precipitation } from './storm.mjs'
@@ -61,7 +63,10 @@ export function createWorld(scene, { night = false, economy = false } = {}) {
     textures,
     exits.find((e) => e.kind === 'boat'),
   )
-  let lastPlane
+  const evacuation = routeScenery(city, textures, economy)
+  const airliner = new T.Group()
+  root.add(airliner)
+  let lastPlane, civil
   function update(time, phase, extraction, game, settings) {
     const underground = phase === 'metro' || (phase === 'end' && !!game?.metro)
     root.visible = !underground
@@ -82,14 +87,19 @@ export function createWorld(scene, { night = false, economy = false } = {}) {
       lastPlane = undefined
     }
     const inCabin = phase === 'plane' || (phase === 'end' && lastPlane)
+    const passengerFlight = !!(inCabin && game?.flight)
+    if (airliner.visible !== passengerFlight) {
+      airliner.visible = passengerFlight
+      lastPlane = undefined
+    }
     if (inCabin !== lastPlane) {
       scene.background = haze.color
       lastPlane = inCabin
-      plane.visible = inCabin
+      plane.visible = inCabin && !passengerFlight
       city.visible = !inCabin && !inHeights
       scene.fog = inCabin ? cabinHaze : haze
       // Fit the shadow map tightly to the two play spaces.
-      const radius = inCabin ? 11 : 131
+      const radius = passengerFlight ? 14 : inCabin ? 11 : 131
       const shadow = sun.shadow
       Object.assign(shadow.camera, {
         left: -radius,
@@ -103,12 +113,17 @@ export function createWorld(scene, { night = false, economy = false } = {}) {
       shadow.bias = inCabin ? -0.000015 : -0.00012
       shadow.normalBias = inCabin ? 0.009 : 0.067
       shadow.needsUpdate = true
-      ambient.intensity = inCabin ? 1.24 : night ? 0.83 : 1.49
+      ambient.intensity = passengerFlight ? (night ? 1.13 : 1.94) : inCabin ? 1.24 : night ? 0.83 : 1.49
       ambient.color.set(inCabin ? 0xb7d4ee : night ? 0x9abbee : 0xc5ddfb)
       ambient.groundColor.set(inCabin ? 0x705457 : night ? 0x5c5770 : 0xb29b86)
       sun.position.set(inCabin ? 0 : -32, inCabin ? 14 : 51, -167)
       sun.intensity = inCabin ? 3.2 : night ? 1.25 : 4.55
       scene.environmentIntensity = inCabin ? 0.21 : night ? 0.14 : 0.54
+      if (passengerFlight) {
+        sun.position.set(99, 29, -33)
+        sun.intensity = night ? 1.03 : 3.74
+        scene.environmentIntensity = night ? 0.11 : 0.28
+      }
     }
     if (inCabin) {
       emergency.intensity = 17 + 11 * Math.sin(time * 5)
@@ -130,6 +145,12 @@ export function createWorld(scene, { night = false, economy = false } = {}) {
       sky(time, false, rain, flash)
       return
     }
+    if (passengerFlight) {
+      civil ??= civilCabin(airliner, textures, night, economy)
+      civil(game, settings)
+      sky(time, true, rain, flash)
+      return
+    }
     if (inCabin) supplies(time)
     else {
       helicopter(time, extraction?.exit.kind ? null : extraction)
@@ -138,6 +159,7 @@ export function createWorld(scene, { night = false, economy = false } = {}) {
       district?.(time, rain, game?.player)
       shower(time, rain, night, flash)
       boat(time, extraction)
+      if (game) evacuation(game, settings)
     }
     sky(time, inCabin, rain, flash)
     particles(time, inCabin)

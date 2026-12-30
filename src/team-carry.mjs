@@ -1,3 +1,6 @@
+import { atSurface, floorMap } from './heights-space.mjs'
+import { loadingBay } from './ambulance.mjs'
+import { admit } from './vehicle-seats.mjs'
 import { bandage } from './medical.mjs'
 import { clear, clamp, distance, move, walkingSpace } from './sim-space.mjs'
 import { floodAt } from './hazards.mjs'
@@ -13,8 +16,23 @@ export function clearCarry(p) {
 const patient = (p) => p.carryPose === 'stretcher' || p.carryPose === 'shouldered'
 export const readyForTransit = (p) => !p.disconnected && p.vehicleId == null && (p.hp > 0 || patient(p))
 
-function resting(p) {
-  return !p.parkour && p.vehicleId == null && p.y < 0.1 && !p.vy
+function resting(p, g) {
+  return !p.parkour && p.vehicleId == null && (g.phase === 'heights' || p.y < 0.1) && !p.vy
+}
+
+function carrySpace(g, p) {
+  if (g.phase !== 'heights' || !p.floor) return walkingSpace(g)
+  const at = atSurface(p, p.floor)
+  return { phase: 'heights', heights: { local: true, space: floorMap(p.floor, at.site) } }
+}
+function align(p, leader) {
+  if (leader.floor == null) return
+  const at = atSurface(p, leader.floor)
+  Object.assign(p, { y: at.y, floor: at.floor, stairs: at.stairs, jumpHeight: 0, vy: 0 })
+}
+function clinic(g, p) {
+  if (g.phase === 'heights' && (p.floor || p.stairs)) return
+  return loadingBay(g, p)
 }
 
 function near(g, p, target) {
@@ -51,9 +69,10 @@ function setDown(g, q) {
           x: front.x - Math.sin(front.yaw + turn) * 0.86,
           z: front.z - Math.cos(front.yaw + turn) * 0.86,
         }
-        if (!clear(front, spot, 0, 0, q.radius, walkingSpace(g))) continue
+        if (!clear(front, spot, 0, 0, q.radius, carrySpace(g, front))) continue
         if (g.squad.some((a) => a !== q && a !== front && !a.left && distance(a, spot) < 0.72)) continue
         Object.assign(q, spot)
+        align(q, front)
         break
       }
     }
@@ -75,6 +94,7 @@ function backPoint(front) {
 function attach(q, front, rear) {
   if (rear) {
     Object.assign(rear, backPoint(front), { yaw: front.yaw, speed: front.speed })
+    align(rear, front)
     q.x = (front.x + rear.x) * 0.5
     q.z = (front.z + rear.z) * 0.5
   } else {
@@ -82,8 +102,9 @@ function attach(q, front, rear) {
     q.z = front.z
   }
   q.yaw = front.yaw
-  q.y = 0
+  q.y = front.y
   q.vy = 0
+  align(q, front)
 }
 
 export function checkCarriers(g) {
@@ -97,7 +118,7 @@ export function checkCarriers(g) {
       !q.down ||
       q.hp ||
       unavailable(front) ||
-      (rear && (unavailable(rear) || !clear(front, backPoint(front), 0, 0, 0.32, walkingSpace(g))))
+      (rear && (unavailable(rear) || !clear(front, backPoint(front), 0, 0, 0.32, carrySpace(g, front))))
     )
       setDown(g, q)
     else attach(q, front, rear)
@@ -114,16 +135,22 @@ export function handleCarries(g, inputs) {
     const q = g.squad[p.carrySlot]
     used.add(q.carriedBy)
     used.add(q.rearSlot)
-    setDown(g, q)
+    const v = clinic(g, g.squad[q.carriedBy])
+    if (v && admit(g, v, q)) {
+      clearCarry(g.squad[q.carriedBy])
+      if (q.rearSlot != null) clearCarry(g.squad[q.rearSlot])
+      clearCarry(q)
+    } else setDown(g, q)
   }
   for (const p of g.squad) {
-    if (!p.hp || p.left || p.carryPose || !resting(p) || used.has(p.slot) || !inputs[p.slot].carry) continue
+    if (!p.hp || p.left || p.carryPose || !resting(p, g) || used.has(p.slot) || !inputs[p.slot].carry)
+      continue
     const q = casualty(g, p)
     if (!q) {
       message(g, 'Approchez un équipier à terre', p.slot)
       continue
     }
-    if (!resting(q)) {
+    if (!resting(q, g)) {
       message(g, 'Relevez le blessé sur place', p.slot)
       continue
     }
@@ -131,8 +158,8 @@ export function handleCarries(g, inputs) {
       const front = g.squad[q.carriedBy]
       const end = backPoint(front)
       if (
-        !clear(front, end, 0, 0, 0.36, walkingSpace(g)) ||
-        !clear(p, end, 0, 0, p.radius, walkingSpace(g)) ||
+        !clear(front, end, 0, 0, 0.36, carrySpace(g, front)) ||
+        !clear(p, end, 0, 0, p.radius, carrySpace(g, p)) ||
         distance(p, end) > 3.6
       ) {
         message(g, 'Placez-vous derrière le porteur · Dégagez le passage', p.slot)
@@ -161,6 +188,8 @@ export function moveCarriers(g, p, input, dt, previousYaw) {
     action: 'carry',
     text: 'Déposer J' + (q.slot + 1) + (p.carryPose === 'rear' ? ' · Suivi automatique' : ''),
   }
+  const ambulance = clinic(g, g.squad[q.carriedBy])
+  if (ambulance) g.prompt.text = 'Charger J' + (q.slot + 1) + ' · Ambulance'
   if (p.carryPose === 'rear') {
     p.yaw = previousYaw
     return
@@ -208,7 +237,16 @@ export function moveCarriers(g, p, input, dt, previousYaw) {
 function casualty(g, p, healing = false) {
   let nearest
   for (const q of g.squad) {
-    if (q === p || q.left || q.hp || !q.down || q.carryPose === 'stretcher' || !near(g, p, q)) continue
+    if (
+      q === p ||
+      q.left ||
+      q.hp ||
+      q.vehicleId != null ||
+      !q.down ||
+      q.carryPose === 'stretcher' ||
+      !near(g, p, q)
+    )
+      continue
     if (healing) {
       // Ne pas abandonner un soin commencé parce qu'un porteur approche.
       if (p.reviving && q.slot === p.rescue && !q.carryPose) return q
@@ -232,7 +270,7 @@ export function revive(g, p, input, dt) {
     if (!input.use) g.prompt = { action: 'carry', text: 'Aider J' + (friend.carriedBy + 1) + ' · Brancard' }
     return false
   }
-  const canCarry = g.phase !== 'plane' && resting(friend) && resting(p)
+  const canCarry = g.phase !== 'plane' && resting(friend, g) && resting(p, g)
   g.prompt = { action: 'use', text: 'Relever J' + (friend.slot + 1), carry: canCarry }
   if (!input.use && !p.reviving) return false
   if (input.use && p.reviving) {

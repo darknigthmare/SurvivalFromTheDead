@@ -1,3 +1,7 @@
+import { routes } from './evac-routes.mjs'
+import { restoreHeights } from './heights-space.mjs'
+import { landings } from './heights-layout.mjs'
+import { teamVoice } from './team-voice.mjs'
 import { terminal } from './metro-layout.mjs'
 import { restoreMetroSpace } from './metro.mjs'
 import { bunker } from './mission.mjs'
@@ -26,13 +30,14 @@ export function applyFrame(game, state) {
     player.pitch = game.player.pitch
   }
   if (world.metro) restoreMetroSpace(world.metro)
+  if (world.heights) restoreHeights(world.heights, player)
   if (extraction) {
     extraction.exit =
       extraction.exit.kind === 'train'
         ? terminal
         : extraction.exit.kind === 'bunker'
           ? bunker
-          : exits.find((e) => e.name === extraction.exit.name)
+          : (world.heights ? landings : [...exits, ...routes]).find((e) => e.name === extraction.exit.name)
   }
   Object.assign(game, world, {
     player: Object.assign(game.player || {}, player),
@@ -63,12 +68,18 @@ export function accountFor(endpoint, store) {
   }
 }
 
-export function joinSquad(selection, status, ready, failed, finished) {
+export function joinSquad(selection, status, ready, failed, finished, sound) {
   let socket,
     closed = false,
     ticket,
     attempts = 0,
     timer,
+    spare,
+    watching,
+    connected = false,
+    transferred = false,
+    promoted = false,
+    lastPacket = 0,
     next = 0
   const endpoint =
     (!selection.key && import.meta.env?.VITE_COOP_URL) ||
@@ -80,9 +91,19 @@ export function joinSquad(selection, status, ready, failed, finished) {
   const profile = accountFor(endpoint, store)
   const queue = {},
     game = { events: [] }
+  const voice =
+    selection.key && selection.voice && sound
+      ? teamVoice(game, sound, (packet) => {
+          if (connected && socket?.readyState === WebSocket.OPEN && socket.bufferedAmount < 32768)
+            socket.send(packet)
+        })
+      : null
   const link = {
+    muteMic() {
+      voice?.stop()
+    },
     sample(input) {
-      if (closed || socket?.readyState !== WebSocket.OPEN) return
+      if (closed || !connected || socket?.readyState !== WebSocket.OPEN) return
       for (const k of [
         'jump',
         'heal',
@@ -106,6 +127,8 @@ export function joinSquad(selection, status, ready, failed, finished) {
       for (const k in queue) delete queue[k]
     },
     close() {
+      voice?.dispose()
+      clearInterval(watching)
       closed = true
       clearTimeout(timer)
       if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ type: 'leave' }))
@@ -116,19 +139,44 @@ export function joinSquad(selection, status, ready, failed, finished) {
   function open() {
     if (closed) return
     try {
-      socket = new WebSocket(endpoint)
+      socket = new WebSocket(transferred ? spare.endpoint : endpoint)
+      socket.binaryType = 'arraybuffer'
     } catch {
       failed()
       return
     }
     const current = socket
-    timer = setTimeout(() => {
-      if (current.readyState === WebSocket.CONNECTING) current.close()
-    }, 6500)
-    socket.onopen = () => socket.send(JSON.stringify({ type: 'join', ...selection, profile, resume: ticket }))
+    timer = setTimeout(
+      () => {
+        if (current.readyState === WebSocket.CONNECTING) {
+          current.onclose({ code: 1006 })
+          current.onclose = current.onmessage = null
+          current.close()
+        }
+      },
+      spare ? 2100 : 6500,
+    )
+    socket.onopen = () => {
+      current.send(
+        JSON.stringify(
+          ticket
+            ? { type: 'join', resume: transferred ? spare.ticket : ticket }
+            : { type: 'join', ...selection, profile },
+        ),
+      )
+    }
     socket.onmessage = ({ data }) => {
-      if (closed) return
+      if (closed || current !== socket) return
+      lastPacket = performance.now()
+      if (data instanceof ArrayBuffer) return voice?.play(data)
       const m = JSON.parse(data)
+      if (m.type === 'standby' && selection.key && !transferred) {
+        spare =
+          m.endpoint && m.ticket && m.endpoint.startsWith(location.protocol === 'https:' ? 'wss://' : 'ws://')
+            ? m
+            : null
+        game.events.push({ type: 'message', text: spare ? 'Relève synchronisée' : 'Relève déconnectée' })
+      }
       if (m.type === 'profile') {
         const stats = m.stats
         game.serviceRecord = stats
@@ -149,27 +197,46 @@ export function joinSquad(selection, status, ready, failed, finished) {
       if (m.type === 'lobby') status(m)
       if (m.type === 'start') {
         ticket = m.ticket
+        connected = true
+        if (transferred) {
+          game.serviceRecord = 'Sur l’hôte de secours · Bilan individuel sur l’hôte initial'
+          spare.ticket = ticket
+          promoted = true
+        }
         attempts = 0
       }
       if (m.type !== 'frame') return
-      const starting = !game.player
+      const starting = !game.player || (game.phase === 'refuge') !== (m.state.phase === 'refuge')
       applyFrame(game, m.state)
       if (starting) ready(game)
       if (game.outcome) {
+        voice?.dispose()
+        clearInterval(watching)
         closed = true
         finished()
       }
     }
     socket.onclose = (e) => {
+      if (current !== socket) return
+      connected = false
+      voice?.stop()
       for (const k in queue) delete queue[k]
       clearTimeout(timer)
       if (closed) return
-      if (ticket && e.code !== 1008 && ++attempts <= 13) {
+      if (ticket && (spare || e.code !== 1008) && ++attempts <= 18) {
+        if (spare && !promoted) transferred = attempts % 2 === 0
         game.events.push({ type: 'message', text: 'Liaison perdue · Reconnexion' })
-        timer = setTimeout(open, 900)
+        timer = setTimeout(open, spare ? 420 : 900)
       } else failed(e.code)
     }
   }
+  watching = setInterval(() => {
+    if (closed || !ticket || !spare || !connected || performance.now() - lastPacket < 5500) return
+    const old = socket
+    old.onclose({ code: 1006 })
+    old.onclose = old.onmessage = null
+    old.close()
+  }, 500)
   queueMicrotask(open)
   return link
 }

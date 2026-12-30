@@ -1,5 +1,10 @@
+import { channels, channelPanel } from './channels.mjs'
 import './style.css'
 import './panel.css'
+import './flight.css'
+import { flights } from './flight-layout.mjs'
+import { flightResult } from './flight-panel.mjs'
+import { recordFlight } from './flight.mjs'
 import rifle from './art/rifle.webp'
 import smg from './art/smg.webp'
 import shotgun from './art/shotgun.webp'
@@ -75,6 +80,8 @@ const labels = {
   torch: 'Lampe tactique',
   build: 'Barricade',
   carry: 'Porter ou déposer',
+  speak: 'Voix de proximité',
+  radio: 'Radio de l’escouade',
   antidote: 'Antidote NEX-13',
 }
 const keyName = (c) =>
@@ -93,6 +100,7 @@ const names = {
   waiting: 'Formation de l’escouade',
   offline: 'Connexion indisponible',
   archives: 'Archives NEX-13',
+  channels: 'Réseau d’urgence',
   licenses: 'Licences',
   bag: 'Sac à dos',
   modes: 'Mode de jeu',
@@ -122,7 +130,7 @@ function refresh() {
   $('#sound').title = settings.muted || !settings.volume ? 'Activer le son' : 'Couper le son'
   $('#sound').setAttribute('aria-label', $('#sound').title)
   $('#select-mode').innerHTML =
-    `${modeIcon(p.mode)}<span class="mode-name">${modes[p.mode][0]}<small>${modes[p.mode][1]}</small></span>${icon('ChevronDown')}`
+    `${modeIcon(p.mode)}<span class="mode-name">${modes[p.mode][0]}<small>${p.mode === 'coop' ? modes[p.mode][1] : (p.mode === 'signal' ? 'Opération' : 'Solo') + '  ·  ' + flights[p.flight][0]}</small></span>${icon('ChevronDown')}`
   $('nav i').hidden = !contracts.some((c, i) => !p.claimed.includes(i) && p[c[2]] >= c[3])
   $('.fullscreen').hidden = !document.fullscreenEnabled
   $('.fullscreen').innerHTML = document.fullscreenElement
@@ -172,6 +180,13 @@ const pages = {
     <label class="row">Taille de l’équipe<select id="teamSize" ${locked ? 'disabled' : ''}><option value="2">Duo</option><option value="3">Trio</option><option value="4">Quatuor</option></select></label>
     <label class="row">Code privé<input id="teamCode" type="text" maxlength="10" inputmode="text" placeholder="Facultatif" autocomplete="off" ${locked ? 'readonly' : ''}></label>
     ${locked ? '<section class="post-info" id="postPanel" aria-live="polite">Liaison avec le Poste Nord…</section>' : '<p>Laissez le code vide pour la recherche automatique. Entre amis, ouvrez le lien du lanceur pour accéder au poste partagé ou utilisez un code commun de 4 à 10 caractères.</p>'}
+    ${
+      locked
+        ? `<label class="row">Se préparer au refuge ensemble<input type="checkbox" id="teamVisit"></label>
+    <label class="row">Voix de l’escouade<input type="checkbox" id="teamVoice"></label>
+    <small>${window.isSecureContext ? 'Maintenez ' + keyName(settings.keys.speak) + ' pour parler à 26 m ou ' + keyName(settings.keys.radio) + ' pour la radio.' : 'Écoute seule sur HTTP distant. Le micro nécessite HTTPS ou localhost.'} L’hôte relaie la voix sans l’enregistrer.</small>`
+        : ''
+    }
     ${button('join', invited ? 'Rejoindre le salon' : 'Chercher des partenaires', 'primary')}
     <small>Le premier saut lance la descente du groupe. ${keyName(settings.keys.carry)} pour porter un blessé ou aider le porteur. ${keyName(settings.keys.use)} pour le relever au sol. Rejoignez la même sortie, à pied. La partie continue dans les menus.</small>`,
   waiting: () =>
@@ -190,6 +205,7 @@ const pages = {
     <small>Antidote · Protège du NEX-13 pendant 45 s. Les soins traitent aussi les fractures et les hémorragies.</small>
     ${button('ration', 'Se ravitailler', 'secondary', !(game.raid.bag.items.food || game.raid.bag.items.water))}
     ${button('resume', 'Reprendre', 'primary')}`,
+  channels: () => channelPanel(p, button),
   archives: () =>
     `<p>Opération Signal perdu · Récupérez un enregistrement dans l’épave, défendez le relais pendant six secondes et évacuez pour sauver la bande.</p>` +
     reports
@@ -203,6 +219,14 @@ const pages = {
       .join('') +
     button('base', 'Retour au refuge'),
   modes: () =>
+    `<small>Départ solo</small><div class="boarding-choice" role="group" aria-label="Départ solo">
+      ${Object.entries(flights)
+        .map(
+          ([id, [label]]) =>
+            `<button data-action="flight-${id}" aria-pressed="${p.flight === id}">${selected(p.flight === id)} ${label}</button>`,
+        )
+        .join('')}
+    </div><p>${flights[p.flight][1]}</p>` +
     Object.entries(modes)
       .map(([id, [name, tag, desc]]) =>
         button(
@@ -229,8 +253,9 @@ const pages = {
     ${button('watchInfo', icon('ShieldHalf') + ' Veille de nuit')}
     ${button('recruit', icon('Users') + ' Missions de recrutement')}
     ${button('construction', icon('Hammer') + ' Développer le refuge · ' + p.base.power + ' / 3')}
+    ${button('channels', icon('Users') + ' Réseau d’urgence · ' + p.reports + ' / 7')}
     ${button('archives', icon('Radio') + ' Archives NEX-13 · ' + Math.min(reports.length, p.archives) + ' / ' + reports.length)}
-    ${['hardcore', 'coop'].includes(p.mode) ? '<p>Dans ce mode, le lot et les renforts achetés restent au refuge.</p>' : ''}
+    ${['hardcore', 'zero', 'infected', 'coop'].includes(p.mode) ? '<p>Dans ce mode, le lot et les renforts achetés restent au refuge.</p>' : ''}
     <h3>Équipement de départ</h3><p>${weapons[p.weapon].name} · ${loadout(p).armor} d’armure · ${loadout(p).medkits} soins</p>
     ${Object.entries(upgrades)
       .map(
@@ -240,7 +265,7 @@ const pages = {
       .join('')}
     <small>Chaque renfort sert pour une sortie.</small><h3>Entrepôt</h3>${inventory(store.stash)}
     <p>Lot disponible pour une sortie · ${describe(prepareLoadout(store.stash).raid.bag)}</p>
-    ${button('equip', equipped ? 'Laisser le lot au refuge' : 'Emporter ce lot', 'secondary', empty(store.stash) || ['hardcore', 'coop'].includes(p.mode))}`,
+    ${button('equip', equipped ? 'Laisser le lot au refuge' : 'Emporter ce lot', 'secondary', empty(store.stash) || ['hardcore', 'zero', 'infected', 'coop'].includes(p.mode))}`,
   contracts: () =>
     contracts
       .map(([name, desc, k, n, reward], i) => {
@@ -253,6 +278,7 @@ const pages = {
   settings: () =>
     slider('volume', 'Volume général') +
     slider('effects', 'Effets et alertes') +
+    slider('speech', 'Voix de l’escouade') +
     slider('ambience', 'Ambiance et météo') +
     setting('spatial', 'Audio 3D au casque') +
     setting('captions', 'Sous-titres directionnels') +
@@ -307,6 +333,16 @@ const pages = {
         'NEX-13 a atteint la soute. Abattez l’infecté et foncez vers la rampe ouverte. Sautez au signal ou attendez le largage automatique. Dirigez votre parachute pour choisir votre arrivée.',
       ],
       [
+        'Plane',
+        'Vol civil ML 218',
+        `Dans Mode de jeu, choisissez Vol civil pour le solo. Libérez les passagers avec ${keyName(settings.keys.use)}. Chaque évacuation ajoute 35 crédits à votre butin. Débloquez la porte 2 ou rejoignez la porte 1 toujours ouverte à l’avant. Sautez avec ${keyName(settings.keys.jump)}. Le parachute de secours se déclenche à 38 secondes.`,
+      ],
+      [
+        'Plane',
+        'Vol humanitaire Aster 07',
+        `Avec ${keyName(settings.keys.use)}, détachez les blessés ou larguez les colis. Restez à portée jusqu’au signal. Deux blessés évacués donnent un soin. Cherchez les colis au sol après le saut. Consultez le plan de cabine avec ${keyName(settings.keys.map)}.`,
+      ],
+      [
         'Package',
         'Fouiller Massilia',
         'Les caisses contiennent des crédits, des munitions, des plaques ou des soins. Une trousse restaure la santé et freine l’infection. Consultez le sac pour voir les ressources trouvées. La mort vous fait perdre le butin.',
@@ -315,6 +351,16 @@ const pages = {
         'Biohazard',
         'Survivre à la horde',
         'En visée, le FA-47 perce les vitres, le bois léger et les rideaux métalliques. Les tirs attirent les infectés. Deux pièces du sac permettent de lancer un leurre sonore. Pendant six secondes, les infectés proches se détournent, sauf ceux déjà au contact.',
+      ],
+      [
+        'Hammer',
+        'Camouflage et fatigue',
+        'Visez sans bouger pendant deux secondes pour vous camoufler. La pluie et les abris accentuent cet effet. La fatigue déstabilise le tir. Une ration ou du repos la réduit. Les flèches rouges de la carte annoncent les migrations.',
+      ],
+      [
+        'Radio',
+        'Convoi et hydravion',
+        'Au repère C, le convoi s’arrête vingt secondes par minute. Pour décoller en hydravion, prenez le kit K, réparez la coque au point A puis défendez le quai.',
       ],
       [
         'Hammer',
@@ -329,12 +375,12 @@ const pages = {
       [
         'Radio',
         'Hautes-Terres',
-        'En solo, prenez l’A7 à pied au sud ou à l’est du port. Réglez une radio parmi les quatre marquées par un losange. Les hélicoptères peuvent ensuite atteindre le toit de Bellevue et la piste du fort.',
+        'En solo ou en escouade, rejoignez la même porte de l’A7 au sud ou à l’est du port. Arrêtez le véhicule ou passez à pied. Réglez une radio parmi les quatre marquées par un losange. Les hélicoptères peuvent ensuite atteindre le toit de Bellevue et la piste du fort.',
       ],
       [
         'Radio',
         'Métro M2',
-        'Utilisez l’ascenseur M, rétablissez les pompes au centre et appelez la rame à Saint-Roch. En équipe, regroupez-vous pour l’ascenseur puis défendez la voiture de tête pendant huit secondes.',
+        'Utilisez l’ascenseur M, rétablissez les pompes au centre et appelez la rame à Saint-Roch. En équipe, regroupez-vous pour l’ascenseur. Montez à bord et défendez la rame pendant huit secondes. Interagissez à la jonction des voitures pour changer de wagon.',
       ],
       [
         'Radio',
@@ -358,13 +404,17 @@ const pages = {
       )
       .join('') + button('controls', 'Commandes'),
   map: () =>
-    `<canvas id="tactical" width="720" height="720"></canvas><p>${game?.phase === 'heights' ? 'Fouillez le hameau, la ferme et le poste militaire. Les triangles signalent les escaliers et H les points d’évacuation. Le port reste accessible aux portes de l’A7.' : game?.phase === 'metro' ? 'Rétablissez le courant au poste central et rejoignez Saint-Roch.' : p.mode === 'royale' ? 'Évacuation verrouillée. Restez le dernier en vie.' : 'H en vert indique une piste pour l’hélicoptère. B en bleu indique le bateau. Le losange ambre indique l’épave ou le relais. Le S marque le sas des douanes quand il est accessible. V signale un véhicule et M une entrée du métro. R indique la radio du poste partagé. D signale votre ancien personnage infecté ou son sac. En solo, A7 mène aux Hautes-Terres.'}</p>`,
+    `<canvas id="tactical" width="720" height="720"></canvas><p>${game?.flight ? (game.flight.aid ? 'Approchez des lits et des colis. Lancez l’action et restez à côté jusqu’à la fin du décompte. Les triangles signalent les sorties ouvertes.' : 'Repérez les sorties 1 et 2, libérez les passagers et évitez les foyers NEX-13. Les triangles indiquent les issues utilisables.') : game?.phase === 'heights' ? 'Fouillez le hameau, la ferme et le poste militaire. Les triangles signalent les escaliers et H les points d’évacuation. Le port reste accessible aux portes de l’A7.' : game?.phase === 'metro' ? 'Rétablissez le courant au poste central et rejoignez Saint-Roch.' : p.mode === 'factions' ? 'Prenez le poste central avec les Remnants ou éliminez Black Meridian.' : p.mode === 'infected' ? 'Rejoignez la horde et traquez les sept survivants.' : p.mode === 'royale' ? 'Évacuation verrouillée. Restez le dernier en vie.' : 'H en vert indique une piste pour l’hélicoptère. B en bleu indique le bateau. Le losange ambre indique l’épave ou le relais. Le S marque le sas des douanes quand il est accessible. V signale un véhicule et M une entrée du métro. R indique la radio du poste partagé. D signale votre ancien personnage infecté ou son sac. C désigne le convoi, A l’hydravion et K son kit de réparation. SOS indique le contact ou sa destination. Sur l’A7, rassemblez l’équipe sur la même porte. Freinez puis interagissez pour traverser en véhicule.'}</p>`,
   pause: () =>
     (game.net ? '<p>La partie continue en ligne.</p>' : '') +
     button('resume', 'Reprendre', 'primary') +
-    (visiting()
-      ? button('deploy', 'Se déployer') + button('base', 'Entrepôt')
-      : button('map', 'Carte tactique') + button('bag', 'Sac à dos')) +
+    (game.turned
+      ? ''
+      : visiting()
+        ? game.net
+          ? ''
+          : button('deploy', 'Se déployer') + button('base', 'Entrepôt')
+        : button('map', 'Carte tactique') + button('bag', 'Sac à dos')) +
     button('settings', 'Paramètres') +
     button('controls', 'Commandes') +
     (visiting() ? button('home', 'Accueil') : button('abort', 'Abandonner')),
@@ -380,8 +430,11 @@ const pages = {
     return `<div class="stats">${stat('Durée', Math.floor(game.time / 60) + 'm ' + Math.floor(game.time % 60) + 's')}${stat('Infectés', a.infectedKills)}${stat('Rivaux', a.rivalKills)}${stat('Vagues', game.wave)}</div>
       <div class="row">${result.secured ? 'Butin sécurisé' : game.outcome === 'dead' ? 'Butin perdu' : 'Butin'} ${balance(a.loot)}</div>
       <p>${game.outcome === 'dead' ? 'Sac perdu' : 'Objets rapportés'} · ${result.items}</p><small>${result.notice}</small>
+      ${flightResult(game.flightReport)}
       ${game.post ? '<p>' + postText(game.post) + (game.post.status === 'safe' ? ' · Radio sécurisée' : '') + '</p>' : ''}
       ${p.memory ? '<p>Dead Identity · Repérez D sur la carte à votre prochaine sortie classique. Éliminez votre double infecté et rapportez son sac.</p>' : ''}
+      ${game.sos?.phase === 'saved' && game.outcome === 'extracted' ? `<article class="recording"><small>${channels[game.sos.index].faction}</small><h3>${channels[game.sos.index].title}</h3><p>${channels[game.sos.index].report}</p></article>` : ''}
+      ${game.mode === 'endless' ? `<p>Record au port · Vague ${p.bestWave}</p>` : ''}
       ${result.recovered ? `<p>Assurance · ${result.recovered} de retour au refuge</p>` : ''}
       ${result.hire ? '<p>' + result.hire + ' a rejoint le refuge.</p>' : ''}
       ${result.archive ? `<article class="recording"><small>${result.archive.faction} · ${result.archive.time}</small><h3>${result.archive.title}</h3><p>${result.archive.text}</p></article>` : ''}
@@ -394,7 +447,13 @@ function open(name) {
   page = name
   const titles = { victory: 'Dernier survivant', dead: 'Mort en mission', extracted: 'Extraction réussie' }
   show(
-    page === 'result' ? titles[game.outcome] : names[page],
+    page === 'result'
+      ? game.turned
+        ? game.outcome === 'victory'
+          ? 'Le port est tombé'
+          : 'Chasse terminée'
+        : titles[game.outcome]
+      : names[page],
     pages[name](),
     page === 'pause' ? 'resume' : 'close',
     page === 'result' ? modes[p.mode][0] : 'Opération Massilia',
@@ -421,7 +480,7 @@ function close() {
   if (page === 'watchResult') {
     return action('endwatch')
   }
-  if (['archives', 'construction', 'watchInfo', 'recruit'].includes(page)) return open('base')
+  if (['archives', 'channels', 'construction', 'watchInfo', 'recruit'].includes(page)) return open('base')
   if (page === 'licenses') return open('settings')
   if (game && !game.outcome) {
     if (visiting() || page === 'pause' || engine.quick === page) resume()
@@ -446,7 +505,8 @@ function home() {
 function pause(request) {
   if (!game || game.outcome || panel.open) return
   engine.pause()
-  engine.quick = visiting() ? null : request
+  connection?.muteMic()
+  engine.quick = visiting() || game.turned ? null : request
   sound.stop()
   open(engine.quick || 'pause')
 }
@@ -462,7 +522,19 @@ function finish() {
   connection = null
   engine.pause()
   sound.stop()
-  result = { ...record(p, game), hire: earnHire(p.base, game), ...store.settle(game.raid, game.outcome) }
+  result = {
+    ...record(p, game),
+    hire: earnHire(p.base, game),
+    ...(game.player.locker
+      ? {
+          items: describe(game.raid.bag),
+          notice:
+            game.outcome === 'extracted'
+              ? 'Butin déposé dans le casier de cet hôte.'
+              : 'Le lot emporté est perdu.',
+        }
+      : store.settle(game.raid, game.outcome)),
+  }
   save()
   open('result')
 }
@@ -487,14 +559,26 @@ async function deploy(visit = false, matchmaking = null, watch = false) {
   $('#loading').hidden = false
   sound.unlock()
   try {
+    if (!visit && !matchmaking && p.flight === 'aid') {
+      const { prepareMedevac } = await import('./flight-aid-art.mjs')
+      await prepareMedevac()
+    }
     if (!engine) {
       const { GameClient } = await import('./client.mjs')
       const { preparePort } = await import('./port-media.mjs')
       const { prepareWreck } = await import('./crash-art.mjs')
       const { prepareFleet } = await import('./fleet-art.mjs')
+      const { prepareAnnex } = await import('./hangar-art.mjs')
       const { preparePost } = await import('./outpost-art.mjs')
       const { prepareMetro } = await import('./metro-art.mjs')
-      await Promise.all([preparePort(), prepareWreck(), prepareFleet(), prepareMetro(), preparePost()])
+      await Promise.all([
+        preparePort(),
+        prepareWreck(),
+        prepareFleet(),
+        prepareMetro(),
+        preparePost(),
+        prepareAnnex(),
+      ])
       engine = new GameClient(settings, sound, pause, finish, station)
     }
     if (matchmaking) {
@@ -517,10 +601,10 @@ async function deploy(visit = false, matchmaking = null, watch = false) {
             page = null
             game = state
             $('#mission').hidden = false
-            $('#mission').classList.remove('visiting')
+            $('#mission').classList.toggle('visiting', game.phase === 'refuge')
             $('#lobby').hidden = true
             engine.start(game)
-            commitEquipment(p, game)
+            if (game.phase !== 'refuge') commitEquipment(p, game)
             save()
           } catch (err) {
             console.error(err)
@@ -533,10 +617,14 @@ async function deploy(visit = false, matchmaking = null, watch = false) {
           open('offline')
         },
         finish,
+        sound,
       )
       return
     }
-    const withdrawal = !visit && equipped && p.mode !== 'hardcore' ? store.prepareWithdrawal() : null
+    const withdrawal =
+      !visit && equipped && !['hardcore', 'infected', 'zero'].includes(p.mode)
+        ? store.prepareWithdrawal()
+        : null
     game = visit
       ? (await import('./refuge.mjs')).createVisit()
       : createGame({
@@ -631,6 +719,9 @@ function action(value) {
         weapon: p.weapon,
         key: locked || undefined,
         vote: $('#postVote')?.value,
+        voice: !!$('#teamVoice')?.checked,
+        visit: !!$('#teamVisit')?.checked,
+        locker: $('#locker')?.value,
       })
       break
     }
@@ -653,6 +744,7 @@ function action(value) {
       resume()
       break
     case 'leave':
+      if (game.phase === 'plane' && !game.net) recordFlight(game, true)
       game.outcome = 'dead'
       finish()
       break
@@ -668,7 +760,21 @@ function action(value) {
       save()
       open('controls')
       break
+    case 'flight':
+      if (!Object.hasOwn(flights, v)) break
+      p.flight = v
+      save()
+      open('modes')
+      break
+    case 'channel':
+      if (channels[Number(v)]) p.channel = Number(v)
+      p.mode = 'rescue'
+      save()
+      home()
+      toast(channels[p.channel].name + ' · Opération prête')
+      break
     case 'mode':
+      if (v === 'rescue') return open('channels')
       p.mode = v
       save()
       close()

@@ -1,4 +1,4 @@
-# Massilia 0.7 · Sortir ensemble
+# Massilia 0.8 · Sortir ensemble
 
 Une escouade de deux à quatre personnes partage les caisses, les portes et les décisions de trajet. Le premier saut entraîne tout le groupe. Chaque joueur garde ses propres munitions, soins, blessures et objets. Les touches ci-dessous sont celles de la configuration initiale.
 
@@ -19,6 +19,16 @@ Sur écran tactile, utilisez le menu du sac pour porter ou déposer. Le transpor
 
 Le compteur de secours indique **le temps restant au rythme normal**. Il part de 25 secondes. Deux secondes de portage sur l’épaule ou cinq secondes sur le brancard lui retirent une seconde. Poser et reprendre un blessé conserve le temps restant. Si tous les membres tombent ou si l’un expire, la sortie échoue.
 
+## Ambulance Calanque
+
+Sur la carte du port, cherchez les **+ turquoise** près du point de largage et sur la voie devant l’hôpital. Les deux ambulances ont chacune quatre places, un moniteur, une civière et trois soins communs. La place à côté du conducteur est celle de l’accompagnant. Il n’y a pas de poste de tir.
+
+1. Immobilisez l’ambulance. Portez votre équipier jusqu’aux portes arrière ou contre le flanc de la cellule. Quand **Charger** apparaît, appuyez sur **K**. La manœuvre libère les deux porteurs, stabilise le blessé et engage un soin. Si la civière est occupée, la coque détruite ou la réserve vide, **K** dépose le blessé au sol.
+2. Montez avec **E** et roulez pendant la réanimation. Le moniteur fonctionne aussi à l’arrêt. Il ramène le blessé à **80 PV** en six secondes, quatre si un accompagnant conscient et connecté l’aide depuis une autre place. L’infection et les traumatismes sont traités. Le blessé redevient passager. Arrêtez-vous et utilisez **E** pour descendre avant l’évacuation.
+3. En solo comme en équipe, **H** à bord emploie d’abord une charge de la cellule. Elle rétablit toute la santé et traite les blessures et l’infection. Quand la réserve est vide, **H** puise dans votre paquetage.
+
+Un membre mis à terre à bord passe automatiquement sur la civière si elle est disponible. Un passager valide prend les commandes quand le pilote tombe. Si la coque cède, le blessé est déposé près du véhicule. Relevez-le à pied. La perte simultanée de tous les membres reste fatale. Le relais d’hôte conserve le siège, les charges et la progression du soin.
+
 ## De la billetterie à la rame
 
 1. Repérez **M** sur la carte du port. Les accès du Fort à l’ouest et de Saint-Roch au sud desservent la même galerie. Garez les véhicules sans bloquer la porte. Approchez à pied du même ascenseur. Le compteur indique combien d’équipiers sont à portée.
@@ -27,7 +37,11 @@ Le compteur de secours indique **le temps restant au rythme normal**. Il part de
 4. Vous pouvez remonter à l’autre bout, fouiller les deux réserves ou rejoindre **T**. Pour partir en train, appuyez sur **E** dans le marquage bleu de Saint-Roch. Restez à moins de 3,32 m du repère. La navette arrive toutes les 30 secondes et reste 13 secondes à quai. Si le groupe manque le créneau, il conserve sa réservation tant qu’au moins un membre reste dans la zone. Si toute l’équipe quitte le marquage, la demande est annulée. S’il reste au moins onze secondes d’attente, l’alarme peut attirer jusqu’à quatre infectés depuis la galerie, une fois par sortie. Ils approchent à pied depuis un point hors de vue.
 5. Le serveur embarque le groupe quand les portes sont ouvertes et que tous les membres sont présents, debout ou portés. **Couvrez les deux extrémités de la première voiture pendant huit secondes.** La défense se joue entre les cloisons, les bancs et les barres d’appui. À deux, attendez-vous à un marcheur de chaque côté. À trois ou quatre, deux dormeurs supplémentaires se réveillent. Relevez les blessés avant la validation de la sortie. Un équipier encore à terre ou en attente de reconnexion empêche le départ.
 
-L’embarquement est une transition groupée. La voiture de tête est le dernier espace jouable. La traversée des voies et le passage dans la deuxième voiture sont fermés. Une partie solo conserve sa défense de huit secondes sur le quai.
+**Voiture 02.** En solo aussi, la défense se joue désormais dans la rame. Depuis la voiture de tête, suivez le panneau **02 FRET**. Appuyez sur **E** près du sas pour ouvrir le passage à toute l’équipe. Un coureur protège le coffre. Passez le soufflet, fouillez la caisse avec **E** et évacuez depuis l’une ou l’autre voiture. L’ouverture du sas ne prolonge pas les huit secondes. Gardez du temps pour les soins. Les voies restent interdites.
+
+### Détour par Joliette-Basse
+
+Dans les dépôts A et B, les flèches orange mènent à deux tunnels qui débouchent aux extrémités d’un quai désaffecté. Fouillez les réserves latérales, contournez les bancs et surveillez les dormeurs. Une brute garde le groupe auxiliaire au centre, devant la motrice condamnée. **E** démarre le groupe, libère un coffre et des soins, coupe le courant des flaques et alimente Saint-Roch. Cela permet de contourner le poste central. Les règles d’évacuation propres à chaque mode restent en vigueur. Revenez par l’un ou l’autre tunnel. Les caisses et les infectés de Joliette-Basse restent dans le même état après une remontée.
 
 ## Tenir un accès
 
@@ -37,13 +51,16 @@ Deux dormeurs guettent dans la cour derrière chaque rideau de l’hôpital, du 
 
 ## Contrôles reproductibles
 
-Depuis la racine du dépôt, lancez `node --test tests/team-rescue.test.mjs tests/team-metro.test.mjs tests/breach.test.mjs`. La commande `node --test` inclut les régressions solo et réseau.
+Depuis la racine du dépôt, lancez `node --test tests/team-rescue.test.mjs tests/team-metro.test.mjs tests/metro-extension.test.mjs tests/ambulance.test.mjs tests/breach.test.mjs`. La commande `node --test` inclut les régressions solo et réseau.
 
-| Scénario | Avant la 0.7 | Critère vérifié en 0.7 | Résultat simulé à 60 Hz |
+| Scénario | Version antérieure | Critère vérifié en 0.8 | Résultat simulé à 60 Hz |
 | --- | --- | --- | --- |
+| Transfert en ambulance | Secours à pied | Conserver le patient après conduite, freinage et reprise de l’hôte | 6 s sur batterie, 4 s avec accompagnant, 80 PV |
+| Double accès à Joliette-Basse | Réserves fermées au fond | Entrer par chaque tunnel, activer le groupe et revenir par l’autre | Deux itinéraires parcourus à pied, coffre utilisable une seule fois |
+| Fret à bord | Seconde voiture fermée | Ouvrir le sas, rejoindre le fret et évacuer | Trajet solo avec deux éliminations, reprise serveur côté fret en équipe |
 | Accès M2 à quatre | Réservé au solo | Changer de niveau une seule fois sans perdre les stocks | Deux ascenseurs, retour par l’autre accès, quatre positions distinctes |
 | Soute → Saint-Roch → pompes → rame à deux, graine 19 | Indisponible en équipe | Réservation puis défense de 8 s dans la voiture | Appel à 39,82 s, attente 1,83 s, sortie à 49,65 s |
-| Même trajet à quatre, graine 17 | Indisponible en équipe | Combat réel dans les deux sens de l’allée | Appel à 44,28 s, embarquement immédiat, sortie à 52,28 s |
+| Même trajet à quatre, graine 17 | Indisponible en équipe | Combat réel dans les deux sens de l’allée | Appel à 44,37 s, embarquement immédiat, sortie à 52,37 s |
 | Deux secondes de transport sur sol sec | Réanimation sur place | Le deuxième porteur améliore vitesse et stabilisation | 5,10 m sur l’épaule ou 8,10 m au brancard |
 | Une brute et deux marcheurs face aux quatre rideaux, graine 123 | Frappes individuelles au contact | Trois points de frappe distincts, aucun dégât au joueur à travers le rideau | Chaque rideau cède à 2,83 s dans cette configuration |
 

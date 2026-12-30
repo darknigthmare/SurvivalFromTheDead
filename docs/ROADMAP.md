@@ -1,6 +1,23 @@
 # Feuille de route et critères de validation
 
-## Bilan de la 0.7
+## Bilan et dix priorités après la 0.8
+
+Les [mesures](MASSILIA.md) décrivent les essais effectués. La [bible](GAME_BIBLE.md) distingue les modes jouables des effectifs envisagés.
+
+| Axe | En 0.8 | Prochaine validation |
+| --- | --- | --- |
+| 1. Personnages | Peau, iris, textiles, doigts et poses de secours | Capturer les changements de chargeur, la course blessée et le portage. Contrôler les contacts de main à deux distances. |
+| 2. Ligne M2 | Deux voitures reliées, Joliette-Basse et générateur de secours | Ouvrir le tunnel de sortie pendant le mouvement de la rame et vérifier les chocs au freinage. |
+| 3. Hébergement | Hôte joueur, relève jumelée et casier de serveur | Comparer les coupures de 1, 5 et 15 secondes sur deux réseaux. Rapprocher les reçus sans double dépôt. |
+| 4. Bâtiments | Escaliers et franchissement de certaines fenêtres par les infectés | Rendre le bunker des douanes explorable et tester deux voies de repli simultanées. |
+| 5. Combat | Guerre de factions contre l’IA, griffes et cri de l’Infecté | Organiser une première opposition réseau à deux équipes de quatre dans la même simulation. |
+| 6. Secours | Deux ambulances et réanimation en route | Permettre le transfert du patient de l’ambulance à l’hôpital et mesurer la réussite sans explication orale. |
+| 7. Hordes | Migrations, odorat, fatigue, camouflage et météo | Faire suivre les colonnes entre le port et l’A7 pendant une sortie de 30 minutes, avec comptage des pertes. |
+| 8. Son | Proximité, murs, radio, indicateurs et mixage | Vérifier les annonces et les voix au casque, sur haut-parleurs et avec une connexion dégradée. |
+| 9. Refuge et vol | Hangar coopératif, choix des lots, vols ML 218 et Aster 07 en solo | Synchroniser passagers et largages à quatre et tester deux groupes choisissant des issues différentes. |
+| 10. Territoires | A7 collective en véhicule et sept liaisons radio | Construire un secteur alpin pour Noor et mesurer le chargement, la mémoire et le temps d’image sur GPU physique. |
+
+## Historique des dix chantiers de Massilia 0.7
 
 Les priorités de validation concernent la partie en groupe sur des machines distinctes, la découverte des parcours et la fluidité sur GPU physiques. Les mesures de simulation sont dans [le rapport](MASSILIA.md).
 

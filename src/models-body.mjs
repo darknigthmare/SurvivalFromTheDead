@@ -1,4 +1,4 @@
-import { overshirt, shellTone, plateCarrier, headRig } from './models-clothing.mjs'
+import { lifeVest, overshirt, shellTone, plateCarrier, headRig } from './models-clothing.mjs'
 import { features, expressionWeights } from './models-face.mjs'
 import { hair, ear, weathering, outseam, hem } from './models-tailoring.mjs'
 import { identities, outfit, headgear, shoulderKit, forearmKit } from './models-fieldkit.mjs'
@@ -48,7 +48,7 @@ function head(g, index, v, heavy, kind) {
   ]
   const faceTint = kind === 'nocturnal' ? 0xb9d3dc : kind === 'screamer' ? 0xffcbb0 : 0xfff8ea
   g.sweep(tint(faceTint, 1.28), rows, 48, ([y, w, d, z, t, nose], u) => {
-    const a = 2 * Math.PI * (u - 0.5),
+    const a = 2 * Math.PI * (u - 0.5) - 0.251 * Math.sin(2 * Math.PI * (u - 0.5)),
       front = Math.max(0, Math.cos(a))
     const x = Math.sin(a) * w
     const sockets = 0.012 * Math.exp(-sq((Math.abs(x) - 0.032) / 0.019) - sq((y - 1.639) / 0.013))
@@ -102,8 +102,6 @@ function head(g, index, v, heavy, kind) {
     for (const s of sides) {
       ear(g, s)
       g.tile = skin
-      // Catchlights from the cloudy cornea, lit by the scene.
-      g.oval(0xc3bcae, s * 0.034, 1.641, -0.134, 0.0037, 0.002, 0.003, 5)
     }
   features(g, g.bone)
   hair(g, index, v, heavy || kind === 'climber' || kind === 'nocturnal')
@@ -578,6 +576,7 @@ export function rig(kind, v, distant = false) {
   if (human || heavy) gear(g, clothes, stripe, human, chest)
   if (human) plateCarrier(g, clothes, stripe)
   overshirt(g, kind, v)
+  if (kind === 'passenger') lifeVest(g)
   hem(g, clothes, kind, v)
   outfit(g, kind, chest)
   const skull = g.joint('head', chest, 0, 1.538, -0.051)
@@ -596,7 +595,7 @@ export function rig(kind, v, distant = false) {
     )
   for (const s of sides) arms(g, chest, s, human, uniform, shellTone(kind, v) ?? clothes, stripe, kind)
   const shape = g.build()
-  weathering(shape, human, v)
+  if (kind !== 'passenger') weathering(shape, human, v)
   return skinBody(shape, human)
 }
 

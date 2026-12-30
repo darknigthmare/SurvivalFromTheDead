@@ -37,6 +37,11 @@ export function touches(a, b) {
 // Hauteurs du capot, de l'habitacle et de la malle, mesurées sur la flotte.
 // Le toit du blindé porte un poste de tir plus étroit que sa caisse.
 const volumes = {
+  ambulance: [
+    [0, 0.96, -2.35, 0.55, 0.24, 1.15],
+    [0, 0.97, -1.35, 0.77, 0.24, 2.21],
+    [0, 1.06, 1.06, 1.76, 0.24, 2.62],
+  ],
   car: [
     [0, 0.87, -1.5, 0.9, 0.18, 1.04],
     [0, 0.91, 0.35, 1.47, 0.18, 1.59],
@@ -53,6 +58,7 @@ const volumes = {
   ],
 }
 const dimensions = {
+  ambulance: { side: 0.95, offset: 1.89, radius: 0.39, width: 0.14 },
   car: { side: 0.865, offset: 1.4, radius: 0.37, width: 0.16 },
   truck: { side: 1, offset: 1.72, radius: 0.43, width: 0.19 },
   bike: { side: 0, offset: 0.72, radius: 0.32, width: 0.12 },

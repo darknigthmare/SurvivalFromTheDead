@@ -67,7 +67,7 @@ export function vehicleEffects(root, v, economy) {
     root.add(mesh)
   }
   const truck = v.kind === 'truck'
-  const lid = v.kind === 'bike' ? null : hatch(truck)
+  const lid = v.kind === 'bike' || v.kind === 'ambulance' ? null : hatch(truck)
   if (lid) root.add(lid)
   let rider
   function updateCrew(g, settings) {
