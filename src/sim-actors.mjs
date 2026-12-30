@@ -3,11 +3,10 @@ import { createWeapon, fire, reload, updateWeapon } from './combat.mjs'
 import { supplyAmmo } from './scavenger-raid.mjs'
 import { clear, distance, move, street } from './sim-space.mjs'
 import { dropPack, equip, infect, rivalPack, scavenge, treatRival } from './sim-supplies.mjs'
+import { busy, infected, pursue, waveKind } from './infected.mjs'
 
 const traits = {
-  walker: { hp: 70, pace: 1.7, radius: 0.32, height: 1.8, damage: 9 },
-  runner: { hp: 56, pace: 4.65, radius: 0.3, height: 1.72, damage: 7 },
-  brute: { hp: 235, pace: 1.35, radius: 0.46, height: 2.1, damage: 22 },
+  ...infected,
   rival: { hp: 100, pace: 3.25, radius: 0.32, height: 1.8 },
 }
 
@@ -20,6 +19,11 @@ export function random(g) {
 export function spawn(g, kind, loc, id = ++g.nextId) {
   if (g.actors.length >= 40) return
   const actor = {
+    sleep: 0,
+    scream: 0,
+    climb: 0,
+    dash: 0,
+    plates: 0,
     ...traits[kind],
     id,
     kind,
@@ -54,8 +58,7 @@ export function spawnPack(g, count, origin, range) {
       const d = range * (1 + random(g) * 0.35)
       const place = street(origin.x + Math.cos(angle) * d, origin.z + Math.sin(angle) * d)
       if (distance(place, g.player) < 10 || g.actors.some((a) => distance(place, a) < 1.5)) continue
-      const odds = random(g)
-      const kind = odds < 0.09 && g.wave >= 2 ? 'brute' : odds < 0.28 ? 'runner' : 'walker'
+      const kind = waveKind(g, random(g), place)
       spawn(g, kind, place)
       break
     }
@@ -73,6 +76,16 @@ function armed(a) {
 export function wound(g, source, target, amount, headshot = false, impact) {
   const p = g.player
   if (target.hp <= 0) return
+  const plated = !headshot && target.plates > 0
+  if (plated) {
+    const remaining = Math.round(target.plates * 100)
+    const absorbed = Math.min(remaining, Math.round(amount * 0.86))
+    target.plates = (remaining - absorbed) / 100
+    amount -= absorbed
+    if (source === p && !target.plates) g.events.push({ type: 'message', text: 'Blindage détruit' })
+    else if (source === p && remaining === 100)
+      g.events.push({ type: 'message', text: 'Infecté blindé · Visez la tête' })
+  }
   if (target.armor) {
     const absorbed = Math.min(target.armor, Math.ceil(amount * 0.75))
     target.armor -= absorbed
@@ -89,8 +102,9 @@ export function wound(g, source, target, amount, headshot = false, impact) {
         type: 'hit',
         kind: target.kind,
         headshot,
+        plated,
         x: impact?.x ?? target.x,
-        y: impact?.y ?? target.height * 0.6,
+        y: impact?.y ?? target.y + target.height * 0.6,
         z: impact?.z ?? target.z,
       })
   }
@@ -99,6 +113,12 @@ export function wound(g, source, target, amount, headshot = false, impact) {
 
   target.dead = 0.01
   target.speed = 0
+  target.dash = target.scream = target.climb = 0
+  if (target.vault) {
+    // A fallen climber stays on the roof or drops back to the pavement.
+    target.landing = clear(target, target, 0, 0) ? 0 : target.vault.top
+    target.vault = null
+  }
   const rival = target.kind === 'rival'
   if (rival) {
     --g.rivals
@@ -129,7 +149,7 @@ function decide(g, a) {
   const alerted = rival || inFlight || heard || d < 20 + 6 * g.wave || g.phaseTime > 45 || g.extraction
   // Prefer reachable opponents. Melee enemies cannot attack through low walls.
   const ranged = armed(a)
-  const sight = ranged ? 1.35 : 0
+  const sight = ranged ? 1.35 : (a.reachHeight ?? 0)
   let nearest = ranged ? 42 : 17
   a.target = null
   if (d < nearest && (inFlight || clear(a, p, sight, sight, ranged ? 0 : a.radius))) {
@@ -138,9 +158,9 @@ function decide(g, a) {
   }
   if (!inFlight) {
     for (const other of g.actors) {
-      if (other === a || other.hp <= 0 || (!rival && other.kind !== 'rival')) continue
+      if (other === a || other.hp <= 0 || other.sleep === 1 || (!rival && other.kind !== 'rival')) continue
       const range = distance(a, other)
-      if (range < nearest && clear(a, other, sight, sight, ranged ? 0 : a.radius)) {
+      if (range < nearest && clear(a, other, sight, ranged ? other.y + 1.35 : sight, ranged ? 0 : a.radius)) {
         nearest = range
         a.target = other
       }
@@ -154,6 +174,9 @@ function decide(g, a) {
   }
   if (a.target && !a.waypoint) {
     if (nearest > (ranged ? 14 : 1.1)) a.waypoint = a.target
+    if (!rival) pursue(g, a, nearest)
+  } else if (a.rally) {
+    a.waypoint = a.rally.navigate(a, a.rally, g.time)
   } else if (alerted && !a.waypoint) {
     // All enemies share one route towards the current source of pressure.
     const focus = heard && d > 16 ? g.noise : p
@@ -165,7 +188,7 @@ function decide(g, a) {
 function attack(g, a, target, cabin) {
   const range = distance(a, target)
   if (armed(a)) {
-    if (range > 42 || !clear(a, target, 1.35, 1.35)) return
+    if (range > 42 || !clear(a, target, 1.35, target.y + 1.35)) return
     const gun = a.weapon
     updateWeapon(gun, g.time)
     if (!gun.ammo) {
@@ -213,27 +236,31 @@ export function updateActors(g, dt) {
     if (a.dead) {
       a.dead = Math.min(1, a.dead + dt * 2.4)
       a.sinceDeath = (a.sinceDeath ?? 0) + dt
+      if (a.y > 0) a.y = Math.max(a.landing ?? 0, a.y - 9.81 * a.sinceDeath * dt)
       if (a.sinceDeath > 2.6) g.actors.splice(i, 1)
       continue
     }
     a.think -= dt
     a.cooldown -= dt
+    if (a.rally && a.rally.until <= g.time) a.rally = null
+    if (busy(g, a, dt)) continue
     if (a.think <= 0 || a.target?.hp <= 0) decide(g, a)
     const facing = a.target ?? a.waypoint
     if (facing) a.yaw = aimAt(a, facing)
+    if (a.call || a.vault) continue
     if (a.target && a.cooldown <= 0) attack(g, a, a.target, cabin)
 
     a.vx = 0
     a.vz = 0
     if (a.waypoint && distance(a, a.waypoint) > 0.15) {
-      const pace = cabin ? 1 : a.pace
+      const pace = cabin ? 1 : a.pace * (a.rally ? 1.16 : 1) + a.dash * 4.5
       const direction = aimAt(a, a.waypoint)
       a.vx = -Math.sin(direction) * pace
       a.vz = -Math.cos(direction) * pace
     }
     avoid(a, g.player, 24)
     for (const other of g.actors) {
-      if (other !== a && other.hp > 0) avoid(a, other, 10)
+      if (other !== a && other.hp > 0 && other.y < 0.8) avoid(a, other, 10)
     }
     const beforeX = a.x,
       beforeZ = a.z

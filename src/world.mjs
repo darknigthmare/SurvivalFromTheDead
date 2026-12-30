@@ -5,6 +5,9 @@ import { airdrop, rescue } from './world-aircraft.mjs'
 import { rescueBoat } from './rescue-boat.mjs'
 import { exits } from './world-layout.mjs'
 import { cabin } from './world-cabin.mjs'
+import { wreckSite } from './crash-art.mjs'
+import { missionSite } from './mission-art.mjs'
+import { precipitation } from './storm.mjs'
 import { atmosphere, effects } from './world-air.mjs'
 
 export function createWorld(scene, { night = false, economy = false } = {}) {
@@ -33,6 +36,13 @@ export function createWorld(scene, { night = false, economy = false } = {}) {
   const sky = atmosphere(root, night, random)
   cabin(plane, textures)
   port(city, textures, random, night)
+  const wreck = wreckSite(city, economy)
+  const mission = missionSite(city, textures)
+  const shower = precipitation(city, economy)
+  const dryFog = haze.color.clone(),
+    drySun = sun.color.clone(),
+    wetFog = new T.Color(night ? 0x324359 : 0x81949e),
+    wetSun = new T.Color(0xc5d7eb)
   const particles = effects(plane, city, textures, random, night)
   const supplies = airdrop(plane, textures)
   const helicopter = rescue(city, textures)
@@ -42,7 +52,7 @@ export function createWorld(scene, { night = false, economy = false } = {}) {
     exits.find((e) => e.kind === 'boat'),
   )
   let lastPlane
-  function update(time, phase, extraction) {
+  function update(time, phase, extraction, game, settings) {
     const inCabin = phase === 'plane' || (phase === 'end' && lastPlane)
     if (inCabin !== lastPlane) {
       lastPlane = inCabin
@@ -75,12 +85,25 @@ export function createWorld(scene, { night = false, economy = false } = {}) {
       emergency.intensity = 17 + 11 * Math.sin(time * 5)
       alert.intensity = 23 + 14 * Math.sin(time * 5 + 1.6)
     }
+    const rain = game?.weather?.rain || 0
+    const flash = settings?.flashes && !inCabin ? game?.weather?.flash || 0 : 0
+    haze.color.copy(dryFog).lerp(wetFog, rain)
+    haze.far = (night ? 148 : 243) * (1 - 0.5 * rain)
+    sun.color.copy(drySun).lerp(wetSun, rain)
+    if (!inCabin) {
+      sun.intensity = (night ? 1.25 : 4.55) * (1 - 0.64 * rain) + 2.8 * flash
+      ambient.intensity = (night ? 0.83 : 1.49) + flash * 0.91
+      scene.environmentIntensity = (night ? 0.14 : 0.54) * (1 - 0.58 * rain)
+    }
     if (inCabin) supplies(time)
     else {
-      helicopter(time, extraction?.exit.kind === 'boat' ? null : extraction)
+      helicopter(time, extraction?.exit.kind ? null : extraction)
+      wreck(time, game?.mission?.recovered)
+      if (game) mission(game)
+      shower(time, rain, night, flash)
       boat(time, extraction)
     }
-    sky(time, inCabin)
+    sky(time, inCabin, rain, flash)
     particles(time, inCabin)
   }
   update(0, 'plane')

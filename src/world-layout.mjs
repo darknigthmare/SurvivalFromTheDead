@@ -1,5 +1,11 @@
 // Plan en mètres. Même empreinte pour les collisions, la carte et les décors 3D.
 export const bounds = 80
+export const bunker = { x: -41, z: -41.4, kind: 'bunker', name: 'Douanes' }
+export const relays = [
+  { x: -32, z: -60, site: 'Fret ouest' },
+  { x: -56, z: -36, site: 'Traverse du Fort' },
+  { x: -33, z: -6, site: 'Poste central' },
+]
 export const exits = [
   { x: 0, z: -34, name: 'Quai Nord' },
   { x: 51, z: 40, name: 'Digue Est' },
@@ -12,6 +18,11 @@ function add(kind, entries) {
   for (const [x, z, w, d, h, style = 0] of entries) obstacles.push({ x, z, w, d, h, kind, style })
 }
 
+// Le repère indique la console, le mât se trouve derrière.
+add(
+  'relay',
+  relays.map(({ x, z }) => [x, z - 0.81, 1.12, 0.78, 1.32]),
+)
 // Façades provençales, zone résidentielle à l'ouest du boulevard.
 add('building', [
   [-62, -49, 18, 12, 12, 1],
@@ -135,4 +146,13 @@ place('palm', 0.65, 0.65, 8, [
   [-60, -31],
   [8.7, 45],
   [8.7, -31],
+])
+
+export const wreck = { x: -68, z: -67, radio: { x: -61, z: -63.5 } }
+add('wreck', [
+  [wreck.x, wreck.z, 11.6, 4.4, 3.92],
+  [-74.48, -67, 1.36, 2.8, 2.57],
+  [-67.5, -72.83, 3.39, 7.26, 2.6],
+  [-69.7, -72.6, 1.18, 2.13, 2.17],
+  [-67.7, -63.46, 3.17, 2.68, 2.28],
 ])

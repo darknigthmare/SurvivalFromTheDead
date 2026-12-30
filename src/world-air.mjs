@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { portSky } from './port-media.mjs'
 import { paint } from './world-art.mjs'
-import { exits, obstacles } from './world-layout.mjs'
+import { exits, obstacles, wreck } from './world-layout.mjs'
 
 // Bruit périodique pour les nuages, les vagues et les colonnes de fumée.
 function clouds(random) {
@@ -28,6 +28,8 @@ export function atmosphere(parent, night, random) {
   const noise = clouds(random)
   const uniforms = {
     panorama: { value: portSky() },
+    storm: { value: 0 },
+    flash: { value: 0 },
     skyNoise: { value: noise },
     night: { value: night },
     t: { value: 0 },
@@ -46,7 +48,8 @@ export function atmosphere(parent, night, random) {
           gl_Position=pos.xyww;
         }`,
       fragmentShader: `
-        uniform sampler2D panorama;
+        uniform sampler2D panorama,skyNoise;
+        uniform float storm,flash,t;
         uniform bool night;
         varying vec3 vPos;
         void main(){
@@ -68,6 +71,17 @@ export function atmosphere(parent, night, random) {
             color=vec3(.007,.013,.032)+vec3(.077,.149,.27)*l;
             color+=vec3(.54,.74,1.)*(.09*exp(-ds*8.)+1.6*(1.-smoothstep(.017,.02,ds)));
           }
+          if(storm>.001) {
+            vec2 layer=d.xz/max(.09,d.y+.18);
+            float lightField=texture2D(skyNoise,layer*.125-vec2(t*.012,0.)).r;
+            lightField+=.29*texture2D(skyNoise,layer*.36-vec2(t*.014,0.)).r;
+            float value=dot(clouds,vec3(.2126,.7152,.0722));
+            vec3 veil=mix(vec3(.29,.344,.39),vec3(.048,.066,.094),smoothstep(.0,.56,d.y));
+            veil*=.62*lightField+.47+value*.64;
+            veil*=night?.21:1.;
+            veil+=vec3(.57,.72,.93)*flash*lightField;
+            color=mix(color,veil,storm*.93);
+          }
           gl_FragColor=vec4(color,1.);
           #include <colorspace_fragment>
         }`,
@@ -88,7 +102,7 @@ export function atmosphere(parent, night, random) {
       fragmentShader: `
       uniform sampler2D skyNoise;
       uniform sampler2D panorama;
-      uniform float t;
+      uniform float t,storm,flash;
       uniform bool night;
       varying vec3 vPos;
       void main() {
@@ -112,6 +126,8 @@ export function atmosphere(parent, night, random) {
         if(night)photo=vec3(.007,.013,.032)+vec3(.077,.149,.27)*dot(photo,vec3(.25,.58,.17));
         else photo=photo*1.35+vec3(1.,.57,.246)*.30*exp(-4.*length(dir-normalize(vec3(-32.,51.,-167.))));
         color=mix(color,photo,smoothstep(185.,365.,radius));
+        vec3 stormLight=vec3(.18,.24,.31)*(.4+dot(color,vec3(.2,.6,.2))*.85);
+        color=mix(color,stormLight*(night?.25:1.)+vec3(.24,.31,.39)*flash,.92*storm);
         gl_FragColor=vec4(color,1.);
         #include <colorspace_fragment>
       }`,
@@ -120,8 +136,10 @@ export function atmosphere(parent, night, random) {
   water.renderOrder = 9
   water.rotation.x = -Math.PI * 0.5
   parent.add(sky, water)
-  return (time, inCabin) => {
+  return (time, inCabin, rain, flash) => {
     uniforms.t.value = time
+    uniforms.storm.value = rain
+    uniforms.flash.value = flash
     water.position.y = inCabin ? -62 : -2
   }
 }
@@ -197,6 +215,7 @@ function billboards(parent, map, count, additive, clock = null) {
 
 export function effects(plane, city, textures, random, night) {
   const fires = obstacles.filter((o) => o.kind === 'car' && o.style === 2)
+  fires.push({ x: wreck.x - 0.6, z: wreck.z - 5.6 })
   const noise = clouds(random)
   const clock = { value: 0 }
   const flames = billboards(city, noise, fires.length, true, clock)

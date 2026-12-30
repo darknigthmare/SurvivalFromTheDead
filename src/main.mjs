@@ -4,7 +4,18 @@ import rifle from './art/rifle.webp'
 import smg from './art/smg.webp'
 import shotgun from './art/shotgun.webp'
 import { $, icon, credit, modeIcon, initArt } from './brand.mjs'
-import { modes, upgrades, contracts, loadout, claim, buy, record, initialBindings } from './profile.mjs'
+import { reports } from './mission.mjs'
+import {
+  modes,
+  upgrades,
+  contracts,
+  loadout,
+  claim,
+  buy,
+  record,
+  initialBindings,
+  commitEquipment,
+} from './profile.mjs'
 import { createGame, weapons } from './simulation.mjs'
 import { Sound } from './sound.mjs'
 import { drawMap } from './map.mjs'
@@ -27,7 +38,8 @@ try {
 const store = openStorage(storage),
   p = store.profile,
   settings = p.settings
-if (store.isNew && matchMedia('(prefers-reduced-motion: reduce)').matches) settings.motion = false
+if (store.isNew && matchMedia('(prefers-reduced-motion: reduce)').matches)
+  settings.motion = settings.flashes = false
 const sound = new Sound(settings)
 const panel = $('#panel')
 const fmt = (n) => n.toLocaleString('fr-FR')
@@ -59,6 +71,7 @@ const keyName = (c) =>
   ({ KeyW: 'Z / W', KeyA: 'Q / A', Space: 'Espace', ShiftLeft: 'Maj', ShiftRight: 'Maj D.' })[c] ||
   c.replace('Key', '').replace('Digit', '')
 const names = {
+  archives: 'Archives NEX-13',
   licenses: 'Licences',
   bag: 'Sac à dos',
   modes: 'Mode de jeu',
@@ -123,6 +136,18 @@ const pages = {
     ${button('decoy', 'Lancer un leurre · 2 pièces', 'secondary', game.phase !== 'ground' || !(game.raid.bag.items.parts >= 2) || !!game.decoy)}
     ${button('ration', 'Se ravitailler', 'secondary', !(game.raid.bag.items.food || game.raid.bag.items.water))}
     ${button('resume', 'Reprendre', 'primary')}`,
+  archives: () =>
+    `<p>Opération Signal perdu · Récupérez un enregistrement dans l’épave, défendez le relais pendant six secondes et évacuez pour sauver la bande.</p>` +
+    reports
+      .map(
+        (
+          r,
+          i,
+        ) => `<article class="recording"><small>CANAL 0${i + 1}  /  ${i < p.archives ? r.faction : r.site}</small><h3>${i < p.archives ? r.title : 'Bande chiffrée'}</h3>
+      ${i < p.archives ? `<p>${r.time} — « ${r.text} »</p>` : `<p>${i === p.archives ? 'Prochaine transmission' : 'Archive verrouillée'}</p>`}</article>`,
+      )
+      .join('') +
+    button('base', 'Retour au refuge'),
   modes: () =>
     Object.entries(modes)
       .map(([id, [name, tag, desc]]) =>
@@ -147,16 +172,18 @@ const pages = {
   base: () => `<div class="row"><h3>Réserve</h3>${balance(p.credits)}</div>
     ${visiting() ? button('resume', 'Continuer la visite', 'primary') : button('visit', 'Explorer le refuge  ' + icon('ChevronsRight'), 'primary')}
     <div class="stats">${stat('Sorties', p.games)}${stat('Extractions', p.evacs)}${stat('Victoires', p.wins)}${stat('Éliminations', p.infected + p.rivals)}</div>
+    ${button('archives', icon('Radio') + ' Archives NEX-13 · ' + Math.min(reports.length, p.archives) + ' / ' + reports.length)}
+    ${p.mode === 'hardcore' ? '<p>En mode extrême, le lot et les renforts achetés restent au refuge.</p>' : ''}
     <h3>Équipement de départ</h3><p>${weapons[p.weapon].name} · ${loadout(p).armor} d’armure · ${loadout(p).medkits} soins</p>
     ${Object.entries(upgrades)
       .map(
         ([id, [name, desc, cost]]) =>
-          `<div class="row"><div><b>${name}</b><p>${desc}</p></div>${button('buy-' + id, p[id] ? 'Équipé' : balance(cost), 'secondary', p[id] || p.credits < cost)}</div>`,
+          `<div class="row"><div><b>${name}</b><p>${desc}</p></div>${button('buy-' + id, p[id] ? 'Équipé' : balance(cost), 'secondary', p[id] || p.credits < cost || (id === 'insurance' && !p.kit && !p.vest))}</div>`,
       )
       .join('')}
     <small>Chaque renfort sert pour une sortie.</small><h3>Entrepôt</h3>${inventory(store.stash)}
     <p>Lot disponible pour une sortie · ${describe(prepareLoadout(store.stash).raid.bag)}</p>
-    ${button('equip', equipped ? 'Laisser le lot au refuge' : 'Emporter ce lot', 'secondary', empty(store.stash))}`,
+    ${button('equip', equipped ? 'Laisser le lot au refuge' : 'Emporter ce lot', 'secondary', empty(store.stash) || p.mode === 'hardcore')}`,
   contracts: () =>
     contracts
       .map(([name, desc, k, n, reward], i) => {
@@ -180,6 +207,9 @@ const pages = {
       .join('')}</select></label>` +
     setting('third', 'Vue à la troisième personne') +
     setting('motion', 'Balancement de caméra') +
+    setting('flashes', 'Éclairs et flash lumineux au tir') +
+    setting('radar', 'Minicarte en mission') +
+    setting('help', 'Aide des commandes en jeu') +
     setting('contrast', 'Viseur contrasté') +
     button('controls', 'Commandes et raccourcis') +
     button('licenses', 'Licences'),
@@ -215,6 +245,16 @@ const pages = {
         'Les tirs attirent les infectés. Deux pièces du sac permettent de lancer un leurre sonore. Pendant six secondes, les infectés proches se détournent, sauf ceux déjà au contact.',
       ],
       [
+        'Radio',
+        'Signal perdu',
+        'Visez le nord-ouest en parachute. Fouillez le boîtier orange de l’épave puis activez le relais au losange ambre. Tenez six secondes dans un rayon de quatre mètres. Le code ouvre le bunker des douanes. Retrouvez les enregistrements au refuge après votre retour.',
+      ],
+      [
+        'ShieldAlert',
+        'Reconnaître les infectés',
+        'Les dormeurs se relèvent au bruit. Un hurleur attire la horde et les grimpeurs passent les barrières. Visez la tête des blindés. De nuit, esquivez la charge des nocturnes.',
+      ],
+      [
         'Map',
         'Quitter le port',
         'Appelez l’hélicoptère sur une balise verte ou rejoignez l’embarcadère au nord. Le bateau attire moins d’infectés à l’appel. Tenez la position 8 secondes pour emporter votre butin et 50 crédits. Dernier en vie en mode compétitif ? Vous repartez avec 200 crédits de prime.',
@@ -226,7 +266,7 @@ const pages = {
       )
       .join('') + button('controls', 'Commandes'),
   map: () =>
-    `<canvas id="tactical" width="720" height="720"></canvas><p>${p.mode === 'royale' ? 'Évacuation verrouillée. Restez le dernier en vie.' : 'H en vert indique une piste pour l’hélicoptère. B en bleu indique le bateau.'} Les obstacles apparaissent en gris.</p>`,
+    `<canvas id="tactical" width="720" height="720"></canvas><p>${p.mode === 'royale' ? 'Évacuation verrouillée. Restez le dernier en vie.' : 'H en vert indique une piste pour l’hélicoptère. B en bleu indique le bateau.'} Le losange ambre indique l’épave ou le relais. Le S marque le sas des douanes quand il est accessible.</p>`,
   pause: () =>
     button('resume', 'Reprendre', 'primary') +
     (visiting()
@@ -236,7 +276,7 @@ const pages = {
     button('controls', 'Commandes') +
     (visiting() ? button('home', 'Accueil') : button('abort', 'Abandonner')),
   abort: () =>
-    '<p>Votre butin et vos renforts seront perdus.</p>' +
+    '<p>Vous perdrez votre butin et les renforts sans assurance.</p>' +
     button('resume', 'Reprendre', 'primary') +
     button('leave', 'Confirmer l’abandon'),
   failure: () =>
@@ -247,6 +287,8 @@ const pages = {
     return `<div class="stats">${stat('Durée', Math.floor(game.time / 60) + 'm ' + Math.floor(game.time % 60) + 's')}${stat('Infectés', a.infectedKills)}${stat('Rivaux', a.rivalKills)}${stat('Vagues', game.wave)}</div>
       <div class="row">${result.secured ? 'Butin sécurisé' : game.outcome === 'dead' ? 'Butin perdu' : 'Butin'} ${balance(a.loot)}</div>
       <p>${game.outcome === 'dead' ? 'Sac perdu' : 'Objets rapportés'} · ${result.items}</p><small>${result.notice}</small>
+      ${result.recovered ? `<p>Assurance · ${result.recovered} de retour au refuge</p>` : ''}
+      ${result.archive ? `<article class="recording"><small>${result.archive.faction} · ${result.archive.time}</small><h3>${result.archive.title}</h3><p>${result.archive.text}</p></article>` : ''}
       <div class="row">Prime de mission ${balance(result.bonus)}</div><div class="row"><h3>Réserve du refuge</h3>${balance(p.credits)}</div>
       ${button('deploy', 'Rejouer', 'primary')}${button('home', 'Retour au menu')}`
   },
@@ -266,6 +308,7 @@ function open(name) {
 }
 function close() {
   waitingKey = null
+  if (page === 'archives') return open('base')
   if (page === 'licenses') return open('settings')
   if (game && !game.outcome) {
     if (visiting() || page === 'pause' || engine.quick === page) resume()
@@ -321,10 +364,11 @@ async function deploy(visit = false) {
     if (!engine) {
       const { GameClient } = await import('./client.mjs')
       const { preparePort } = await import('./port-media.mjs')
-      await preparePort()
+      const { prepareWreck } = await import('./crash-art.mjs')
+      await Promise.all([preparePort(), prepareWreck()])
       engine = new GameClient(settings, sound, pause, finish, station)
     }
-    const withdrawal = !visit && equipped ? store.prepareWithdrawal() : null
+    const withdrawal = !visit && equipped && p.mode !== 'hardcore' ? store.prepareWithdrawal() : null
     game = visit
       ? (await import('./refuge.mjs')).createVisit()
       : createGame({ ...loadout(p), raid: withdrawal?.raid })
@@ -340,8 +384,8 @@ async function deploy(visit = false) {
       return
     }
     if (!visit) {
-      equipped = p.vest = p.kit = false
-      p.games++
+      equipped = false
+      commitEquipment(p, game)
     }
     save()
     page = null

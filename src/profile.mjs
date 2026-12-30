@@ -1,8 +1,14 @@
+import { reports } from './mission.mjs'
 export const modes = {
   classic: [
     'Survie classique',
     'Solo  ·  PvPvE',
     'Affrontez sept rivaux IA et les infectés. Partez avec le butin ou restez le dernier en vie.',
+  ],
+  signal: [
+    'Signal perdu',
+    'Opération  ·  PvE',
+    'Sous l’orage, retrouvez la boîte noire de l’épave au nord-ouest. Transmettez son contenu au relais puis évacuez. Trois archives à rapporter.',
   ],
   royale: [
     'Dernier survivant',
@@ -14,6 +20,11 @@ export const modes = {
     'Solo  ·  PvE',
     'Sans adversaire humain. Éliminez douze infectés pour débloquer les points d’extraction.',
   ],
+  hardcore: [
+    'Survie extrême',
+    'Solo  ·  Hardcore',
+    'Un chargeur de réserve, un soin, aucune plaque au départ. Sans radar ni viseur central. Les renforts et le lot restent au refuge.',
+  ],
 }
 export const contracts = [
   ['Baptême du feu', 'Éliminer 5 infectés', 'infected', 5, 120],
@@ -23,10 +34,19 @@ export const contracts = [
   ['Seul au monde', 'Remporter une victoire en dernier survivant', 'wins', 1, 500],
   ['Nettoyage de nuit', 'S’extraire en mode Nuit des hordes', 'night', 1, 400],
   ['Le dernier passeur', 'S’extraire en bateau depuis l’embarcadère', 'boats', 1, 220],
+  ['Fréquence de secours', 'Transmettre puis rapporter une archive', 'archives', 1, 180],
+  ['Écoute clandestine', 'Rapporter les trois archives de Massilia', 'archives', 3, 480],
+  ['Sous douane', 'Sortir par le bunker des douanes', 'bunkers', 1, 300],
+  ['Au strict minimum', 'Survivre en mode extrême', 'hardcore', 1, 420],
 ]
 export const upgrades = {
   vest: ['Plaques balistiques', '+25 d’armure au prochain départ', 80],
   kit: ['Trousse de terrain', '+2 soins au prochain départ', 60],
+  insurance: [
+    'Assurance',
+    'En cas de mort, récupérez les plaques achetées ou, à défaut, la trousse. Nécessite un renfort.',
+    45,
+  ],
 }
 export const initialBindings = {
   forward: 'KeyW',
@@ -58,6 +78,10 @@ export function profile(data = {}) {
     loot: 0,
     night: 0,
     boats: 0,
+    archives: 0,
+    bunkers: 0,
+    hardcore: 0,
+    insurance: false,
     mode: 'classic',
     weapon: 'rifle',
     vest: false,
@@ -70,6 +94,9 @@ export function profile(data = {}) {
       fov: 72,
       quality: 'auto',
       motion: true,
+      flashes: true,
+      radar: true,
+      help: true,
       contrast: false,
       third: false,
       keys: { ...initialBindings },
@@ -111,18 +138,44 @@ export function claim(p, index) {
 }
 export function buy(p, item) {
   const cost = upgrades[item]?.[2]
+  if (item === 'insurance' && !p.vest && !p.kit) return
   if (!cost || p[item] || p.credits < cost) return
   p[item] = true
   p.credits -= cost
 }
 export function loadout(p) {
-  return { weapon: p.weapon, mode: p.mode, armor: p.vest ? 50 : 25, medkits: p.kit ? 4 : 2 }
+  const hard = p.mode === 'hardcore'
+  return {
+    weapon: p.weapon,
+    mode: p.mode,
+    archive: p.archives,
+    armor: hard ? 0 : p.vest ? 50 : 25,
+    medkits: hard ? 1 : p.kit ? 4 : 2,
+  }
+}
+export function commitEquipment(p, g) {
+  if (g.mode !== 'hardcore') {
+    if (p.insurance) g.insured = p.vest ? 'vest' : p.kit ? 'kit' : null
+    p.insurance = p.vest = p.kit = false
+  }
+  p.games++
 }
 export function record(p, g) {
   if (!g.outcome || g.recorded) return
   g.recorded = true
   const won = g.outcome === 'victory',
     evac = g.outcome === 'extracted'
+  let recovered, archive
+  if (g.outcome === 'dead' && ['vest', 'kit'].includes(g.insured)) {
+    p[g.insured] = true
+    recovered = upgrades[g.insured][0]
+  }
+  if ((won || evac) && g.mission?.transmitted) {
+    archive = reports[g.mission.chapter]
+    if (archive && p.archives < Number.MAX_SAFE_INTEGER) ++p.archives
+  }
+  if ((won || evac) && g.mode === 'hardcore') ++p.hardcore
+  if (evac && g.extraction?.exit.kind === 'bunker') ++p.bunkers
   if (won) ++p.wins
   if (evac) ++p.evacs
   if (evac && g.extraction?.exit.kind === 'boat') ++p.boats
@@ -133,5 +186,5 @@ export function record(p, g) {
   p.loot += secured
   const bonus = won ? 200 : evac ? 50 : 0
   p.credits += secured + bonus
-  return { secured, bonus }
+  return { secured, bonus, recovered, archive }
 }

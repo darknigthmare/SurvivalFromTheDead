@@ -447,3 +447,22 @@ kbd {
     top: 94px;
   }
 }
+
+.recording {
+  padding: 15px 18px;
+  background: linear-gradient(110deg, #33282090, #262a2880);
+  border-left: 3px solid #e98640;
+}
+.recording small {
+  font: 12px var(--mono);
+  letter-spacing: 0.07em;
+  color: #ffad6e;
+  text-transform: uppercase;
+}
+.recording h3 {
+  margin: 0.3em 0;
+}
+.recording p {
+  line-height: 1.4;
+  color: #d0d5d4;
+}

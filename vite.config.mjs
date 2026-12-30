@@ -21,6 +21,12 @@ export default defineConfig(({ mode }) => {
   const web = mode === 'web'
   return {
     base: './',
+    server: {
+      port: 3000,
+      strictPort: true,
+      allowedHosts: process.env.CODEX_PREVIEW_HOST ? [process.env.CODEX_PREVIEW_HOST] : [],
+    },
+    preview: { port: 3000, strictPort: true },
     define: { __LICENSES__: JSON.stringify(notices) },
     plugins: web ? [] : [viteSingleFile()],
     build: {

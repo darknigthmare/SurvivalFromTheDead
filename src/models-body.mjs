@@ -1,3 +1,4 @@
+import { identities, outfit, headgear, shoulderKit, forearmKit } from './models-fieldkit.mjs'
 import { tint } from './models-geometry.mjs'
 import { Surface, faceA, faceB, faceC, camo, shirt, denim, metal, skin, nylon } from './models-surface.mjs'
 
@@ -11,7 +12,7 @@ const sq = (x) => x * x
 
 // Front elevation is calibrated to each face in the photographic atlas.
 // The projected eyes, lips and brow follow the moving skull, not the camera.
-function head(g, index, v, heavy) {
+function head(g, index, v, heavy, kind) {
   g.tile = index
   const centre = [0.512, 0.519, 0.515][index]
   const eye = [0.289, 0.319, 0.27][index],
@@ -21,7 +22,9 @@ function head(g, index, v, heavy) {
     [1.507, 0.028, 0.034, -0.112, 0.968, 0],
     [1.517, 0.046, 0.054, -0.099, 0.915, 0],
     [1.534, 0.06, 0.067, -0.084, lips + 0.107, 0],
-    [1.555, 0.067, 0.077, -0.071, lips, -0.004],
+    [1.548, 0.065, 0.076, -0.073, lips + 0.044, -0.001],
+    [1.555, 0.067, 0.077, -0.071, lips, -0.006],
+    [1.561, 0.069, 0.082, -0.069, lips - 0.051, 0.002],
     [1.568, 0.07, 0.084, -0.068, lips - 0.081, 0.001],
     [1.582, 0.073, 0.087, -0.064, lips - 0.138, 0.007],
     [1.594, 0.075, 0.09, -0.061, 0.509, 0.024],
@@ -37,23 +40,42 @@ function head(g, index, v, heavy) {
     [1.75, 0.054, 0.062, -0.05, 0.01, 0],
     [1.764, 0.024, 0.029, -0.05, 0.01, 0],
   ]
-  g.sweep(tint(0xfff8ea, 1.28), rows, 32, ([y, w, d, z, t, nose], u) => {
+  const faceTint = kind === 'nocturnal' ? 0xb9d3dc : kind === 'screamer' ? 0xffcbb0 : 0xfff8ea
+  g.sweep(tint(faceTint, 1.28), rows, 36, ([y, w, d, z, t, nose], u) => {
     const a = 2 * Math.PI * (u - 0.5),
       front = Math.max(0, Math.cos(a))
     const x = Math.sin(a) * w
     const sockets = 0.012 * Math.exp(-sq((Math.abs(x) - 0.032) / 0.019) - sq((y - 1.639) / 0.013))
     const cheeks = 0.007 * Math.exp(-sq((Math.abs(x) - 0.045) / 0.019) - sq((y - 1.614) / 0.016))
-    const relief = nose * Math.exp(-sq(x / 0.014)) - sockets + cheeks
+    const brow = 0.0045 * Math.exp(-sq((Math.abs(x) - 0.038) / 0.023) - sq((y - 1.654) / 0.01))
+    const cheekHollow = 0.006 * Math.exp(-sq((Math.abs(x) - 0.05) / 0.018) - sq((y - 1.566) / 0.021))
+    const relief = nose * Math.exp(-sq(x / 0.014)) - sockets + cheeks + brow - cheekHollow
     const p = [x, y, z - Math.cos(a) * d - front * relief]
     p.uv = [centre - 0.43 * Math.sin(Math.max(-1.5, Math.min(1.5, a))), t]
     p.shade = 0.58 + 0.42 * front
+    if (y < 1.581 && y > 1.514 && Math.abs(x) < 0.04) p.shade *= kind === 'screamer' ? 0.7 : 0.94
     return p
   })
   g.tile = skin
+  // Back of skull and nape use a separate skin island to avoid dragging the
+  // ears and face-map edge around the rear of the head.
+  g.loft(
+    0xb9a893,
+    [
+      [0, 1.52, -0.059, 0.102, 0.107],
+      [0, 1.575, -0.034, 0.133, 0.111],
+      [0, 1.622, -0.018, 0.142, 0.117],
+      [0, 1.666, -0.016, 0.134, 0.103],
+    ],
+    12,
+  )
   if (!g.distant)
     for (const s of sides) {
       g.oval(warm, 0.078 * s, 1.627, -0.047, 0.031, 0.062, 0.032, 8)
       g.oval(0x98675e, 0.087 * s, 1.629, -0.048, 0.017, 0.041, 0.018, 6)
+      g.tube(0x97756a, [s * 0.064, 1.627, -0.067], [s * 0.078, 1.599, -0.067], 0.004, 5)
+      // Corneal catchlights stay under the brow and respond to scene light.
+      g.oval(0xd0c8b3, s * 0.034, 1.641, -0.132, 0.0037, 0.002, 0.003, 5)
     }
   g.tile = faceB
   const hair = [0xbba18e, 0xe8c39e, 0xffeee0, 0xe0cdbb][v]
@@ -70,7 +92,27 @@ function head(g, index, v, heavy) {
     p.uv = [0.04 + 0.03 * Math.sin(a * 7) + t * 0.016, 0.03 + 0.36 * (1 - t)]
     return p
   })
+  if (!g.distant && !heavy && kind !== 'climber' && kind !== 'nocturnal') {
+    // Uneven tapered locks break up the temple and fringe silhouette.
+    g.tile = nylon
+    for (let i = 0; i < 17; i++) {
+      const a = i * 0.16 - 1.28
+      const x = 0.083 * Math.sin(a),
+        z = -0.053 - 0.103 * Math.cos(a)
+      const y = 1.665 + 0.05 * Math.cos(a) + 0.006 * Math.sin(a * 7 + v) - length * (1 - Math.cos(a)) * 0.5
+      const tip = y - (0.005 + Math.sin(7.7 * i) ** 2 * (index === faceB ? 0.031 : 0.013))
+      g.tube(
+        0x44332b,
+        [x * 0.94, y + 0.007, z + 0.009],
+        [x + 0.009 * Math.sin(i), tip, z - 0.001],
+        0.005,
+        5,
+        0.0008,
+      )
+    }
+  }
   if (heavy) hardHat(g, 0x96968f)
+  headgear(g, kind)
 }
 
 function hardHat(g, fabric) {
@@ -133,6 +175,21 @@ function operator(g, jacket) {
   g.tube(ink, [0, 1.557, -0.19], [0, 1.557, -0.223], 0.034, 12)
   g.tube(steel, [0, 1.557, -0.223], [0, 1.557, -0.226], 0.029, 12)
   g.tube(ink, [0, 1.557, -0.226], [0, 1.557, -0.23], 0.021, 12)
+  if (!g.distant) {
+    for (let i = -2; i <= 2; i++)
+      g.rail(steel, 0, 1.557 + i * 0.007, -0.231, 0.038 - 0.006 * Math.abs(i), 0.0025, 0.003)
+    for (const s of sides) {
+      g.tube(0x292f33, [s * 0.085, 1.632, -0.104], [s * 0.104, 1.639, -0.059], 0.008, 6)
+      for (let j = 0; j < 3; j++)
+        g.tube(
+          steel,
+          [0.091 * s, 1.535 + j * 0.008, -0.199],
+          [0.104 * s, 1.535 + j * 0.008, -0.181],
+          0.0025,
+          4,
+        )
+    }
+  }
 }
 
 function gear(g, fabric, stripe, human) {
@@ -209,7 +266,7 @@ function legs(g, hips, s, pants, uniform) {
     g.rail(harness, s * 0.172, 0.705, 0, 0.059, 0.151, 0.133)
     g.rail(ink, s * 0.191, 0.751, 0, 0.029, 0.035, 0.144)
   }
-  g.joint('knee' + s, thigh, x, 0.465, -0.041)
+  const knee = g.joint('knee' + s, thigh, x, 0.465, -0.041)
   g.tile = uniform ? camo : denim
   g.loft(pants, [
     [x, 0.126, 0.015, 0.128, 0.139, 0.043],
@@ -223,6 +280,7 @@ function legs(g, hips, s, pants, uniform) {
     [x, 0.439, -0.03, 0.128, 0.14, 0.036],
     [x, 0.477, -0.036, 0.123, 0.13, 0.025],
   ])
+  g.joint('ankle' + s, knee, x, 0.117, 0.006)
   g.tile = nylon
   g.loft(
     rubber,
@@ -255,7 +313,7 @@ function legs(g, hips, s, pants, uniform) {
       )
 }
 
-function arms(g, chest, s, human, uniform, clothes, stripe) {
+function arms(g, chest, s, human, uniform, clothes, stripe, kind) {
   const x = s * 0.2
   const shoulder = [x, 1.379, 0]
   const elbow = human ? (s < 0 ? [-0.132, 1.157, -0.285] : [0.276, 1.115, -0.116]) : [s * 0.257, 1.065, 0.026]
@@ -301,8 +359,9 @@ function arms(g, chest, s, human, uniform, clothes, stripe) {
       [1, 0.043],
     ])
   }
-  g.joint('elbow' + s, upper, ...elbow)
-  if (uniform) g.tile = camo
+  shoulderKit(g, kind, s, shoulder, elbow)
+  const forearm = g.joint('elbow' + s, upper, ...elbow)
+  g.tile = uniform ? camo : skin
   g.oval(
     uniform ? clothes : warm,
     ...elbow,
@@ -335,6 +394,8 @@ function arms(g, chest, s, human, uniform, clothes, stripe) {
           [1, 0.032],
         ],
   )
+  forearmKit(g, kind, s, elbow, wrist)
+  g.joint('hand' + s, forearm, ...wrist)
   if (human) {
     g.tile = nylon
     g.oval(rubber, ...wrist, 0.112, 0.094, 0.116, 10)
@@ -343,7 +404,7 @@ function arms(g, chest, s, human, uniform, clothes, stripe) {
         g.oval(ink, wrist[0] + s * 0.03, wrist[1] + j * 0.018 - 0.022, wrist[2] - 0.019, 0.065, 0.022, 0.058)
   } else {
     g.tile = skin
-    const claw = s === 1 ? 0xc2a796 : 0xbba18b
+    const claw = kind === 'nocturnal' ? 0xcdd1d3 : s === 1 ? 0xc2a796 : 0xbba18b
     g.oval(claw, s * 0.249, 0.758, -0.12, 0.059, 0.124, 0.091)
     if (g.distant) return
     for (let i = 0; i < 4; i++) {
@@ -351,7 +412,9 @@ function arms(g, chest, s, human, uniform, clothes, stripe) {
         y = 0.644 + Math.abs(i - 1) * 0.011
       const joint = [s * (0.237 + i * 0.005), y + 0.029, -0.166 + d]
       g.tube(claw, [s * 0.247, 0.725, -0.151 + d], joint, 0.011, 6, 0.009)
-      g.tube(claw, joint, [s * (0.225 + i * 0.005), y, -0.18 + d], 0.009, 6, 0.007)
+      const tip = [s * (0.225 + i * 0.005), y, -0.18 + d]
+      g.tube(claw, joint, tip, 0.009, 6, 0.007)
+      g.tube(0x8c7160, tip, [tip[0] - 0.007 * s, y - 0.005, tip[2] - 0.008], 0.006, 5, 0.002)
     }
     g.tube(claw, [s * 0.238, 0.771, -0.145], [s * 0.203, 0.711, -0.186], 0.018, 6, 0.011)
   }
@@ -363,14 +426,18 @@ export function rig(kind, v, distant = false) {
   const human = kind === 'player' || kind === 'rival',
     fast = kind === 'runner',
     heavy = kind === 'brute'
-  const uniform = human || heavy
+  const role = identities[kind]
+  const armored = kind === 'armored'
+  const uniform = human || heavy || armored
   const stripe = kind === 'player' ? 0x87bbb2 : 0xcc693b
-  const clothes = uniform
-    ? [0xcfbfa1, 0x9fa689, 0x7d7a70, 0xb7a58f][v]
-    : fast
-      ? 0xbd593f
-      : [0x829fa2, 0xdfd5bd, 0x998365, 0xa09887][v]
-  const pants = uniform ? 0x938f82 : [0xabc4cd, 0xbcb8b2, 0xc0ad9c, 0x919598][v]
+  const clothes =
+    role?.shirt ??
+    (uniform
+      ? [0xcfbfa1, 0x9fa689, 0x7d7a70, 0xb7a58f][v]
+      : fast
+        ? 0xbd593f
+        : [0x829fa2, 0xdfd5bd, 0x998365, 0xa09887][v])
+  const pants = role?.pants ?? (uniform ? 0x938f82 : [0xabc4cd, 0xbcb8b2, 0xc0ad9c, 0x919598][v])
   const root = g.joint('root', null, 0, 0, 0)
   const hips = g.joint('hips', root, 0, 0.87, 0)
   g.tile = uniform ? camo : denim
@@ -428,10 +495,62 @@ export function rig(kind, v, distant = false) {
     [0, 1.517, -0.049, 0.119, 0.122],
     [0, 1.571, -0.066, 0.112, 0.116],
   ])
-  if (uniform) gear(g, clothes, stripe, human)
-  g.joint('head', chest, 0, 1.538, -0.051)
+  if (human || heavy) gear(g, clothes, stripe, human)
+  outfit(g, kind, chest)
+  const skull = g.joint('head', chest, 0, 1.538, -0.051)
+  g.joint('jaw', skull, 0, 1.601, -0.065)
+  g.bone = skull
   if (human) operator(g, clothes)
-  else head(g, heavy ? faceC : fast ? faceB : [faceA, faceC, faceB, faceA][v], v, heavy)
-  for (const s of sides) arms(g, chest, s, human, uniform, clothes, stripe)
-  return g.build()
+  else
+    head(
+      g,
+      role?.face ?? (heavy ? faceC : fast ? faceB : [faceA, faceC, faceB, faceA][v]),
+      v,
+      heavy || armored,
+      kind,
+    )
+  for (const s of sides) arms(g, chest, s, human, uniform, clothes, stripe, kind)
+  return skinBody(g.build(), human)
+}
+
+// Soft transitions are local to the anatomical joint; webbing, soles and hard
+// equipment retain a rigid owner. The jaw pivots below the ear, with a gradual
+// lip transition rather than translating the entire head texture.
+function skinBody(geometry, human) {
+  const { position: p, skinIndex, skinWeight } = geometry.attributes
+  const bones = geometry.userData.joints
+  const jaw = bones.findIndex((b) => b.name === 'jaw')
+  const head = bones[jaw].parent
+  function blend(i, bone, weight) {
+    if (weight <= 0) return
+    skinIndex.setY(i, bone)
+    skinWeight.setXY(i, 1 - weight, weight)
+  }
+  for (let i = 0; i < p.count; i++) {
+    const owner = skinIndex.getX(i)
+    const b = bones[owner]
+    const x = p.getX(i),
+      y = p.getY(i),
+      z = p.getZ(i)
+    if (owner === head && !human && y < 1.574 && z < -0.081) {
+      const chin = Math.min(1, (1.574 - y) / 0.033)
+      const width = Math.max(0, Math.min(1, (0.073 - Math.abs(x)) / 0.035))
+      blend(i, jaw, chin * width * Math.min(1, (-z - 0.081) / 0.05))
+    } else if (b.name === 'chest' && y < 1.014) {
+      blend(i, b.parent, Math.min(0.94, (1.014 - y) * 8))
+    } else if (b.name === 'chest' && y > 1.474 && Math.abs(x) < 0.078 && z < 0.03 && z > -0.138) {
+      blend(i, head, Math.min(0.84, (y - 1.474) * 9))
+    } else if (
+      b.name.startsWith('arm') ||
+      b.name.startsWith('elbow') ||
+      b.name.startsWith('hand') ||
+      b.name.startsWith('knee') ||
+      b.name.startsWith('ankle')
+    ) {
+      const radius = b.name.startsWith('arm') ? 0.108 : b.name.startsWith('hand') ? 0.053 : 0.083
+      const d2 = sq(x - b.x) + sq(y - b.y) + sq(z - b.z)
+      if (d2 < radius * radius) blend(i, b.parent, 0.52 * (1 - d2 / (radius * radius)))
+    }
+  }
+  return geometry
 }

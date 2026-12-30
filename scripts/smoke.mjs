@@ -8,7 +8,13 @@ import { chromium } from 'playwright-core'
 const web = process.argv.includes('--web')
 const root = new URL(web ? '../dist-web/' : '../dist/', import.meta.url)
 const files = new Map([['/', await readFile(new URL('index.html', root))]])
-const types = { js: 'text/javascript', css: 'text/css', woff2: 'font/woff2', webp: 'image/webp' }
+const types = {
+  js: 'text/javascript',
+  css: 'text/css',
+  woff2: 'font/woff2',
+  webp: 'image/webp',
+  glb: 'model/gltf-binary',
+}
 if (web) {
   for (const file of await readdir(new URL('assets/', root))) {
     files.set('/assets/' + file, await readFile(new URL('assets/' + file, root)))
@@ -127,11 +133,17 @@ async function sortie() {
   assert.ok(profile.loot > 0)
   assert.equal(profile.credits, 250 - 80 - 60 + profile.loot + 50)
   await click('base')
+  await click('archives')
+  assert.equal(await dialog.getByText('Bande chiffrée').count(), 3)
+  await click('close')
   await click('equip')
   await click('close')
   await click('contracts')
   await click('claim-1')
   await click('close')
+  await click('modes')
+  await click('mode-signal')
+  await page.locator('#lobby .mode-name').getByText('Opération', { exact: false }).waitFor()
   await click('modes')
   await click('mode-horde')
   await click('deploy')

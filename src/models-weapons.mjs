@@ -507,6 +507,7 @@ export function createWeapon(id) {
     time = 0,
     speed = 0,
     recoil = 0,
+    flashes = true,
     aim = 0,
     reload = 0,
     melee = 0,
@@ -554,7 +555,7 @@ export function createWeapon(id) {
     magazine.position.y = pump ? 0 : -hand * 0.185
     magazine.position.z = pump ? cycle * 0.061 : hand * 0.043
     dot.visible = aim > 0.6
-    flash.visible = recoil > 0.68
+    flash.visible = flashes && recoil > 0.68
     flash.rotation.z = time * 218
     flash.scale.setScalar((pump ? 1.38 : smg ? 0.77 : 1) * recoil)
   }

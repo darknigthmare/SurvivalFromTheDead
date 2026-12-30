@@ -32,6 +32,8 @@ import {
   ArrowLeft,
   Eye,
   Flashlight,
+  Radio,
+  ShieldAlert,
 } from 'lucide'
 const icons = {
   MapPin,
@@ -66,6 +68,8 @@ const icons = {
   ArrowLeft,
   Eye,
   Flashlight,
+  Radio,
+  ShieldAlert,
 }
 export const $ = (sel) => document.querySelector(sel)
 export const icon = (name) =>
@@ -75,7 +79,9 @@ export const credit =
 const chute =
   '<svg viewBox="0 0 44 44" fill="currentColor" aria-hidden="true"><path d="M2 19C3 8 11 2 22 2S41 8 42 19l-5-3-4 3-5-3-6 3-6-3-5 3-4-3zM17 33h10v8H17z"/><path d="m4 20 15 15-7-15m28 0L25 35l7-15M22 21v13" stroke="currentColor" stroke-width="2" fill="none"/></svg>'
 export const modeIcon = (mode) =>
-  mode === 'classic' ? chute : icon(mode === 'horde' ? 'Biohazard' : 'Skull')
+  mode === 'classic'
+    ? chute
+    : icon({ horde: 'Biohazard', signal: 'Radio', hardcore: 'ShieldAlert' }[mode] || 'Skull')
 export function initArt() {
   for (const el of document.querySelectorAll('[data-icon]')) el.innerHTML = icon(el.dataset.icon)
   // Use one stippled alpha mask for the worn paint on the title and insignia.

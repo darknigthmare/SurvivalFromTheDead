@@ -1,4 +1,5 @@
-import { bounds, obstacles, exits } from './world-layout.mjs'
+import { bunker, canExtract, objective } from './mission.mjs'
+import { bounds, obstacles, exits, wreck } from './world-layout.mjs'
 import { distance } from './sim-space.mjs'
 
 export function drawMap(ctx, game, mode, size = ctx.canvas.width, mini = false) {
@@ -20,15 +21,35 @@ export function drawMap(ctx, game, mode, size = ctx.canvas.width, mini = false) 
   }
   ctx.textAlign = 'center'
   ctx.font = 'bold 6px "Barlow Condensed"'
-  if (mode !== 'royale')
-    for (const e of exits) {
+  const target = game?.mission ? objective(game) : wreck.radio
+  if (target) {
+    ctx.save()
+    ctx.translate(target.x, target.z)
+    ctx.rotate(Math.PI / 4)
+    ctx.fillStyle = '#ffbc63'
+    ctx.strokeStyle = '#171715'
+    ctx.lineWidth = 0.8
+    ctx.fillRect(-3.7, -3.7, 7.4, 7.4)
+    ctx.strokeRect(-3.7, -3.7, 7.4, 7.4)
+    ctx.restore()
+    if (!mini) {
+      const label = target.site ? 'Relais' : 'Épave'
+      ctx.strokeStyle = '#1f1810'
+      ctx.lineWidth = 1.6
+      ctx.strokeText(label, target.x, target.z + 11)
+      ctx.fillStyle = '#ffe2ad'
+      ctx.fillText(label, target.x, target.z + 11)
+    }
+  }
+  if (mode !== 'royale' && (mode !== 'signal' || game?.mission?.transmitted))
+    for (const e of game?.mission?.transmitted && canExtract(game, bunker) ? [...exits, bunker] : exits) {
       ctx.beginPath()
       ctx.arc(e.x, e.z, 5, 0, Math.PI * 2)
       const boat = e.kind === 'boat'
       ctx.fillStyle = boat ? '#76d6ff' : '#73f7b8'
       ctx.fill()
       ctx.fillStyle = '#10181d'
-      ctx.fillText(boat ? 'B' : 'H', e.x, e.z + 2)
+      ctx.fillText(boat ? 'B' : e.kind === 'bunker' ? 'S' : 'H', e.x, e.z + 2)
       if (!mini) {
         ctx.lineWidth = 1.5
         ctx.strokeStyle = '#10181d'
@@ -39,9 +60,10 @@ export function drawMap(ctx, game, mode, size = ctx.canvas.width, mini = false) 
     }
   if (p) {
     ctx.fillStyle = '#ffc370'
-    for (const c of game.crates) if (distance(p, c) < 25) ctx.fillRect(c.x - 1, c.z - 1, 2, 2)
+    if (mode !== 'hardcore')
+      for (const c of game.crates) if (distance(p, c) < 25) ctx.fillRect(c.x - 1, c.z - 1, 2, 2)
     for (const a of game.actors)
-      if (a.hp && distance(a, p) < 23) {
+      if (mode !== 'hardcore' && a.hp && !a.sleep && distance(a, p) < 23) {
         ctx.fillStyle = a.kind === 'rival' ? '#ff8b28' : '#f23834'
         ctx.beginPath()
         ctx.arc(a.x, a.z, mini ? 2.5 : 1.35, 0, Math.PI * 2)

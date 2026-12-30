@@ -4,6 +4,7 @@ import { clamp, clear, distance, move, navigator, street } from './sim-space.mjs
 import { random, spawn, spawnPack, updateActors, wound } from './sim-actors.mjs'
 import { consume, createRaid, describe, supplyAmmo } from './scavenger-raid.mjs'
 import { collect, equip, infect, placeCrate, ration, treatPlayer } from './sim-supplies.mjs'
+import { initMission, missionStep, missionInteract, canExtract } from './mission.mjs'
 
 export const PLANE_TIME = 24
 export const DROP_TIME = 6
@@ -31,6 +32,7 @@ export function createGame({
   armor = 25,
   medkits = 2,
   raid,
+  archive = 0,
 } = {}) {
   const { mag } = weapons[weapon]
   const g = {
@@ -50,7 +52,7 @@ export function createGame({
     crates: [],
     nextId: 0,
     navigate: navigator(),
-    rivals: mode === 'horde' ? 0 : 7,
+    rivals: mode === 'horde' || mode === 'signal' ? 0 : 7,
     horde: 0,
     wave: 0,
     quota: 12,
@@ -88,6 +90,7 @@ export function createGame({
   for (let i = 0; i < g.rivals; i++) board(g.match, ++g.nextId)
   spawn(g, 'walker', { x: random(g) - 0.5, z: -3.2 })
   placeCrate(g, 'supply', { x: -1.35, z: 2.65 })
+  initMission(g, archive)
   return g
 }
 
@@ -171,6 +174,19 @@ function land(g) {
       addCrate(kinds[i % kinds.length], loc, Math.floor(i / kinds.length))
     }
   }
+  // The specialised infected guard side streets, away from the initial
+  // beacon. Steering the parachute there still guarantees room to land.
+  for (const [kind, x, z] of [
+    ['armored', -33, -11],
+    ['sleeper', 50, 19],
+    ['climber', 16, 34],
+    ['screamer', -30, 37],
+    ['nocturnal', 39, -19],
+  ]) {
+    if (kind === 'nocturnal' && g.mode !== 'horde') continue
+    const loc = street(x, z)
+    if (distance(p, loc) > 12 && !g.actors.some((a) => distance(a, loc) < 1.5)) spawn(g, kind, loc)
+  }
 }
 
 function finish(g, outcome) {
@@ -197,7 +213,7 @@ function movement(g, input, dt) {
     // the player opens a gap, without applying any invisible area damage.
     let crowd = 0
     for (const a of g.actors) {
-      if (a.hp && distance(a, p) < 1.4) ++crowd
+      if (a.hp && !a.sleep && a.y < 0.8 && distance(a, p) < 1.4) ++crowd
     }
     if (crowd >= 2) speed *= Math.max(0.45, 1 - 0.15 * crowd)
   }
@@ -256,8 +272,9 @@ export function traceShot(g, yaw, pitch, gun) {
     const depth = x * sx + z * cz
     if (depth <= 0 || depth >= nearest) continue
     const y = eye + slope * depth
-    if (y < 0 || y > a.height + 0.04) continue
-    const head = y >= a.height * 0.82
+    const localY = y - a.y
+    if (localY < 0 || localY > a.height + 0.04) continue
+    const head = localY >= a.height * 0.82
     const radius = a.radius * (head ? 0.8 : 1)
     if (Math.abs(x * cz - z * sx) > radius) continue
     const point = { x: p.x - sx * depth, y, z: p.z - cz * depth }
@@ -288,7 +305,7 @@ function combat(g, input, dt) {
       reach = 2.5
     for (const a of g.actors) {
       const d = distance(p, a)
-      if (!a.hp || d >= reach) continue
+      if (!a.hp || d >= reach || a.y > p.y + 0.8) continue
       const facing = (p.x - a.x) * Math.sin(p.yaw) + (p.z - a.z) * Math.cos(p.yaw)
       if (facing < d * 0.4 || (g.phase === 'ground' && !clear(p, a, 1, 1))) continue
       closest = a
@@ -362,13 +379,9 @@ function interact(g, input) {
     g.prompt = { action: 'jump', text: 'Sauter en parachute' }
     return
   }
-  if (
-    g.phase === 'ground' &&
-    !g.extraction &&
-    g.mode !== 'royale' &&
-    (g.mode !== 'horde' || p.infectedKills >= g.quota)
-  ) {
-    const exit = exits.find((e) => distance(e, p) <= EXTRACTION_RADIUS)
+  if (g.phase === 'ground' && !g.extraction && missionInteract(g, input)) return
+  if (g.phase === 'ground' && !g.extraction && canExtract(g)) {
+    const exit = exits.find((e) => canExtract(g, e) && distance(e, p) <= EXTRACTION_RADIUS)
     if (exit) {
       if (input.use) {
         g.extraction = { exit, progress: 0 }
@@ -398,7 +411,7 @@ function interact(g, input) {
 }
 
 function groundRules(g, dt) {
-  if (g.mode !== 'horde' && !g.rivals) return finish(g, 'victory')
+  if (g.mode !== 'horde' && g.mode !== 'signal' && !g.rivals) return finish(g, 'victory')
   if (g.extraction) {
     if (distance(g.extraction.exit, g.player) > EXTRACTION_RADIUS) {
       g.extraction = null
@@ -465,6 +478,7 @@ export function step(g, input, dt) {
   }
   if (g.decoy && g.time >= g.decoy.until) g.decoy = null
   if (g.phase === 'ground' && input.decoy) distraction(g)
+  if (g.phase === 'ground') missionStep(g, dt)
   interact(g, input)
   combat(g, input, dt)
   updateActors(g, dt)

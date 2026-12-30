@@ -1,5 +1,6 @@
 import { weight } from './scavenger-inventory.mjs'
 import { Vector3 } from 'three'
+import { bunker, canExtract, signalMode, objective, sendTime } from './mission.mjs'
 import { exits } from './world-layout.mjs'
 import { PLANE_TIME, EXTRACTION_TIME, traceShot, weapons } from './simulation.mjs'
 import { distance } from './sim-space.mjs'
@@ -104,7 +105,7 @@ export class HUD {
       c.fill()
       c.restore()
     }
-    if (!drop) {
+    if (!drop && g.mode !== 'hardcore') {
       c.save()
       // In shoulder view the camera and barrel rays diverge at close range.
       const aim = third && traceShot(g, p.yaw, p.pitch, weapons[g.weapon])
@@ -165,23 +166,36 @@ export class HUD {
       label(`Largage dans ${Math.ceil(PLANE_TIME - t)} s`, edge, top + size + 5, size)
       if (!g.prompt) label('Rejoignez la rampe', x, h * 0.235, size + 2, white, 'center', true)
     } else {
-      const dim = small ? 83 : 142
-      c.save()
-      c.translate(edge, edge)
-      drawMap(c, g, g.mode, dim, true)
-      c.strokeStyle = '#ffffff63'
-      c.strokeRect(0, 0, dim, dim)
-      c.restore()
-      if (!this.mobile) label('[' + key('map') + ']  CARTE', edge, edge + dim + 13, size - 4)
+      const m = g.mission,
+        target = objective(g)
+      if (this.settings.radar && g.mode !== 'hardcore' && !(compact && signalMode(g))) {
+        const dim = small ? 83 : 142
+        c.save()
+        c.translate(edge, edge)
+        drawMap(c, g, g.mode, dim, true)
+        c.strokeStyle = '#ffffff63'
+        c.strokeRect(0, 0, dim, dim)
+        c.restore()
+        if (!this.mobile) label('[' + key('map') + ']  CARTE', edge, edge + dim + 13, size - 4)
+      }
       let goal
       if (drop) goal = 'Parachute  ·  ' + Math.ceil(p.y) + ' m'
       else if (g.extraction)
-        goal = `${g.extraction.exit.kind === 'boat' ? 'Bateau en approche' : 'Tenez la zone'}  ·  ${Math.ceil((1 - g.extraction.progress) * EXTRACTION_TIME)} s`
+        goal = `${g.extraction.exit.kind === 'boat' ? 'Bateau en approche' : g.extraction.exit.kind === 'bunker' ? 'Ouverture du sas' : 'Tenez la zone'}  ·  ${Math.ceil((1 - g.extraction.progress) * EXTRACTION_TIME)} s`
+      else if (m.transmitting) goal = 'Défendez le relais · ' + Math.ceil((1 - m.progress) * sendTime) + ' s'
+      else if ((signalMode(g) || m.recovered) && target)
+        goal =
+          (m.recovered ? 'Rejoignez le relais' : 'Trouvez l’épave') +
+          ' · ' +
+          Math.round(distance(p, target)) +
+          ' m'
       else if (g.mode === 'horde' && p.infectedKills < g.quota)
         goal = `Infectés abattus   ${p.infectedKills} / ${g.quota}`
       else if (g.mode === 'royale') goal = 'Restez le dernier en vie'
+      else if (m.transmitted) goal = 'Évacuez par le sas ou une balise'
       else goal = 'Rejoignez une balise'
       label(goal, x, top + 4, size, white, 'center', true)
+      if (m.transmitting) rect(x - 90, top + 23, 180 * m.progress, 4, '#ffbb60')
       if (g.extraction) rect(x - 90, top + 23, 180 * g.extraction.progress, 4, mint)
       if (!compact) {
         const heading = Math.round((-p.yaw * 180) / Math.PI)
@@ -195,8 +209,29 @@ export class HUD {
           'center',
         )
       }
-      if (!g.extraction && g.mode !== 'royale' && (g.mode !== 'horde' || p.infectedKills >= g.quota)) {
-        for (const e of exits) {
+      if (
+        !g.extraction &&
+        target &&
+        !m.transmitting &&
+        (signalMode(g) || m.recovered) &&
+        distance(p, target) > 2.6
+      ) {
+        const angle = Math.atan2(p.x - target.x, p.z - target.z) - p.yaw
+        const delta = Math.atan2(Math.sin(angle), Math.cos(angle))
+        const px = x - Math.max(-1, Math.min(1, delta / 0.55)) * Math.min(x - 64, 250)
+        const marker = Math.abs(delta) > 0.55 ? (delta > 0 ? '◀ ' : '▶ ') : '◆ '
+        label(
+          marker + (m.recovered ? 'Relais' : 'Épave'),
+          px,
+          top + (compact ? 34 : 67),
+          size - 2,
+          '#ffbe64',
+          'center',
+          true,
+        )
+      }
+      if (!g.extraction && canExtract(g) && !m.transmitting && g.mode !== 'hardcore') {
+        for (const e of m.transmitted ? [...exits, bunker] : exits) {
           const d = distance(p, e)
           const screen = new Vector3(e.x, 3, e.z).project(camera)
           if (d < 5 || screen.z > 1 || screen.z < 0 || Math.abs(screen.x) > 0.92 || Math.abs(screen.y) > 0.65)
@@ -206,7 +241,7 @@ export class HUD {
           const boat = e.kind === 'boat'
           if (boat && d > 50) continue
           label(
-            (boat ? 'Bateau  ' : '◇  ') + Math.round(d) + ' m',
+            (boat ? 'Bateau  ' : e.kind === 'bunker' ? 'Sas  ' : '◇  ') + Math.round(d) + ' m',
             a,
             b - 12,
             size - 3,
@@ -218,7 +253,7 @@ export class HUD {
       }
     }
     const right = w - 62
-    const counters = g.mode === 'horde' ? 'VAGUE ' + g.wave : `${g.rivals + 1} EN VIE`
+    const counters = g.mode === 'horde' || signalMode(g) ? 'VAGUE ' + g.wave : `${g.rivals + 1} EN VIE`
     label(counters, right, compact ? top + 39 : top, size, white, 'right')
     label(
       `${p.kills} ÉLIM.  /  ${p.loot} CR`,
@@ -284,14 +319,14 @@ export class HUD {
         : (this.mobile ? 'SAC' : '[' + key('decoy') + ']') + '   LEURRE'
       label(message, right, top + size * 2 + 10, size - 2, orange, 'right')
     }
-    if (!this.mobile && !small) {
+    if (this.settings.help && !this.mobile && !small) {
       const help = flight
         ? `${key('forward')} · ${key('left')} · ${key('back')} · ${key('right')}   Bouger      Clic gauche   Tirer      ${key('use')}   Fouiller      ${key('jump')}   Sauter`
         : drop
           ? 'Dirigez la voile avec les touches de déplacement'
           : `${key('reload')}   Recharger      ${key('melee')}   Frapper      ${key('view')}   Vue      ${key('torch')}   Lampe      ÉCHAP   Pause`
       label(help, x, h - 26, 15, white, 'center')
-    } else if (flight && this.mobile && !g.prompt)
+    } else if (this.settings.help && flight && this.mobile && !g.prompt)
       label(
         'Gauche · Marcher     /     Droite · Regarder',
         x,

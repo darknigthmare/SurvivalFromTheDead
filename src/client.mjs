@@ -12,6 +12,7 @@ import { step } from './simulation.mjs'
 import { clear, clamp } from './sim-space.mjs'
 
 const tick = 1 / 60
+const stormTint = new T.Color(0xc3d1db)
 
 export class GameClient {
   constructor(settings, sound, pause, finish, station) {
@@ -178,7 +179,7 @@ export class GameClient {
     const w = Math.round(scale * innerWidth),
       h = Math.round(scale * innerHeight)
     if (renderer.domElement.width !== w || renderer.domElement.height !== h) renderer.setSize(w, h, false)
-    this.world.update(g.time, g.phase, g.extraction)
+    this.world.update(g.time, g.phase, g.extraction, g, s)
     this.effects.update(g, this.sound)
     camera.aspect = this.gunCamera.aspect = aspect
     camera.fov = s.fov - p.aim * 22 + (s.motion ? p.sprint * 4 : 0)
@@ -207,8 +208,15 @@ export class GameClient {
         time: g.time,
         speed: body.speed,
         attack: playable ? p.recoil : body.attack,
+        flashes: s.flashes,
         hit: body.hit,
         dead: body.dead,
+        sleep: body.sleep,
+        scream: body.scream,
+        climb: body.climb,
+        dash: body.dash,
+        plates: body.plates,
+        y: body.y,
       })
     }
     for (const actor of g.actors) {
@@ -249,7 +257,7 @@ export class GameClient {
     this.lamp.intensity = this.controls.torch && g.phase !== 'drop' ? 63 : 0
     this.lamp.castShadow = enhanced && !this.visit && this.lamp.intensity > 0
     this.flash.position.set(0.15, -0.12, -0.75).applyEuler(camera.rotation).add(this.lamp.position)
-    const muzzle = s.motion ? p.recoil ** 4 : 0
+    const muzzle = s.flashes ? p.recoil ** 4 : 0
     this.flash.intensity = 19 * muzzle
     if (enhanced) this.photo.expose(renderer, scene, camera, w, h)
     else {
@@ -259,12 +267,20 @@ export class GameClient {
     if (!showSelf && g.phase !== 'drop') {
       this.keylight.position.set(-32, 51, -167).applyQuaternion(camera.quaternion.clone().invert())
       this.keylight.color.set(cabin ? 0xff654b : this.night ? 0xa2c8ff : 0xffd7aa)
-      this.keylight.intensity = cabin ? 2.45 : this.night ? 1.25 : 3.3
+      const rain = cabin ? 0 : g.weather?.rain || 0
+      this.keylight.color.lerp(stormTint, rain)
+      this.keylight.intensity = cabin ? 2.45 : this.night ? 1.25 : 3.3 - rain * 1.45
       this.fill.intensity = cabin ? 1.24 : this.night ? 1.02 : 1.55
       this.fill.groundColor.set(cabin ? 0xd33f27 : this.night ? 0x52667a : 0xa59486)
       this.flare.intensity = muzzle * 1.6
       this.gunScene.environmentIntensity = this.scene.environmentIntensity
-      this.gun.userData.animate({ ...p, time: g.time, aspect, speed: s.motion ? p.speed : 0 })
+      this.gun.userData.animate({
+        ...p,
+        flashes: s.flashes,
+        time: g.time,
+        aspect,
+        speed: s.motion ? p.speed : 0,
+      })
       renderer.clearDepth()
       renderer.render(this.gunScene, this.gunCamera)
     }

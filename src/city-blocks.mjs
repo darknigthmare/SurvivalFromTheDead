@@ -1,3 +1,4 @@
+import { bunker } from './world-layout.mjs'
 import { decal, face } from './city-detail.mjs'
 
 const ink = 0x20262a,
@@ -171,7 +172,9 @@ export function building(b, obstacle, random) {
         }
       }
     }
-    if (shop) {
+    // Le sas possède sa propre enseigne et son auvent.
+    const customs = side === 0 && x === bunker.x && Math.abs(z + d / 2 - bunker.z) < 2
+    if (shop && !customs) {
       const size = width * (style === 2 ? 0.75 : 0.54)
       box(0, 2.8, 0.69, size, 0.107, 1.38, awning, 0.303, 0, 'rough')
       box(0, 2.51, 1.33, size, 0.24, 0.046, awning)

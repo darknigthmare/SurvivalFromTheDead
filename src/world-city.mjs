@@ -233,7 +233,8 @@ export function port(group, textures, random, night) {
   const maps = detailTextures()
   const b = batch(group, { ...textures, ...maps }, true)
   const builders = { building, hangar, car, cargo, barrier: cover, crate: cover, palm }
-  for (const obstacle of obstacles) builders[obstacle.kind](b, obstacle, random)
+  for (const obstacle of obstacles)
+    if (obstacle.kind !== 'wreck' && obstacle.kind !== 'relay') builders[obstacle.kind](b, obstacle, random)
   outskirts(b, random)
   for (const { x, z, kind } of exits) {
     for (const s of [-1, 1]) {

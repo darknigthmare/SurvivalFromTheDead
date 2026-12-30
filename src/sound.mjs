@@ -163,11 +163,35 @@ export class Sound {
         if (this.ctx.currentTime - this.lastHit < 0.04) return
         this.lastHit = this.ctx.currentTime
         play('bandpass', 2100, 470, 0.54, 0.16, 0.026)
+        if (event.plated) play('triangle', 4200, 1650, 0.18, 0.2, 0.04)
         if (event.headshot) play('sine', 1940, 1550, 0.1, 0.14, 0.035)
         break
       case 'kill':
         play('triangle', 1150, 310, 0.21, 0.23, 0.055)
         thud(0.59, 0.17)
+        break
+      case 'scream':
+        play('sawtooth', 172, 795, 0.052, 0.77)
+        play('bandpass', 890, 2600, 1.52, 0.88)
+        play('bandpass', 2650, 420, 1.38, 1.48, 0.26)
+        play('sawtooth', 510, 94, 0.057, 1.18, 0.27)
+        break
+      case 'thunder':
+        play('lowpass', 820, 60, 1.62, 3.8)
+        play('lowpass', 170, 55, 1.36, 4.7, 0.26)
+        play('lowpass', 800, 160, 0.41, 1.38, 0.49)
+        break
+      case 'door':
+        thud(1.7)
+        play('lowpass', 210, 590, 0.42, 2.1, 0.14)
+        snap(0.62)
+        break
+      case 'recorder':
+      case 'radio':
+        snap()
+        play('bandpass', 7600, 1900, 0.28, 0.69)
+        play('sine', 1480, 1494, 0.094, 0.1, 0.09)
+        play('sine', 1480, 1494, 0.094, 0.1, 0.28)
         break
       case 'growl':
         play('sawtooth', 93 * jitter(), 43, 0.064, 0.82)
@@ -227,8 +251,11 @@ export class Sound {
       return
     }
     const { time, phase, player } = game
-    const scene = game.extraction?.exit.kind === 'boat' ? 'boat' : game.extraction ? 'evac' : phase
-    if (this.scene !== scene) {
+    const transport = game.extraction?.exit.kind
+    const scene = game.extraction ? transport || 'evac' : phase
+    const raining = phase === 'ground' && game.weather?.rain > 0.2
+    if (this.scene !== scene || this.raining !== raining) {
+      this.raining = raining
       this.stop()
       this.scene = scene
       this.nextStep = time
@@ -244,6 +271,12 @@ export class Sound {
       } else {
         loop('lowpass', 410, 0.29, 0.14, -0.38)
         loop('bandpass', 1690, 0.065, 0.31, 0.45)
+        if (raining) {
+          loop('bandpass', 4800, 0.063, 0.17, -0.55)
+          loop('bandpass', 7700, 0.051, 0.23, 0.55)
+          loop('lowpass', 950, 0.14, 0.12)
+        }
+        if (scene === 'bunker') loop('triangle', 72, 0.066, 4.5)
         if (scene === 'boat') {
           loop('triangle', 94, 0.083, 22, -0.16)
           loop('lowpass', 720, 0.54, 14, -0.26)

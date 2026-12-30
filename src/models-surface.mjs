@@ -57,7 +57,7 @@ export class Surface extends Assembly {
   }
   // Sweep a closed, continuously shaded cross-section over an ordered set
   // of curves. A split UV seam on the back allows wraparound clothing.
-  sweep(c, rows, n, makePoint) {
+  sweep(c, rows, n, makePoint, closeBase = true) {
     if (this.distant) {
       n = Math.min(8, n)
       rows = rows.filter((_, i) => i === 0 || i === rows.length - 1 || i % 3 === 1)
@@ -90,7 +90,7 @@ export class Surface extends Assembly {
       ring[n].normal.copy(ring[0].normal)
       for (const p of ring) p.normal.normalize()
     }
-    this.face(tint(c, 0.73), ...rings[0].slice(0, n))
+    if (closeBase) this.face(tint(c, 0.73), ...rings[0].slice(0, n))
     this.face(c, ...rings.at(-1).slice(0, n).reverse())
   }
   loft(c, sections, count = 12) {
@@ -137,7 +137,10 @@ export class Surface extends Assembly {
     const geometry = super.build(tile)
     const { normal, uv, color } = geometry.attributes
     for (const [i, p] of this.vertices.entries()) {
-      if (p.normal) normal.setXYZ(i, p.normal.x, p.normal.y, p.normal.z)
+      if (p.normal) {
+        p.index = undefined
+        normal.setXYZ(i, p.normal.x, p.normal.y, p.normal.z)
+      }
       const [x, y, x2, y2] = islands[p.tile]
       const u = p.uv?.[0] ?? oscillate(uv.getX(i) + 0.51)
       const v = p.uv?.[1] ?? oscillate(uv.getY(i) + 0.47)
@@ -152,7 +155,28 @@ export class Surface extends Assembly {
     }
     // Reuse vertices across adjacent faces with continuous normals and UVs.
     // The renderer only has to skin each shared point once per cache line.
-    geometry.setIndex(this.vertices.map((p, i) => (p.normal ? (p.index ??= i) : i)))
+    const remap = new Uint32Array(this.vertices.length)
+    let count = 0
+    geometry.setIndex(
+      this.vertices.map((p, i) => {
+        if (p.normal && p.index !== undefined) return p.index
+        if (p.normal) p.index = count
+        remap[count] = i
+        return count++
+      }),
+    )
+    // Drop duplicate attribute tuples as well. Sharing index entries alone
+    // leaves unused copies of the bind pose and skin data in every LOD.
+    if (count < this.vertices.length)
+      for (const [name, attr] of Object.entries(geometry.attributes)) {
+        const { array, itemSize } = attr
+        const compact = new array.constructor(count * itemSize)
+        for (let j = 0; j < count; j++) {
+          const from = remap[j] * itemSize
+          for (let k = 0; k < itemSize; k++) compact[j * itemSize + k] = array[from + k]
+        }
+        geometry.setAttribute(name, new T.BufferAttribute(compact, itemSize, attr.normalized))
+      }
     return geometry
   }
 }
