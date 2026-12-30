@@ -1,0 +1,1 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {MAP,solid,cast,move} from '../src/raycast.mjs';test('wall collision and ray distance',()=>{assert.equal(solid(MAP,0,0),true);assert.ok(Math.abs(cast(MAP,1.5,1.5,Math.PI)-.5)<.05);assert.equal(move(MAP,{x:1.5,y:1.5},-.8,0).x,1.5)});

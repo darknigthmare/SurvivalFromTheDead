@@ -1,0 +1,2 @@
+# Bot combat integration
+Fight intent now selects a nearby infected, checks sampled walkability along line of sight, uses existing weapon cadence and reload, applies damage and removes killed agents from sector census. Bot shots against humans and infected add sector noise. Flee and extraction still take precedence. No dedicated navmesh, healing, loot or animation. Validate in browser and CI; no tests executed in this iteration. Sampled collision is approximate visibility, not a full raycast.

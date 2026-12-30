@@ -1,0 +1,2 @@
+# Playtest unified prototype
+Serve repository root via a static HTTP server, open /unified.html. Start operation, jump before crash, deploy parachute, select sector, collect one item per sector, request extraction at evac after 10s. Horde pressure may prevent extraction; death loses carried items. Local storage preserves extracted inventory. Sector movement is instantaneous and abstract, not production gameplay. Existing index.html remains unchanged. Verify browser console, crash, safe landing, death, extraction and reload persistence. No browser validation performed yet.
