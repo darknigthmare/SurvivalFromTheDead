@@ -1,3 +1,4 @@
+import { bandage } from './medical.mjs'
 import { advanceInfection, infectionStage } from './infection.mjs'
 import { add, catalog, createBag, weight } from './scavenger-inventory.mjs'
 import { consume, empty, heal, makeCrate, recoverCorpse, takeLoot } from './scavenger-raid.mjs'
@@ -75,6 +76,7 @@ const notices = {
 
 export function infect(g, options) {
   const p = g.player
+  if (p.trauma?.immune && options.exposure) return
   const before = infectionStage(p.infection)
   p.infection = advanceInfection(p.infection, options)
   const after = infectionStage(p.infection)
@@ -85,7 +87,7 @@ export function infect(g, options) {
 
 export function treatPlayer(g) {
   const p = g.player
-  if (p.hp === 100 && !p.infection) {
+  if (p.hp === 100 && !p.infection && !p.trauma?.bleed && !p.trauma?.fracture && !p.trauma?.arm) {
     g.events.push({ type: 'message', text: 'Santé maximale' })
     return
   }
@@ -94,6 +96,7 @@ export function treatPlayer(g) {
     g.events.push({ type: 'message', text: 'Aucun soin disponible' })
     return
   }
+  bandage(p)
   p.hp = Math.min(100, p.hp + 55)
   const infected = p.infection > 0
   infect(g, { treatment: g.duty === 'medic' ? 70 : 55 })

@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { randomSource, textureSet } from './world-art.mjs'
+import { accesses, createMetro } from './metro-art.mjs'
 import { port } from './world-city.mjs'
 import { airdrop, rescue } from './world-aircraft.mjs'
 import { rescueBoat } from './rescue-boat.mjs'
@@ -27,7 +28,10 @@ export function createWorld(scene, { night = false, economy = false } = {}) {
   alert.position.set(1.7, 2.7, 4.6)
   plane.add(emergency, alert)
   root.add(plane, city, sun, ambient)
-  scene.add(root)
+  const lower = new T.Group()
+  const metroFog = new T.FogExp2(0x132632, 0.035)
+  let subway
+  scene.add(root, lower)
   const oldFog = scene.fog,
     oldBackground = scene.background
   const haze = new T.Fog(night ? 0x3e5774 : 0xdcbfa3, night ? 5 : 6, night ? 148 : 243)
@@ -36,6 +40,7 @@ export function createWorld(scene, { night = false, economy = false } = {}) {
   const sky = atmosphere(root, night, random)
   cabin(plane, textures)
   const district = port(city, textures, random, night, economy)
+  const transitSigns = accesses(city)
   const wreck = wreckSite(city, economy)
   const mission = missionSite(city, textures)
   const shower = precipitation(city, economy)
@@ -53,8 +58,21 @@ export function createWorld(scene, { night = false, economy = false } = {}) {
   )
   let lastPlane
   function update(time, phase, extraction, game, settings) {
+    const underground = phase === 'metro' || (phase === 'end' && !!game?.metro)
+    root.visible = !underground
+    lower.visible = underground
+    if (underground) {
+      subway ??= createMetro(lower, textures, economy, transitSigns)
+      scene.background = metroFog.color
+      scene.fog = metroFog
+      scene.environmentIntensity = 0.085
+      subway(game, settings)
+      lastPlane = undefined
+      return
+    }
     const inCabin = phase === 'plane' || (phase === 'end' && lastPlane)
     if (inCabin !== lastPlane) {
+      scene.background = haze.color
       lastPlane = inCabin
       plane.visible = inCabin
       city.visible = !inCabin
@@ -109,10 +127,12 @@ export function createWorld(scene, { night = false, economy = false } = {}) {
   }
   update(0, 'plane')
   function dispose() {
-    scene.remove(root)
+    scene.remove(root, lower)
+    root.add(lower)
     sun.shadow.dispose()
-    if (scene.fog === haze || scene.fog === cabinHaze) scene.fog = oldFog
-    if (scene.background === haze.color) scene.background = oldBackground
+    if (scene.fog === metroFog || scene.fog === haze || scene.fog === cabinHaze) scene.fog = oldFog
+    if (scene.background === haze.color || scene.background === metroFog.color)
+      scene.background = oldBackground
     const resources = new Set(Object.values(textures))
     root.traverse((obj) => {
       if (obj.isInstancedMesh) resources.add(obj)

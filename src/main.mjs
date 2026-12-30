@@ -4,7 +4,8 @@ import rifle from './art/rifle.webp'
 import smg from './art/smg.webp'
 import shotgun from './art/shotgun.webp'
 import { $, icon, credit, modeIcon, initArt } from './brand.mjs'
-import { buildBase, assign, basePanel } from './base.mjs'
+import { roster, startWatch, earnHire, requests } from './watch.mjs'
+import { buildBase, assign, basePanel, staff } from './base.mjs'
 import { fieldHooks } from './vehicles.mjs'
 import { joinSquad } from './online.mjs'
 import { reports } from './mission.mjs'
@@ -71,11 +72,18 @@ const labels = {
   decoy: 'Leurre sonore',
   torch: 'Lampe tactique',
   build: 'Barricade',
+  antidote: 'Antidote NEX-13',
 }
 const keyName = (c) =>
   ({ KeyW: 'Z / W', KeyA: 'Q / A', Space: 'Espace', ShiftLeft: 'Maj', ShiftRight: 'Maj D.' })[c] ||
   c.replace('Key', '').replace('Digit', '')
+const invite = new URLSearchParams(location.search).get('salon')
+const invited = /^[A-F0-9]{6}[234]$/.test(invite)
 const names = {
+  watchInfo: 'Veille de nuit',
+  watchResult: 'Bilan de la défense',
+  dialogue: 'Personnel du refuge',
+  recruit: 'Missions de recrutement',
   construction: 'Développer le refuge',
   squad: 'Escouade',
   waiting: 'Formation de l’escouade',
@@ -138,24 +146,44 @@ const inventory = (bag) =>
     )
     .join('')}</div>`
 const pages = {
+  dialogue: () =>
+    `<h3>${staff[game.speaker.person][0]}</h3><blockquote>« ${game.speaker.line} »</blockquote>${button('guard-' + game.speaker.person, 'Confier la garde', 'primary', p.base.duty === game.speaker.person)}${button('resume', 'Continuer la visite')}`,
+  watchInfo: () =>
+    `<p>Des infectés entrent par la galerie du stand de tir. Repoussez les 15 intrus avant qu’ils ne brisent la grille. Visez la tête et rechargez entre deux assauts. Le premier succès débloque la prime du Dernier verrou.</p>${button('defend', 'Prendre la garde', 'primary')}${button('base', 'Retour au refuge')}`,
+  watchResult: () =>
+    `<h3>${game.watch.life ? 'Grille sécurisée' : 'Grille enfoncée'}</h3><div class="row">Infectés abattus <b>${game.watch.kills} / 15</b></div><div class="row">Intégrité de la grille <b>${game.watch.life} %</b></div>${button('endwatch', 'Revenir au refuge', 'primary')}${button('home', 'Accueil')}`,
+  recruit: () =>
+    '<p>Alimentez un poste pour ouvrir sa mission. Réussissez-la au cours d’une sortie solo standard pour recruter gratuitement le spécialiste. Une seule demande à la fois.</p>' +
+    Object.entries(requests)
+      .map(([id, [text]]) => {
+        const [name, need] = staff[id],
+          hired = p.base.hires.includes(id)
+        return `<article class="recording"><h3>${name}</h3><p>${text}</p>${button('request-' + id, hired ? 'Recruté' : !p.base[need] ? 'Poste requis' : p.base.request === id ? 'Mission active' : 'Accepter la mission', 'secondary', hired || !p.base[need] || p.base.request === id)}</article>`
+      })
+      .join('') +
+    button('construction', 'Développer le refuge') +
+    button('base', 'Retour'),
   construction: () => basePanel(p, button, balance),
   squad:
     () => `<p>Le premier saut lance la descente de toute l’équipe. Relevez les blessés à portée avec Interagir. Rejoignez tous la même sortie pendant 8 s. Le serveur fournit les provisions de départ.</p>
+    ${invited ? '<h3>Invitation · Salon ' + invite.slice(0, 6) + '</h3>' : ''}
     <label class="row">Taille de l’équipe<select id="teamSize"><option value="2">Duo</option><option value="3">Trio</option><option value="4">Quatuor</option></select></label>
     <label class="row">Code privé<input id="teamCode" type="text" maxlength="10" inputmode="text" placeholder="Facultatif" autocomplete="off"></label>
     <p>Laissez le code vide pour la recherche automatique. Entre amis, saisissez le même code de 4 à 10 lettres ou chiffres et choisissez la même taille.</p>
-    ${button('join', 'Chercher des partenaires', 'primary')}
-    <small>Serveur Massilia requis. Les parties réseau continuent pendant les menus. Le matériel du refuge reste en réserve.</small>`,
+    ${button('join', invited ? 'Rejoindre le salon' : 'Chercher des partenaires', 'primary')}
+    <small>L’hôte lance Jouer.cmd et communique l’adresse locale affichée aux invités. Le serveur conserve les bilans associés à ce navigateur. Les parties réseau continuent pendant les menus. Le matériel du refuge reste en réserve.</small>`,
   waiting: () =>
-    `<p id="teamStatus" role="status">Connexion au serveur…</p>${button('close', 'Annuler la recherche')}`,
+    `<small id="teamProfile"></small><p id="teamStatus" role="status">Connexion au serveur…</p>${button('close', 'Annuler la recherche')}`,
   offline: () =>
     `<p>Ce salon est indisponible ou le serveur de jeu ne répond pas. Vérifiez le code, la taille et la connexion. La version autonome et un hébergement statique sans serveur WebSocket permettent le jeu solo.</p>${button('squad', 'Réessayer', 'primary')}${button('modes', 'Changer de mode')}`,
   licenses: () => '<pre id="licenses"></pre>',
   bag: () => `<div class="row"><b>${weight(game.raid.bag).toFixed(1)} / 15 kg</b>${balance(game.player.loot)}</div>
     ${inventory(game.raid.bag)}
+    ${button('antidote', 'Antidote · ' + (game.player.trauma?.doses ? game.player.trauma.doses + ' dose(s)' : '1 soin + 2 pièces'), 'secondary', !!game.player.trauma?.immune)}
     <p>Les objets de ce sac et les crédits rejoindront la réserve si vous survivez. Les munitions et protections sont utilisées automatiquement.</p>
     ${game.phase === 'ground' && !game.net ? button('build', 'Fabriquer une barricade · 3 pièces', 'secondary', !!game.vehicle || !(game.raid.bag.items.parts >= 3)) : ''}
-    ${button('decoy', 'Lancer un leurre · 2 pièces', 'secondary', game.phase !== 'ground' || !(game.raid.bag.items.parts >= 2) || !!game.decoy)}
+    ${button('decoy', 'Lancer un leurre · 2 pièces', 'secondary', !['ground', 'metro'].includes(game.phase) || !(game.raid.bag.items.parts >= 2) || !!game.decoy)}
+    <small>Antidote · Protège du NEX-13 pendant 45 s. Les soins traitent aussi les fractures et les hémorragies.</small>
     ${button('ration', 'Se ravitailler', 'secondary', !(game.raid.bag.items.food || game.raid.bag.items.water))}
     ${button('resume', 'Reprendre', 'primary')}`,
   archives: () =>
@@ -194,6 +222,8 @@ const pages = {
   base: () => `<div class="row"><h3>Réserve</h3>${balance(p.credits)}</div>
     ${visiting() ? button('resume', 'Continuer la visite', 'primary') : button('visit', 'Explorer le refuge  ' + icon('ChevronsRight'), 'primary')}
     <div class="stats">${stat('Sorties', p.games)}${stat('Extractions', p.evacs)}${stat('Victoires', p.wins)}${stat('Éliminations', p.infected + p.rivals)}</div>
+    ${button('watchInfo', icon('ShieldHalf') + ' Veille de nuit')}
+    ${button('recruit', icon('Users') + ' Missions de recrutement')}
     ${button('construction', icon('Hammer') + ' Développer le refuge · ' + p.base.power + ' / 3')}
     ${button('archives', icon('Radio') + ' Archives NEX-13 · ' + Math.min(reports.length, p.archives) + ' / ' + reports.length)}
     ${['hardcore', 'coop'].includes(p.mode) ? '<p>Dans ce mode, le lot et les renforts achetés restent au refuge.</p>' : ''}
@@ -228,6 +258,7 @@ const pages = {
     ]
       .map(([k, name]) => `<option value="${k}" ${k === settings.quality ? 'selected' : ''}>${name}</option>`)
       .join('')}</select></label>` +
+    setting('diagnostics', 'Afficher les performances') +
     setting('third', 'Vue à la troisième personne') +
     setting('motion', 'Balancement de caméra') +
     setting('flashes', 'Éclairs et flash lumineux au tir') +
@@ -299,7 +330,7 @@ const pages = {
       )
       .join('') + button('controls', 'Commandes'),
   map: () =>
-    `<canvas id="tactical" width="720" height="720"></canvas><p>${p.mode === 'royale' ? 'Évacuation verrouillée. Restez le dernier en vie.' : 'H en vert indique une piste pour l’hélicoptère. B en bleu indique le bateau.'} Le losange ambre indique l’épave ou le relais. Le S marque le sas des douanes quand il est accessible. En solo, V signale un véhicule. Les quatre nouveaux quartiers abritent des ressources.</p>`,
+    `<canvas id="tactical" width="720" height="720"></canvas><p>${game?.phase === 'metro' ? 'Rétablissez le courant au poste central et rejoignez Saint-Roch.' : p.mode === 'royale' ? 'Évacuation verrouillée. Restez le dernier en vie.' : 'H en vert indique une piste pour l’hélicoptère. B en bleu indique le bateau. Le losange ambre indique l’épave ou le relais. Le S marque le sas des douanes quand il est accessible. V signale un véhicule et M une entrée du métro en solo. Les quatre nouveaux quartiers abritent des ressources.'}</p>`,
   pause: () =>
     (game.net ? '<p>La partie continue en ligne.</p>' : '') +
     button('resume', 'Reprendre', 'primary') +
@@ -322,6 +353,7 @@ const pages = {
       <div class="row">${result.secured ? 'Butin sécurisé' : game.outcome === 'dead' ? 'Butin perdu' : 'Butin'} ${balance(a.loot)}</div>
       <p>${game.outcome === 'dead' ? 'Sac perdu' : 'Objets rapportés'} · ${result.items}</p><small>${result.notice}</small>
       ${result.recovered ? `<p>Assurance · ${result.recovered} de retour au refuge</p>` : ''}
+      ${result.hire ? '<p>' + result.hire + ' a rejoint le refuge.</p>' : ''}
       ${result.archive ? `<article class="recording"><small>${result.archive.faction} · ${result.archive.time}</small><h3>${result.archive.title}</h3><p>${result.archive.text}</p></article>` : ''}
       <div class="row">Prime de mission ${balance(result.bonus)}</div><div class="row"><h3>Réserve du refuge</h3>${balance(p.credits)}</div>
       ${button('deploy', 'Rejouer', 'primary')}${button('home', 'Retour au menu')}`
@@ -337,6 +369,15 @@ function open(name) {
     page === 'pause' ? 'resume' : 'close',
     page === 'result' ? modes[p.mode][0] : 'Opération Massilia',
   )
+  if (name === 'squad' && invited) {
+    $('#teamCode').value = invite.slice(0, 6)
+    $('#teamSize').value = invite.at(-1)
+  }
+  if (name === 'result' && game.serviceRecord) {
+    const el = document.createElement('p')
+    el.textContent = game.serviceRecord
+    panel.querySelector('.panel-body').append(el)
+  }
   if (name === 'licenses') $('#licenses').textContent = __LICENSES__
   if (name === 'map') drawMap($('#tactical').getContext('2d'), game, p.mode)
 }
@@ -346,7 +387,10 @@ function close() {
     connection?.close()
     connection = null
   }
-  if (page === 'archives' || page === 'construction') return open('base')
+  if (page === 'watchResult') {
+    return action('endwatch')
+  }
+  if (['archives', 'construction', 'watchInfo', 'recruit'].includes(page)) return open('base')
   if (page === 'licenses') return open('settings')
   if (game && !game.outcome) {
     if (visiting() || page === 'pause' || engine.quick === page) resume()
@@ -387,18 +431,22 @@ function finish() {
   connection = null
   engine.pause()
   sound.stop()
-  result = { ...record(p, game), ...store.settle(game.raid, game.outcome) }
+  result = { ...record(p, game), hire: earnHire(p.base, game), ...store.settle(game.raid, game.outcome) }
   save()
   open('result')
 }
 function station(name) {
+  if (name === 'watchResult' && game.watch?.life) {
+    p.watches++
+    save()
+  }
   if (name === 'home') return home()
   if (name === 'deploy') return deploy()
   engine.pause()
   sound.stop()
   open(name)
 }
-async function deploy(visit = false, matchmaking = null) {
+async function deploy(visit = false, matchmaking = null, watch = false) {
   if (!$('#loading').hidden) return
   if (!visit && p.mode === 'coop' && !matchmaking) {
     home()
@@ -413,7 +461,8 @@ async function deploy(visit = false, matchmaking = null) {
       const { preparePort } = await import('./port-media.mjs')
       const { prepareWreck } = await import('./crash-art.mjs')
       const { prepareFleet } = await import('./fleet-art.mjs')
-      await Promise.all([preparePort(), prepareWreck(), prepareFleet()])
+      const { prepareMetro } = await import('./metro-art.mjs')
+      await Promise.all([preparePort(), prepareWreck(), prepareFleet(), prepareMetro()])
       engine = new GameClient(settings, sound, pause, finish, station)
     }
     if (matchmaking) {
@@ -464,7 +513,11 @@ async function deploy(visit = false, matchmaking = null) {
           raid: withdrawal?.raid,
           actorBudget: p.mode === 'siege' && engine.economyMode() ? 48 : undefined,
         })
-    if (visit) game.base = p.base
+    if (visit) {
+      game.base = p.base
+      if (watch) startWatch(game)
+      else roster(game)
+    }
     $('#mission').hidden = false
     $('#mission').classList.toggle('visiting', visit)
     $('#lobby').hidden = true
@@ -506,6 +559,26 @@ function action(value) {
     case 'visit':
       deploy(true)
       break
+    case 'defend':
+      deploy(true, null, true)
+      break
+    case 'endwatch':
+      game.watch = null
+      roster(game)
+      resume()
+      break
+    case 'request':
+      if (Object.hasOwn(staff, v) && p.base[staff[v][1]] && !p.base.hires.includes(v)) {
+        p.base.request = v
+        save()
+      }
+      open('recruit')
+      break
+    case 'guard':
+      assign(p, v)
+      save()
+      resume()
+      break
     case 'buildbase':
       buildBase(p, v)
       save()
@@ -513,6 +586,7 @@ function action(value) {
       break
     case 'duty':
       assign(p, v)
+      if (visiting()) roster(game)
       save()
       open('construction')
       break
@@ -523,6 +597,7 @@ function action(value) {
       break
     }
     case 'build':
+    case 'antidote':
     case 'ration':
     case 'decoy':
       resume()
@@ -642,3 +717,8 @@ document.addEventListener('fullscreenchange', refresh)
 initArt()
 refresh()
 if (store.warning) toast(store.warning)
+if (invited) {
+  p.mode = 'coop'
+  refresh()
+  open('squad')
+}

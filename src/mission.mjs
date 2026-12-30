@@ -1,3 +1,4 @@
+import { advanceHazards } from './hazards.mjs'
 import { wreck, relays, bunker } from './world-layout.mjs'
 import { clamp, clear, distance } from './sim-space.mjs'
 
@@ -109,6 +110,7 @@ export function missionStep(g, dt) {
     w.thunder = null
     g.events.push({ type: 'thunder' })
   }
+  advanceHazards(g, dt)
   if (!m.transmitting) return
   const point = reports[m.chapter]
   if (!near(g, g.player, point, signalRadius)) {

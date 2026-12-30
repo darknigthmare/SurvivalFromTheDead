@@ -59,6 +59,9 @@ export const contracts = [
     320,
   ],
   ['Carburant précieux', 'Parcourir 150 m au volant en une ou plusieurs sorties', 'mileage', 150, 240],
+  ['Dernière rame', 'Quitter la ville en métro', 'trains', 1, 330],
+  ['Le dernier verrou', 'Repousser l’attaque du refuge', 'watches', 1, 220],
+  ['Une seconde chance', 'Extraire après une injection d’antidote', 'cured', 1, 160],
 ]
 export const upgrades = {
   vest: ['Plaques balistiques', '+25 d’armure au prochain départ', 80],
@@ -87,12 +90,16 @@ export const initialBindings = {
   decoy: 'KeyG',
   torch: 'KeyT',
   build: 'KeyX',
+  antidote: 'KeyJ',
 }
 const count = (n) => (Number.isSafeInteger(n) && n >= 0 ? n : 0)
 export function profile(data = {}) {
   const p = {
     credits: 250,
     sieges: 0,
+    trains: 0,
+    watches: 0,
+    cured: 0,
     teamWins: 0,
     explored: 0,
     mileage: 0,
@@ -127,6 +134,7 @@ export function profile(data = {}) {
       help: true,
       contrast: false,
       third: false,
+      diagnostics: false,
       keys: { ...initialBindings },
     },
   }
@@ -151,7 +159,7 @@ export function profile(data = {}) {
   p.settings.fov = Math.max(55, p.settings.fov)
   const keys = Object.keys(initialBindings).map((k) => s.keys?.[k] ?? initialBindings[k])
   // Réserver d’abord les affectations existantes, puis choisir une touche libre pour chaque nouvelle action.
-  for (const action of ['torch', 'build']) {
+  for (const action of ['torch', 'build', 'antidote']) {
     const i = Object.keys(initialBindings).indexOf(action)
     if (!s.keys?.[action] && keys.some((v, j) => v === keys[i] && j !== i))
       keys[i] = Array.from('LJKNUIOXQWERTYASDFGHZCVB', (letter) => 'Key' + letter).find(
@@ -209,6 +217,8 @@ export function record(p, g) {
   p.mileage += Math.floor(g.driven || 0)
   if (evac && g.mode === 'coop') ++p.teamWins
   if (evac && g.mode === 'siege') ++p.sieges
+  if (evac && g.extraction?.exit.kind === 'train') ++p.trains
+  if (evac && g.player.trauma?.treated) ++p.cured
   if (won || evac) {
     for (const id of g.visited || []) if (!p.districts.includes(id)) p.districts.push(id)
     p.explored = p.districts.length

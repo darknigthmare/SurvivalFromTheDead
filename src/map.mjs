@@ -1,8 +1,12 @@
+import { drawMetro } from './metro-map.mjs'
+import { metroStops } from './metro-layout.mjs'
+import { basins } from './hazards.mjs'
 import { bunker, canExtract, objective } from './mission.mjs'
 import { bounds, districts, obstacles, exits, wreck } from './world-layout.mjs'
 import { distance } from './sim-space.mjs'
 
 export function drawMap(ctx, game, mode, size = ctx.canvas.width, mini = false) {
+  if (game?.phase === 'metro') return drawMetro(ctx, game, size, mini)
   const scale = size / (2 * bounds)
   const p = game && game.phase !== 'plane' && game.player
   ctx.save()
@@ -40,6 +44,26 @@ export function drawMap(ctx, game, mode, size = ctx.canvas.width, mini = false) 
         ctx.fillStyle = '#10181d'
         ctx.fillText('V', v.x, v.z + 2)
       }
+    }
+  if (!mini && game?.flood > 0.1) {
+    ctx.fillStyle = 'rgba(55,169,216,.48)'
+    for (const b of basins) ctx.fillRect(b.x - b.w / 2, b.z - b.d / 2, b.w, b.d)
+  }
+  if (game?.phase === 'ground')
+    for (const f of game.fires || []) {
+      ctx.fillStyle = '#ff6439'
+      ctx.beginPath()
+      ctx.arc(f.x, f.z, f.radius + 0.6, 0, Math.PI * 2)
+      ctx.fill()
+    }
+  if (mode !== 'coop' && !mini)
+    for (const e of metroStops) {
+      ctx.fillStyle = '#8de2ef'
+      ctx.beginPath()
+      ctx.arc(e.x, e.z, 4.2, 0, Math.PI * 2)
+      ctx.fill()
+      ctx.fillStyle = '#12191d'
+      ctx.fillText('M', e.x, e.z + 2)
     }
   const target = game?.mission ? objective(game) : wreck.radio
   if (target) {

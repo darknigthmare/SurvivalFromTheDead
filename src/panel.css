@@ -481,3 +481,18 @@ kbd {
   line-height: 1.4;
   color: #d0d5d4;
 }
+.frame-meter {
+  position: fixed;
+  bottom: 5.4em;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 5;
+  pointer-events: none;
+  color: #b1efd4;
+  background: #071219cf;
+  font:
+    12px 'IBM Plex Mono',
+    monospace;
+  padding: 6px 10px;
+  white-space: nowrap;
+}

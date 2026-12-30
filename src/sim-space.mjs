@@ -13,7 +13,6 @@ function footprint({ x, z, w, d, h }) {
     height: Math.max(0.001, h),
   }
 }
-const boxes = obstacles.map(footprint)
 const width = bounds * 2 + 1
 const size = width * width
 const offsets = [-1, 1, -width, width]
@@ -57,22 +56,30 @@ function flood(road, origin, next, queue) {
     }
   }
 }
-const base = { boxes, cells: partition(boxes), road: new Uint8Array(size) }
-for (let z = 1 - bounds; z < bounds; ++z) for (let x = 1 - bounds; x < bounds; ++x) base.road[index(x, z)] = 1
-block(base.road, boxes)
-const reachable = new Int32Array(size)
-flood(base.road, index(0, 0), reachable, new Int32Array(size))
-for (let i = 0; i < size; i++) base.road[i] = Number(reachable[i] !== -1)
+// A floor owns one immutable collision/grid pair. Flood from a traversable
+// cell so the inaccessible side of perimeter walls cannot become a spawn.
+export function createSpace(obstacles, x0 = 0, z0 = 0) {
+  const boxes = obstacles.map(footprint)
+  const road = new Uint8Array(size)
+  for (let z = 1 - bounds; z < bounds; ++z) for (let x = 1 - bounds; x < bounds; ++x) road[index(x, z)] = 1
+  block(road, boxes)
+  const reachable = new Int32Array(size)
+  flood(road, index(x0, z0), reachable, new Int32Array(size))
+  for (let i = 0; i < size; i++) road[i] = Number(reachable[i] !== -1)
+  return { boxes, cells: partition(boxes), road }
+}
+const base = createSpace(obstacles)
 
 // No mutable map state is shared by two matches. The local cache isn't part
 // of snapshots, and is rebuilt only on construction or destruction.
 function space(g) {
+  if (g?.phase === 'metro' && g.metro?.space) return g.metro.space
   if (!g?.destructibles?.length) return base
   if (g._space && g._space.version === g.coverVersion) return g._space
-  const extra = g.destructibles.filter((b) => b.hp > 0).map(footprint)
+  const extra = g.destructibles.filter((b) => b.hp > 0 && !b.open).map(footprint)
   const road = base.road.slice()
   block(road, extra)
-  const solids = boxes.concat(extra)
+  const solids = base.boxes.concat(extra)
   const current = { version: g.coverVersion, road, boxes: solids, cells: partition(solids) }
   Object.defineProperty(g, '_space', { value: current, configurable: true })
   return current
@@ -165,7 +172,7 @@ export function traceCover(g, a, b, from, to, padding = 0) {
   let nearest = Infinity,
     cover
   for (const c of g.destructibles ?? []) {
-    if (!c.hp || Math.min(from, to) >= c.h) continue
+    if (!c.hp || c.open || Math.min(from, to) >= c.h) continue
     const l = c.x - c.w / 2,
       r = c.x + c.w / 2,
       k = c.z - c.d / 2,
@@ -237,7 +244,7 @@ export function walkingSpace(g) {
   )
     return cached
   const parked = g.vehicles
-    .filter((v) => v !== g.vehicle)
+    .filter((v) => v !== g.vehicle && !v.seats?.some((slot) => slot != null))
     .map((v) => {
       const c = Math.abs(Math.cos(v.yaw)),
         s = Math.abs(Math.sin(v.yaw))

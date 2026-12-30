@@ -7,7 +7,7 @@ const send = (peer, data) => {
   if (peer?.readyState === WebSocket.OPEN && (peer.bufferedAmount < 256 * 1024 || data.state?.outcome))
     peer.send(JSON.stringify(data))
 }
-export function attachSquads(server) {
+export function attachSquads(server, accounts = null) {
   const ws = new WebSocketServer({ noServer: true, maxPayload: 2048, perMessageDeflate: false })
   const rooms = new Set()
   const tickets = new Map()
@@ -59,13 +59,23 @@ export function attachSquads(server) {
       !Object.hasOwn(weapons, msg.weapon)
     )
       return
+    const profile = accounts?.open(msg.profile)
+    if (profile && [...tickets.values()].some((t) => t.seat.profile?.id === profile.id)) return
+    if (profile) {
+      try {
+        send(peer, { type: 'profile', stats: profile.summary() })
+      } catch {
+        send(peer, { type: 'profile', error: true })
+        return
+      }
+    }
     let room = [...rooms].find((r) => r.code === code && r.size === size && !r.g)
     if (!room) {
       if (rooms.size >= 24 || (code && [...rooms].some((r) => r.code === code))) return
-      room = { seats: [], size, code }
+      room = { seats: [], size, code, id: randomUUID() }
       rooms.add(room)
     }
-    const seat = { peer, id: randomUUID(), weapon: msg.weapon, input: {}, received: 0 }
+    const seat = { peer, profile, id: randomUUID(), weapon: msg.weapon, input: {}, received: 0 }
     room.seats.push(seat)
     tickets.set(seat.id, { room, seat })
     lobby(room)
@@ -105,6 +115,7 @@ export function attachSquads(server) {
       }
       if (!msg || typeof msg !== 'object' || Array.isArray(msg)) return peer.close(1008)
       if (!pair) {
+        if (msg.type === 'join' && msg.resume && tickets.get(msg.resume)?.seat.peer) return peer.close(1013)
         if (msg.type !== 'join' || !(pair = connect(peer, msg))) return peer.close(1008)
         if (msg.resume) send(peer, { type: 'start', ticket: pair.seat.id, slot: pair.seat.slot })
         clearTimeout(handshake)
@@ -175,9 +186,18 @@ export function attachSquads(server) {
           room.seats.map((s) => s.input),
         )
         for (const s of room.seats)
-          for (const k of ['jump', 'heal', 'use', 'decoy', 'reload', 'melee', 'ration']) s.input[k] = false
+          for (const k of ['jump', 'heal', 'use', 'decoy', 'reload', 'melee', 'ration', 'antidote'])
+            s.input[k] = false
         if (frames % 4 !== 0 && !g.outcome) continue
         for (const s of room.seats) {
+          if (g.outcome && s.profile && !g.squad[s.slot].left) {
+            try {
+              const stats = s.profile.settle(room.id, g, g.squad[s.slot])
+              send(s.peer, { type: 'profile', stats })
+            } catch {
+              send(s.peer, { type: 'profile', error: true })
+            }
+          }
           if (s.peer) send(s.peer, { type: 'frame', state: snapshot(g, s.slot) })
           if (g.outcome) {
             tickets.delete(s.id)

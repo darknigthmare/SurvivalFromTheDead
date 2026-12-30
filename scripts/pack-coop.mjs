@@ -16,30 +16,61 @@ await build({
 for (const path of ['dist-web', 'node_modules/ws']) {
   await cp(path, folder + '/' + path, { recursive: true })
 }
-await writeFile(folder + '/Jouer.cmd', '@echo off\r\ncd /d "%~dp0"\r\nnode scripts\\serve.mjs\r\npause\r\n')
+const windows = [
+  '@echo off',
+  'cd /d "%~dp0"',
+  'echo MASSILIA 0.6 - HEBERGER ET JOUER',
+  'choice /c 234 /n /m "Nombre de joueurs [2,3,4] : "',
+  'set /a N=%errorlevel%+1',
+  'if exist "runtime\\node.exe" (',
+  '  "runtime\\node.exe" scripts\\serve.mjs --listen %N%',
+  ') else (',
+  '  node scripts\\serve.mjs --listen %N%',
+  ')',
+  'pause',
+  '',
+]
+await writeFile(folder + '/Jouer.cmd', windows.join('\r\n'))
+const unix = `#!/bin/sh
+cd "$(dirname "$0")" || exit 1
+printf 'Nombre de joueurs [2, 3 ou 4] '
+read -r size
+case "$size" in 3|4) ;; *) size=2 ;; esac
+exec node scripts/serve.mjs --listen "$size"
+`
+await writeFile(folder + '/Jouer.command', unix, { mode: 0o755 })
 await writeFile(
   folder + '/LIRE-MOI.txt',
-  `SURVIVAL FROM THE DEAD    /    MASSILIA 0.5    /    ESCOUADE
+  `SURVIVAL FROM THE DEAD    /    MASSILIA 0.6    /    HÉBERGER ET JOUER
 
-Un seul ordinateur héberge la partie. Il lui faut Node.js 22.12 ou plus récent.
-Tous les joueurs utilisent un navigateur compatible WebGL 2 sur le même réseau privé.
+Un seul ordinateur héberge la partie et peut aussi jouer. Les autres rejoignent
+le salon avec un navigateur compatible WebGL 2 sur le même réseau de confiance.
 
-1. Décompressez l’archive sur l’ordinateur hôte.
-2. Sous Windows, lancez Jouer.cmd. Sur macOS ou Linux, ouvrez un terminal
-   dans ce dossier puis exécutez node scripts/serve.mjs
-3. Gardez cette fenêtre ouverte. L’hôte joue sur http://127.0.0.1:3000/
-   Les autres rejoignent l’adresse du réseau local affichée dans la fenêtre.
-   Limitez les connexions au réseau de confiance. Aucun compte n’est requis.
-4. Cliquez sur le mode de jeu puis Escouade et Se déployer. Choisissez tous
-   la même taille de groupe (2, 3 ou 4) et le même code, par exemple QUAI7.
-   Un champ vide lance la recherche automatique. Le code regroupe les joueurs
-   et ne constitue pas un mot de passe.
-5. Le premier saut entraîne toute l’équipe. Approchez à moins de 2,5 m
-   d’un blessé, appuyez sur E puis gardez-le en vue pendant 2 s pour le relever.
-   Rejoignez une même balise et tenez 8 s. Le menu ne suspend pas la partie.
+1. Décompressez l’archive. La distribution Windows x64 inclut son propre Node.js.
+   Pour l’archive multiplateforme, installez Node.js 22.12 ou ultérieur sur l’hôte.
+2. Sous Windows, lancez Jouer.cmd. Sur macOS ou Linux, ouvrez le terminal dans
+   ce dossier et lancez sh Jouer.command. Choisissez 2, 3 ou 4 joueurs.
+3. Le navigateur de l’hôte s’ouvre. Si nécessaire, utilisez le lien « Sur ce poste ».
+   Gardez le terminal ouvert. Communiquez le lien du réseau local aux invités.
+   Si plusieurs adresses apparaissent, prenez celle du réseau partagé.
+4. Cliquez tous sur Rejoindre le salon. Une fois au complet, le groupe embarque.
+   Le premier saut entraîne l’équipe. Pour jouer avec d’autres personnes, le code
+   vide active la recherche automatique. Le code regroupe les joueurs.
+5. Avec E, relevez un partenaire à moins de 2,5 m pendant deux secondes. Vous avez
+   25 secondes. Montez avec E dans un véhicule. Le premier conduit, le deuxième tire.
+   À l’arrêt, Espace permet de changer de place ou d’accepter un échange.
+   Pour évacuer, descendez et tenez la même balise pendant huit secondes.
 
-Ctrl+C arrête le serveur et clôt les parties en cours. Les progrès sont enregistrés
-dans le navigateur de chaque joueur. Le serveur ne conserve aucun profil.
-La licence du serveur WebSocket est fournie dans node_modules/ws/LICENSE.
+Le menu ne met pas la simulation réseau en pause. Ctrl+C dans le terminal ferme
+le serveur. Une coupure courte réserve votre place pendant 12 s. Les bilans sont
+enregistrés dans .massilia sur l’hôte et associés au navigateur de chaque joueur.
+Conservez cette adresse et le même navigateur pour retrouver votre profil.
+L’équipement solo reste dans le navigateur. Les parties interrompues ne sont pas
+reprises après redémarrage du serveur.
+
+Ce serveur HTTP écoute sur le réseau local, port 3000 par défaut. Gardez-le sur
+un réseau privé de confiance. Pour un hébergement distant, utilisez HTTPS/WSS et
+un stockage persistant. La licence WebSocket figure dans node_modules/ws/LICENSE.
+Dans la distribution Windows, celle de Node.js figure dans runtime/LICENSE.
 `,
 )

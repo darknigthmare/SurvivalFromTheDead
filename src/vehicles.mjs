@@ -1,10 +1,13 @@
-import { bounds, districts, exits } from './world-layout.mjs'
+import { bounds, districts } from './world-layout.mjs'
 import { clamp, distance, clear, street, move } from './sim-space.mjs'
 import { coverAt, damageCover } from './sim-cover.mjs'
 import { wound } from './sim-damage.mjs'
 import { add } from './scavenger-inventory.mjs'
 import { consume } from './scavenger-raid.mjs'
 import { placeCrate } from './sim-supplies.mjs'
+import { floodAt } from './hazards.mjs'
+import { blast, impact, traceVehicle, point, local, overlaps, touches } from './vehicle-impact.mjs'
+import { enter, exitCar, switchSeat, syncCrew, notify, initRider } from './vehicle-seats.mjs'
 
 export const fleet = {
   car: { name: 'Break Rive', radius: 0.94, length: 4.44, top: 21, accel: 7, turn: 1.55, protection: 0.62 },
@@ -42,6 +45,19 @@ export function parking() {
     z,
     yaw,
     ...fleet[kind],
+    seats: Array(kind === 'bike' ? 1 : 4).fill(null),
+    gunHeight: kind === 'truck' ? 3.19 : 2.07,
+    gunnerYaw: yaw,
+    gunnerPitch: 0,
+    engine: 100,
+    tires: 100,
+    tank: 100,
+    wheels: Array(kind === 'bike' ? 2 : 4).fill(100),
+    drift: 0,
+    grip: 1,
+    braking: false,
+    request: null,
+    contact: null,
     fuel: 68,
     hp: 100,
     v: 0,
@@ -49,203 +65,210 @@ export function parking() {
     spin: 0,
   }))
 }
-function say(g, text, type = 'message') {
-  g.events.push({ type, text })
-}
-function point(v, side, along) {
-  const c = Math.cos(v.yaw),
-    s = Math.sin(v.yaw)
-  return { x: v.x + side * c + along * s, z: v.z - side * s + along * c }
-}
-function overlaps(v, a, r) {
-  const c = Math.cos(v.yaw),
-    s = Math.sin(v.yaw),
-    x = a.x - v.x,
-    z = a.z - v.z
-  return Math.abs(x * c - z * s) < v.radius + r && Math.abs(z * c + x * s) < v.length * 0.5 + r
-}
-function exitCar(g, v) {
-  if (Math.abs(v.v) > 2) return say(g, 'Freinez avant de descendre')
-  for (const [side, z] of [
-    [-1, 0],
-    [1, 0],
-    [0, 1],
-    [0, -1],
-  ]) {
-    const a = point(v, side * (v.radius + 0.68), z * (v.length * 0.5 + 0.7))
-    if (
-      Math.max(Math.abs(a.x), Math.abs(a.z)) > bounds - 0.5 ||
-      !clear(v, a, 0, 0, 0.37, g) ||
-      g.vehicles.some((car) => overlaps(car, a, 0.35))
-    )
-      continue
-    v.v = v.turning = 0
-    Object.assign(g.player, a, { yaw: v.yaw, pitch: 0, y: 0, speed: 0 })
-    g.vehicle = null
-    g.parkingVersion++
-    g.prompt = null
-    return say(g, 'À pied', 'door')
-  }
-  say(g, 'Sorties bloquées · Reculez')
-}
 function service(g, v, repair) {
-  if (Math.abs(v.v) > 0.2) return say(g, 'Immobilisez le véhicule')
-  const item = repair ? 'repair' : 'tank',
-    stat = repair ? 'hp' : 'fuel'
-  if (v[stat] >= 100) return say(g, repair ? 'Carrosserie intacte' : 'Réservoir plein')
-  if (!g[item] && !consume(g.raid.bag, 'parts', 2)) return say(g, 'Il faut 2 pièces')
+  if (Math.abs(v.v) > 0.2) return notify(g, 'Immobilisez le véhicule')
+  const item = repair ? 'repair' : 'tank'
+  if (repair ? [v.hp, v.engine, v.tank, ...v.wheels].every((n) => n === 100) : v.fuel >= 100)
+    return notify(g, repair ? 'Véhicule intact' : 'Réservoir plein')
+  if (!g[item] && !consume(g.raid.bag, 'parts', 2)) return notify(g, 'Il faut 2 pièces')
   g[item] = false
-  v[stat] = Math.min(100, v[stat] + 60)
-  say(g, repair ? 'Moteur réparé' : 'Pompe de secours activée', 'build')
+  if (repair) {
+    for (const key of ['hp', 'engine', 'tank']) v[key] = Math.min(100, v[key] + 60)
+    v.wheels.fill(100)
+    v.tires = 100
+    v.contact = null
+  } else v.fuel = Math.min(100, v.fuel + 60)
+  notify(g, repair ? 'Véhicule réparé' : 'Pompe de secours activée', 'build')
 }
-function drive(g, input, dt) {
+
+// L'adhérence agit sur l'accélération, le freinage et le lacet. La vitesse
+// latérale de glisse se dissipe plus lentement sur les rues inondées.
+function traction(g, v, input, dt) {
+  const rain = clamp(g.rain ?? g.weather?.rain ?? 0, 0, 1)
+  const water = floodAt(g, v.x, v.z)
+  v.water = water
+  const grip = (v.grip = clamp((1 - 0.3 * rain - 0.28 * water) * (0.38 + (0.62 * v.tires) / 100), 0.26, 1))
+  const motor = v.engine > 0 && v.hp > 0 && v.fuel > 0
+  const throttle = clamp(input.forward || 0, -1, 1)
+  v.braking = Boolean(g.player.disconnected || input.aim || input.fire || input.jump)
+  const limit =
+    v.top *
+    (0.34 + 0.0066 * v.engine) *
+    (0.45 + 0.0055 * v.tires) *
+    (1 - water * (v.kind === 'truck' ? 0.18 : 0.47))
+  const desired = !motor || v.braking ? 0 : throttle * limit * (throttle < 0 ? 0.36 : 1)
+  const accel = (v.braking || v.v * desired < 0 ? 19 : desired === 0 ? 5.8 : v.accel) * grip
+  v.v += clamp(desired - v.v, -accel * dt, accel * dt)
+  const turn = clamp(input.right || 0, -1, 1)
+  v.turning += (turn - v.turning) * (1 - Math.exp(-7 * dt))
+  const bias = v.kind === 'bike' ? 0 : (v.wheels[0] - v.wheels[1]) * 0.0016
+  const rate =
+    Math.sign(v.v) * (v.turning + bias) * v.turn * clamp(Math.abs(v.v) / 5, 0, 1) * (0.48 + 0.52 * grip)
+  v.yaw -= rate * dt
+  const slip = clamp(-rate * Math.abs(v.v) * (1 - grip) * 0.24, -3.3, 3.3)
+  v.drift += (slip - v.drift) * (1 - Math.exp(-(4 + 6 * grip) * dt))
+  if (Math.abs(v.v) < 0.3) v.drift = 0
+  const travel = v.v * dt
+  Object.assign(v, point(v, v.drift * dt, -travel))
+  return travel
+}
+
+function collision(g, v, speed) {
+  for (const other of g.vehicles) {
+    if (other !== v && touches(v, other)) return { at: other, other }
+  }
+  // Un équipier à pied ne peut ni être écrasé ni être poussé dans un mur.
+  if (g.squad?.some((p) => !p.left && p.vehicleId == null && p.y < 1.3 && overlaps(v, p, p.radius)))
+    return { ally: true }
+  const reach = v.length / 2 - v.radius
+  const sign = v.v < 0 ? -1 : 1
+  for (const shift of [-sign * reach, 0, sign * reach]) {
+    const at = point(v, 0, shift)
+    const cover = coverAt(g, at.x, at.z, v.radius)
+    if (cover && speed > 3) {
+      damageCover(g, cover, Math.ceil(speed * (v.kind === 'truck' ? 23 : 11)), g.player)
+      impact(g, v, cover, v.kind === 'truck' ? 2 : 7, 'crash')
+    }
+    if (
+      Math.abs(at.x) > bounds - v.radius ||
+      Math.abs(at.z) > bounds - v.radius ||
+      !clear(at, at, 0, 0, v.radius, g)
+    )
+      return { at }
+  }
+}
+
+function drive(g, v, input, dt) {
+  const p = g.player
+  if (input.reload || input.melee) service(g, v, input.reload)
+  const previous = { x: v.x, z: v.z, yaw: v.yaw }
+  const travel = traction(g, v, input, dt)
+  const speed = Math.abs(v.v)
+  if (speed <= 1e-6) return
+  const hit = collision(g, v, speed)
+  if (hit) {
+    Object.assign(v, previous)
+    if (speed > 4 && !hit.ally) {
+      const damage = Math.ceil(speed * (1.9 - v.protection))
+      impact(g, v, hit.at, damage, 'crash')
+      if (hit.other) impact(g, hit.other, v, Math.ceil(damage * 0.65), 'crash')
+    }
+    v.v = v.drift = 0
+    return
+  }
+  const moved = Math.abs(travel)
+  g.driven += moved
+  if (g.squad) p.driven += moved
+  v.spin += travel / (v.kind === 'bike' ? 0.32 : v.kind === 'truck' ? 0.43 : 0.37)
+  v.fuel = Math.max(0, v.fuel - moved * (g.duty === 'mechanic' ? 0.18 : 0.27))
+  if (speed > 2 && (g.noise?.until ?? 0) <= g.time + 3) g.noise = { x: v.x, z: v.z, until: g.time + 3 }
+  for (const a of g.actors) {
+    if (!a.hp || a.y > 1.3 || !overlaps(v, a, a.radius) || a.rammedUntil > g.time || speed < 4) continue
+    a.rammedUntil = g.time + 0.75
+    wound(g, p, a, Math.round(speed * (v.kind === 'bike' ? 6 : 14)))
+    impact(g, v, a, v.kind === 'truck' ? 1 : v.kind === 'bike' ? 10 : 4, 'crash')
+    v.v *= 0.92
+  }
+}
+
+function control(g, input, dt) {
   const v = g.vehicle,
     p = g.player
   if (!v) return false
-  if (input.use) {
+  g.prompt = null
+  if (input.use && Math.abs(v.v) <= 2) {
     exitCar(g, v)
     return true
   }
-  if (input.reload || input.melee) service(g, v, input.reload)
-  const throttle = clamp(input.forward || 0, -1, 1)
-  const braking = input.jump || input.aim || input.fire
-  const desired = braking || !v.fuel || !v.hp ? 0 : throttle * v.top * (throttle < 0 ? 0.36 : 1)
-  const force = (braking || v.v * desired < 0 ? 19 : desired === 0 ? 5.8 : v.accel) * dt
-  v.v += clamp(desired - v.v, -force, force)
-  v.turning += (clamp(input.right || 0, -1, 1) - v.turning) * Math.min(1, dt * 7)
-  const previous = { x: v.x, z: v.z, yaw: v.yaw }
-  const travel = v.v * dt
-  v.yaw -= Math.sign(v.v) * v.turning * v.turn * clamp(Math.abs(v.v) / 5, 0, 1) * dt
-  v.x -= Math.sin(v.yaw) * travel
-  v.z -= Math.cos(v.yaw) * travel
-  const speed = Math.abs(v.v)
-  const reach = v.length / 2 - v.radius
-  let blocked = false
-  for (const shift of [-reach, 0, reach]) {
-    const a = point(v, 0, shift)
-    const cover = coverAt(g, a.x, a.z, v.radius)
-    if (cover && speed > 3) {
-      damageCover(g, cover, Math.ceil(speed * (v.kind === 'truck' ? 23 : 11)), p)
-      v.hp = Math.max(0, v.hp - (v.kind === 'truck' ? 2 : 7))
-    }
-    if (
-      Math.abs(a.x) > bounds - v.radius ||
-      Math.abs(a.z) > bounds - v.radius ||
-      !clear(a, a, 0, 0, v.radius, g) ||
-      g.vehicles.some((o) => o !== v && overlaps(o, a, v.radius))
-    )
-      blocked = true
+  if (input.use) notify(g, 'Freinez avant de descendre')
+  if (input.jump && g.squad && v.seats.length > 1 && Math.abs(v.v) <= 0.2) {
+    switchSeat(g, v)
+    return true
   }
-  if (blocked) {
-    Object.assign(v, previous)
-    if (speed > 4) {
-      v.hp = Math.max(0, v.hp - Math.ceil(speed * (1.9 - v.protection)))
-      say(g, 'Collision · Coque ' + v.hp + ' %', 'crash')
+  if (p.role === 'driver') drive(g, v, input, dt)
+  if (p.role === 'gunner') p.aim += (Number(Boolean(input.aim && !p.reload)) - p.aim) * Math.min(1, dt * 15)
+  syncCrew(g, v)
+  if (Math.abs(v.v) <= 2) {
+    const note = !v.hp || !v.engine ? ' · Moteur HS' : !v.fuel ? ' · Réservoir vide' : ''
+    g.prompt = { action: 'use', text: 'Descendre' + note }
+    if (g.squad && Math.abs(v.v) <= 0.2) {
+      const request = v.request
+      if (request && request.slot !== p.slot)
+        g.prompt = { action: 'jump', text: 'Échanger avec J' + (request.slot + 1) }
+      else if (v.seats[0] == null) g.prompt = { action: 'jump', text: 'Prendre le volant' }
     }
-    v.v = 0
-  } else {
-    g.driven += Math.abs(travel)
-    v.spin += travel / 0.37
-    v.fuel = Math.max(0, v.fuel - Math.abs(travel) * (g.duty === 'mechanic' ? 0.18 : 0.27))
-    if (speed > 2) g.noise = { x: v.x, z: v.z, until: g.time + 3 }
-    for (const a of g.actors) {
-      if (!a.hp || a.y > 1.3 || !overlaps(v, a, a.radius) || a.rammedUntil > g.time || speed < 4) continue
-      a.rammedUntil = g.time + 0.75
-      wound(g, p, a, Math.round(speed * (v.kind === 'bike' ? 6 : 14)))
-      v.hp = Math.max(0, v.hp - (v.kind === 'truck' ? 1 : v.kind === 'bike' ? 10 : 4))
-      v.v *= 0.92
-      g.events.push({ type: 'crash', x: a.x, z: a.z })
-    }
-  }
-  Object.assign(p, {
-    x: v.x,
-    z: v.z,
-    yaw: v.yaw,
-    pitch: -0.19,
-    speed: Math.abs(v.v),
-    y: 0,
-    aim: 0,
-    sprint: 0,
-    recoil: 0,
-  })
-  g.prompt =
-    Math.abs(v.v) > 2
-      ? null
-      : {
-          action: 'use',
-          text:
-            v.hp === 0 ? 'Descendre · Moteur HS' : v.fuel === 0 ? 'Descendre · Réservoir vide' : 'Descendre',
-        }
-  return true
-}
-function enter(g, input) {
-  const p = g.player
-  if (p.y > 0.2 || g.mission.transmitting || exits.some((e) => distance(p, e) <= 5)) return false
-  const v = g.vehicles.find((a) => overlaps(a, p, 1.5) && clear(p, a, 0.9, 0.9, 0, g))
-  if (!v) return false
-  if (!input.use) g.prompt = { action: 'use', text: 'Conduire · ' + v.name }
-  else {
-    g.vehicle = v
-    g.parkingVersion++
-    Object.assign(p, { x: v.x, z: v.z, yaw: v.yaw, pitch: -0.19, speed: 0, aim: 0, melee: 0, reload: 0 })
-    g.prompt = null
-    say(g, v.name + ' · Frein au clic droit', 'motor')
   }
   return true
 }
+
 function keepOutside(body, v, g) {
   if (!overlaps(v, body, body.radius) || body.y > 1.25) return
-  const c = Math.cos(v.yaw),
-    s = Math.sin(v.yaw),
-    x = body.x - v.x,
-    z = body.z - v.z
-  const side = x * c - z * s,
-    along = z * c + x * s
-  const dx = v.radius + body.radius - Math.abs(side),
-    dz = v.length * 0.5 + body.radius - Math.abs(along)
+  const { x, z } = local(v, body)
+  const dx = v.radius + body.radius - Math.abs(x),
+    dz = v.length * 0.5 + body.radius - Math.abs(z)
   const shift =
     dx < dz
-      ? point(v, Math.sign(side || 1) * (v.radius + body.radius), along)
-      : point(v, side, Math.sign(along || 1) * (v.length * 0.5 + body.radius))
+      ? point(v, Math.sign(x || 1) * (v.radius + body.radius), z)
+      : point(v, x, Math.sign(z || 1) * (v.length * 0.5 + body.radius))
   move(body, shift.x - body.x, shift.z - body.z, false, g)
 }
 
-export function fieldHooks(base) {
+function simulate(g, input, dt) {
+  for (const v of g.vehicles) {
+    if (v.tank < 60) v.fuel = Math.max(0, v.fuel - dt * (60 - v.tank) * 0.045)
+    syncCrew(g, v)
+  }
+  for (const p of g.squad ?? [g.player]) {
+    if (!p.hp || p.left || p.vehicleId != null || p.parkour?.busy) continue
+    for (const v of g.vehicles) keepOutside(p, v, g)
+    const visited = g.squad ? p.visited : g.visited
+    for (const d of districts) {
+      if (Math.abs(d.x - p.x) >= d.w / 2 || Math.abs(d.z - p.z) >= d.d / 2 || visited.includes(d.id)) continue
+      visited.push(d.id)
+      notify(g, d.name + ' · Secteur reconnu', 'message', p)
+    }
+  }
+  for (const v of g.vehicles) {
+    if (v.seats.some((s) => s != null)) continue
+    if (v.hp && g.fires?.length && (v.nextBurn ?? 0) <= g.time) {
+      const fire = g.fires.find((f) => distance(v, f) < f.radius + v.radius && clear(f, v, 0.7, 0.9, 0, g))
+      if (fire) {
+        v.nextBurn = g.time + 0.5
+        impact(g, v, fire, v.kind === 'truck' ? 2 : 4)
+      }
+    }
+    for (const a of g.actors) if (a.hp && !a.vault && distance(a, v) < 4) keepOutside(a, v, g)
+  }
+}
+
+export function fieldHooks(base = {}) {
   return {
     init(g) {
       g.parkingVersion = 0
       g.driven = 0
       g.visited = []
       g.vehicles = []
-      if (g.mode === 'hardcore') return
+      g.vehicle = null
+      initRider(g.player)
+      if (g.mode === 'hardcore' || g.mode === 'coop') return
       g.repair = g.tank = base.garage
       g.duty = base.duty
       if (base.arsenal) g.player.reserve += g.player.ammo
       if (g.duty === 'quartermaster') add(g.raid.bag, 'parts', 4)
     },
     land(g) {
-      g.vehicles = parking().filter((v) => !overlaps(v, g.player, 0.6))
+      const bodies = g.squad ?? [g.player]
+      g.vehicles = parking().filter((v) => !bodies.some((p) => !p.left && overlaps(v, p, 0.6)))
       for (const d of districts) {
         const loc = street(d.x, d.z, g)
         placeCrate(g, { hospital: 'medical', police: 'ammo', market: 'supply', metro: 'treasure' }[d.id], loc)
       }
     },
-    control: drive,
+    control,
     interact: enter,
-    simulate(g) {
-      const p = g.player
-      if (!g.vehicle) {
-        for (const v of g.vehicles) keepOutside(p, v, g)
-        for (const d of districts) {
-          if (Math.abs(d.x - p.x) >= d.w / 2 || Math.abs(d.z - p.z) >= d.d / 2 || g.visited.includes(d.id))
-            continue
-          g.visited.push(d.id)
-          say(g, d.name + ' · Secteur reconnu')
-        }
-      }
-      for (const a of g.actors)
-        if (a.hp && !a.vault)
-          for (const v of g.vehicles) if (v !== g.vehicle && distance(a, v) < 4) keepOutside(a, v, g)
-    },
+    simulate,
+    impact,
+    traceVehicle,
+    blast,
   }
 }

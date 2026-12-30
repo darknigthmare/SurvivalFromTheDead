@@ -1,7 +1,7 @@
 import { $, icon } from './brand.mjs'
 import { clamp } from './sim-space.mjs'
 
-const taps = ['use', 'jump', 'heal', 'reload', 'melee', 'ration', 'decoy', 'build']
+const taps = ['use', 'jump', 'heal', 'reload', 'melee', 'ration', 'decoy', 'build', 'antidote']
 export class Controls {
   constructor(canvas, settings, pause) {
     this.settings = settings

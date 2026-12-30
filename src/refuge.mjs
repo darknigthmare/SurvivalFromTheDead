@@ -1,3 +1,4 @@
+import { defend, talk, watchShot } from './watch.mjs'
 import { weapons } from './simulation.mjs'
 import { clamp } from './sim-space.mjs'
 import { createShelter } from './refuge-art.mjs'
@@ -91,6 +92,7 @@ function walk(p, dx, dz) {
 }
 
 function fire(g) {
+  if (g.watch) return watchShot(g)
   const p = g.player
   const forward = Math.cos(p.yaw)
   const eye = 1.6 + p.y,
@@ -141,12 +143,15 @@ export function visitStep(g, input, dt) {
   if (!p.y) p.vy = 0
 
   g.prompt = null
-  for (const [sx, sz, page, text] of stations) {
-    if (Math.hypot(sx - p.x, sz - p.z) > 2.35) continue
-    g.prompt = { action: 'use', text }
-    if (input.use) g.events.push({ type: 'station', page })
-    break
-  }
+  if (g.watch) defend(g, dt)
+  else talk(g, input)
+  if (!g.watch && !g.prompt)
+    for (const [sx, sz, page, text] of stations) {
+      if (Math.hypot(sx - p.x, sz - p.z) > 2.35) continue
+      g.prompt = { action: 'use', text }
+      if (input.use) g.events.push({ type: 'station', page })
+      break
+    }
   p.cooldown = Math.max(0, p.cooldown - dt)
   p.recoil = Math.max(0, p.recoil - dt * 13)
   if (p.reload) {

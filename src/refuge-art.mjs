@@ -742,9 +742,11 @@ export function createShelter(scene, fixtures, target) {
     for (const { lane, mesh } of targets) {
       const { x, y, z } = target(lane, time)
       mesh.position.set(x, y, z)
+      mesh.visible = !game?.watch
     }
     const pulse = 0.98 + 0.02 * Math.sin(time * 5) + 0.016 * Math.sin(time * 12)
-    amber.intensity = 48 * pulse
+    amber.color.set(game?.watch ? 0xff391e : 0xffad59)
+    amber.intensity = game?.watch ? 30 + 22 * Math.sin(time * 5) : 48 * pulse
     bloom.opacity = 0.76 * pulse
     particles.position.set(0.36 * Math.sin(time * 0.7), 0.24 * Math.cos(time * 0.68), 0)
   }

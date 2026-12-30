@@ -1,3 +1,4 @@
+import { cityDetail } from './city-visibility.mjs'
 import * as T from 'three'
 
 // Bâtiments et accessoires statiques. Un seul lot par couple forme / matériau.
@@ -111,6 +112,7 @@ export function batch(parent, textures, split = false) {
         mesh.setMatrixAt(i, m)
         mesh.setColorAt(i, t)
       })
+      if (split && items.length >= 18) cityDetail(mesh, items)
       mesh.castShadow = mesh.receiveShadow = key !== 'lit' && key !== 'skyline'
       parent.add(mesh)
     }

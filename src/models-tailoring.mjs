@@ -1,4 +1,4 @@
-import { DataTexture } from 'three'
+import { DataTexture, Vector3 } from 'three'
 import { tint } from './models-geometry.mjs'
 import { faceB, nylon, shirt, skin, metal } from './models-surface.mjs'
 
@@ -54,23 +54,36 @@ export function hair(g, index, v, covered) {
   for (let i = 0; i < n; ++i) {
     const a = (2 * Math.PI * i) / n + 0.029 * Math.sin(13 * i)
     const jitter = Math.sin(i * 37.57 + v)
-    const length = (long ? 0.024 : 0.009) * (1 + 0.75 * jitter)
-    const depth = 0.038 + 0.021 * Math.sin(a * 11)
-    const bend = 0.117 + 0.145 * Math.sin(4 * a + v)
-    const c = tint(tone, 1.48 + 0.5 * jitter)
+    const length = (long ? 0.024 : 0.011) * (1 + 0.9 * jitter)
+    const depth = 0.036 + 0.021 * Math.sin(a * 11)
+    const bend = 0.183 + 0.229 * Math.sin(4 * a + v)
+    const c = tint(tone, 1.31 + 0.39 * jitter)
     let last
     for (let k = 0; k < 4; k++) {
       const t = k / 3
-      const dir = a + t * bend + 0.032 * t * jitter
-      const r = [0.034, 0.078, 0.057, 0.003][k]
-      const h = (0.63 + 0.23 * jitter) * (1 - t) ** 1.35
+      const dir = a + t * bend + 0.06 * t * jitter - 0.067 * Math.sin(t * 4.3)
+      const r = [0.047, 0.082, 0.04, 0.001][k] * (0.91 + 0.26 * jitter)
+      const h = (0.76 + 0.168 * jitter) * (1 - t) ** 1.44
       const tip = length * t ** 5
       const bulge = depth * Math.sin(t * Math.PI) - 0.005 + 0.104 * t
       const row = [
         strand(dir - r, h, bulge, tip),
         strand(dir + r, h, bulge, tip),
-        strand(dir, h, bulge + r, tip),
+        strand(dir, h, bulge + 0.46 * r, tip),
       ]
+      // Blend normals with the scalp to shade narrow tips as a continuous
+      // bundle. The longitudinal UV coordinate follows the growth direction.
+      for (let l = 0; l < 3; l++) {
+        const point = row[l]
+        const angle = dir + (l === 2 ? 0 : l === 0 ? -0.165 : 0.165)
+        point.normal = new Vector3(
+          Math.sin(angle),
+          Math.max(-0.13, (point[1] - 1.696) * 10),
+          -Math.cos(angle),
+        ).normalize()
+        point.uv = [0.039 + 0.017 * Math.sin(13 * a) + 0.005 * l, 0.024 + 0.292 * t]
+        point.shade *= l === 2 ? 1.17 : 0.86
+      }
       if (last) for (let l = 0; l < 3; l++) g.face(c, last[l], row[l], row[(l + 1) % 3], last[(l + 1) % 3])
       last = row
     }

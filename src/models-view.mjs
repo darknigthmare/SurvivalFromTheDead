@@ -55,6 +55,8 @@ export function animateView({
     vy = 0,
     yaw = 0,
     pitch = 0,
+    parkour,
+    trauma,
   } = {}) => {
     const resumed = previous == null || time < previous || time - previous > 0.35
     const dt = resumed ? 0 : time - previous
@@ -164,6 +166,20 @@ export function animateView({
         0.034 * settle,
     )
 
+    // The operator releases the fore-end to brace against the obstacle.
+    // Aim stays perfectly centred once a climb or a sprint has finished.
+    const t = parkour?.busy ? parkour.t : 0
+    const vault = parkour?.kind === 'vault'
+    const lift = parkour?.kind === 'drop' ? 0 : ramp(t, 0, 0.148) * (1 - ramp(t, 0.684, 1))
+    const brace = lift * rest
+    const forward = pulse(t, 0, vault ? 0.183 : 0.289, vault ? 0.705 : 0.811) * brace
+    const strain = ramp(trauma?.arm || 0) * rest
+    gun.position.y -= 0.151 * brace + 0.019 * strain
+    gun.position.x += 0.041 * brace
+    gun.rotation.x -= 0.356 * brace + 0.016 * strain
+    gun.rotation.y += 0.179 * brace
+    gun.rotation.z +=
+      0.655 * brace + strain * (0.049 + 0.008 * Math.sin(40 * time) + 0.004 * Math.sin(59 * time))
     const grip = feed.grasp
     if (pump) {
       // A shotgun is fed from below. Insertions repeat during the reload
@@ -201,9 +217,19 @@ export function animateView({
       contact.z += 0.128 * feed.bolt
       hand.rotation.set(-1.22 * grip, 0.104 * grip, 0.17 * grip + 0.35 * feed.bolt)
     }
+    if (brace > 0) {
+      target.set(-0.123 * narrow, -0.028 * forward - 0.18 * (1 - forward), -0.322 - 0.059 * forward)
+      target.sub(gun.position).applyQuaternion(support.quaternion.copy(gun.quaternion).invert())
+      contact.lerp(target, brace)
+      hand.rotation.set(-0.044 * brace, 0.694 * brace, -0.457 * brace)
+    }
     hand.position.copy(contact).sub(pivot.copy(palm).applyQuaternion(hand.quaternion))
     target.copy(wrist).applyQuaternion(hand.quaternion).add(hand.position)
-    support.rotation.set(0.144 * hold + 0.037 * feed.seat, -0.135 * hold, -roll - 0.139 * feed.pull)
+    support.rotation.set(
+      0.144 * hold + 0.037 * feed.seat + 0.746 * brace,
+      -0.135 * hold - 0.144 * brace,
+      -roll - 0.139 * feed.pull - brace * 0.635,
+    )
     support.position.copy(target).sub(pivot.copy(wrist).applyQuaternion(support.quaternion))
     bolt.position.z = pump ? cock * 0.092 : Math.max(recoil * 0.049, feed.bolt * 0.084)
     dot.visible = aim > 0.6 && hold < 0.08

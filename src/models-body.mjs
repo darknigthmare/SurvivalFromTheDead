@@ -1,3 +1,4 @@
+import { features, expressionWeights } from './models-face.mjs'
 import { hair, ear, weathering, outseam, hem } from './models-tailoring.mjs'
 import { identities, outfit, headgear, shoulderKit, forearmKit } from './models-fieldkit.mjs'
 import { tint } from './models-geometry.mjs'
@@ -103,6 +104,7 @@ function head(g, index, v, heavy, kind) {
       // Catchlights from the cloudy cornea, lit by the scene.
       g.oval(0xc3bcae, s * 0.034, 1.641, -0.134, 0.0037, 0.002, 0.003, 5)
     }
+  features(g, g.bone)
   hair(g, index, v, heavy || kind === 'climber' || kind === 'nocturnal')
   if (heavy) hardHat(g, 0x96968f)
   headgear(g, kind)
@@ -549,6 +551,7 @@ function skinBody(geometry, human) {
   const bones = geometry.userData.joints
   const jaw = bones.findIndex((b) => b.name === 'jaw')
   const head = bones[jaw].parent
+  const tissues = human ? null : expressionWeights(bones)
   function blend(i, bone, weight) {
     if (weight <= 0) return
     skinIndex.setY(i, bone)
@@ -564,6 +567,8 @@ function skinBody(geometry, human) {
       const chin = Math.min(1, (1.574 - y) / 0.033)
       const width = Math.max(0, Math.min(1, (0.073 - Math.abs(x)) / 0.035))
       blend(i, jaw, chin * width * Math.min(1, (-z - 0.081) / 0.05))
+    } else if (owner === head && !human) {
+      tissues(i, x, y, z, blend)
     } else if (b.name === 'chest' && y < 1.014) {
       blend(i, b.parent, Math.min(0.94, (1.014 - y) * 8))
     } else if (b.name === 'chest' && y > 1.474 && Math.abs(x) < 0.078 && z < 0.03 && z > -0.138) {

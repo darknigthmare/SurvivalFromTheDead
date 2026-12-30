@@ -1,4 +1,4 @@
-# Survival From The Dead — Bible de jeu 0.5
+# Survival From The Dead — Bible de jeu 0.6
 
 ## La promesse
 
@@ -6,7 +6,7 @@ Un cargo se dépressurise au-dessus de Massilia. La caisse de secours est encore
 
 Le projet vise un FPS/TPS photoréaliste mêlant survie, extraction et battle royale. Les trois décisions qui portent le jeu sont le moment du saut, la manière d’orienter la horde et le moment de partir. Chaque option doit avoir une conséquence visible dans le monde.
 
-**Version jouable** — Massilia 0.5 propose un secteur fictif de 220 × 190 m, un refuge évolutif, six modes solo et une sortie coopérative à deux, trois ou quatre joueurs. Le fichier autonome permet de jouer en solo. Une escouade requiert un serveur Node.js. Les valeurs de cette page décrivent ce client sauf indication contraire. L’objectif réseau de 100 participants, en solo, duo ou escouade, sur 25 à 45 minutes reste à éprouver.
+**Version jouable** — Massilia 0.6 propose un secteur fictif de 220 × 190 m, un refuge évolutif, six modes solo et une sortie coopérative à deux, trois ou quatre joueurs. Le fichier autonome permet de jouer en solo. Une escouade requiert un serveur Node.js. Les valeurs de cette page décrivent ce client sauf indication contraire. L’objectif réseau de 100 participants, en solo, duo ou escouade, sur 25 à 45 minutes reste à éprouver.
 
 ## Un départ, deux formes de réussite
 
@@ -14,7 +14,7 @@ Le projet vise un FPS/TPS photoréaliste mêlant survie, extraction et battle ro
 2. **Dead Flight.** Le cargo est jouable dès le départ. On traverse la soute, on peut fouiller à gauche et une seconde contamination survient à 11 s. La rampe permet un saut volontaire. À 24 s, le largage intervient automatiquement. Le parachute protège la descente pendant 6 s. Une correction de trajectoire à basse altitude évite les toits impraticables.
 3. **Choisir un quartier.** L’axe central dessert vite le Quai Nord. Les entrepôts à l’est offrent des couloirs entre les conteneurs. À l’ouest, le couvert des rues étroites facilite aussi les embuscades. Au nord-ouest, l’épave M-217 attire les chasseurs d’archives.
 4. **Décider de sortir.** Un joueur qui évacue conserve le butin et gagne 50 crédits. Dans un mode compétitif, la disparition du dernier rival provoque la victoire et rapporte 200 crédits. Une seule issue règle la partie. Les crédits et les objets déjà déposés au refuge survivent à la mort.
-5. **Revenir.** Le bilan présente pertes, gains, assurance et bande récupérée. Les quinze primes de contrat se retirent une fois chacune. Un objet engagé ne peut pas servir en même temps au refuge.
+5. **Revenir.** Le bilan présente pertes, gains, assurance et bande récupérée. Les dix-huit primes de contrat se retirent une fois chacune. Un objet engagé ne peut pas servir en même temps au refuge.
 
 ### Règles des sept modes
 
@@ -28,15 +28,16 @@ Le projet vise un FPS/TPS photoréaliste mêlant survie, extraction et battle ro
 | Siège de Massilia | Trois vagues de vingt secondes sans rivaux | Tenir une minute puis réussir une extraction. Le temps écoulé ouvre la sortie. |
 | Escouade | Infectés, ressources communes et blessés à secourir | Réunir les membres encore en partie à la même balise et tenir huit secondes debout. |
 
-### Les trois types de sortie
+### Les quatre types de sortie
 
 | Signal sur la carte | Engagement | Risque |
 | --- | --- | --- |
 | H — Quai Nord, Digue Est, Place du Fort | Appel d’hélicoptère | Jusqu’à sept infectés supplémentaires tentent de rejoindre la balise. |
 | B — Embarcadère | Appel depuis le ponton nord | Jusqu’à trois arrivées supplémentaires. Le quai réduit les possibilités de repli. |
 | S — Douanes | Transmettre une bande et actionner la porte | L’alarme attire la population proche et la façade condamne une direction. |
+| M — Ligne M2 en solo | Descendre, rétablir les pompes, rejoindre Saint-Roch et réserver une rame | Deux fuites sous tension et une attente qui dépend de la prochaine rame. |
 
-L’appel lance une défense de 8 s dans un rayon de 5 m. Sortir annule l’appel. La transmission déjà acquise reste valable pour cette partie. Le sas s’ouvre par étapes. L’intérieur du bunker reste hors du secteur jouable.
+En surface, l’appel lance une défense de 8 s dans un rayon de 5 m. Sortir annule l’appel. La transmission déjà acquise reste valable pour cette partie. Le sas s’ouvre par étapes. L’intérieur du bunker reste hors du secteur jouable.
 
 ## Signal perdu — les bandes de Massilia
 
@@ -62,14 +63,30 @@ Le port laisse le choix entre une sortie rapide et une expédition plus rentable
 | --- | --- | --- |
 | Hôpital Saint-Roch au sud-ouest | Soins | Suivre les lits jusqu’au scanner ou contourner la salle par l’accueil. |
 | Commissariat du Port au sud-est | Munitions | Prendre le temps de fouiller les casiers avant le retour vers les quais. |
-| Métro du Fort à l’ouest | Trésor | Traverser la billetterie pour éviter la rue. Les quais souterrains sont fermés. |
+| Métro du Fort à l’ouest | Trésor | Traverser la billetterie pour éviter la rue. L’ascenseur dessert le quai de la ligne M2. |
 | Marché des Docks à l’est | Vivres | Exploiter les étals comme couvert ou briser une vitre pour sortir plus vite. |
 
 Le contrat **Reconnaissance** rapporte 320 crédits pour quatre sites visités avec retour en vie, en une ou plusieurs sorties. **Carburant précieux** rémunère 150 m parcourus au volant à hauteur de 240 crédits.
 
+### Descendre dans le métro
+
+Le joueur qui atteint la billetterie du Fort peut gagner Saint-Roch en souterrain, fouiller des réserves ou quitter Massilia. L’ascenseur sépare deux simulations. Le temps de la surface se suspend pendant la descente. Les inventaires, blessures et armes restent ceux de la même sortie. En Siège, les portes du métro restent fermées pendant les trois vagues.
+
+La galerie de 134 m comprend deux réserves, dix caches, douze infectés et deux fuites électrifiées. Les flaques et la signalisation mettent en garde contre le passage direct. Le poste central permet de remettre les pompes en route et d’alimenter le quai. La cadence des rames impose de choisir entre un détour pour du butin et une évacuation immédiate.
+
+Le train dessert Saint-Roch toutes les 30 s et y reste 13 s. On utilise **E** sur le marquage bleu et on défend l’accès pendant 8 s à quai. Si le départ est trop proche, l’équipe de conduite annonce la rame suivante. Le premier départ réussi débloque *Dernière rame* pour 330 crédits. Le joueur peut aussi regagner la surface. Les règles du mode priment, y compris la fermeture des évacuations en Dernier survivant.
+
+### Couvert, blessures et crues
+
+Un joueur peut chercher le toit d’un conteneur ou passer au-dessus d’une voiture en appuyant sur **Espace** devant l’obstacle. La réception libre et l’endurance déterminent les possibilités. Les infectés qui tombent réagissent à l’impact. Les corps n’obstruent pas les passages après la mort.
+
+Une fracture empêche de courir et ralentit la marche. Un bras atteint allonge le rechargement. Une hémorragie retire un point de vie par seconde pendant douze secondes. Le soin traite ces lésions. Les caisses médicales contiennent aussi une dose d’antidote. Si le joueur n’en a plus, il peut consommer un soin et deux pièces. **J** ou le sac déclenche l’injection. L’infection retombe à zéro avec 45 secondes d’immunité. Une extraction après injection débloque *Une seconde chance* pour 160 crédits.
+
+Les rideaux métalliques constituent des accès bruyants. On peut les manœuvrer avec **E** ou les détruire. Un étal touché peut s’effondrer sur un passant. L’incendie d’un baril se propage aux obstacles combustibles proches. La pluie abrège la combustion et alimente cinq points bas sur la voirie. L’eau ralentit les déplacements et réduit l’adhérence des pneus.
+
 ### Conduire ou rester discret
 
-Jusqu’à six véhicules sont disponibles en solo. Le break Rive se faufile sur l’avenue. La moto Sillage tourne court au prix d’une protection réduite. Le blindé Bastide ouvre les barricades plus facilement. L’état de la coque et la réserve de carburant sont indépendants. Faire le plein ou réparer impose un arrêt et deux pièces par intervention, sauf prise en charge par l’atelier. L’impact peut renverser un infecté. Le bruit du moteur en attire d’autres.
+Jusqu’à six véhicules sont disponibles en solo et en Escouade. Chaque pneu peut céder. Une panne moteur ralentit le véhicule et un réservoir endommagé perd du carburant. Le premier équipier qui monte prend le volant, le deuxième accède au poste de tir. Le break et le blindé disposent de deux sièges arrière. La moto est monoplace. Un pilote qui perd la liaison freine automatiquement. Les équipiers peuvent échanger leur place à l’arrêt. L’évacuation exige de remettre pied à terre. Le break Rive se faufile sur l’avenue. La moto Sillage tourne court au prix d’une protection réduite. Le blindé Bastide ouvre les barricades plus facilement. L’état de la coque et la réserve de carburant sont indépendants. Faire le plein ou réparer impose un arrêt et deux pièces par intervention, sauf prise en charge par l’atelier. L’impact peut renverser un infecté. Le bruit du moteur en attire d’autres.
 
 Avec trois pièces, on peut poser une barricade par **X** ou depuis le sac. La limite de quatre barricades actives oblige à choisir les voies à défendre. Les vitres cèdent sous les tirs, les barils explosent en chaîne et les infectés peuvent utiliser une brèche dès son ouverture. Les murs porteurs restent intacts.
 
@@ -83,11 +100,17 @@ Le premier choix engage presque tout le capital initial de 250 crédits. Chaque 
 | Atelier mécanique | 90 | Un plein et une réparation gratuits | Yanis réduit d’un tiers la dépense de carburant. |
 | Armurerie renforcée | 125 | Un chargeur de réserve | Lina prépare quatre pièces si le sac le permet. |
 
+### Les appels du refuge
+
+Chaque recrutement permet deux approches. Le joueur affecte 85 crédits à l’arrivée du spécialiste ou accepte une mission depuis le refuge une fois le poste alimenté. Aïcha réclame une visite de Saint-Roch, Yanis un essai de 100 m en véhicule et Lina une reconnaissance conjointe du marché et du commissariat. La sortie doit se terminer en vie. La personne recrutée prend la garde et rejoint son poste dans la visite 3D.
+
+La **Veille de nuit** expose la grille du stand à quinze infectés. La première défense réussie rapporte 220 crédits via *Le dernier verrou*. Cette activité facultative ne consomme pas le lot prévu pour la prochaine sortie.
+
 ### Ne laisser personne à terre
 
 Le serveur regroupe les joueurs qui ont choisi la même taille d’équipe et le même code. Un champ vide lance une recherche automatique. Le premier volontaire qui saute entraîne toute l’escouade. Chaque caisse ne peut être fouillée qu’une fois. L’équipement initial est fourni et les achats du refuge sont préservés.
 
-Un blessé peut être relevé en deux secondes. Un partenaire déclenche l’action, se maintient à moins de 2,5 m et garde le blessé en vue. Le retour se fait avec 55 points de vie. Si tous les membres tombent ou si l’un expire après 25 secondes, la sortie échoue. Une perte de connexion involontaire réserve la place pendant 12 secondes. Le menu laisse tourner la simulation. **Tous à bord** rapporte 240 crédits à la première évacuation réussie. La sauvegarde des gains reste locale.
+Un blessé peut être relevé en deux secondes. Un partenaire déclenche l’action, se maintient à moins de 2,5 m et garde le blessé en vue. Le retour se fait avec 55 points de vie. Si tous les membres tombent ou si l’un expire après 25 secondes, la sortie échoue. Une perte de connexion involontaire réserve la place pendant 12 secondes. Le menu laisse tourner la simulation. **Tous à bord** rapporte 240 crédits à la première évacuation réussie. Un ordinateur peut héberger les parties et jouer en même temps. Le serveur conserve le bilan de l’escouade par profil de navigateur. Les stocks du refuge restent dans le navigateur. Les salons actifs se terminent quand l’hôte ferme le serveur.
 
 ## Living Horde — la menace a un corps
 
@@ -110,7 +133,7 @@ Le sac de 15 kg impose des choix entre munitions, soins, vivres, plaques et piè
 
 ## Direction visuelle, son et lecture
 
-Les indices essentiels doivent être compréhensibles en mouvement. On reconnaît la silhouette du cargo entre les bâtiments, le reflet du feu sur le quai, le voyant de la boîte noire puis les antennes du relais. La pluie et la brume rapprochent l’horizon. L’éclair précède le tonnerre. La météo de la version actuelle agit sur la présentation et la visibilité du joueur. Son influence sur la perception des IA reste à concevoir.
+Les indices essentiels doivent être compréhensibles en mouvement. On reconnaît la silhouette du cargo entre les bâtiments, le reflet du feu sur le quai, le voyant de la boîte noire puis les antennes du relais. La pluie et la brume rapprochent l’horizon. L’éclair précède le tonnerre. La météo agit sur la visibilité, les incendies, la marche et la conduite. Son influence sur la perception des IA reste à concevoir.
 
 Les personnages partagent des articulations entre leurs deux niveaux de détail. Les vêtements, les harnais et les armes réagissent différemment à la lumière. Une main accompagne le changement de chargeur, les jambes prennent appui et une blessure modifie la pose. Les chutes suivent une animation articulée. Les modèles du scanner et des véhicules sont exportés de Blender. Les ombres, la pluie occultée par les toits et l’asphalte humide renforcent la lecture des volumes. Les visages et les effets de poussière restent à affiner.
 
@@ -124,8 +147,8 @@ Ce tableau décrit la suite des systèmes déjà jouables et les fonctions encor
 | --- | --- | --- |
 | Dead Flight | Vol civil et transport humanitaire, foyer aléatoire en cabine, soute ou équipage, issues bloquées et perte d’altitude. | Chaque disposition laisse une sortie et un parachute de secours. Le PvP reste coupé à bord. |
 | Pression régionale | Étendre les groupes du Siège aux autres sorties avec un front guidé par le relief, la météo et les incendies. Toits, tunnels et refuges temporaires. | La population se conserve à l’entrée du champ de vision. La convergence finale est annoncée et les dégâts restent attribuables. |
-| Autres évacuations | Train à horaire fixe, convoi routier, avion léger à réparer. Fenêtres, capacité, départs contestables et extraction finale du vainqueur. | La fermeture d’une voie annonce une alternative. Un extrait quitte le classement et garde ses acquis. |
-| Survie et coopération | Blessures localisées, odeur, fatigue, tremblements, camouflage, transport des blessés, alliances et voix de proximité. Étendre véhicules et barricades aux escouades. | Un équipier comprend l’état et le besoin d’un blessé par l’image et le son. Une rue bloquée provoque un détour crédible. |
+| Autres évacuations | Convoi routier, avion léger à réparer, transfert de la ligne M2 aux escouades. Fenêtres, capacité, départs contestables et extraction finale du vainqueur. | La fermeture d’une voie annonce une alternative. Un extrait quitte le classement et garde ses acquis. |
+| Survie et coopération | Odeur, fatigue, tremblements, camouflage, transport des blessés, alliances et voix de proximité. Étendre la construction de barricades aux escouades. | Un équipier comprend l’état et le besoin d’un blessé par l’image et le son. Une rue bloquée provoque un détour crédible. |
 | Refuge | Étendre l’armurerie, le stand, les communications et la réserve avec infirmerie, dortoir, commandement, marché, hangar et trophées. Faire évoluer les trois spécialistes actuels. | Chaque poste change une décision au départ. Un retour à vide conserve un équipement gratuit. |
 | Persistance et réseau | Inventaire unique, assurance, économie, rapprochement des transactions, sauvegarde côté serveur, réplication limitée aux entités pertinentes et reprise après redémarrage. | Rejouer deux fois le même résultat ne duplique rien. Valider successivement 8, 32, 64 et 100 connexions. |
 | Identité et histoire | *Dead Identity*, personnage précédent devenu infecté, récupération d’équipement perdu, PNJ, évolution des cartes, réseau d’urgence et opérations mondiales. | Un indice persistant mène à un choix de parcours. La transformation jouable reste réservée au mode dédié pour éviter la transmission d’informations aux survivants. |

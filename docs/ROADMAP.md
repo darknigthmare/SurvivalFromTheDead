@@ -1,21 +1,21 @@
 # Feuille de route et critères de validation
 
-## Bilan des dix chantiers de Massilia 0.5
+## Bilan des dix chantiers de Massilia 0.6
 
-Le [guide de validation](MASSILIA.md) détaille les scénarios reproductibles et les limites observées. Les cibles ci-dessous précisent ce qui reste à vérifier ou à développer.
+Le [guide de validation](MASSILIA.md) précise les scénarios reproductibles et les limites observées.
 
-| Chantier | Disponible pour essai en 0.5 | Prochaine preuve attendue |
+| Chantier | Disponible pour essai en 0.6 | Prochaine preuve attendue |
 | --- | --- | --- |
-| Personnages | Visages, cheveux, équipement, matériaux et deux niveaux de détail | Vérifier les silhouettes et les expressions à 1, 5 et 20 m de jour et de nuit. |
-| Animation | Appuis, rechargement, blessures, chutes articulées et conduite de la moto | Mesurer glissement des pieds et pénétrations sur une pente et un escalier. |
-| Ville | Quatre intérieurs et une rocade dans un secteur de 220 × 190 m | Relier la billetterie à un quai souterrain et proposer deux issues distinctes. |
-| Horde | Trois vagues en Siège et 720 entités suivies par groupes ou individuellement | Mesurer le coût d’une convergence à l’écran et suivre les effectifs par rue. |
-| Météo | Sol mouillé, abris, lumière intérieure et poussière | Évaluer les transitions de pluie et la visibilité sur une carte graphique intégrée. |
-| Véhicules | Trois modèles, six emplacements, consommation, chocs et réparation en solo | Synchroniser un conducteur et un passager, y compris si le conducteur se déconnecte. |
-| Refuge | Groupe électrogène, trois postes et trois spécialistes | Rendre une mission de recrutement jouable pour chaque poste. |
-| Destruction | Vitres, barricades, barils et itinéraires recalculés | Vérifier que les portes articulées modifient les trajets et la propagation du bruit. |
-| Escouade | Deux à quatre joueurs, autorité serveur, salons, réanimation et reconnexion courte | Tester la latence et les pertes de paquets sur un serveur distant. |
-| Diffusion et performances | Clients HTML et web, serveur local transportable, publication Vercel | Mesurer les temps d’image sur téléphone et GPU physique. Valider le parcours depuis le domaine public. |
+| Personnages | Peau, regard, expressions, cheveux et réactions aux blessures | Comparer les visages de jour et de nuit à 1 m et à 5 m, améliorer les mains et les vêtements. |
+| Animation | Chutes articulées et franchissement des obstacles | Jouer les transitions sur des escaliers et corriger le glissement des appuis. |
+| Métro | Deux stations, deux itinéraires et une évacuation ferroviaire en solo | Permettre à une escouade de se séparer entre la rue et les quais, puis de se retrouver. |
+| Véhicules | Pilotage en groupe, poste de tir, pneus et groupes mécaniques endommageables | Garder les tirs et les sièges cohérents avec 150 ms de latence. |
+| Santé | Hémorragies, fractures, bras atteint et antidote | Permettre de transporter et soigner un équipier à couvert. |
+| Destruction | Rideaux, bancs, auvents et feux propagés | Relier la destruction aux couverts acoustiques. |
+| Météo | Cinq zones inondables, freinage, dérive et extinction des feux | Mettre en service des pompes de surface et vérifier les détours sous la pluie. |
+| Refuge | Recrutement par mission, dialogues et veille de nuit | Faire intervenir les spécialistes dans la défense des différents accès. |
+| Escouade | Hébergement sur le poste d’un joueur et sauvegarde des bilans | Vérifier une session distante via HTTPS et WSS, puis tester la reprise sur un hébergement permanent. |
+| Performances | Filtrage des détails, occlusion, cadence des poses et compteur d’images | Mesurer le 95e centile du temps d’image sur ordinateur et téléphone physiques. |
 
 ## Grandes étapes
 - P0: prototype déterministe de boucle avion/saut/horde/extraction, tests de transitions.

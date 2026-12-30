@@ -68,7 +68,7 @@ async function open(options) {
 
 async function workshop() {
   const page = await open({ viewport: { width: 960, height: 540 } })
-  const click = (name) => page.click(`[data-action="${name}"]:visible`)
+  const click = (name) => page.locator(`[data-action="${name}"]:visible`).last().click()
   await click('base')
   await click('construction')
   const garage = page.locator('[data-action="buildbase-garage"]')
@@ -83,6 +83,16 @@ async function workshop() {
   assert.equal(profile.credits, 50)
   assert.equal(profile.base.garage, true)
   assert.equal(profile.base.power, 1)
+  await click('base')
+  await click('recruit')
+  await click('request-mechanic')
+  await page.locator('[data-action="request-mechanic"]').filter({ hasText: 'Mission active' }).waitFor()
+  await click('base')
+  await click('watchInfo')
+  await click('defend')
+  await page.waitForFunction(() => window.lines.some((l) => l.includes('VEILLE DE NUIT')))
+  await page.waitForFunction(() => window.lines.some((l) => l.includes('GRILLE')))
+  console.log('OK · Mission de recrutement et défense nocturne du refuge')
   await page.close()
   console.log('OK · Énergie, atelier, crédits et sauvegarde des constructions')
 }

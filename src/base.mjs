@@ -25,6 +25,13 @@ export function readBase(raw) {
       ]
     : []
   b.duty = b.hires.includes(raw?.duty) ? raw.duty : null
+  b.request =
+    typeof raw?.request === 'string' &&
+    Object.hasOwn(staff, raw.request) &&
+    b[staff[raw.request][1]] &&
+    !b.hires.includes(raw.request)
+      ? raw.request
+      : null
   return b
 }
 export function freePower(b) {
@@ -50,6 +57,7 @@ export function assign(p, id) {
     p.credits -= 85
     p.base.hires.push(id)
   }
+  if (p.base.request === id) p.base.request = null
   p.base.duty = id
   return true
 }

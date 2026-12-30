@@ -9,7 +9,6 @@ const upper = new Vector3(),
   target = new Vector3()
 const rotation = new Quaternion(),
   correction = new Quaternion()
-const blend = (a, b, t) => a + (b - a) * t
 export function ramp(x, lo = 0, hi = 1) {
   const t = Math.max(0, Math.min(1, (x - lo) / (hi - lo)))
   return t * t * (3 - 2 * t)
@@ -34,7 +33,7 @@ export function foot(b, s, dx, dy, dz, roll, yaw, twist) {
   const hip =
     Math.atan2(-dz, down) + Math.atan2(shinLength * Math.sin(bend), thighLength + shinLength * Math.cos(bend))
   leg.rotation.set(hip - thighRest, 0, Math.atan2(dx, dy), 'ZXY')
-  knee.rotation.x = -bend + thighRest - shinRest
+  knee.rotation.set(-bend + thighRest - shinRest, 0, 0)
   if (twist) {
     // Rotate the knee plane around the hip-to-ankle line, keeping both ends fixed.
     target.set(dx, -dy, dz).normalize()
@@ -174,122 +173,78 @@ export function contactHeight(mesh, skipArms = false) {
   return min
 }
 
-// Deterministic staged fall driven by the replicated death clock. The pelvis
-// gives way before the torso; head and shoulders trail it and settle separately.
-// The last planted foot stays back on the ground as the far leg folds under.
-export function collapse(b, mesh, t, side, human, momentum, curl) {
-  const buckle = ramp(t, 0.018, 0.425),
-    roll = ramp(t, 0.196, 0.865),
-    settle = ramp(t, 0.724, 1)
-  const rebound = pulse(t, 0.82, 0.896, 1)
-  const impact = pulse(t, 0.06, 0.22, 0.52)
-  const spread = ramp(t, 0.09, 0.92)
-  const turn = 1.542 * roll - 0.121 * rebound
-  const slump = pulse(t, 0.021, 0.386, 0.682)
-  const depth = blend(0.864 - 0.222 * buckle, 0.146, roll) + 0.021 * rebound
-  const z = (0.13 * buckle + 0.182 * roll - momentum * 0.22 * spread) * (1 - 0.35 * curl)
-  b.root.position.set(0, 0, 0)
-  b.root.rotation.set(0, 0, 0)
-  const hips = b.hips
-  hips.position.x += side * (0.056 * buckle + 0.061 * roll)
-  hips.position.y = blend(
-    hips.position.y,
-    blend(depth, blend(0.344, 0.146, roll), curl),
-    ramp(t, 0.016, 0.19),
-  )
-  hips.position.z += z
-  hips.rotation.x = turn
-  hips.rotation.y += side * 0.096 * roll
-  hips.rotation.z += side * (0.131 * slump + 0.22 * roll)
-  b.chest.rotation.x += 0.116 * impact - 0.273 * slump + (human ? -0.191 : 0.048) * roll
-  b.chest.rotation.y += side * (0.318 * slump + 0.192 * roll)
-  b.chest.rotation.z -= side * 0.073 * roll
-  b.head.rotation.x += -0.121 * impact - 0.224 * slump + 0.147 * rebound + 0.092 * settle
-  b.head.rotation.y += side * (0.38 * roll + 0.13 * rebound)
-  b.head.rotation.z += side * 0.109 * settle
+const oldArm = new Quaternion(),
+  oldElbow = new Quaternion(),
+  oldHand = new Quaternion()
+
+// The grip is specified in world coordinates by the movement solver. An
+// operator can look sideways during the pull without dragging the handhold.
+export function mantle(b, actor, action) {
+  const { kind, t, lip, top, yaw } = action
+  const climb = kind === 'climb',
+    drop = kind === 'drop'
+  const gripStart = climb ? 0.071 : 0.062,
+    gripEnd = climb ? 0.412 : 0.184
+  const reach = drop ? 0 : ramp(t, 0, gripStart) * (1 - ramp(t, gripEnd, gripEnd + 0.174))
+  const tuck = drop
+    ? pulse(t, 0, 0.49, 1)
+    : climb
+      ? pulse(t, 0.265, 0.637, 0.992)
+      : pulse(t, 0.017, 0.452, 0.952)
+  const contact = drop
+    ? pulse(t, 0.689, 0.919, 1)
+    : climb
+      ? pulse(t, 0.753, 0.879, 1)
+      : pulse(t, 0.718, 0.91, 1)
+  const effort = ramp(t, 0, 0.13) * (1 - ramp(t, 0.822, 1))
+  const push = climb ? pulse(t, 0.304, 0.458, 0.629) : 0
+  b.hips.position.set(0, 0.866 - 0.243 * tuck - 0.136 * contact, 0.154 * push)
+  b.hips.rotation.set(0, 0.169 * tuck, 0.067 * tuck)
+  b.chest.rotation.set(-0.087 - 0.601 * tuck - 0.22 * contact, 0.082 * reach, -0.088 * tuck)
+  b.head.rotation.set(0.328 * tuck + 0.224 * reach - 0.071 * contact, 0, 0.033 * tuck)
+  b.receiver.scale.setScalar(Math.max(0.0001, 1 - effort * 1.72))
   for (const s of [-1, 1]) {
-    const planted = s === side
-    const lift = pulse(t, 0.248, planted ? 0.569 : 0.63, 0.881)
-    const theta = turn * (planted ? 0.93 : 0.79)
-    const dy = hips.position.y - 0.118 + (planted ? 0.027 : 0.012) * settle - 0.119 * lift
-    const dz = -(planted ? 0.707 : 0.534) * roll - (planted ? 0.119 : 0.061) * slump
-    const leg = b['leg' + s],
-      knee = b['knee' + s],
-      ankle = b['ankle' + s]
-    const fraction = ramp(t, 0.035, planted ? 0.384 : 0.498)
-    const startLeg = savedPose
-    startLeg[0].copy(leg.quaternion)
-    startLeg[1].copy(knee.quaternion)
-    startLeg[2].copy(ankle.quaternion)
+    const lead = s === 1
+    const ankleY = 0.117 + (lead ? 0.318 : 0.054) * tuck + 0.077 * effort
+    const ankleZ = (lead ? -0.34 : 0.258) * tuck + 0.071 * effort
     foot(
       b,
       s,
-      s * (0.033 + 0.132 * spread),
-      dy,
-      dz,
-      theta,
-      -s * (0.113 + 0.246 * roll),
-      s * (0.12 + 0.242 * spread),
+      s * (0.037 + tuck * 0.11),
+      b.hips.position.y - 0.001 - ankleY,
+      ankleZ,
+      -0.203 * effort,
+      -s * 0.057,
+      s * 0.127,
     )
-    leg.quaternion.slerp(startLeg[0], 1 - fraction)
-    knee.quaternion.slerp(startLeg[1], 1 - fraction)
-    ankle.quaternion.slerp(startLeg[2], 1 - fraction)
     const arm = b['arm' + s],
-      forearm = b['elbow' + s],
+      elbow = b['elbow' + s],
       hand = b['hand' + s]
-    if (!human) {
-      arm.rotation.z += s * (0.47 * slump + (planted ? 0.335 : 0.051) * spread)
-      arm.rotation.x += 0.148 * impact + 0.327 * lift + 0.165 * roll
-      forearm.rotation.x += (planted ? 0.327 : 0.127) * lift + 0.058 * roll
-      hand.rotation.z += s * 0.263 * settle
-    } else {
-      arm.rotation.z += s * 0.1 * spread
-      hand.rotation.y += s * 0.132 * roll
+    arm.rotation.z += s * (0.811 * tuck + 0.263 * contact)
+    arm.rotation.x -= 0.207 * effort
+    if (reach > 0) {
+      oldArm.copy(arm.quaternion)
+      oldElbow.copy(elbow.quaternion)
+      oldHand.copy(hand.quaternion)
+      // Slide the wrists up the near face before rolling the fingers over
+      // the edge. A direct interpolation of the arm angles cuts the wall.
+      const curl = climb ? ramp(t, 0.158, 0.217) : 1
+      const depth = -0.118 + 0.153 * curl
+      target.set(
+        lip.x + s * 0.205 * Math.cos(yaw) - depth * Math.sin(yaw),
+        Math.min(top + 0.025, actor.position.y + 1.79),
+        lip.z - s * 0.205 * Math.sin(yaw) - depth * Math.cos(yaw),
+      )
+      target.sub(actor.position).applyQuaternion(rotation.copy(actor.quaternion).invert())
+      target.sub(b.hips.position).applyQuaternion(rotation.copy(b.hips.quaternion).invert())
+      target
+        .sub(b.chest.position)
+        .applyQuaternion(rotation.copy(b.chest.quaternion).invert())
+        .sub(arm.position)
+      reachWrist(arm, elbow, hand, true)
+      arm.quaternion.slerp(oldArm, 1 - reach)
+      elbow.quaternion.slerp(oldElbow, 1 - reach)
+      hand.quaternion.slerp(oldHand, 1 - reach)
     }
   }
-  if (human) {
-    // Compression of the pack and its soft shoulder straps under load.
-    b.receiver.rotation.set(-1.146 * spread, 0.245 * spread, -0.314 * roll)
-    b.pack.scale.z = 1 - 0.49 * roll
-    b.pack.position.z = 0.154 - 0.076 * roll
-    b.pack.rotation.y = side * 0.128 * roll
-  }
-  b.root.position.y = (0.001 - contactHeight(mesh, t > 0.607)) * ramp(t, 0, 0.105)
-  // After first contact the arm is free to slide outwards along the
-  // pavement. Solve its two directions against the actual shoulder height.
-  if (t > 0.607) {
-    for (const s of [-1, 1]) {
-      if (human && s === 1) continue
-      const arm = b['arm' + s],
-        elbow = b['elbow' + s],
-        hand = b['hand' + s]
-      rotation.copy(hips.quaternion).multiply(b.chest.quaternion)
-      const shoulderY =
-        b.root.position.y +
-        hips.position.y +
-        target.copy(b.chest.position).applyQuaternion(hips.quaternion).y +
-        target.copy(arm.position).applyQuaternion(rotation).y
-      const planted = side === s
-      const alpha = ramp(t, 0.607, planted ? 0.911 : 0.974)
-      const a = elbow.position.length(),
-        c = hand.position.length()
-      const dy = Math.max(-a * 0.89, Math.min(0.03, 0.086 - shoulderY))
-      const reach = Math.sqrt(a * a - dy * dy)
-      const yaw = planted ? 1.18 : 0.789
-      target.set(s * reach * Math.sin(yaw), dy, -reach * Math.cos(yaw))
-      target.applyQuaternion(rotation.invert())
-      correction.setFromUnitVectors(upper.copy(elbow.position).normalize(), target.normalize())
-      arm.quaternion.slerp(correction, alpha)
-      const rest = 0.083 - shoulderY - dy
-      const bearing = planted ? 0.78 : 0.367
-      target.set(s * c * Math.sin(bearing), rest, -c * Math.cos(bearing)).applyQuaternion(rotation)
-      target.applyQuaternion(correction.copy(arm.quaternion).invert())
-      correction.setFromUnitVectors(upper.copy(hand.position).normalize(), target.normalize())
-      elbow.quaternion.slerp(correction, alpha)
-      hand.rotation.x -= 0.254 * alpha
-    }
-    b.root.position.y += 0.001 - contactHeight(mesh)
-  }
-  return z
 }
-const savedPose = [new Quaternion(), new Quaternion(), new Quaternion()]

@@ -11,12 +11,23 @@ const browser = await chromium.launch({
 try {
   const page = await browser.newPage({ viewport: { width: 960, height: 540 } })
   page.on('pageerror', console.error)
+  // Empêcher le rechargement Vite d’interrompre une série de mesures.
+  await page.routeWebSocket('**/*', () => {})
   await page.goto(`http://127.0.0.1:${port}/`)
   const data = await page.evaluate(async (quality) => {
-    const { GameClient, step, createGame, profile, preparePort, prepareWreck, prepareFleet, fieldHooks } =
-      await import('/scripts/measure-client.mjs')
+    const {
+      GameClient,
+      step,
+      createGame,
+      profile,
+      preparePort,
+      prepareWreck,
+      prepareFleet,
+      prepareMetro,
+      fieldHooks,
+    } = await import('/scripts/measure-client.mjs')
     const start = performance.now()
-    await Promise.all([preparePort(), prepareWreck(), prepareFleet()])
+    await Promise.all([preparePort(), prepareWreck(), prepareFleet(), prepareMetro()])
     const settings = profile().settings
     settings.quality = quality
     const c = new GameClient(

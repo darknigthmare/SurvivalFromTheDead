@@ -167,3 +167,85 @@ test('quatre sites distincts avec fournitures, enregistrés seulement si le joue
     assert.equal(p.explored, outcome === 'dead' ? 0 : 4)
   }
 })
+
+test('les tirs localisés crèvent une roue, percent le réservoir ou immobilisent le moteur', () => {
+  const g = streetGame(),
+    v = g.vehicles[0],
+    p = g.player
+  function shoot(x, z, yaw, pitch) {
+    Object.assign(p, { x, z, yaw, pitch, cooldown: 0 })
+    tick(g, 1, { fire: true })
+  }
+  shoot(v.x - 4, v.z + 1.4, -Math.PI / 2, Math.atan2(0.37 - 1.6, 3))
+  assert.equal(v.contact.part, 'tires')
+  assert.equal(v.wheels.filter((n) => n < 100).length, 1)
+  assert.equal(v.engine, 100)
+  assert.equal(v.tank, 100)
+  shoot(v.x, 0.1, Math.PI, Math.atan2(0.84 - 1.6, 2.7))
+  assert.equal(v.contact.part, 'tank')
+  assert.ok(v.tank < 60)
+  const fuel = v.fuel
+  tick(g, 60)
+  assert.ok(v.fuel < fuel)
+  for (let i = 0; i < 3; i++) shoot(v.x, 10.4, 0, Math.atan2(0.81 - 1.6, 3.2))
+  assert.equal(v.contact.part, 'engine')
+  assert.ok(v.hp > 0)
+  assert.equal(v.engine, 0)
+  drive(g)
+  const z = v.z
+  tick(g, 60, { forward: 1 })
+  assert.equal(v.z, z)
+  add(g.raid.bag, 'parts', 2)
+  tick(g, 1, { reload: true })
+  assert.ok(v.engine > 0 && v.tank >= 60)
+  assert.equal(v.tires, 100)
+  assert.equal(g.raid.bag.items.parts, undefined)
+  tick(g, 60, { forward: 1 })
+  assert.ok(v.z > z)
+})
+
+test('le freinage est plus long sur route mouillée puis dans une zone inondée', () => {
+  function brake(rain, flood, z) {
+    const g = streetGame(),
+      v = drive(g)
+    Object.assign(v, { x: 0, z, v: 9 })
+    Object.assign(g, { rain, flood })
+    for (let i = 0; i < 180 && v.v; i++) g.hooks.control(g, { aim: true }, 1 / 60)
+    assert.equal(v.v, 0)
+    return v.z - z
+  }
+  const dry = brake(0, 0, -53)
+  const wet = brake(1, 0, -53)
+  const pool = brake(1, 1, -53)
+  assert.ok(wet > dry * 1.3 && pool > wet * 1.4)
+  assert.ok(Math.abs(brake(1, 1, -30) - wet) < 1e-6)
+})
+
+test('les châssis se bloquent et le choc affecte les deux véhicules', () => {
+  const g = streetGame(),
+    a = drive(g),
+    b = g.vehicles[3]
+  Object.assign(b, { x: a.x, z: a.z + 9, yaw: a.yaw })
+  tick(g, 110, { forward: 1 })
+  assert.ok(a.hp < 100 && b.hp < 100)
+  assert.ok(a.z + a.length / 2 <= b.z - b.length / 2)
+  assert.ok(a.engine < 100 && b.tank < 100)
+})
+
+test('une coque intercepte un tir et le mur situé devant elle conserve sa priorité', () => {
+  const g = streetGame(),
+    p = g.player,
+    v = g.vehicles[0]
+  Object.assign(p, { x: v.x, z: 0, yaw: Math.PI, pitch: -0.11 })
+  const a = spawn(g, 'walker', { x: v.x, z: v.z + 4 })
+  tick(g, 1, { fire: true })
+  assert.equal(a.hp, 70)
+  assert.ok(v.hp < 100)
+  const wall = g.destructibles.find((c) => c.kind === 'glass' && c.w > c.d)
+  Object.assign(wall, { x: v.x, z: 1.75 })
+  ++g.coverVersion
+  const hp = v.hp
+  tick(g, 6, { fire: true })
+  assert.equal(wall.hp, 0)
+  assert.equal(v.hp, hp)
+})

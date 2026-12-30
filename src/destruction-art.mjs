@@ -100,6 +100,43 @@ export function createDestruction(scene) {
     pool.setMatrixAt(pool.count, pose.matrix)
     pool.setColorAt(pool.count++, color.set(tint))
   }
+  function furniture(g) {
+    if (c.kind === 'shutter') {
+      const f = Math.min(1, Math.max(0, (g.time - (c.changed ?? -1)) / 0.55))
+      const rise = (c.open ? f : 1 - f) * 2.5
+      const h = 2.72 - rise
+      put(metal, 0, 2.72 - h / 2, 0, 3.38, h, 0.12, 0x405257)
+      for (let i = 0; i < Math.floor(h / 0.18); i++)
+        put(metal, 0, 2.68 - 0.18 * i, 0, 3.36, 0.025, 0.165, 0x818582)
+      put(metal, 0, rise + 0.06, 0, 3.4, 0.11, 0.21, 0xc7994e)
+      put(metal, 0, 2.89, 0, 3.52, 0.38, 0.38, black)
+    } else if (c.kind === 'bench') {
+      for (const s of [-1, 1]) put(metal, 0.79 * s, 0.23, 0, 0.09, 0.46, 0.61, steel)
+      for (let i = 0; i < 4; i++) put(planks, 0, 0.46, 0.16 * i - 0.24, 2.14, 0.074, 0.14, 0x926947)
+      put(planks, 0, 0.74, 0.295, 2.14, 0.28, 0.05, 0x975e33)
+    } else {
+      const t = c.hp ? 0 : Math.min(1, (g.time - c.brokenAt) / 0.68)
+      if (!t) {
+        put(planks, 0, 0.48, 0, 2.64, 0.94, 1.3, 0x97633e)
+        put(planks, 0, 1.01, 0, 2.8, 0.12, 1.51, 0xd6ac7d)
+        for (const s of [-1, 1])
+          for (const v of [-1, 1]) put(metal, 1.28 * s, 1.3, 0.7 * v, 0.074, 2.6, 0.074, steel)
+      }
+      for (let i = 0; i < 10; i++)
+        put(
+          planks,
+          (i - 4.5) * 0.28,
+          2.63 - 2.37 * t * t,
+          0,
+          0.282,
+          0.1,
+          1.84,
+          i % 2 ? 0xc0ad82 : 0x93492c,
+          0,
+          0.17 + t * 0.09,
+        )
+    }
+  }
   function barrel() {
     const dent = 1 - c.hp / c.maxHp
     put(drums, 0, 0.549, 0, 0.694, 1.08, 0.694, red, 0.042 * dent)
@@ -231,7 +268,8 @@ export function createDestruction(scene) {
       mesh.computeBoundingSphere()
     }
   }
-  let previous = [],
+  let lastTime = -1,
+    previous = [],
     active = false
   function update(g) {
     root.visible = (g.phase === 'ground' || g.phase === 'drop') && Boolean(g.destructibles)
@@ -240,15 +278,25 @@ export function createDestruction(scene) {
       g.destructibles.length !== previous.length ||
       g.destructibles.some((o, i) => {
         const old = previous[i]
-        return o.hp !== old.hp || o.x !== old.x || o.z !== old.z || o.w !== old.w
+        return (
+          (o.changed != null && lastTime < o.changed + 0.6) ||
+          (o.kind === 'stall' && !o.hp && lastTime < o.brokenAt + 0.74) ||
+          o.open !== old.open ||
+          o.hp !== old.hp ||
+          o.x !== old.x ||
+          o.z !== old.z ||
+          o.w !== old.w
+        )
       })
     if (changed) {
-      previous = g.destructibles.map(({ hp, x, z, w }) => ({ hp, x, z, w }))
+      lastTime = g.time
+      previous = g.destructibles.map(({ hp, x, z, w, open }) => ({ hp, x, z, w, open }))
       for (const m of staticPools) m.count = 0
       for (c of g.destructibles) {
-        if (!c.hp) continue
+        if (!c.hp && c.kind !== 'stall') continue
         turn = c.d > c.w
-        if (c.kind === 'barrel') barrel()
+        if (['bench', 'shutter', 'stall'].includes(c.kind)) furniture(g)
+        else if (c.kind === 'barrel') barrel()
         else if (c.kind === 'glass') glass()
         else barrier()
       }

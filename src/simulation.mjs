@@ -1,3 +1,8 @@
+import { traumaState, advanceTrauma, antidote } from './medical.mjs'
+import { parkour } from './parkour.mjs'
+import { stepMetro, metroPrompt } from './metro.mjs'
+import { floodAt } from './hazards.mjs'
+import { doorAction } from './sim-cover.mjs'
 import { begin, board, createMatch, jump, loot, settle } from './match.mjs'
 import { exits, bounds } from './world-layout.mjs'
 import { clamp, clear, distance, move, navigator, street, traceCover } from './sim-space.mjs'
@@ -75,6 +80,7 @@ export function createGame({
       armor,
       stamina: 100,
       infection: 0,
+      trauma: traumaState(),
       medkits,
       ammo: mag,
       reserve: mag * 4,
@@ -222,8 +228,11 @@ function movement(g, input, dt) {
   const forward = input.forward || 0,
     right = input.right || 0
   const length = Math.max(1, Math.hypot(forward, right))
-  const sprint = input.sprint && !input.aim && !input.fire && forward > 0 && !p.exhausted
+  const sprint =
+    input.sprint && !input.aim && !input.fire && forward > 0 && !p.exhausted && !p.trauma?.fracture
   let speed = sprint ? 7.4 : input.aim ? 2.5 : 4.5
+  if (p.trauma?.fracture) speed *= 0.72
+  if (g.phase === 'ground' && g.flood && !p.y) speed *= 1 - 0.38 * floodAt(g, p.x, p.z)
   if (g.phase === 'ground' && !p.y) {
     // A single enemy can be shouldered aside. Crowds impede movement until
     // the player opens a gap, without applying any invisible area damage.
@@ -253,6 +262,7 @@ function movement(g, input, dt) {
     if (p.y <= 0) land(g)
     return
   }
+  if (g.phase === 'ground' && parkour(g, input, dt, dx, dz)) return
   move(p, dx, dz, g.phase === 'plane', g)
   p.speed = Math.hypot(p.x - x, p.z - z) / dt
   p.sprint += (Number(Boolean(sprint)) - p.sprint) * Math.min(dt * 9, 1)
@@ -261,7 +271,7 @@ function movement(g, input, dt) {
   p.stamina = clamp(p.stamina + (sprint && p.speed > 0 ? -16 : regeneration) * dt, 0, 100)
   if (!p.stamina) p.exhausted = true
   if (p.stamina > 25) p.exhausted = false
-  if (g.phase === 'ground') {
+  if (g.phase === 'ground' || g.phase === 'metro') {
     if (input.jump && !p.y && p.stamina >= 10) {
       p.vy = 5.2
       p.stamina -= 10
@@ -294,7 +304,11 @@ export function traceShot(g, yaw, pitch, gun) {
     const radius = a.radius * (head ? 0.8 : 1)
     if (Math.abs(x * cz - z * sx) > radius) continue
     const point = { x: p.x - sx * depth, y, z: p.z - cz * depth }
-    if (g.phase === 'ground' && !clear(p, point, eye, y)) continue
+    if (
+      (g.phase === 'ground' || g.phase === 'metro') &&
+      !clear(p, point, eye, y, 0, g.phase === 'metro' ? g : undefined)
+    )
+      continue
     nearest = depth
     hit = a
     impact = point
@@ -303,6 +317,8 @@ export function traceShot(g, yaw, pitch, gun) {
   if (g.phase === 'ground') {
     const end = { x: p.x - sx * nearest, z: p.z - cz * nearest }
     const obstacle = traceCover(g, p, end, eye, eye + slope * nearest)
+    const car = g.hooks?.traceVehicle?.(g, p, end, eye, eye + slope * nearest)
+    if (car && (!obstacle || distance(p, car.impact) < distance(p, obstacle.impact))) return car
     if (obstacle) return obstacle
   }
   if (hit) return { hit, impact, headshot }
@@ -344,7 +360,7 @@ function combat(g, input, dt) {
     return
   }
   if (p.reload) {
-    p.reload += dt / gun.reload
+    p.reload += dt / (gun.reload * (p.trauma?.arm ? 1.55 : 1))
     if (p.reload >= 1) {
       const amount = Math.min(gun.mag - p.ammo, p.reserve)
       p.ammo += amount
@@ -378,7 +394,8 @@ function combat(g, input, dt) {
     const angle = i ? random(g) * Math.PI * 2 : 0
     const radius = i ? Math.sqrt(random(g)) * (input.aim ? 0.044 : 0.068) : 0
     const contact = traceShot(g, p.yaw + Math.cos(angle) * radius, p.pitch + Math.sin(angle) * radius, gun)
-    if (contact?.cover) damageCover(g, contact.cover, gun.damage)
+    if (contact?.vehicle) g.hooks.impact(g, contact.vehicle, contact.impact, gun.damage, 'shot')
+    else if (contact?.cover) damageCover(g, contact.cover, gun.damage)
     else if (contact) {
       const { hit, impact, headshot } = contact
       wound(g, p, hit, gun.damage * (headshot ? 2 : 1), headshot, impact)
@@ -391,6 +408,10 @@ function pickup(g, crate) {
   const { cash, items } = collect(g, crate, g.raid.bag)
   const rewards = []
   if (cash) {
+    if (crate.kind === 'medical') {
+      p.trauma.doses++
+      rewards.push('1 antidote')
+    }
     p.loot += cash
     if (g.phase === 'ground') loot(g.match, SELF, cash)
     rewards.push('+' + cash + ' CR')
@@ -405,6 +426,8 @@ function pickup(g, crate) {
 function interact(g, input) {
   const p = g.player
   g.prompt = null
+  if (p.parkour?.busy) return
+  if (g.phase === 'ground' && (metroPrompt(g) || doorAction(g, input))) return
   if (g.phase === 'plane' && p.z <= -4) {
     g.prompt = { action: 'jump', text: 'Sauter en parachute' }
     return
@@ -491,11 +514,14 @@ function distraction(g) {
 // Called at a fixed 60 Hz. The caller owns the aim angles and consumes events.
 export function step(g, input, dt) {
   if (g.phase === 'end' || dt <= 0) return
+  if (stepMetro(g, input, dt)) return
   const p = g.player
   g.time += dt
   g.phaseTime += dt
+  if (g.phase === 'ground') advanceTrauma(g, p, dt)
   if (p.infection) infect(g, { seconds: dt })
   if (!p.hp) return finish(g, 'dead')
+  if (input.antidote) antidote(g, p)
   if (input.heal) treatPlayer(g)
   if (input.ration) ration(g)
   if (g.phase === 'drop') return movement(g, input, dt)
@@ -514,9 +540,9 @@ export function step(g, input, dt) {
   if (!riding && g.phase === 'ground' && input.build) buildCover(g)
   if (!riding && g.phase === 'ground' && input.decoy) distraction(g)
   if (g.phase === 'ground') missionStep(g, dt)
-  if (!riding) {
+  if (!riding && !p.parkour?.busy) {
     interact(g, input)
-    combat(g, input, dt)
+    if (!g.vehicle) combat(g, input, dt)
   }
   if (g.phase === 'ground') g.hooks.simulate?.(g, input, dt)
   updateActors(g, dt)

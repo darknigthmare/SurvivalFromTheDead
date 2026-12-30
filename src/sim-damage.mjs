@@ -1,3 +1,4 @@
+import { impactWound } from './medical.mjs'
 import { settle } from './match.mjs'
 import { clear } from './sim-space.mjs'
 import { dropPack, equip, infect } from './sim-supplies.mjs'
@@ -13,10 +14,12 @@ export function wound(g, source, target, amount, headshot = false, impact) {
   if (target.hp <= 0) return
   if (target !== p && g.squad?.includes(target))
     return wound({ ...g, player: target, raid: target.raid }, source, target, amount, headshot, impact)
-  const protection = target === p && g.vehicle?.hp > 0 ? g.vehicle.protection : 0
+  const vehicle = g.squad ? g.vehicles?.find((v) => v.id === p.vehicleId) : g.vehicle
+  const protection = target === p && vehicle?.hp > 0 ? vehicle.protection : 0
   if (protection) {
     const absorbed = Math.floor(amount * protection)
-    g.vehicle.hp = Math.max(0, g.vehicle.hp - absorbed)
+    if (g.hooks?.impact) g.hooks.impact(g, vehicle, source, absorbed)
+    else vehicle.hp = Math.max(0, vehicle.hp - absorbed)
     amount -= absorbed
   }
   const plated = !headshot && target.plates > 0
@@ -51,6 +54,7 @@ export function wound(g, source, target, amount, headshot = false, impact) {
         z: impact?.z ?? target.z,
       })
   }
+  impactWound(g, source, target, amount, headshot, impact)
   target.hp = Math.max(0, target.hp - amount)
   if (target.hp > 0 || target === p) return
 

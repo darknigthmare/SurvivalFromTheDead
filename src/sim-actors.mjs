@@ -247,7 +247,7 @@ export function updateActors(g, dt) {
     a.hit = Math.max(0, a.hit - dt * 5)
     a.attack = Math.max(0, a.attack - dt * 3)
     if (a.dead) {
-      a.dead = Math.min(1, a.dead + dt * 2.4)
+      a.dead = Math.min(1, a.dead + (dt * 72) / 84)
       a.sinceDeath = (a.sinceDeath ?? 0) + dt
       if (a.y > 0) a.y = Math.max(a.landing ?? 0, a.y - 9.81 * a.sinceDeath * dt)
       if (a.sinceDeath > 2.6) g.actors.splice(i, 1)

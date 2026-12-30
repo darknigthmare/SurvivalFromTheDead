@@ -212,7 +212,7 @@ function fixture(b, index, accent, site, r) {
     if (index === 2) {
       box(s * 7, 1.55, z, 6.17, 3.04, 0.084, ink)
       decal(b, 'shutter', s * 7, 1.56, z - 0.056, 5.83, 2.84, Math.PI)
-      print(b, 15, s * 7, 2.41, z - 0.081, 3.71, 0.69, Math.PI)
+      if (s < 0) print(b, 15, s * 7, 2.41, z - 0.081, 3.71, 0.69, Math.PI)
       b.wall(s * 7, 1.2, z - 0.095, 5.97, 0.28, Math.PI, 0xb99465, 'caution', 12)
     } else {
       box(s * 7, 1.91, z, 2.51, 1.53, 0.1, ink)

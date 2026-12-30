@@ -1,3 +1,4 @@
+import { ignite } from './hazards.mjs'
 import { bounds, obstacles, exits, relays, bunker, wreck } from './world-layout.mjs'
 import { clear, distance, move } from './sim-space.mjs'
 import { wound } from './sim-damage.mjs'
@@ -5,6 +6,9 @@ import { consume } from './scavenger-raid.mjs'
 import { damageBarrier } from './barricades.mjs'
 
 const specs = {
+  shutter: { w: 3.38, d: 0.22, h: 2.72, hp: 110 },
+  stall: { w: 2.8, d: 1.55, h: 2.63, hp: 72 },
+  bench: { w: 2.14, d: 0.64, h: 0.89, hp: 40 },
   barrel: { w: 0.73, d: 0.73, h: 1.13, hp: 28 },
   glass: { w: 2.9, d: 0.16, h: 2.35, hp: 15 },
   barricade: { w: 3.26, d: 0.56, h: 1.84, hp: 140 },
@@ -29,6 +33,7 @@ function place(g, c) {
 }
 
 export function initCover(g) {
+  g.fires = []
   g.coverVersion = 0
   g.destructibles = []
   // Storefront glazing and improvised checkpoints on the side streets.
@@ -62,6 +67,21 @@ export function initCover(g) {
     ['barrel', -91, -5],
     ['barrel', -71, 95],
     ['barrel', 58, 92],
+    ['shutter', -54, 104],
+    ['shutter', 41, 103],
+    ['shutter', -104, 10, true],
+    ['shutter', 104, -30, true],
+    ['stall', 92, -47],
+    ['stall', 95.5, -47],
+    ['stall', 99, -47],
+    ['stall', -70, 92, true],
+    ['stall', -70, 88.6, true],
+    ['bench', -70, 96, true],
+    ['bench', -89, -6],
+    ['bench', 58, 94, true],
+    ['bench', -8, 11],
+    ['bench', 11, 24, true],
+    ['bench', -35, 25, true],
   ]) {
     const c = shape(kind, x, z, turn)
     if (free(g, c)) place(g, c)
@@ -72,7 +92,7 @@ function inside(c, x, z, r) {
   return Math.abs(x - c.x) < c.w / 2 + r && Math.abs(z - c.z) < c.d / 2 + r
 }
 export function coverAt(g, x, z, radius = 0) {
-  return g.destructibles?.find((c) => c.hp && inside(c, x, z, radius))
+  return g.destructibles?.find((c) => c.hp && !c.open && inside(c, x, z, radius))
 }
 
 export function buildCover(g) {
@@ -109,7 +129,32 @@ export function buildCover(g) {
   return true
 }
 
+export function doorAction(g, input) {
+  const p = g.player
+  const c = g.destructibles?.find((c) => c.kind === 'shutter' && c.hp && distance(p, c) < 2.45)
+  if (!c || p.vehicleId != null) return false
+  g.prompt = { action: 'use', text: c.open ? 'Fermer le rideau' : 'Ouvrir le rideau' }
+  if (!input.use) return true
+  if (
+    c.open &&
+    [...(g.squad ?? [p]), ...g.actors, ...(g.vehicles || [])].some(
+      (a) => !a.left && inside(c, a.x, a.z, a.length ? a.length / 2 : a.radius + 0.04),
+    )
+  ) {
+    g.events.push({ type: 'message', text: 'Passage occupé', slot: p.slot })
+    return true
+  }
+  c.open = !c.open
+  c.changed = g.time
+  ++g.coverVersion
+  g.events.push({ type: 'door', x: c.x, z: c.z })
+  g.noise = { x: c.x, z: c.z, until: g.time + 3 }
+  return true
+}
+
 function blast(g, c, source) {
+  g.hooks?.blast?.(g, c)
+  ignite(g, c)
   const squad = g.squad ?? [g.player]
   for (const target of [...squad, ...g.actors]) {
     if (!target.hp || target.left) continue
@@ -125,7 +170,8 @@ function blast(g, c, source) {
   }
   for (const neighbor of g.destructibles) {
     if (!neighbor.hp || distance(c, neighbor) > 4.4 || !clear(c, neighbor, 0.7, 0.7)) continue
-    damageCover(g, neighbor, 150, source)
+    if (damageCover(g, neighbor, 150, source) && ['stall', 'bench', 'barricade'].includes(neighbor.kind))
+      ignite(g, neighbor)
   }
 }
 
@@ -138,6 +184,13 @@ export function damageCover(g, c, amount, source = g.player) {
   if (explosive || (g.noise?.until ?? 0) <= g.time + 3)
     g.noise = { x: c.x, z: c.z, until: g.time + (explosive ? 9 : 3) }
   g.events.push({ type: explosive ? 'explosion' : 'break', kind: c.kind, x: c.x, y: c.h * 0.6, z: c.z })
+  if (c.kind === 'stall') {
+    for (const a of [...(g.squad ?? [g.player]), ...g.actors]) {
+      if (!a.hp || a.left || a.y > 2 || !inside(c, a.x, a.z, 0.8)) continue
+      wound(g, c, a, 14)
+    }
+    g.events.push({ type: 'message', text: 'Auvent effondré' })
+  }
   if (explosive) blast(g, c, source)
   return true
 }

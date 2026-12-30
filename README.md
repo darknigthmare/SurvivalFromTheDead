@@ -2,11 +2,11 @@
 
 Jeu de survie et d’extraction en 3D, en français. Préparez votre équipement au refuge, traversez la soute d’un cargo contaminé par le NEX-13 et sautez sur le port de Massilia. Les tirs attirent des hordes qui circulent entre les obstacles. Vous pouvez les détourner, les combattre ou prendre une autre rue. Aucun cercle de dégâts ne vous force à avancer.
 
-Massilia 0.5 couvre un secteur fictif de **220 × 190 m**. Six modes se jouent en solo et le mode **Escouade** réunit deux à quatre personnes sur un serveur Node.js. L’hôpital, le marché, le commissariat et le hall du métro sont accessibles. Pour activer les ombres dynamiques et les reflets du ciel sur les matériaux, choisissez **Paramètres → Qualité graphique → Haute**. Le jeu à 100 joueurs, les autres régions et le photoréalisme restent des objectifs de la [bible du jeu](docs/GAME_BIBLE.md).
+Massilia 0.6 couvre un secteur fictif de **220 × 190 m**. Six modes se jouent en solo et le mode **Escouade** réunit deux à quatre personnes sur un serveur Node.js. L’hôpital, le marché, le commissariat et le métro M2 sont accessibles. Les escouades partagent des véhicules en surface. La ligne souterraine se joue en solo. Pour activer les ombres dynamiques et les reflets du ciel sur les matériaux, choisissez **Paramètres → Qualité graphique → Haute**. Le jeu à 100 joueurs, les autres régions et le photoréalisme restent des objectifs de la [bible du jeu](docs/GAME_BIBLE.md).
 
 ## Jouer
 
-[**Jouer à Massilia sur Vercel**](https://survival-from-the-dead.vercel.app) · Six modes solo. Pour le jeu en équipe, voir [le serveur local](#jouer-à-plusieurs-sur-le-réseau-local).
+[**Jouer à la version publiée sur Vercel**](https://survival-from-the-dead.vercel.app) · La dernière publication confirmée est la 0.5. Le dépôt et les téléchargements 0.6 incluent la ligne M2. Pour le jeu en équipe, voir [le serveur local](#jouer-à-plusieurs-sur-le-réseau-local).
 
 Utilisez un navigateur récent compatible **WebGL 2**, avec l’accélération graphique activée. Si vous avez téléchargé la distribution, décompressez l’archive et ouvrez `index.html`. Si le navigateur limite les fichiers locaux ou la sauvegarde, lancez la commande suivante dans le dossier décompressé, puis ouvrez [le jeu local](http://127.0.0.1:4173).
 
@@ -32,7 +32,15 @@ Pour appeler le bateau, dépassez le Quai Nord et poursuivez jusqu’à la balis
 
 Tenez une minute dans **Siège de Massilia**, puis faites venir les secours. Attirez la horde vers un baril et tirez dessus à distance. Les vitres et les barricades peuvent céder sous les coups. Les infectés empruntent les passages ouverts. Une barricade coûte trois pièces, contre deux pour un leurre.
 
-En solo, repérez les **V** sur le plan. Approchez à pied, montez avec **E** puis utilisez les touches de déplacement pour conduire. Le moteur attire les infectés. Freinez avant de descendre. Une réparation ou un ravitaillement à l’arrêt coûte deux pièces, sauf si l’atelier peut encore vous dépanner.
+En solo ou en escouade, repérez les **V** sur le plan. Approchez à pied, montez avec **E** puis utilisez les touches de déplacement pour conduire. Le moteur attire les infectés. Freinez avant de descendre. Une réparation ou un ravitaillement à l’arrêt coûte deux pièces, sauf si l’atelier peut encore vous dépanner.
+
+### Descendre sur la ligne M2
+
+En solo, les **M** de la carte indiquent les ascenseurs du Fort et de Saint-Roch. Utilisez **E**. Une fois sous terre, cherchez le poste central et actionnez la commande. Évitez les deux zones électrifiées tant que les pompes sont arrêtées. Rejoignez le quai de Saint-Roch et appelez la rame dans la zone bleue. Elle passe toutes les 30 secondes. Restez huit secondes dans la zone à son arrivée. Les conditions de sortie du mode s’appliquent aussi au métro.
+
+### Survie médicale et parkour
+
+**H** soigne les hémorragies, les blessures au bras et les fractures. **J** ou le sac permet d’utiliser une dose d’antidote, ou de la fabriquer avec un soin et deux pièces. L’injection élimine l’infection et protège pendant 45 secondes. Face à un obstacle bas, **Espace** permet de le franchir. Si la réception est dégagée et l’endurance suffisante, on peut aussi prendre appui sur une caisse ou un conteneur.
 
 ### Signal perdu
 
@@ -51,11 +59,12 @@ Face à un hurleur, arrêtez-le avant son cri. Visez la tête du blindé. Approc
 | Interagir, fouiller, appeler les secours | E |
 | Recharger, frapper | R, F |
 | Allumer ou éteindre la lampe, active au départ de nuit | T |
-| Se soigner, manger ou boire | H, C |
+| Se soigner, injecter un antidote, manger ou boire | H, J, C |
 | Fabriquer et lancer un leurre sonore de 6 s | G, consomme 2 pièces |
 | Sac, carte, changement de vue au sol | B, M, V |
 | Poser une barricade en solo | X ou menu du sac |
-| Monter ou descendre, freiner | E, Espace ou clic droit |
+| Monter ou descendre, freiner | E, clic droit ou Espace en solo |
+| Changer de siège à l’arrêt en équipe | Espace |
 | Réparer ou faire le plein à l’arrêt | R ou F |
 | Pause en solo, menu en équipe | P ou Échap |
 
@@ -63,17 +72,28 @@ Reconfigurez les touches dans **Paramètres → Commandes et raccourcis**. Sur �
 
 ### Refuge et sauvegarde
 
-L’armurerie propose le FA-47, le Vesper 9 et le Bastion 12. Visitez le refuge pour tester le FA-47 au stand de tir. Les plaques et trousses achetées servent une seule sortie. Vous pouvez aussi emporter un lot de la réserve. Le sac accepte 15 kg. La mort ou l’abandon fait perdre le matériel engagé et le butin de la sortie. L’assurance à 45 crédits ramène alors un renfort acheté, en priorité les plaques. En Survie extrême et en Escouade, toute la préparation reste disponible au refuge. Une extraction rapporte 50 crédits de prime et une victoire en dernier survivant en rapporte 200. Pensez à retirer les récompenses des quinze contrats.
+L’armurerie propose le FA-47, le Vesper 9 et le Bastion 12. Visitez le refuge pour tester le FA-47 au stand de tir. Les plaques et trousses achetées servent une seule sortie. Vous pouvez aussi emporter un lot de la réserve. Le sac accepte 15 kg. La mort ou l’abandon fait perdre le matériel engagé et le butin de la sortie. L’assurance à 45 crédits ramène alors un renfort acheté, en priorité les plaques. En Survie extrême et en Escouade, toute la préparation reste disponible au refuge. Une extraction rapporte 50 crédits de prime et une victoire en dernier survivant en rapporte 200. Pensez à retirer les récompenses des dix-huit contrats.
 
 Sous **Refuge → Développer le refuge**, les 250 crédits initiaux suffisent pour financer un niveau de générateur (110) et un premier poste. Choisissez entre le laboratoire (130), l’atelier (90) et l’armurerie renforcée (125). Un recrutement coûte 85 crédits. Vous pouvez ensuite affecter gratuitement l’un des spécialistes recrutés à la garde.
 
-La progression reste dans le navigateur, pour une même adresse et un même port. Gardez un seul onglet de jeu actif. Effacer les données du site supprime les sauvegardes. Une partie interrompue en cours de mission ne peut pas être reprise.
+Les **missions de recrutement** permettent également de faire venir un spécialiste sans dépenser les 85 crédits. Parlez aux recrues pendant la visite avec **E**. Dans **Veille de nuit**, tenez la grille du stand de tir face à quinze intrus.
+
+La progression solo reste dans le navigateur, pour une même adresse et un même port. Gardez un seul onglet de jeu actif. Effacer les données du site supprime les sauvegardes. Une partie interrompue en cours de mission ne peut pas être reprise.
 
 ## Jouer à plusieurs sur le réseau local
 
-Avec le paquet Escouade décompressé, un seul poste équipé de Node.js 22.12 ou ultérieur lance `node scripts/serve.mjs` ou `Jouer.cmd` sous Windows. Les autres ouvrent l’adresse du réseau local affichée dans le terminal. Réservez ce serveur à un réseau de confiance.
+Le mode **Héberger et jouer** permet de jouer sur l’ordinateur qui fait tourner le serveur. Seul l’hôte décompresse le paquet Escouade. Sur Windows x64, la distribution portable contient Node.js et sa licence. Le paquet multiplateforme requiert Node.js 22.12 ou ultérieur sur l’hôte.
+
+1. Lancez `Jouer.cmd` sur Windows ou `sh Jouer.command` dans le dossier sur macOS ou Linux.
+2. Choisissez deux, trois ou quatre joueurs. Le navigateur ouvre une invitation au salon.
+3. Gardez le terminal ouvert. Communiquez l’adresse **du réseau local** affichée aux partenaires connectés au même réseau privé.
+4. Cliquez tous sur **Rejoindre le salon**. Le code et la taille sont déjà remplis.
+
+Le lien est destiné au réseau de confiance. Le serveur HTTP n’ouvre aucun port sur le routeur. Les bilans d’équipe sont enregistrés dans `.massilia` sur l’hôte. L’identifiant privé nécessaire pour les retrouver est conservé dans le navigateur, par adresse de serveur. Une perte de connexion en jeu réserve le siège pendant 12 s. Ctrl+C ferme le serveur et termine les salons actifs.
 
 Choisissez **Escouade → Se déployer** puis la même taille d’équipe sur chaque écran. Un même code de 4 à 10 lettres ou chiffres permet de se retrouver. Un code vide lance la recherche automatique. Le premier saut entraîne l’équipe. Appuyez sur **E** à moins de 2,5 m d’un blessé puis restez à proximité et en vue deux secondes. Vous avez 25 secondes pour le sauver. Le menu laisse la partie en cours.
+
+Le premier équipier à monter pilote, le deuxième utilise son arme. Les deux autres sont passagers. À l’arrêt, appuyez sur Espace pour demander un changement de siège. Si le véhicule est plein, l’autre occupant doit accepter dans les quatre secondes. Toute l’équipe doit descendre pour évacuer.
 
 ## Développer et vérifier
 
@@ -106,11 +126,11 @@ npm run smoke:coop
 npm run serve:coop
 ```
 
-Le serveur de développement accepte aussi les escouades. Le fichier HTML seul suffit pour les six modes solo.
+`npm run listen -- 3` lance le serveur et ouvre une invitation pour trois personnes. Le serveur de développement accepte aussi les escouades. Le fichier HTML seul suffit pour les six modes solo.
 
 ## Publier sur Vercel
 
-Pour un déploiement depuis Git, importez le dépôt dans Vercel à sa racine. Sélectionnez une révision contenant Massilia. Tant que la PR n’est pas fusionnée, la version 0.5 se trouve sur la branche `feature/massilia-survie`. Le fichier `vercel.json` configure `npm ci`, la compilation Vite et le dossier public `dist-web`. Le solo fonctionne en hébergement statique. Pour jouer en Escouade depuis Vercel, hébergez le serveur Node.js sur un service capable de maintenir les connexions WebSocket. Définissez `VITE_COOP_URL` avec son adresse complète `wss://…/escouade` avant de compiler le client et `COOP_ORIGIN` avec l’origine HTTPS exacte du site sur le serveur. Une nouvelle adresse de déploiement possède son propre stockage local.
+Pour un déploiement depuis Git, importez le dépôt dans Vercel à sa racine. Sélectionnez une révision contenant Massilia. Tant que la PR n’est pas fusionnée, la version 0.6 se trouve sur la branche `feature/massilia-survie`. Le fichier `vercel.json` configure `npm ci`, la compilation Vite et le dossier public `dist-web`. Le solo fonctionne en hébergement statique. Pour jouer en Escouade depuis Vercel, hébergez le serveur Node.js sur un service capable de maintenir les connexions WebSocket. Définissez `VITE_COOP_URL` avec son adresse complète `wss://…/escouade` avant de compiler le client et `COOP_ORIGIN` avec l’origine HTTPS exacte du site sur le serveur. Une nouvelle adresse de déploiement possède son propre stockage local.
 
 Pour vérifier la version web avant publication, exécutez les deux commandes suivantes.
 

@@ -1,0 +1,308 @@
+import { movement, combat, distraction } from './simulation.mjs'
+import {
+  metroSolids,
+  metroStops,
+  breaker,
+  current,
+  leaks,
+  service,
+  stock,
+  terminal,
+} from './metro-layout.mjs'
+import { createSpace, distance, clear, street, walkingSpace, navigator } from './sim-space.mjs'
+import { canExtract } from './mission.mjs'
+import { placeCrate, collect, equip, infect, treatPlayer, ration } from './sim-supplies.mjs'
+import { describe } from './scavenger-raid.mjs'
+import { loot, settle } from './match.mjs'
+import { spawn, updateActors, wound } from './sim-actors.mjs'
+import { advanceTrauma, antidote } from './medical.mjs'
+
+const floor = createSpace(metroSolids, 0, 6)
+const message = (g, text, type = 'message') => g.events.push({ type, text })
+const prompt = (g, text) => {
+  g.prompt = { action: 'use', text }
+  return true
+}
+const near = (g, p, range = 2.35) => distance(g.player, p) < range && clear(g.player, p, 1.42, 1.17, 0, g)
+const stopAt = (g) =>
+  metroStops.find(
+    (s) =>
+      distance(g.player, s) < 2.45 &&
+      clear(g.player, { x: s.x + s.direction * 0.18, z: s.z }, 1.42, 1.12, 0, g),
+  )
+
+function surfaceStop(g) {
+  if (
+    g.phase !== 'ground' ||
+    g.net ||
+    g.squad ||
+    g.mode === 'coop' ||
+    g.vehicle ||
+    g.extraction ||
+    g.player.parkour?.busy ||
+    g.player.y > 0.15 ||
+    g.mission.transmitting ||
+    g.player.hp <= 0
+  )
+    return
+  return stopAt(g)
+}
+export function metroPrompt(g) {
+  const stop = surfaceStop(g)
+  if (!stop) return false
+  if (g.siege?.remaining > 0) return prompt(g, 'Métro fermé · Terminez le siège')
+  return prompt(g, 'Descendre · M2 ' + stop.name)
+}
+
+function initialState(g) {
+  // Twelve physical enemies. The platform at either end has a quiet lift,
+  // flanking columns and a medical cache. Pump rooms are optional ambushes.
+  for (const s of [-1, 1]) {
+    for (const [kind, x, z] of [
+      ['walker', 43, -1.7],
+      ['sleeper', 62, -0.3],
+      ['runner', 26, 6.1],
+      ['sleeper', 16, 13.2],
+      ['walker', 17, -1],
+      ['walker', 8, 6.7],
+    ])
+      spawn(g, kind, { x: x * s, z })
+  }
+  for (const [kind, x, z] of stock) placeCrate(g, kind, { x, z })
+}
+
+// Each floor retains its actors and uncollected stacks. Never duplicate the
+// player, weapon, progression, random stream, raid bag or accounting ledger.
+function exchange(g, from, to) {
+  for (const field of [
+    'phaseTime',
+    'actors',
+    'horde',
+    'wave',
+    'crates',
+    'decoy',
+    'noise',
+    'vehicles',
+    'destructibles',
+  ]) {
+    from[field] = g[field]
+    g[field] = to[field]
+  }
+  g.navigate = navigator(g)
+  g.prompt = null
+  g.extraction = null
+  Object.assign(g.player, { pitch: 0, y: 0, vy: 0, speed: 0, sprint: 0, aim: 0, parkour: null })
+}
+
+function descend(g, stop) {
+  const first = !g.subway
+  const destination = g.subway ?? {
+    phaseTime: 0,
+    actors: [],
+    horde: 0,
+    wave: 1,
+    crates: [],
+    destructibles: [],
+    vehicles: [],
+    power: false,
+    shockUntil: 0,
+  }
+  if (first) Object.defineProperty(destination, 'space', { value: floor })
+  destination.clock = g.time
+  const surface = {}
+  exchange(g, surface, destination)
+  g.phase = 'metro'
+  g.metro = destination
+  g.metro.surface = surface
+  g.subway = null
+  Object.assign(g.player, { x: stop.lift.x, z: 5.74, yaw: 0 })
+  if (first) initialState(g)
+  message(g, 'M2 · ' + stop.name + ' · Sortie derrière vous')
+}
+
+function ascend(g, stop) {
+  const m = g.metro
+  exchange(g, m, m.surface)
+  delete m.surface
+  g.subway = m
+  g.metro = null
+  g.phase = 'ground'
+  const start = street(stop.x + stop.direction * 1.58, stop.z, walkingSpace(g))
+  Object.assign(g.player, start, { yaw: -Math.PI * 0.5 * stop.direction })
+  message(g, 'Surface · ' + stop.name)
+}
+
+function finish(g, outcome) {
+  settle(g.match, 'local', outcome)
+  g.outcome = outcome
+  g.phase = 'end'
+  g.phaseTime = 0
+  g.player.speed = 0
+  g.prompt = null
+}
+
+function lootCache(g, c) {
+  const { cash, items } = collect(g, c, g.raid.bag)
+  const rewards = []
+  if (cash) {
+    g.player.loot += cash
+    loot(g.match, 'local', cash)
+    rewards.push('+' + cash + ' CR')
+    if (c.kind === 'medical') {
+      ++g.player.trauma.doses
+      rewards.push('Antidote')
+    }
+  }
+  if (Object.keys(items).length) rewards.push(describe({ items }))
+  equip(g.player, g.raid.bag)
+  message(g, rewards.join(' · ') || 'Sac plein', rewards.length ? 'loot' : 'message')
+}
+
+function lock(g) {
+  if (g.mode === 'royale') return 'Train fermé · Retour en surface'
+  if (g.mode === 'signal' && !g.mission.transmitted) return 'Train fermé · Transmettez le signal'
+  if (g.mode === 'horde' && g.player.infectedKills < g.quota)
+    return 'Train fermé · ' + (g.quota - g.player.infectedKills) + ' infectés à éliminer'
+  return 'Train fermé · Retour en surface'
+}
+function atGate(g) {
+  return distance(terminal, g.player) <= 3.32
+}
+export function metroGoal(g) {
+  if (g.phase !== 'metro') return ''
+  const m = g.metro,
+    p = g.player
+  if (g.extraction) {
+    const left = Math.ceil(g.extraction.opens - m.clock)
+    return left > 0
+      ? 'Tenez le quai · Rame dans ' + left + ' s'
+      : 'Embarquement · ' + Math.ceil(8 * (1 - g.extraction.progress)) + ' s'
+  }
+  if (g.mode === 'royale') return lock(g)
+  if (!m.power) return 'Réarmez le poste central · ' + Math.ceil(distance(p, breaker)) + ' m'
+  if (!canExtract(g, terminal)) return lock(g)
+  return 'Quai Saint-Roch · ' + Math.ceil(distance(p, terminal)) + ' m'
+}
+
+function actions(g, input) {
+  const p = g.player,
+    m = g.metro
+  g.prompt = null
+  if (g.extraction) {
+    if (!atGate(g) || !canExtract(g, terminal)) {
+      g.extraction = null
+      message(g, 'Quai quitté · Embarquement annulé')
+    }
+    return
+  }
+  for (const s of metroStops) {
+    if (near(g, s.lift)) {
+      if (input.use) ascend(g, s)
+      else prompt(g, 'Remonter · ' + s.name)
+      return
+    }
+  }
+  if (!m.power && near(g, breaker)) {
+    if (input.use) {
+      m.power = true
+      g.wave = 2
+      g.noise = { ...breaker, until: g.time + 6 }
+      message(g, 'Pompes actives · Quai Saint-Roch alimenté', 'call')
+    } else prompt(g, 'Réarmer les pompes et le quai')
+    return
+  }
+  if (atGate(g)) {
+    if (!m.power || !canExtract(g, terminal)) {
+      const closed = !canExtract(g, terminal) ? lock(g) : 'Hors tension · Poste central'
+      if (input.use) message(g, closed)
+      else prompt(g, closed)
+      return
+    }
+    const wait = service(m.clock).wait
+    if (input.use) {
+      g.extraction = { exit: terminal, progress: 0, opens: m.clock + wait }
+      g.wave = 3
+      g.noise = { ...terminal, until: g.time + wait + 8 }
+      message(g, 'Restez dans le marquage bleu', 'call')
+    } else prompt(g, wait > 0 ? 'Réserver le train · ' + Math.ceil(wait) + ' s' : 'Embarquer · Tenir 8 s')
+    return
+  }
+  let nearest,
+    range = 2.6
+  for (const c of g.crates) {
+    if (!near(g, c, range)) continue
+    nearest = c
+    range = distance(p, c)
+  }
+  if (nearest) {
+    if (input.use) lootCache(g, nearest)
+    else
+      prompt(
+        g,
+        { supply: 'Provisions', medical: 'Soins et antidote', ammo: 'Munitions', treasure: 'Coffre de fret' }[
+          nearest.kind
+        ],
+      )
+  }
+}
+
+function electricity(g) {
+  const m = g.metro,
+    p = g.player
+  if (m.power || p.y > 0.09 || m.clock < m.shockUntil) return
+  for (const [i, pool] of leaks.entries()) {
+    if (!current(m, i) || Math.abs(pool.x - p.x) > pool.w / 2 || Math.abs(pool.z - p.z) > pool.d / 2) continue
+    m.shockUntil = m.clock + 0.64
+    wound(g, { ...pool, kind: 'current' }, p, 7)
+    message(g, 'Eau sous tension · Prenez la galerie')
+  }
+}
+
+export function stepMetro(g, input, dt) {
+  if (g.phase !== 'metro') {
+    if (!input.use) return false
+    const station = surfaceStop(g)
+    if (!station || g.siege?.remaining > 0) return false
+    descend(g, station)
+    return true
+  }
+  const p = g.player,
+    m = g.metro
+  g.time += dt
+  g.phaseTime += dt
+  m.clock += dt
+  advanceTrauma(g, p, dt)
+  if (p.infection) infect(g, { seconds: dt })
+  if (!p.hp) {
+    finish(g, 'dead')
+    return true
+  }
+  if (input.antidote) antidote(g, p)
+  if (input.heal) treatPlayer(g)
+  if (input.ration) ration(g)
+  movement(g, input, dt)
+  if (g.decoy && g.time >= g.decoy.until) g.decoy = null
+  if (input.decoy) distraction(g)
+  if (input.build) message(g, 'Construction en surface uniquement')
+  electricity(g)
+  if (!p.hp) {
+    finish(g, 'dead')
+    return true
+  }
+  actions(g, input)
+  if (g.phase !== 'metro') return true
+  if (input.melee) {
+    const actors = g.actors
+    g.actors = actors.filter((a) => clear(p, a, 1, 1, 0, g))
+    combat(g, input, dt)
+    g.actors = actors
+  } else combat(g, input, dt)
+  updateActors(g, dt)
+  if (!p.hp) finish(g, 'dead')
+  else if (g.extraction) {
+    const amount = (m.clock - g.extraction.opens) / 8
+    g.extraction.progress = Math.min(1, Math.max(0, amount))
+    if (amount >= 1 - 1e-8) finish(g, 'extracted')
+  }
+  return true
+}

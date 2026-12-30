@@ -4,7 +4,7 @@ import { once } from 'node:events'
 import assert from 'node:assert/strict'
 
 // Deux profils de navigateur et le serveur de production, sur un port éphémère.
-const server = spawn(process.execPath, ['scripts/serve.mjs'], {
+const server = spawn(process.execPath, ['scripts/serve.mjs', '--listen', '--no-browser'], {
   cwd: process.env.COOP_PACKAGE || process.cwd(),
   env: { ...process.env, PORT: '0', HOST: '127.0.0.1' },
   stdio: ['ignore', 'pipe', 'inherit'],
@@ -17,7 +17,9 @@ try {
       throw Error('Serveur arrêté')
     }),
   ])
-  const port = Number(String(line).trim().split(' ').at(-1))
+  const match = String(line).match(/port (\d+) (\?salon=([0-9A-F]{6})2)/)
+  assert.ok(match, 'Le serveur doit indiquer une invitation valide')
+  const [, port, invite, code] = match
   const errors = []
   browser = await chromium.launch({
     executablePath: process.env.CHROMIUM_PATH || '/usr/bin/chromium',
@@ -51,16 +53,21 @@ try {
         return original.call(this, text, ...args)
       }
     })
-    await page.goto('http://127.0.0.1:' + port + '/')
+    await page.goto('http://127.0.0.1:' + port + (slot ? '/' + invite : '/'))
     const click = (id) =>
       page
         .locator('[data-action="' + id + '"]:visible')
         .first()
         .click()
-    await click('modes')
-    await click('mode-coop')
-    await click('deploy')
-    await page.fill('#teamCode', 'QUAI7')
+    if (slot) {
+      assert.equal(await page.inputValue('#teamCode'), code)
+      assert.equal(await page.inputValue('#teamSize'), '2')
+    } else {
+      await click('modes')
+      await click('mode-coop')
+      await click('deploy')
+      await page.fill('#teamCode', code)
+    }
     await click('join')
     if (!slot)
       await page.waitForFunction(
@@ -68,6 +75,7 @@ try {
         null,
         { timeout: 60000 },
       )
+    if (!slot) assert.match(await page.textContent('#teamProfile'), /Compte [A-F0-9]{8}/)
     return { page, states }
   }
   const players = [await connect(0), await connect(1)]

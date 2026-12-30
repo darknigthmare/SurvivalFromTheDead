@@ -8,3 +8,5 @@ export { prepareWreck } from '../src/crash-art.mjs'
 export { prepareFleet } from '../src/fleet-art.mjs'
 export { fieldHooks } from '../src/vehicles.mjs'
 export { createVisit } from '../src/refuge.mjs'
+
+export { prepareMetro } from '../src/metro-art.mjs'

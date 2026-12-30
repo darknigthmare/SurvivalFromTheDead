@@ -13,11 +13,14 @@ import {
 import { updateActors, spawnPack } from './sim-actors.mjs'
 import { infect, treatPlayer, ration } from './sim-supplies.mjs'
 import { missionStep } from './mission.mjs'
+import { advanceTrauma, antidote, bandage } from './medical.mjs'
+import { fieldHooks } from './vehicles.mjs'
+import { initRider, reconcileSeats, vehicleFor } from './vehicle-seats.mjs'
 import { clear, distance, clamp } from './sim-space.mjs'
 
 const dt = 1 / 60
 const axes = (n) => (Number.isFinite(n) ? clamp(n, -1, 1) : 0)
-const taps = ['use', 'melee', 'reload', 'heal', 'jump', 'ration', 'decoy']
+const taps = ['use', 'melee', 'reload', 'heal', 'jump', 'ration', 'decoy', 'antidote']
 export function readCommand(input, prev = {}) {
   if (!input || typeof input !== 'object' || Array.isArray(input)) input = {}
   const clean = {
@@ -34,11 +37,15 @@ export function readCommand(input, prev = {}) {
 }
 export function createTeam(weapons, seed = Date.now()) {
   // Le paquetage du réseau est fourni à tous. Aucun inventaire client n'entre sur le serveur.
-  const g = createGame({ mode: 'coop', weapon: weapons[0], seed })
+  const g = createGame({ mode: 'coop', weapon: weapons[0], seed, hooks: fieldHooks() })
   g.rescues = 0
   g.squad = weapons.map((gun, i) => {
     const { player, raid } = i === 0 ? g : createGame({ mode: 'coop', weapon: gun, seed })
+    initRider(player)
     return Object.assign(player, {
+      driven: 0,
+      visited: [],
+      disconnected: false,
       raid,
       slot: i,
       gun,
@@ -54,6 +61,7 @@ function select(g, p) {
   g.player = p
   g.raid = p.raid
   g.weapon = p.gun
+  g.vehicle = vehicleFor(g, p)
 }
 const alive = (p) => p && !p.left && p.hp > 0
 // Un corps en attente de reconnexion reste exposé mais ne fixe pas le
@@ -70,7 +78,13 @@ function look(g, p, input) {
 function revive(g, p, input) {
   const friend = g.squad.find(
     (q) =>
-      q !== p && !q.left && q.hp === 0 && q.down > 0 && distance(q, p) < 2.5 && clear(p, q, 1.2, 0.6, 0, g),
+      q !== p &&
+      !q.left &&
+      q.hp === 0 &&
+      q.down > 0 &&
+      Math.abs(q.y - p.y) < 1.2 &&
+      distance(q, p) < 2.5 &&
+      clear(p, q, p.y + 1.2, q.y + 0.6, 0, g),
   )
   if (p.rescue !== friend?.slot) p.reviving = 0
   p.rescue = friend?.slot
@@ -84,6 +98,7 @@ function revive(g, p, input) {
   }
   p.reviving += dt
   if (p.reviving >= 2 - 1e-8) {
+    bandage(friend)
     Object.assign(friend, { hp: 55, infection: 0, down: 0 })
     p.reviving = 0
     ++g.rescues
@@ -143,7 +158,7 @@ function rescue(g) {
   if (!nearby.length) {
     g.extraction = null
     g.events.push({ type: 'message', text: 'Extraction annulée · Zone quittée' })
-  } else if (active.every((p) => p.hp > 0) && nearby.length === active.length) {
+  } else if (active.every((p) => p.hp > 0 && p.vehicleId == null) && nearby.length === active.length) {
     g.extraction.progress += dt / EXTRACTION_TIME
     if (g.extraction.progress >= 1 - 1e-8) g.outcome = 'extracted'
   } else g.extraction.progress = 0
@@ -151,6 +166,11 @@ function rescue(g) {
 function markDown(g) {
   for (const p of g.squad) {
     if (p.hp || p.left || p.down) continue
+    if (p.parkour?.busy) {
+      const landing = p.parkour.kind === 'drop' ? p.parkour.end : p.parkour.begin
+      Object.assign(p, landing)
+      p.parkour = null
+    }
     Object.assign(p, {
       down: 25,
       reviving: 0,
@@ -161,7 +181,7 @@ function markDown(g) {
       melee: 0,
       reload: 0,
       aim: 0,
-      y: 0,
+      y: p.parkour?.top ?? 0,
       vy: 0,
     })
     g.events.push({ type: 'message', text: 'J' + (p.slot + 1) + ' à terre · 25 s pour le relever' })
@@ -195,7 +215,13 @@ export function teamStep(g, commands = []) {
     return descend(g, inputs, team)
   }
   if (g.decoy && g.time >= g.decoy.until) g.decoy = null
-  if (g.phase === 'ground') radio(g, team[0])
+  if (g.phase === 'ground') {
+    radio(g, team[0])
+    reconcileSeats(g)
+    // Le tireur reçoit l'origine du tir après le déplacement du châssis,
+    // indépendamment de l'ordre des connexions.
+    team.sort((a, b) => Number(b.role === 'driver') - Number(a.role === 'driver'))
+  }
   // Faire jouer les survivants du début de la frame avant les délais de
   // secours. Une explosion peut toucher un autre joueur pendant cette boucle.
   for (const p of team) {
@@ -203,24 +229,37 @@ export function teamStep(g, commands = []) {
     const input = inputs[p.slot]
     select(g, p)
     look(g, p, input)
+    if (g.phase === 'ground') advanceTrauma(g, p, dt)
     if (p.infection) infect(g, { seconds: dt })
     if (!p.hp) continue
     const personal = g.events.length
+    if (input.antidote) antidote(g, p)
     if (input.heal) treatPlayer(g)
     if (input.ration) ration(g)
     for (let i = personal; i < g.events.length; i++) g.events[i].slot = p.slot
-    if (input.decoy && g.phase === 'ground') distraction(g)
-    movement(g, input, dt)
-    if (g.phase === 'plane' && ((input.jump && p.z <= -4) || g.phaseTime >= PLANE_TIME)) return launch(g)
     g.prompt = null
     const begin = g.events.length
-    if (!revive(g, p, input)) {
-      if (!g.prompt) {
-        const linking = g.mission.transmitting
-        interact(g, input)
-        if (!linking && g.mission.transmitting) g.transmitter = p.slot
+    const riding = g.phase === 'ground' && g.hooks.control(g, input, dt)
+    if (riding) {
+      if (p.role === 'gunner' && !input.use && !input.jump) {
+        // La caméra et les tirs partent de la trappe. Les dégâts reçus
+        // pour le véhicule restent calculés au niveau de la chaussée.
+        p.y = g.vehicle.gunHeight - 1.6
+        combat(g, { ...input, melee: false }, dt)
+        p.y = 0
       }
-      combat(g, input, dt)
+    } else {
+      if (input.decoy && g.phase === 'ground') distraction(g)
+      movement(g, input, dt)
+      if (g.phase === 'plane' && ((input.jump && p.z <= -4) || g.phaseTime >= PLANE_TIME)) return launch(g)
+      if (!p.parkour?.busy && !revive(g, p, input)) {
+        if (!g.prompt) {
+          const linking = g.mission.transmitting
+          interact(g, input)
+          if (!linking && g.mission.transmitting) g.transmitter = p.slot
+        }
+        if (!g.vehicle) combat(g, input, dt)
+      }
     }
     p.prompt = g.prompt
     for (let i = begin; i < g.events.length; i++) {
@@ -243,7 +282,9 @@ export function teamStep(g, commands = []) {
     return
   }
   select(g, leader)
+  if (g.phase === 'ground') g.hooks.simulate(g, null, dt)
   updateActors(g, dt)
+  if (g.phase === 'ground') reconcileSeats(g)
   markDown(g)
   const survivor = chooseLeader(g.squad)
   if (!survivor) {
@@ -262,7 +303,9 @@ export function teamStep(g, commands = []) {
 
 // État de rendu uniquement. Ne pas sérialiser le graphe de navigation ou les cibles IA.
 const actorKeys =
-  'id kind hp x y z yaw speed attack dead hit plates dash climb sleep scream height radius'.split(' ')
+  'id kind hp x y z yaw speed attack dead hit plates dash climb sleep scream height radius limp impact'.split(
+    ' ',
+  )
 const actorState = (a) => Object.fromEntries(actorKeys.map((k) => [k, a[k]]))
 export function snapshot(g, slot) {
   const p = g.squad[slot]
@@ -285,6 +328,13 @@ export function snapshot(g, slot) {
       ...actorState(a),
       id: -1 - a.slot,
       slot: a.slot,
+      vehicleId: a.vehicleId,
+      role: a.role,
+      seat: a.seat,
+      ridingBike: a.ridingBike,
+      parkour: a.parkour ?? null,
+      trauma: a.trauma,
+      disconnected: a.disconnected,
       kind: 'player',
       pitch: a.pitch,
       down: a.down,
@@ -307,9 +357,20 @@ export function snapshot(g, slot) {
     coverVersion,
     mates,
     rescues: g.rescues,
+    vehicles: g.vehicles,
+    parkingVersion: g.parkingVersion,
+    driven: p.driven,
+    visited: p.visited,
+    rain: g.rain ?? 0,
+    flood: g.flood ?? 0,
+    fires: g.fires ?? [],
     actors: g.actors.map(actorState),
     crates: g.crates.map(({ id, kind, x, z }) => ({ id, kind, x, z })),
-    player: p,
+    player: {
+      ...p,
+      y: p.role === 'gunner' ? vehicleFor(g, p).gunHeight - 1.6 : p.y,
+      parkour: p.parkour ?? null,
+    },
     prompt: p.prompt,
     weapon: p.gun,
     raid: p.raid,

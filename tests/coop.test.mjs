@@ -7,6 +7,7 @@ import { attachSquads } from '../scripts/squad-server.mjs'
 import { createTeam, teamStep, snapshot, readCommand } from '../src/team.mjs'
 import { applyFrame } from '../src/online.mjs'
 import { exits } from '../src/world-layout.mjs'
+import { spawn, wound } from '../src/sim-actors.mjs'
 
 const tick = (g, n, inputs = []) => {
   for (let i = 0; i < n && !g.outcome; i++) teamStep(g, inputs)
@@ -286,4 +287,281 @@ test('une place réservée pour reconnexion ne déplace pas le point de largage 
   assert.equal(snapshot(g, 1).mates.length, 1)
   assert.equal(g.events.filter((e) => e.type === 'land').length, 1)
   assert.ok(g.crates.some((c) => c.kind === 'treasure' && Math.hypot(c.x - b.x, c.z - b.z) < 6))
+})
+
+function embark(g, kind = 'car') {
+  const v = g.vehicles.find((car) => car.kind === kind)
+  for (const [i, p] of g.squad.entries()) {
+    const side = (i % 2 ? 1 : -1) * (v.radius + 0.6),
+      along = i < 2 ? 0.5 : -0.5
+    Object.assign(p, {
+      x: v.x + Math.cos(v.yaw) * side + Math.sin(v.yaw) * along,
+      z: v.z - Math.sin(v.yaw) * side + Math.cos(v.yaw) * along,
+    })
+  }
+  tick(
+    g,
+    1,
+    g.squad.map(() => ({ use: true })),
+  )
+  return v
+}
+
+test('quatre équipiers à bord, une seule simulation du moteur, un seul tireur et quatre sorties distinctes', () => {
+  const g = mission(['rifle', 'rifle', 'smg', 'shotgun'])
+  const v = embark(g)
+  const [a, b, c, d] = g.squad
+  assert.deepEqual(v.seats, [0, 1, 2, 3])
+  assert.deepEqual(
+    g.squad.map((p) => p.role),
+    ['driver', 'gunner', 'passenger', 'passenger'],
+  )
+  const cmd = readCommand({ forward: 1, fire: true, right: 1, v: 200, seat: 0, role: 'driver', vehicleId: 3 })
+  tick(g, 60, [{ forward: 1 }, { yaw: 0 }, cmd, cmd])
+  assert.ok(v.v > 6.9 && v.v < 7.1)
+  assert.equal(v.yaw, Math.PI)
+  assert.equal(a.driven, g.driven)
+  for (const p of [b, c, d]) assert.equal(p.driven, 0)
+  assert.equal(c.ammo, 40)
+  assert.equal(d.ammo, 8)
+  tick(g, 1, [{}, {}, { use: true }])
+  assert.equal(c.vehicleId, v.id)
+  tick(g, 44, [{ aim: true }])
+  assert.equal(v.v, 0)
+  for (const p of g.squad) assert.ok(p.x === v.x && p.z === v.z)
+  const infected = spawn(g, 'walker', { x: v.x, z: v.z - 8 })
+  tick(g, 1, [{}, { yaw: 0, pitch: Math.atan2(1.6 - v.gunHeight, 8), fire: true }])
+  assert.equal(infected.hp, 0)
+  assert.equal(b.ammo, 29)
+  assert.equal(b.kills, 1)
+  assert.equal(a.kills, 0)
+  assert.ok(snapshot(g, 1).events.some((e) => e.type === 'kill'))
+  assert.ok(!snapshot(g, 0).events.some((e) => e.type === 'kill'))
+  tick(g, 120, [{}, { reload: true }])
+  assert.equal(b.ammo, 30)
+  tick(
+    g,
+    1,
+    g.squad.map(() => ({ use: true })),
+  )
+  assert.deepEqual(v.seats, [null, null, null, null])
+  for (const p of g.squad) {
+    assert.equal(p.vehicleId, null)
+    assert.equal(p.role, null)
+    for (const q of g.squad) if (q !== p) assert.ok(Math.hypot(p.x - q.x, p.z - q.z) > 0.68)
+  }
+})
+
+test('le changement de place respecte le véhicule complet et les places libérées', () => {
+  const g = mission(['rifle', 'rifle', 'smg', 'shotgun'])
+  const v = embark(g)
+  tick(g, 1, [{ jump: true }])
+  assert.equal(g.squad[0].role, 'driver')
+  tick(g, 1, [{}, {}, { jump: true }])
+  assert.deepEqual(v.seats, [2, 1, 0, 3])
+  assert.equal(g.squad[2].role, 'driver')
+  assert.equal(g.squad[0].role, 'passenger')
+  tick(g, 1, [{}, {}, { use: true }])
+  assert.equal(v.seats[0], null)
+  tick(g, 1, [{}, { jump: true }])
+  assert.equal(g.squad[1].role, 'driver')
+  assert.deepEqual(v.seats, [1, null, 0, 3])
+  v.v = 0.14
+  v.drift = 0.04
+  tick(g, 1, [{}, { jump: true }])
+  assert.deepEqual(v.seats, [null, 1, 0, 3])
+  assert.equal(v.v, 0)
+  assert.equal(v.drift, 0)
+})
+
+test('la moto reste monoplace et le véhicule d’un autre joueur ne protège pas un piéton', () => {
+  const g = mission()
+  const v = embark(g, 'bike')
+  assert.deepEqual(v.seats, [0])
+  const [driver, walker] = g.squad
+  assert.equal(driver.ridingBike, true)
+  assert.equal(walker.role, null)
+  const source = { kind: 'walker', x: v.x - 0.8, z: v.z }
+  wound(g, source, walker, 20)
+  assert.equal(v.hp, 100)
+  assert.ok(walker.infection > 0)
+  wound(g, source, driver, 20)
+  assert.equal(v.hp, 99)
+})
+
+test('le pilote déconnecté freine, retrouve son siège puis le transmet en quittant', () => {
+  const g = mission()
+  const v = embark(g)
+  const [driver, gunner] = g.squad
+  tick(g, 55, [{ forward: 1 }])
+  assert.ok(v.v > 5)
+  driver.disconnected = true
+  tick(g, 36, [{ forward: 1 }])
+  assert.equal(v.v, 0)
+  assert.deepEqual(v.seats, [0, 1, null, null])
+  driver.disconnected = false
+  tick(g, 30, [{ forward: 1 }])
+  assert.ok(v.v > 2)
+  driver.left = true
+  driver.hp = 0
+  tick(g, 1)
+  assert.equal(driver.vehicleId, null)
+  assert.equal(gunner.role, 'driver')
+  assert.deepEqual(v.seats, [1, null, null, null])
+  assert.equal(g.vehicle, v)
+})
+
+test('un pilote à terre quitte la coque, puis reçoit une réanimation et un bandage', () => {
+  const g = mission()
+  const v = embark(g),
+    [a, b] = g.squad
+  Object.assign(a, { hp: 0 })
+  a.trauma.bleed = 8
+  tick(g, 1)
+  assert.equal(a.down, 25)
+  assert.equal(a.vehicleId, null)
+  assert.equal(v.seats[0], 1)
+  assert.equal(b.role, 'driver')
+  tick(g, 1, [{}, { use: true }])
+  assert.equal(b.role, null)
+  Object.assign(b, { x: a.x + 0.08, z: a.z })
+  tick(g, 1, [{}, { use: true }])
+  tick(g, 119)
+  assert.equal(a.hp, 55)
+  assert.equal(a.trauma.bleed, 0)
+  assert.equal(g.rescues, 1)
+})
+
+test('les instantanés relient les véhicules aux sièges, sans écraser la visée locale du tireur', () => {
+  const g = mission(),
+    view = { events: [] }
+  const feed = () => applyFrame(view, JSON.parse(JSON.stringify(snapshot(g, 1))))
+  const v = embark(g)
+  feed()
+  const linked = view.vehicle
+  assert.equal(linked, view.vehicles[0])
+  assert.equal(linked.seats[0], view.mates[0].slot)
+  view.player.yaw = 0.75
+  g.squad[1].trauma.doses = 1
+  g.squad[1].infection = 30
+  g.fires = [{ x: 30, z: 30, radius: 1, life: 8, next: 1 }]
+  g.phaseTime = 70
+  tick(g, 1, [{ forward: 1 }, { antidote: true }])
+  feed()
+  assert.equal(view.player.infection, 0)
+  assert.equal(view.player.trauma.doses, 0)
+  assert.equal(view.player.trauma.immune, 45)
+  assert.equal(view.fires.length, 1)
+  assert.ok(view.rain > 0 && view.flood > 0)
+  assert.equal(view.player.yaw, 0.75)
+  assert.equal(view.vehicle, linked)
+  assert.equal(view.vehicle.z, v.z)
+  tick(g, 1, [{}, { use: true }])
+  feed()
+  assert.equal(view.vehicle, null)
+  assert.equal(view.player.role, null)
+  assert.equal(view.player.yaw, g.squad[1].yaw)
+})
+
+test(
+  'un pilote retrouve par WebSocket son véhicule et son tireur après une coupure',
+  { timeout: 8000 },
+  async (t) => {
+    const server = createServer()
+    const { rooms } = attachSquads(server)
+    server.listen(0, '127.0.0.1')
+    await once(server, 'listening')
+    const host = '127.0.0.1:' + server.address().port
+    const clients = []
+    t.after(() => {
+      for (const socket of clients) socket.terminate()
+      server.close()
+    })
+    function open(resume) {
+      const socket = new WebSocket('ws://' + host + '/escouade', { origin: 'http://' + host })
+      clients.push(socket)
+      socket.on('message', (m) => {
+        const { type, ticket, state } = JSON.parse(m)
+        if (type === 'start') socket.ticket = ticket
+        if (type === 'frame') socket.state = state
+      })
+      socket.on('open', () =>
+        socket.send(JSON.stringify({ type: 'join', code: 'ROUTE', size: 2, weapon: 'rifle', resume })),
+      )
+      return socket
+    }
+    const wait = async (socket, condition) => {
+      while (!condition(socket)) await once(socket, 'message')
+    }
+    const a = open()
+    await once(a, 'message')
+    const b = open()
+    await wait(a, (s) => s.state)
+    await wait(b, (s) => s.state)
+    const room = [...rooms][0]
+    // Mettre la partie existante sur le terrain sans attendre la durée du vol.
+    const g = room.g
+    g.squad[0].z = -5
+    tick(g, 1, [{ jump: true }])
+    tick(g, 369)
+    g.actors.length = g.horde = 0
+    g.nextPack = Infinity
+    const v = g.vehicles[0]
+    Object.assign(g.squad[0], { x: v.x - 1.6, z: v.z })
+    Object.assign(g.squad[1], { x: v.x + 1.6, z: v.z })
+    const use = (socket) => socket.send(JSON.stringify({ type: 'input', use: true, vehicleId: 99, seat: 3 }))
+    use(a)
+    await wait(a, (s) => s.state.player.role === 'driver')
+    use(b)
+    await wait(b, (s) => s.state.player.role === 'gunner')
+    a.send(JSON.stringify({ type: 'input', forward: 1 }))
+    await wait(a, (s) => s.state.vehicles[0].v > 1)
+    a.close()
+    await once(a, 'close')
+    await wait(b, (s) => s.state.mates[0].disconnected && s.state.vehicles[0].v === 0)
+    const resumed = open(a.ticket)
+    await wait(resumed, (s) => s.state)
+    assert.equal(resumed.state.player.role, 'driver')
+    assert.equal(resumed.state.player.vehicleId, v.id)
+    assert.equal(resumed.state.mates[0].role, 'gunner')
+    assert.deepEqual(resumed.state.vehicles[0].seats, [0, 1, null, null])
+    assert.equal(resumed.state.player.z, b.state.player.z)
+    resumed.send(JSON.stringify({ type: 'leave' }))
+    await wait(b, (s) => s.state.player.role === 'driver')
+    assert.deepEqual(b.state.vehicles[0].seats, [1, null, null, null])
+  },
+)
+
+test('une même explosion atteint chaque équipier mais frappe une seule fois la coque', () => {
+  const g = mission(['rifle', 'rifle', 'smg', 'shotgun']),
+    v = embark(g)
+  const barrel = { kind: 'barrel', x: v.x + 2, z: v.z }
+  for (const p of g.squad) {
+    p.armor = 0
+    const before = p.hp
+    wound(g, barrel, p, 20)
+    assert.equal(p.hp, before - 8)
+  }
+  assert.equal(v.hp, 88)
+  wound(g, { ...barrel, x: barrel.x + 1 }, g.squad[0], 20)
+  assert.equal(v.hp, 76)
+})
+
+test('l’évacuation attend que le dernier passager quitte le véhicule', () => {
+  const g = mission()
+  const v = embark(g)
+  const [a, b] = g.squad
+  Object.assign(v, { x: exits[0].x, z: exits[0].z })
+  tick(g, 1, [{ use: true }])
+  assert.equal(a.vehicleId, null)
+  assert.equal(b.vehicleId, v.id)
+  tick(g, 1, [{ use: true }])
+  g.actors.length = 0
+  tick(g, 500)
+  assert.equal(g.extraction.progress, 0)
+  assert.equal(g.outcome, null)
+  tick(g, 1, [{}, { use: true }])
+  assert.equal(b.vehicleId, null)
+  tick(g, 479)
+  assert.equal(g.outcome, 'extracted')
 })

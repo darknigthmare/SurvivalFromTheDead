@@ -1,3 +1,4 @@
+import { citySelector } from './city-visibility.mjs'
 import * as T from 'three'
 import { $ } from './brand.mjs'
 import { environmentMap } from './port-media.mjs'
@@ -9,6 +10,8 @@ import { Controls } from './input.mjs'
 import { Effects } from './effects.mjs'
 import { HUD } from './hud.mjs'
 import { renderFleet, chaseCamera } from './fleet-art.mjs'
+import { createHazardArt } from './hazard-art.mjs'
+import { hidden, qualityLevel } from './visibility.mjs'
 import { createDestruction } from './destruction-art.mjs'
 import { step } from './simulation.mjs'
 import { clear, clamp } from './sim-space.mjs'
@@ -57,6 +60,13 @@ export class GameClient {
     this.flare.position.set(0.1, -0.03, -0.74)
     this.gunScene.add(this.keylight, this.fill, this.flare)
     this.destruction = createDestruction(this.scene)
+    this.hazards = createHazardArt(this.scene)
+    this.countFrames = 0
+    this.counter = document.createElement('output')
+    this.counter.className = 'frame-meter'
+    this.counter.hidden = true
+    $('#mission').append(this.counter)
+    this.selectCity = citySelector()
     this.models = new Map()
     this.guns = {}
     this.frame = this.frame.bind(this)
@@ -72,6 +82,7 @@ export class GameClient {
     this.controls.torch = torch
     if (!this.world || this.night !== night || this.visit !== visit || this.economy !== economy) {
       this.world?.dispose()
+      this.selectCity = citySelector()
       this.economy = economy
       this.scene.environment = this.gunScene.environment = economy ? null : this.probe
       this.scene.environmentIntensity = 0.25
@@ -186,6 +197,7 @@ export class GameClient {
     this.world.update(g.time, g.phase, g.extraction, g, s)
     this.effects.update(g, this.sound)
     this.destruction.update(g)
+    this.hazards(g, this.economy)
     camera.aspect = this.gunCamera.aspect = aspect
     camera.fov = s.fov - p.aim * 22 + (s.motion ? p.sprint * 4 : 0)
     camera.updateProjectionMatrix()
@@ -205,18 +217,30 @@ export class GameClient {
         showSelf = false
       } else camera.lookAt(new T.Vector3(0, 0, -12).applyEuler(camera.rotation).add(eye))
     }
+    if (!this.visit && g.phase !== 'metro') this.selectCity(scene, camera, this.economy)
     const active = new Set()
     renderFleet(this, g, active)
     const update = (body, model, playable = false) => {
       active.add(body)
+      model.visible = true
       model.position.set(body.x, body.y || 0, body.z)
       model.rotation.set(0, body.yaw || 0, 0)
+      if (!playable && !body.dead && !body.attack && !body.hit && !body.parkour?.busy) {
+        const grade = qualityLevel(Math.hypot(body.x - p.x, body.z - p.z), this.economy, model.userData.grade)
+        model.userData.grade = grade
+        if (grade && model.userData.poseTime > g.time) return
+        model.userData.poseTime = g.time + [0, 1 / 24, 1 / 10][grade]
+      }
       model.userData.animate({
         time: g.time,
         speed: body.speed,
         attack: playable ? p.recoil : body.attack,
         flashes: s.flashes,
-        riding: playable && g.vehicle?.kind === 'bike',
+        riding: body.ridingBike || (playable && g.vehicle?.kind === 'bike'),
+        world: g,
+        trauma: body.trauma,
+        parkour: body.parkour,
+        impact: body.impact,
         hp: body.hp,
         pitch: body.pitch,
         melee: body.melee,
@@ -236,14 +260,15 @@ export class GameClient {
       })
     }
     for (const actor of g.mates ? [...g.actors, ...g.mates] : g.actors) {
-      if (
-        g.phase === 'ground' &&
-        this.economy &&
-        actor.kind !== 'player' &&
-        Math.hypot(actor.x - p.x, actor.z - p.z) > 42 &&
-        !clear(camera.position, actor, camera.position.y, actor.y + 2.25, 0, g)
-      )
+      if (actor.vehicleId != null && !actor.ridingBike) continue
+      if (hidden(g, camera.position, actor, this.economy)) {
+        const model = this.models.get(actor)
+        if (model) {
+          model.visible = false
+          active.add(actor)
+        }
         continue
+      }
       if (!this.models.has(actor)) {
         const mesh = createActor(actor.kind, actor.id)
         this.addModel(mesh)
@@ -252,7 +277,14 @@ export class GameClient {
       update(actor, this.models.get(actor))
     }
     for (const crate of g.crates) {
-      if (this.economy && Math.hypot(crate.x - p.x, crate.z - p.z) > 44) continue
+      if (hidden(g, camera.position, crate, this.economy, true)) {
+        const mesh = this.models.get(crate)
+        if (mesh) {
+          mesh.visible = false
+          active.add(crate)
+        }
+        continue
+      }
       if (!this.models.has(crate)) {
         const mesh = createCrate(crate.kind)
         this.addModel(mesh)
@@ -291,7 +323,7 @@ export class GameClient {
       renderer.clear()
       renderer.render(scene, camera)
     }
-    if (!showSelf && !g.vehicle && !p.down && g.phase !== 'drop') {
+    if (!showSelf && (!g.vehicle || p.role === 'gunner') && !p.down && g.phase !== 'drop') {
       this.keylight.position.set(-32, 51, -167).applyQuaternion(camera.quaternion.clone().invert())
       this.keylight.color.set(cabin ? 0xff654b : this.night ? 0xa2c8ff : 0xffd7aa)
       const rain = cabin ? 0 : g.weather?.rain || 0
@@ -312,5 +344,17 @@ export class GameClient {
       renderer.render(this.gunScene, this.gunCamera)
     }
     this.hud.draw(g, camera, showSelf)
+    this.counter.hidden = !s.diagnostics
+    if (s.diagnostics) {
+      const now = performance.now()
+      this.sampleFrom ??= now
+      this.countFrames++
+      if (now - this.sampleFrom > 850) {
+        const ms = (now - this.sampleFrom) / this.countFrames
+        this.counter.textContent = `${Math.round(1000 / ms)} ips · ${ms.toFixed(1)} ms · ${w} × ${h} · ${this.software ? 'logiciel' : 'WebGL 2'}`
+        this.countFrames = 0
+        this.sampleFrom = now
+      }
+    }
   }
 }

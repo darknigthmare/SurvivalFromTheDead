@@ -1,12 +1,13 @@
 {
   "name": "survival-from-the-dead",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "private": true,
   "type": "module",
   "scripts": {
     "test": "node --test",
     "dev": "vite",
     "start": "vite",
+    "listen":"node scripts/serve.mjs --listen",
     "serve:coop": "node scripts/serve.mjs",
     "build": "vite build",
     "build:coop": "npm run build:web && node scripts/pack-coop.mjs",
