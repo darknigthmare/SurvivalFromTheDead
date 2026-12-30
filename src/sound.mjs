@@ -1,5 +1,6 @@
 // Original sound design. The noise buffer, oscillators and envelopes are generated
 // locally. Effects use audio time, while footsteps and alarms follow simulation time.
+import { acousticPath, roomResponse, reverbSend, positionEffect } from './acoustics.mjs'
 const jitter = () => 0.94 + Math.random() * 0.12
 
 export class Sound {
@@ -27,7 +28,14 @@ export class Sound {
         const noise = ctx.createBuffer(1, ctx.sampleRate * 3, ctx.sampleRate)
         const data = noise.getChannelData(0)
         for (let i = 0; i < data.length; ++i) data[i] = Math.random() * 2 - 1
-        Object.assign(this, { ctx, mix, master, noise })
+        const effects = ctx.createGain(),
+          ambience = ctx.createGain(),
+          environment = ctx.createGain()
+        effects.connect(mix)
+        ambience.connect(environment).connect(mix)
+        const verb = ctx.createConvolver ? roomResponse(ctx) : null
+        verb?.connect(effects)
+        Object.assign(this, { ctx, mix, master, noise, effects, ambience, verb, environment })
         this.volume()
       }
       if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {})
@@ -41,16 +49,20 @@ export class Sound {
     if (!this.ctx) return
     const { muted, volume } = this.settings
     const level = muted ? 0 : (volume / 100) ** 1.35
-    this.master.gain.setTargetAtTime(level, this.ctx.currentTime, 0.012)
+    const now = this.ctx.currentTime
+    this.master.gain.setTargetAtTime(level, now, 0.012)
+    this.effects.gain.setTargetAtTime(((this.settings.effects ?? 90) / 100) ** 2, now, 0.018)
+    this.ambience.gain.setTargetAtTime(((this.settings.ambience ?? 78) / 100) ** 2, now, 0.018)
   }
 
   // A noise voice sweeps the filter; an oscillator sweeps its pitch. Continuous
   // voices can modulate their gain for rotor beats, engine vibration or gusts.
-  voice(shape, hz, to, gain, seconds, delay = 0, pan = 0, pulse = 0) {
-    const { ctx, mix } = this
+  voice(shape, hz, to, gain, seconds, delay = 0, pan = 0, pulse = 0, destination = null) {
+    const { ctx } = this
+    const mix = destination ?? this.ambience
     const start = ctx.currentTime + delay
     const env = ctx.createGain()
-    const filtered = shape === 'lowpass' || shape === 'bandpass'
+    const filtered = shape === 'lowpass' || shape === 'bandpass' || shape === 'highpass'
     let src, pitch
     if (filtered) {
       src = ctx.createBufferSource()
@@ -102,18 +114,40 @@ export class Sound {
   fx(type, event = {}, game = null) {
     if (!this.ctx || this.settings.muted || !this.settings.volume) return
     const p = game?.player
-    let pan = 0,
-      level = 1
-    if (p && event.x != null && event.z != null) {
-      const dx = event.x - p.x,
-        dz = event.z - p.z
-      const d = Math.hypot(dx, dz)
-      if (d > 62) return
-      pan = (dx * Math.cos(p.yaw) - dz * Math.sin(p.yaw)) / Math.max(d, 1)
-      level = 1 / (1 + d * 0.09)
-    } else if (p && event.angle != null) pan = Math.sin(p.yaw - event.angle)
-    const play = (shape, hz, to, gain, seconds, delay) =>
-      this.voice(shape, hz, to, gain * level, seconds, delay, pan * 0.87)
+    const path = p && Number.isFinite(event.x) && Number.isFinite(event.z) ? acousticPath(game, event) : null
+    if (path?.d > 62) return
+    const pan = !path && p && event.angle != null ? Math.sin(p.yaw - event.angle) : 0
+    const now = this.ctx.currentTime
+    if (['explosion', 'shot', 'damage', 'scream'].includes(type)) {
+      const trim = this.environment.gain
+      trim.cancelScheduledValues(now)
+      trim.setTargetAtTime(0.45, now, 0.016)
+      trim.setTargetAtTime(1, now + 0.12, 0.25)
+    }
+    if (type === 'breach' && now < (this.nextImpact ?? 0)) return
+    if (type === 'breach') this.nextImpact = now + 0.1
+    let bus
+    const play = (shape, hz, to, gain, seconds, delay = 0) => {
+      bus ??= positionEffect(
+        this.ctx,
+        this.effects,
+        this.verb,
+        path,
+        reverbSend(game),
+        this.settings.spatial !== false,
+      )
+      this.voice(
+        shape,
+        hz,
+        to,
+        gain * (path?.level ?? 1),
+        seconds,
+        delay + (path?.delay ?? 0),
+        pan * 0.87,
+        0,
+        bus,
+      )
+    }
     const snap = (delay = 0, strength = 1) => {
       play('bandpass', 3800 * jitter(), 1230, 0.32 * strength, 0.072, delay)
       play('triangle', 870, 230, 0.1 * strength, 0.043, delay + 0.012)
@@ -123,6 +157,29 @@ export class Sound {
       play('lowpass', 920, 160, 0.62 * strength, 0.19, delay)
     }
     switch (type) {
+      case 'penetrate':
+        if (event.material === 'glass') play('highpass', 6400, 2400, 0.22, 0.19)
+        else if (event.material === 'sheet') {
+          play('triangle', 2370, 790, 0.078, 0.31)
+          play('bandpass', 3800, 1160, 0.48, 0.23)
+        } else play('bandpass', 970, 240, 0.38, 0.13)
+        break
+      case 'sever':
+        thud(0.49)
+        break
+      case 'steps':
+        play('lowpass', 690 * jitter(), 130, 0.52, 0.18)
+        play('bandpass', 2480 * jitter(), 590, 0.24, 0.12, 0.022)
+        break
+      case 'trainBrake':
+        play('bandpass', 3000, 350, 0.75, 2.4)
+        play('sine', 1160, 480, 0.09, 1.35)
+        play('lowpass', 470, 63, 0.8, 2.8)
+        break
+      case 'breach':
+        thud(1.2)
+        play('bandpass', 3400, 625, 0.4, 0.22, 0.019)
+        break
       case 'motor':
         play('sawtooth', 48, 120, 0.053, 0.54)
         break
@@ -141,8 +198,9 @@ export class Sound {
         play('sine', 1300, 1060, 0.055, 0.052)
         break
       case 'shot':
+      case 'allyShot':
       case 'enemyShot': {
-        const far = type === 'enemyShot'
+        const far = type !== 'shot'
         const heavy = !far && game?.weapon === 'shotgun'
         const compact = !far && game?.weapon === 'smg'
         const tail = heavy ? 0.54 : compact ? 0.16 : 0.29
@@ -248,6 +306,7 @@ export class Sound {
 
   stop() {
     this.scene = null
+    this.nextMotor = 0
     if (!this.ctx) return
     const now = this.ctx.currentTime
     for (const { src, volume } of this.loops) {
@@ -267,7 +326,7 @@ export class Sound {
     if (game.vehicle && time >= (this.nextMotor || 0)) {
       this.nextMotor = time + 0.09
       const hz = game.vehicle.hp && game.vehicle.fuel ? 42 + Math.abs(game.vehicle.v) * 4 : 0
-      if (hz) this.voice('triangle', hz, hz * 0.92, 0.17, 0.19)
+      if (hz) this.voice('triangle', hz, hz * 0.92, 0.17, 0.19, 0, 0, 0, this.effects)
     } else if (!game.vehicle) this.nextMotor = 0
     const transport = game.extraction?.exit.kind
     const scene = game.extraction ? transport || 'evac' : phase
@@ -294,6 +353,11 @@ export class Sound {
           loop('bandpass', 7700, 0.051, 0.23, 0.55)
           loop('lowpass', 950, 0.14, 0.12)
         }
+        if (phase === 'metro') {
+          loop('lowpass', 180, 0.45, 2.2, -0.23)
+          loop('bandpass', 950, 0.16, 0.29, 0.21)
+          if (game.metro.aboard || transport === 'train') loop('triangle', 68, 0.058, 7.3)
+        }
         if (scene === 'bunker') loop('triangle', 72, 0.066, 4.5)
         if (scene === 'boat') {
           loop('triangle', 94, 0.083, 22, -0.16)
@@ -307,7 +371,7 @@ export class Sound {
         }
       }
     }
-    if (scene !== 'drop' && time >= this.nextStep && !player.y && player.speed > 0.6) {
+    if (scene !== 'drop' && time >= this.nextStep && !player.vy && !game.vehicle && player.speed > 0.6) {
       this.nextStep = time + Math.max(0.245, Math.min(0.49, 1.72 / player.speed))
       this.foot = !this.foot
       const pan = this.foot ? -0.22 : 0.22

@@ -1,3 +1,4 @@
+import { heightsGoal } from './heights.mjs'
 import { weight } from './scavenger-inventory.mjs'
 import { Vector3 } from 'three'
 import { metroGoal } from './metro.mjs'
@@ -8,9 +9,10 @@ import { PLANE_TIME, EXTRACTION_TIME, traceShot, weapons } from './simulation.mj
 import { distance } from './sim-space.mjs'
 import { drawMap } from './map.mjs'
 
-const orange = '#ff7e42',
-  mint = '#84ffd2',
-  white = '#fffcf4'
+import { tactical } from './tactical.mjs'
+import { caption } from './acoustics.mjs'
+import { duration, radio } from './outpost.mjs'
+const white = '#fffcf4'
 const keyLabel = (k) =>
   ({ Space: 'ESPACE', ShiftLeft: 'MAJ', ShiftRight: 'MAJ', KeyW: 'Z/W', KeyA: 'Q/A' })[k] ||
   k.replace('Key', '').replace('Digit', '')
@@ -21,7 +23,12 @@ export class HUD {
     this.mobile = mobile
     this.messages = []
   }
-  event(e, t) {
+  event(e, t, g) {
+    if (g && this.settings.captions) {
+      const text = caption(g, e)
+      if (text && !(e.type === 'steps' && this.subtitle?.until > t && this.subtitle.type !== 'steps'))
+        this.subtitle = { text, type: e.type, until: t + 1.6 }
+    }
     if (e.type === 'hit' || e.type === 'kill') {
       this.hit = t + 0.22
       this.killed = e.type === 'kill'
@@ -44,6 +51,7 @@ export class HUD {
     }
   }
   draw(g, camera, third) {
+    const { orange, mint, ally, danger } = tactical(this.settings.palette)
     const c = this.ctx,
       canvas = c.canvas,
       p = g.player,
@@ -99,7 +107,7 @@ export class HUD {
       c.save()
       c.translate(x, y)
       c.rotate(p.yaw - this.direction)
-      c.fillStyle = '#ff3e1a'
+      c.fillStyle = danger
       c.beginPath()
       c.moveTo(-14, -62)
       c.lineTo(0, -73)
@@ -107,7 +115,7 @@ export class HUD {
       c.fill()
       c.restore()
     }
-    if (!drop && (!g.vehicle || p.role === 'gunner') && !p.down && g.mode !== 'hardcore') {
+    if (!drop && (!g.vehicle || p.role === 'gunner') && !p.down && !p.carryPose && g.mode !== 'hardcore') {
       c.save()
       // In shoulder view the camera and barrel rays diverge at close range.
       const aim = third && traceShot(g, p.yaw, p.pitch, weapons[g.weapon])
@@ -178,19 +186,20 @@ export class HUD {
       if (!g.prompt) label('Rejoignez la rampe', x, h * 0.235, size + 2, white, 'center', true)
     } else {
       const m = g.mission,
-        target = g.phase === 'metro' ? null : objective(g)
+        target = g.phase === 'metro' || g.phase === 'heights' ? null : objective(g)
       if (this.settings.radar && g.mode !== 'hardcore' && !(compact && signalMode(g))) {
         const dim = small ? 83 : 142
         c.save()
         c.translate(edge, edge)
-        drawMap(c, g, g.mode, dim, true)
+        drawMap(c, g, g.mode, dim, true, this.settings.palette)
         c.strokeStyle = '#ffffff63'
         c.strokeRect(0, 0, dim, dim)
         c.restore()
         if (!this.mobile) label('[' + key('map') + ']  CARTE', edge, edge + dim + 13, size - 4)
       }
       let goal
-      if (g.phase === 'metro') goal = metroGoal(g)
+      if (g.phase === 'heights') goal = heightsGoal(g)
+      else if (g.phase === 'metro') goal = metroGoal(g)
       else if (drop) goal = 'Parachute  ·  ' + Math.ceil(p.y) + ' m'
       else if (g.extraction && g.mates && [p, ...g.mates].some((a) => a.vehicleId != null))
         goal = 'Descendez pour évacuer'
@@ -198,7 +207,7 @@ export class HUD {
       else if (
         g.extraction &&
         g.mates &&
-        [p, ...g.mates].some((a) => a.down || distance(a, g.extraction.exit) > 5)
+        [p, ...g.mates].some((a) => (a.down && !a.carryPose) || distance(a, g.extraction.exit) > 5)
       )
         goal = 'Regroupez toute l’escouade'
       else if (g.extraction)
@@ -252,7 +261,14 @@ export class HUD {
           true,
         )
       }
-      if (g.phase !== 'metro' && !g.extraction && canExtract(g) && !m.transmitting && g.mode !== 'hardcore') {
+      if (
+        g.phase !== 'heights' &&
+        g.phase !== 'metro' &&
+        !g.extraction &&
+        canExtract(g) &&
+        !m.transmitting &&
+        g.mode !== 'hardcore'
+      ) {
         for (const e of m.transmitted ? [...exits, bunker] : exits) {
           const d = distance(p, e)
           const screen = new Vector3(e.x, 3, e.z).project(camera)
@@ -274,16 +290,24 @@ export class HUD {
         }
       }
     }
+    if (this.settings.captions && this.subtitle?.until > t)
+      label(this.subtitle.text, x, h * (compact ? 0.585 : 0.56), size - 2, white, 'center', true)
     const right = w - 62
     if (g.mates) {
       const team =
-        'J' +
+        (g.leader === p.slot ? '★ J' : 'J') +
         (p.slot + 1) +
         '   /   ' +
         g.mates
-          .map((a) => 'J' + (a.slot + 1) + ' ' + (a.down ? '✚ ' + Math.ceil(a.down) + ' s' : a.hp + ' PV'))
+          .map(
+            (a) =>
+              (g.leader === a.slot ? '★ J' : 'J') +
+              (a.slot + 1) +
+              ' ' +
+              (a.down ? '✚ ' + Math.ceil(a.down) + ' s' : a.hp + ' PV'),
+          )
           .join('   ')
-      label(team, x, h * (compact ? 0.21 : 0.178), size - 2, '#83ecff', 'center', true)
+      label(team, x, h * (compact ? 0.21 : 0.178), size - 2, ally, 'center', true)
       for (const mate of g.mates) {
         const marker = new Vector3(mate.x, mate.down ? 1.1 : 2.12, mate.z).project(camera)
         if (marker.z >= -1 && marker.z <= 1 && Math.abs(marker.x) < 0.91 && Math.abs(marker.y) < 0.69)
@@ -292,11 +316,30 @@ export class HUD {
             x * (1 + marker.x),
             y * (1 - marker.y),
             size - 3,
-            mate.down ? orange : '#83ecff',
+            mate.down ? orange : ally,
             'center',
             true,
           )
       }
+    }
+    if (g.phase === 'ground' && g.post && (g.post.status === 'alarm' || distance(p, radio) < 20)) {
+      const post = g.post,
+        left = Math.max(0, Math.ceil(duration - post.timer))
+      const info = {
+        alarm: left ? 'Tenir ' + left + ' s · ' + post.life + ' PV' : 'Revenir à la radio',
+        safe: 'Radio sécurisée',
+        lost: 'Radio détruite',
+        idle: 'Radio à ' + Math.ceil(distance(p, radio)) + ' m',
+      }
+      label(
+        'POSTE NORD   /   ' + info[post.status],
+        x,
+        h * (compact ? 0.26 : 0.22),
+        size - 2,
+        post.status === 'safe' ? mint : orange,
+        'center',
+        true,
+      )
     }
     const counters =
       g.mode === 'horde' || g.mates || g.siege || signalMode(g) ? 'VAGUE ' + g.wave : `${g.rivals + 1} EN VIE`
@@ -397,12 +440,25 @@ export class HUD {
         label(text, x, h * 0.32 - i * (size + 2), size - 1, white, 'center')
       })
     if (g.prompt) {
-      const prefix = this.mobile
-        ? g.prompt.action === 'jump'
-          ? '↑  '
-          : '☞  '
-        : '[' + key(g.prompt.action) + ']   '
-      label(prefix + g.prompt.text, x, h * (compact ? 0.4 : 0.66), size + 3, orange, 'center', true)
+      const prefix =
+        this.mobile && g.prompt.action === 'carry'
+          ? 'Sac · '
+          : this.mobile
+            ? g.prompt.action === 'jump'
+              ? '↑  '
+              : '☞  '
+            : '[' + key(g.prompt.action) + ']   '
+      label(
+        prefix +
+          g.prompt.text +
+          (g.prompt.carry ? (this.mobile ? ' · Sac pour porter' : '  [' + key('carry') + '] Porter') : ''),
+        x,
+        h * (compact ? 0.4 : 0.66),
+        size + 3,
+        orange,
+        'center',
+        true,
+      )
     }
     if (g.phase === 'ground' && !compact && !g.vehicle && (g.decoy || g.raid.bag.items.parts >= 2)) {
       const message = g.decoy
@@ -428,7 +484,7 @@ export class HUD {
               ? `${key('forward')} · ${key('left')} · ${key('back')} · ${key('right')}   Bouger      Clic gauche   Tirer      ${key('use')}   Fouiller      ${key('jump')}   Sauter`
               : drop
                 ? 'Dirigez la voile avec les touches de déplacement'
-                : `${key('reload')}   Recharger      ${key('melee')}   Frapper      ${g.net || g.phase === 'metro' ? '' : key('build') + '   Barricade      '}${key('view')}   Vue      ${key('torch')}   Lampe      ÉCHAP   Pause`
+                : `${key('reload')}   Recharger      ${key('melee')}   Frapper      ${g.phase !== 'ground' ? '' : key('build') + '   Barricade      '}${key('view')}   Vue      ${key('torch')}   Lampe      ÉCHAP   Pause`
       label(help, x, h - 26, 15, white, 'center')
     } else if (this.settings.help && flight && this.mobile && !g.prompt)
       label(

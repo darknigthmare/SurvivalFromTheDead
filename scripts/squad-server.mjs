@@ -3,11 +3,13 @@ import { randomUUID } from 'node:crypto'
 import { createTeam, teamStep, readCommand, snapshot } from '../src/team.mjs'
 import { weapons } from '../src/simulation.mjs'
 
+import { provision, guardPost } from '../src/outpost.mjs'
+
 const send = (peer, data) => {
   if (peer?.readyState === WebSocket.OPEN && (peer.bufferedAmount < 256 * 1024 || data.state?.outcome))
     peer.send(JSON.stringify(data))
 }
-export function attachSquads(server, accounts = null) {
+export function attachSquads(server, accounts = null, host = null) {
   const ws = new WebSocketServer({ noServer: true, maxPayload: 2048, perMessageDeflate: false })
   const rooms = new Set()
   const tickets = new Map()
@@ -16,15 +18,32 @@ export function attachSquads(server, accounts = null) {
     const origin = req.headers.origin
     let allowed = false
     try {
-      allowed = new URL(origin).host === req.headers.host || origin === process.env.COOP_ORIGIN
+      allowed = host?.origin
+        ? origin === host.origin
+        : new URL(origin).host === req.headers.host || origin === process.env.COOP_ORIGIN
     } catch {}
     if (!allowed || ws.clients.size >= 64) return socket.destroy()
     ws.handleUpgrade(req, socket, head, (s) => ws.emit('connection', s, req))
   }
   server.on('upgrade', upgrade)
+  function checkpoint(room) {
+    try {
+      host.files.checkpoint(room)
+      room.nextBackup = room.g.time + 5
+    } catch {
+      room.nextBackup = room.g.time + 15
+      room.g.events.push({ type: 'message', text: 'Relais indisponible · Vérifiez le disque' })
+    }
+  }
   function lobby(room) {
     for (const seat of room.seats)
-      send(seat.peer, { type: 'lobby', count: room.seats.length, size: room.size, code: room.code })
+      send(seat.peer, {
+        type: 'lobby',
+        count: room.seats.length,
+        size: room.size,
+        code: room.code,
+        base: room.base,
+      })
   }
   function release(room, seat) {
     if (!tickets.delete(seat.id)) return
@@ -59,6 +78,9 @@ export function attachSquads(server, accounts = null) {
       !Object.hasOwn(weapons, msg.weapon)
     )
       return
+    const invited = !!host && code === host.code
+    if (invited && (msg.key !== host.key || size !== host.size)) return
+    if (host?.origin && !invited) return
     const profile = accounts?.open(msg.profile)
     if (profile && [...tickets.values()].some((t) => t.seat.profile?.id === profile.id)) return
     if (profile) {
@@ -72,18 +94,47 @@ export function attachSquads(server, accounts = null) {
     let room = [...rooms].find((r) => r.code === code && r.size === size && !r.g)
     if (!room) {
       if (rooms.size >= 24 || (code && [...rooms].some((r) => r.code === code))) return
-      room = { seats: [], size, code, id: randomUUID() }
+      room = { seats: [], size, code, id: randomUUID(), invited }
+      if (invited) {
+        try {
+          room.base = host.saved?.g.post.base ?? host.files.base()
+        } catch {
+          return
+        }
+      }
       rooms.add(room)
     }
-    const seat = { peer, profile, id: randomUUID(), weapon: msg.weapon, input: {}, received: 0 }
+    const seat = {
+      peer,
+      profile,
+      vote: typeof msg.vote === 'string' ? msg.vote : '',
+      id: randomUUID(),
+      weapon: msg.weapon,
+      input: {},
+      received: 0,
+    }
     room.seats.push(seat)
     tickets.set(seat.id, { room, seat })
     lobby(room)
     if (room.seats.length === room.size) {
-      room.g = createTeam(room.seats.map((s) => s.weapon))
+      room.g = room.invited && host.saved ? host.saved.g : createTeam(room.seats.map((s) => s.weapon))
+      if (room.invited) {
+        if (host.saved) {
+          room.id = host.saved.id
+          host.saved = null
+        } else
+          provision(
+            room.g,
+            room.base,
+            room.seats.map((s) => s.vote),
+          )
+        if (host.files.restored)
+          room.g.events.push({ type: 'message', text: 'Poste Nord · Copie de secours restaurée' })
+        checkpoint(room)
+      }
       room.seats.forEach((s, i) => {
-        s.slot = i
-        send(s.peer, { type: 'start', ticket: s.id, slot: i })
+        s.slot = room.g.squad.filter((p) => !p.left)[i].slot
+        send(s.peer, { type: 'start', ticket: s.id, slot: s.slot })
       })
     }
     return { room, seat }
@@ -183,12 +234,39 @@ export function attachSquads(server, accounts = null) {
         }
         teamStep(
           g,
-          room.seats.map((s) => s.input),
+          room.g.squad.map((p) => room.seats.find((s) => s.slot === p.slot)?.input),
         )
         for (const s of room.seats)
-          for (const k of ['jump', 'heal', 'use', 'decoy', 'reload', 'melee', 'ration', 'antidote'])
+          for (const k of [
+            'jump',
+            'heal',
+            'use',
+            'decoy',
+            'reload',
+            'melee',
+            'ration',
+            'antidote',
+            'carry',
+            'build',
+          ])
             s.input[k] = false
+        if (room.invited) {
+          guardPost(g, 1 / 60)
+          if (g.outcome) {
+            try {
+              host.files.settle(room)
+            } catch {
+              g.events.push({ type: 'message', text: 'Écriture du poste impossible' })
+            }
+          } else if (g.time >= room.nextBackup) checkpoint(room)
+        }
         if (frames % 4 !== 0 && !g.outcome) continue
+        const leader = room.seats.find((s) => s.peer && !g.squad[s.slot].left && g.squad[s.slot].hp > 0)?.slot
+        if (leader !== undefined && leader !== room.leader) {
+          if (room.leader !== undefined)
+            g.events.push({ type: 'message', text: 'Commandement transmis à J' + (leader + 1) })
+          room.leader = leader
+        }
         for (const s of room.seats) {
           if (g.outcome && s.profile && !g.squad[s.slot].left) {
             try {
@@ -198,7 +276,17 @@ export function attachSquads(server, accounts = null) {
               send(s.peer, { type: 'profile', error: true })
             }
           }
-          if (s.peer) send(s.peer, { type: 'frame', state: snapshot(g, s.slot) })
+          if (s.peer) {
+            const state = snapshot(g, s.slot)
+            state.leader = room.leader
+            if (g.post) state.post = g.post
+            for (const e of g.events)
+              if (e.type === 'shot' && e.slot != null && e.slot !== s.slot) {
+                const { x, y, z } = g.squad[e.slot]
+                state.events.push({ type: 'allyShot', x, y: y + 1.4, z })
+              }
+            send(s.peer, { type: 'frame', state })
+          }
           if (g.outcome) {
             tickets.delete(s.id)
             s.peer?.close(1000)
@@ -220,5 +308,15 @@ export function attachSquads(server, accounts = null) {
     ws.close()
   }
   server.once('close', close)
-  return { rooms, close }
+  return {
+    rooms,
+    close,
+    save() {
+      for (const room of rooms)
+        if (room.invited && room.g && !room.g.outcome) {
+          return host.files.checkpoint(room)
+        }
+      return false
+    },
+  }
 }

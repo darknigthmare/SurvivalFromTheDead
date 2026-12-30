@@ -1,3 +1,4 @@
+import { lastBag, readIdentity, tracksIdentity } from './identity.mjs'
 import { readBase } from './base.mjs'
 import { reports } from './mission.mjs'
 export const modes = {
@@ -62,6 +63,10 @@ export const contracts = [
   ['Dernière rame', 'Quitter la ville en métro', 'trains', 1, 330],
   ['Le dernier verrou', 'Repousser l’attaque du refuge', 'watches', 1, 220],
   ['Une seconde chance', 'Extraire après une injection d’antidote', 'cured', 1, 160],
+  ['Radio libre', 'Sécuriser le Poste Nord en équipe et évacuer', 'defenses', 1, 320],
+  ['Correspondance', 'Quitter Saint-Roch en escouade', 'departures', 1, 380],
+  ['Frères d’armes', 'Réussir une extraction après un sauvetage en équipe', 'saves', 1, 250],
+  ['Dead Identity', 'Récupérer son ancien sac et revenir en vie', 'identities', 1, 390],
 ]
 export const upgrades = {
   vest: ['Plaques balistiques', '+25 d’armure au prochain départ', 80],
@@ -91,16 +96,22 @@ export const initialBindings = {
   torch: 'KeyT',
   build: 'KeyX',
   antidote: 'KeyJ',
+  carry: 'KeyK',
 }
 const count = (n) => (Number.isSafeInteger(n) && n >= 0 ? n : 0)
 export function profile(data = {}) {
   const p = {
     credits: 250,
+    identities: 0,
+    memory: readIdentity(data?.memory),
     sieges: 0,
     trains: 0,
     watches: 0,
     cured: 0,
     teamWins: 0,
+    defenses: 0,
+    departures: 0,
+    saves: 0,
     explored: 0,
     mileage: 0,
     districts: [],
@@ -124,6 +135,11 @@ export function profile(data = {}) {
     claimed: [],
     settings: {
       volume: 65,
+      ambience: 78,
+      effects: 90,
+      spatial: true,
+      captions: false,
+      palette: 'default',
       muted: false,
       sensitivity: 50,
       fov: 72,
@@ -155,11 +171,12 @@ export function profile(data = {}) {
     if (typeof p.settings[k] === 'boolean' && typeof s[k] === 'boolean') p.settings[k] = s[k]
     if (typeof p.settings[k] === 'number' && k in s) p.settings[k] = Math.min(100, count(s[k]))
   }
+  if (['protan', 'deutan', 'tritan'].includes(s.palette)) p.settings.palette = s.palette
   if (['auto', 'low', 'high'].includes(s.quality)) p.settings.quality = s.quality
   p.settings.fov = Math.max(55, p.settings.fov)
   const keys = Object.keys(initialBindings).map((k) => s.keys?.[k] ?? initialBindings[k])
   // Réserver d’abord les affectations existantes, puis choisir une touche libre pour chaque nouvelle action.
-  for (const action of ['torch', 'build', 'antidote']) {
+  for (const action of ['torch', 'build', 'antidote', 'carry']) {
     const i = Object.keys(initialBindings).indexOf(action)
     if (!s.keys?.[action] && keys.some((v, j) => v === keys[i] && j !== i))
       keys[i] = Array.from('LJKNUIOXQWERTYASDFGHZCVB', (letter) => 'Key' + letter).find(
@@ -193,11 +210,13 @@ export function loadout(p) {
     weapon: p.weapon,
     mode: p.mode,
     archive: p.archives,
+    memory: tracksIdentity(p.mode) ? p.memory : null,
     armor: hard ? 0 : !coop && p.vest ? 50 : 25,
     medkits: hard ? 1 : coop ? 2 : (p.kit ? 4 : 2) + Number(p.base.lab),
   }
 }
 export function commitEquipment(p, g) {
+  if (g.memory) p.memory = null
   if (g.mode !== 'hardcore' && g.mode !== 'coop') {
     if (p.insurance) g.insured = p.vest ? 'vest' : p.kit ? 'kit' : null
     p.insurance = p.vest = p.kit = false
@@ -210,12 +229,19 @@ export function record(p, g) {
   const won = g.outcome === 'victory',
     evac = g.outcome === 'extracted'
   let recovered, archive
+  if (g.recoveredIdentity && (won || evac)) ++p.identities
+  if (g.deathSite === 'ground' && tracksIdentity(g.mode)) p.memory = lastBag(g)
   if (g.outcome === 'dead' && ['vest', 'kit'].includes(g.insured)) {
     p[g.insured] = true
     recovered = upgrades[g.insured][0]
   }
   p.mileage += Math.floor(g.driven || 0)
-  if (evac && g.mode === 'coop') ++p.teamWins
+  if (evac && g.mode === 'coop') {
+    ++p.teamWins
+    if (g.post?.status === 'safe') p.defenses++
+    if (g.extraction?.exit.kind === 'train') p.departures++
+    if (g.rescues > 0) p.saves++
+  }
   if (evac && g.mode === 'siege') ++p.sieges
   if (evac && g.extraction?.exit.kind === 'train') ++p.trains
   if (evac && g.player.trauma?.treated) ++p.cured

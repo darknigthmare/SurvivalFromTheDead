@@ -1,3 +1,4 @@
+import { limbBit } from './combat-limbs.mjs'
 import { Vector3, Vector4 } from 'three'
 import { skin } from './models-surface.mjs'
 import { pulse, ramp } from './models-motion.mjs'
@@ -123,6 +124,8 @@ export function skinResponse(material, human) {
         .replace(
           '#include <roughnessmap_fragment>',
           `#include <roughnessmap_fragment>
+      float thread=texelRoughness.r-.502;
+      diffuseColor.rgb*=1.+thread*.56;
       vec3 tissue=restPosition;
       float faceZone=exposedFace*smoothstep(1.48,1.54,tissue.y)*(1.-smoothstep(1.671,1.71,tissue.y))
         *(1.-smoothstep(-.116,-.057,tissue.z));
@@ -147,7 +150,7 @@ export function skinResponse(material, human) {
       }
       float moist=1.-smoothstep(.004,.012,abs(tissue.y-1.638));
       moist*=1.-smoothstep(.007,.017,abs(abs(tissue.x)-.033));
-      roughnessFactor=mix(roughnessFactor,.52-.126*moist,faceZone);
+      roughnessFactor=mix(roughnessFactor,.481-.099*moist+.24*thread,faceZone);
       if(contactMark.w>.001){
         vec3 delta=(tissue-contactMark.xyz)*vec3(1.,.8,.557);
         float fibrous=sin(tissue.y*163.+sin(tissue.x*219.))*sin(tissue.x*74.+tissue.z*115.);
@@ -159,6 +162,8 @@ export function skinResponse(material, human) {
         roughnessFactor=mix(roughnessFactor,.372,fresh);
       }`,
         )
+        // Roughness and metalness share a texture and UVs.
+        .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = metalness * texelRoughness.b;')
         .replace(
           '#include <opaque_fragment>',
           `
@@ -167,12 +172,16 @@ export function skinResponse(material, human) {
         #include <opaque_fragment>`,
         )
   }
-  return (impact, trauma, pain, hit) => {
+  return (impact, trauma, pain, hit, lost = 0) => {
     const part = impact?.region,
       side = impact?.side === -1 ? -1 : 1
     const strength = Math.max(pain, hit, ramp(trauma?.bruise || 0), ramp(trauma?.bleed || 0))
     if (!part) stain.w = 0
-    else if (part === 'head') stain.set(side * 0.038, 1.627, -0.127, 0.72 * strength)
+    else if (lost & limbBit(part, side)) {
+      if (part === 'head') stain.set(0, 1.52, -0.046, 1)
+      else if (part === 'arm') stain.set(side * 0.257, 1.093, -0.035, 1)
+      else stain.set(side * 0.091, 0.473, -0.033, 1)
+    } else if (part === 'head') stain.set(side * 0.038, 1.627, -0.127, 0.72 * strength)
     else if (part === 'leg') stain.set(side * 0.115, 0.605, -0.076, strength)
     else if (part === 'arm') stain.set(side * 0.244, 1.214, -0.036, strength)
     else stain.set(side * 0.063, 1.257, -0.146, strength)

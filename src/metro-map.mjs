@@ -1,18 +1,29 @@
-import { breaker, metroStops, metroSolids, leaks, current, service, terminal } from './metro-layout.mjs'
+import {
+  platform,
+  breaker,
+  metroStops,
+  metroSolids,
+  leaks,
+  current,
+  service,
+  terminal,
+} from './metro-layout.mjs'
 import { distance } from './sim-space.mjs'
 import { canExtract } from './mission.mjs'
+import { tactical } from './tactical.mjs'
 
 // A schematic map: stretch the service galleries on the vertical axis
 // while keeping markers registered to the same track and collision data.
-export function drawMetro(ctx, g, size, mini = false) {
+export function drawMetro(ctx, g, size, mini = false, palette = 'default') {
+  const colors = tactical(palette)
   const m = g.metro,
     p = g.player,
     train = service(m.clock)
   const ink = '#0b151cee',
     white = '#eaf3f2',
-    blue = '#86dbff',
+    blue = colors.ally,
     gold = '#ffd268',
-    teal = '#67e3ba'
+    teal = colors.mint
   const active = m.power && canExtract(g, terminal)
   ctx.save()
   ctx.scale(size / 150, size / 150)
@@ -23,6 +34,35 @@ export function drawMetro(ctx, g, size, mini = false) {
     ctx.fillStyle = color
     ctx.font = 'bold ' + bold + 'px "Barlow Condensed", sans-serif'
     ctx.fillText(text, x, y, width)
+  }
+  if (m.aboard) {
+    name(75, 22, 'M2    /    VOITURE 01', white, 130, mini ? 10 : 7.8)
+    ctx.fillStyle = '#314450'
+    ctx.fillRect(8, 49, 134, 52)
+    for (const s of [-1, 1])
+      for (const side of [-1, 1]) {
+        ctx.fillStyle = '#338186'
+        ctx.fillRect(75 + 24 * s - 12, 75 + 20 * side - 5, 24, 10)
+      }
+    for (const a of [...g.actors, ...(g.mates || []), p]) {
+      if (!a.hp && !a.down) continue
+      const x = 75 + (a.x - terminal.x) * 8.25,
+        y = 75 + (a.z - platform.rail) * 17
+      ctx.fillStyle = a === p ? white : a.down ? gold : a.slot != null ? blue : colors.danger
+      ctx.beginPath()
+      ctx.arc(x, y, mini ? 3.5 : 2.55, 0, Math.PI * 2)
+      ctx.fill()
+      if (a === p) {
+        ctx.strokeStyle = white
+        ctx.beginPath()
+        ctx.moveTo(x, y)
+        ctx.lineTo(x - 9 * Math.sin(a.yaw), y - 9 * Math.cos(a.yaw))
+        ctx.stroke()
+      }
+    }
+    name(75, 124, 'COUVREZ LES DEUX CÔTÉS', teal, 132, mini ? 8 : 6)
+    ctx.restore()
+    return
   }
   name(75, 14, 'M2    /    MASSILIA', white, 130, mini ? 10 : 7.8)
   name(21, 30, 'FORT', teal, 36)
@@ -59,7 +99,12 @@ export function drawMetro(ctx, g, size, mini = false) {
   name(terminal.x, terminal.z * y + 2, 'T', ink, 8, 6)
   if (g.mode !== 'hardcore') {
     for (const c of g.crates) if (distance(c, p) < 25) rect(c.x, c.z, 1.8, 0.6, gold)
-    for (const a of g.actors) if (a.hp && !a.sleep && distance(a, p) < 23) dot(a, '#fa4940', mini ? 2 : 1.35)
+    for (const a of g.actors)
+      if (a.hp && !a.sleep && distance(a, p) < 23) dot(a, colors.danger, mini ? 2 : 1.35)
+  }
+  for (const a of g.mates || []) {
+    dot(a, a.down ? gold : blue, mini ? 3.8 : 2.7)
+    if (!mini) name(a.x, a.z * y + 0.92, String(a.slot + 1), ink, 4, 3.8)
   }
   ctx.save()
   ctx.translate(p.x, p.z * y)

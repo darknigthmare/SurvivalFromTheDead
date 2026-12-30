@@ -11,4 +11,7 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
-      - run: npm run build:web
+      - run: npm run build:coop
+      - run: npm run smoke:relay
+        env:
+          COOP_PACKAGE: dist-coop

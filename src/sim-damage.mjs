@@ -1,3 +1,5 @@
+import { dropIdentity } from './identity.mjs'
+import { hitLimb } from './combat-limbs.mjs'
 import { impactWound } from './medical.mjs'
 import { settle } from './match.mjs'
 import { clear } from './sim-space.mjs'
@@ -55,9 +57,11 @@ export function wound(g, source, target, amount, headshot = false, impact) {
       })
   }
   impactWound(g, source, target, amount, headshot, impact)
+  if (source === p && impact && amount > 0 && infected[target.kind]) hitLimb(g, target, impact, amount)
   target.hp = Math.max(0, target.hp - amount)
   if (target.hp > 0 || target === p) return
 
+  if (target.memory) dropIdentity(g, target)
   target.dead = 0.01
   target.speed = 0
   target.dash = target.scream = target.climb = 0

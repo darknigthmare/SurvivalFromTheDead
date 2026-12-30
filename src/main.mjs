@@ -7,6 +7,8 @@ import { $, icon, credit, modeIcon, initArt } from './brand.mjs'
 import { roster, startWatch, earnHire, requests } from './watch.mjs'
 import { buildBase, assign, basePanel, staff } from './base.mjs'
 import { fieldHooks } from './vehicles.mjs'
+import { accessKey, showPost } from './outpost-panel.mjs'
+import { postText } from './outpost.mjs'
 import { joinSquad } from './online.mjs'
 import { reports } from './mission.mjs'
 import {
@@ -72,6 +74,7 @@ const labels = {
   decoy: 'Leurre sonore',
   torch: 'Lampe tactique',
   build: 'Barricade',
+  carry: 'Porter ou déposer',
   antidote: 'Antidote NEX-13',
 }
 const keyName = (c) =>
@@ -79,6 +82,7 @@ const keyName = (c) =>
   c.replace('Key', '').replace('Digit', '')
 const invite = new URLSearchParams(location.search).get('salon')
 const invited = /^[A-F0-9]{6}[234]$/.test(invite)
+const locked = invited && accessKey
 const names = {
   watchInfo: 'Veille de nuit',
   watchResult: 'Bilan de la défense',
@@ -164,25 +168,25 @@ const pages = {
     button('construction', 'Développer le refuge') +
     button('base', 'Retour'),
   construction: () => basePanel(p, button, balance),
-  squad:
-    () => `<p>Le premier saut lance la descente de toute l’équipe. Relevez les blessés à portée avec Interagir. Rejoignez tous la même sortie pendant 8 s. Le serveur fournit les provisions de départ.</p>
-    ${invited ? '<h3>Invitation · Salon ' + invite.slice(0, 6) + '</h3>' : ''}
-    <label class="row">Taille de l’équipe<select id="teamSize"><option value="2">Duo</option><option value="3">Trio</option><option value="4">Quatuor</option></select></label>
-    <label class="row">Code privé<input id="teamCode" type="text" maxlength="10" inputmode="text" placeholder="Facultatif" autocomplete="off"></label>
-    <p>Laissez le code vide pour la recherche automatique. Entre amis, saisissez le même code de 4 à 10 lettres ou chiffres et choisissez la même taille.</p>
+  squad: () => `${invited ? '<h3>Invitation · Salon ' + invite.slice(0, 6) + '</h3>' : ''}
+    <label class="row">Taille de l’équipe<select id="teamSize" ${locked ? 'disabled' : ''}><option value="2">Duo</option><option value="3">Trio</option><option value="4">Quatuor</option></select></label>
+    <label class="row">Code privé<input id="teamCode" type="text" maxlength="10" inputmode="text" placeholder="Facultatif" autocomplete="off" ${locked ? 'readonly' : ''}></label>
+    ${locked ? '<section class="post-info" id="postPanel" aria-live="polite">Liaison avec le Poste Nord…</section>' : '<p>Laissez le code vide pour la recherche automatique. Entre amis, ouvrez le lien du lanceur pour accéder au poste partagé ou utilisez un code commun de 4 à 10 caractères.</p>'}
     ${button('join', invited ? 'Rejoindre le salon' : 'Chercher des partenaires', 'primary')}
-    <small>L’hôte lance Jouer.cmd et communique l’adresse locale affichée aux invités. Le serveur conserve les bilans associés à ce navigateur. Les parties réseau continuent pendant les menus. Le matériel du refuge reste en réserve.</small>`,
+    <small>Le premier saut lance la descente du groupe. ${keyName(settings.keys.carry)} pour porter un blessé ou aider le porteur. ${keyName(settings.keys.use)} pour le relever au sol. Rejoignez la même sortie, à pied. La partie continue dans les menus.</small>`,
   waiting: () =>
     `<small id="teamProfile"></small><p id="teamStatus" role="status">Connexion au serveur…</p>${button('close', 'Annuler la recherche')}`,
   offline: () =>
     `<p>Ce salon est indisponible ou le serveur de jeu ne répond pas. Vérifiez le code, la taille et la connexion. La version autonome et un hébergement statique sans serveur WebSocket permettent le jeu solo.</p>${button('squad', 'Réessayer', 'primary')}${button('modes', 'Changer de mode')}`,
   licenses: () => '<pre id="licenses"></pre>',
   bag: () => `<div class="row"><b>${weight(game.raid.bag).toFixed(1)} / 15 kg</b>${balance(game.player.loot)}</div>
+    ${game.post ? '<small>' + postText(game.post) + '</small>' : ''}
+    ${game.net ? button('carry', game.player.carryPose ? 'Déposer le blessé' : 'Porter un blessé ou aider un porteur', 'secondary', !!game.vehicle || !game.player.hp) : ''}
     ${inventory(game.raid.bag)}
     ${button('antidote', 'Antidote · ' + (game.player.trauma?.doses ? game.player.trauma.doses + ' dose(s)' : '1 soin + 2 pièces'), 'secondary', !!game.player.trauma?.immune)}
     <p>Les objets de ce sac et les crédits rejoindront la réserve si vous survivez. Les munitions et protections sont utilisées automatiquement.</p>
-    ${game.phase === 'ground' && !game.net ? button('build', 'Fabriquer une barricade · 3 pièces', 'secondary', !!game.vehicle || !(game.raid.bag.items.parts >= 3)) : ''}
-    ${button('decoy', 'Lancer un leurre · 2 pièces', 'secondary', !['ground', 'metro'].includes(game.phase) || !(game.raid.bag.items.parts >= 2) || !!game.decoy)}
+    ${game.phase === 'ground' ? button('build', 'Fabriquer une barricade · 3 pièces', 'secondary', !!game.vehicle || !(game.raid.bag.items.parts >= 3)) : ''}
+    ${button('decoy', 'Lancer un leurre · 2 pièces', 'secondary', !['ground', 'metro', 'heights'].includes(game.phase) || !(game.raid.bag.items.parts >= 2) || !!game.decoy)}
     <small>Antidote · Protège du NEX-13 pendant 45 s. Les soins traitent aussi les fractures et les hémorragies.</small>
     ${button('ration', 'Se ravitailler', 'secondary', !(game.raid.bag.items.food || game.raid.bag.items.water))}
     ${button('resume', 'Reprendre', 'primary')}`,
@@ -247,7 +251,21 @@ const pages = {
       })
       .join(''),
   settings: () =>
-    slider('volume', 'Volume') +
+    slider('volume', 'Volume général') +
+    slider('effects', 'Effets et alertes') +
+    slider('ambience', 'Ambiance et météo') +
+    setting('spatial', 'Audio 3D au casque') +
+    setting('captions', 'Sous-titres directionnels') +
+    `<label class="row">Couleurs tactiques<select data-setting="palette">${[
+      ['default', 'Standard'],
+      ['protan', 'Protanopie'],
+      ['deutan', 'Deutéranopie'],
+      ['tritan', 'Tritanopie'],
+    ]
+      .map(
+        ([id, name]) => `<option value="${id}" ${settings.palette === id ? 'selected' : ''}>${name}</option>`,
+      )
+      .join('')}</select></label>` +
     setting('muted', 'Couper le son') +
     slider('sensitivity', 'Sensibilité') +
     slider('fov', 'Champ de vision', 55) +
@@ -296,7 +314,7 @@ const pages = {
       [
         'Biohazard',
         'Survivre à la horde',
-        'Les tirs attirent les infectés. Deux pièces du sac permettent de lancer un leurre sonore. Pendant six secondes, les infectés proches se détournent, sauf ceux déjà au contact.',
+        'En visée, le FA-47 perce les vitres, le bois léger et les rideaux métalliques. Les tirs attirent les infectés. Deux pièces du sac permettent de lancer un leurre sonore. Pendant six secondes, les infectés proches se détournent, sauf ceux déjà au contact.',
       ],
       [
         'Hammer',
@@ -306,7 +324,17 @@ const pages = {
       [
         'Map',
         'Sur la route',
-        'Le V de la carte signale un véhicule en solo. Interagir pour monter, avancer pour accélérer, reculer pour freiner puis passer la marche arrière. Clic droit ou tir pour freiner. Recharger répare la coque et Frapper complète le réservoir à l’arrêt. Chaque service coûte 2 pièces sauf intervention de l’atelier.',
+        'Le V de la carte signale un véhicule. En équipe, changez de place à l’arrêt avec la touche Sauter. Interagir pour monter, avancer pour accélérer, reculer pour freiner puis passer la marche arrière. Clic droit ou tir pour freiner. Recharger répare la coque et Frapper complète le réservoir à l’arrêt. Chaque service coûte 2 pièces sauf intervention de l’atelier.',
+      ],
+      [
+        'Radio',
+        'Hautes-Terres',
+        'En solo, prenez l’A7 à pied au sud ou à l’est du port. Réglez une radio parmi les quatre marquées par un losange. Les hélicoptères peuvent ensuite atteindre le toit de Bellevue et la piste du fort.',
+      ],
+      [
+        'Radio',
+        'Métro M2',
+        'Utilisez l’ascenseur M, rétablissez les pompes au centre et appelez la rame à Saint-Roch. En équipe, regroupez-vous pour l’ascenseur puis défendez la voiture de tête pendant huit secondes.',
       ],
       [
         'Radio',
@@ -330,7 +358,7 @@ const pages = {
       )
       .join('') + button('controls', 'Commandes'),
   map: () =>
-    `<canvas id="tactical" width="720" height="720"></canvas><p>${game?.phase === 'metro' ? 'Rétablissez le courant au poste central et rejoignez Saint-Roch.' : p.mode === 'royale' ? 'Évacuation verrouillée. Restez le dernier en vie.' : 'H en vert indique une piste pour l’hélicoptère. B en bleu indique le bateau. Le losange ambre indique l’épave ou le relais. Le S marque le sas des douanes quand il est accessible. V signale un véhicule et M une entrée du métro en solo. Les quatre nouveaux quartiers abritent des ressources.'}</p>`,
+    `<canvas id="tactical" width="720" height="720"></canvas><p>${game?.phase === 'heights' ? 'Fouillez le hameau, la ferme et le poste militaire. Les triangles signalent les escaliers et H les points d’évacuation. Le port reste accessible aux portes de l’A7.' : game?.phase === 'metro' ? 'Rétablissez le courant au poste central et rejoignez Saint-Roch.' : p.mode === 'royale' ? 'Évacuation verrouillée. Restez le dernier en vie.' : 'H en vert indique une piste pour l’hélicoptère. B en bleu indique le bateau. Le losange ambre indique l’épave ou le relais. Le S marque le sas des douanes quand il est accessible. V signale un véhicule et M une entrée du métro. R indique la radio du poste partagé. D signale votre ancien personnage infecté ou son sac. En solo, A7 mène aux Hautes-Terres.'}</p>`,
   pause: () =>
     (game.net ? '<p>La partie continue en ligne.</p>' : '') +
     button('resume', 'Reprendre', 'primary') +
@@ -352,6 +380,8 @@ const pages = {
     return `<div class="stats">${stat('Durée', Math.floor(game.time / 60) + 'm ' + Math.floor(game.time % 60) + 's')}${stat('Infectés', a.infectedKills)}${stat('Rivaux', a.rivalKills)}${stat('Vagues', game.wave)}</div>
       <div class="row">${result.secured ? 'Butin sécurisé' : game.outcome === 'dead' ? 'Butin perdu' : 'Butin'} ${balance(a.loot)}</div>
       <p>${game.outcome === 'dead' ? 'Sac perdu' : 'Objets rapportés'} · ${result.items}</p><small>${result.notice}</small>
+      ${game.post ? '<p>' + postText(game.post) + (game.post.status === 'safe' ? ' · Radio sécurisée' : '') + '</p>' : ''}
+      ${p.memory ? '<p>Dead Identity · Repérez D sur la carte à votre prochaine sortie classique. Éliminez votre double infecté et rapportez son sac.</p>' : ''}
       ${result.recovered ? `<p>Assurance · ${result.recovered} de retour au refuge</p>` : ''}
       ${result.hire ? '<p>' + result.hire + ' a rejoint le refuge.</p>' : ''}
       ${result.archive ? `<article class="recording"><small>${result.archive.faction} · ${result.archive.time}</small><h3>${result.archive.title}</h3><p>${result.archive.text}</p></article>` : ''}
@@ -372,6 +402,7 @@ function open(name) {
   if (name === 'squad' && invited) {
     $('#teamCode').value = invite.slice(0, 6)
     $('#teamSize').value = invite.at(-1)
+    if (locked) showPost($('#postPanel'))
   }
   if (name === 'result' && game.serviceRecord) {
     const el = document.createElement('p')
@@ -379,7 +410,7 @@ function open(name) {
     panel.querySelector('.panel-body').append(el)
   }
   if (name === 'licenses') $('#licenses').textContent = __LICENSES__
-  if (name === 'map') drawMap($('#tactical').getContext('2d'), game, p.mode)
+  if (name === 'map') drawMap($('#tactical').getContext('2d'), game, p.mode, 720, false, settings.palette)
 }
 function close() {
   waitingKey = null
@@ -461,8 +492,9 @@ async function deploy(visit = false, matchmaking = null, watch = false) {
       const { preparePort } = await import('./port-media.mjs')
       const { prepareWreck } = await import('./crash-art.mjs')
       const { prepareFleet } = await import('./fleet-art.mjs')
+      const { preparePost } = await import('./outpost-art.mjs')
       const { prepareMetro } = await import('./metro-art.mjs')
-      await Promise.all([preparePort(), prepareWreck(), prepareFleet(), prepareMetro()])
+      await Promise.all([preparePort(), prepareWreck(), prepareFleet(), prepareMetro(), preparePost()])
       engine = new GameClient(settings, sound, pause, finish, station)
     }
     if (matchmaking) {
@@ -593,9 +625,16 @@ function action(value) {
     case 'join': {
       const code = $('#teamCode').value.trim().toUpperCase()
       if (!/^([A-Z0-9]{4,10})?$/.test(code)) return toast('Utilisez 4 à 10 lettres ou chiffres')
-      deploy(false, { size: Number($('#teamSize').value), code, weapon: p.weapon })
+      deploy(false, {
+        size: Number($('#teamSize').value),
+        code,
+        weapon: p.weapon,
+        key: locked || undefined,
+        vote: $('#postVote')?.value,
+      })
       break
     }
+    case 'carry':
     case 'build':
     case 'antidote':
     case 'ration':

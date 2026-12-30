@@ -1,5 +1,7 @@
 import { Vector3, Quaternion, Matrix4 } from 'three'
 import { obstacles } from './world-layout.mjs'
+import { objects as uplandSolids } from './heights-layout.mjs'
+import { metroSolids, coachSolids } from './metro-layout.mjs'
 import { contactHeight, ramp } from './models-motion.mjs'
 
 // A position-based articulated body, local to the render instance. The
@@ -49,13 +51,28 @@ function startPoint(bone, offset) {
 
 function barriers(world, actor) {
   const walls = []
-  if (!world || world.phase !== 'ground') return walls
+  if (!world) return walls
   const { x, y, z } = actor.position
-  const add = (box) => {
-    if (box.h <= y + 0.04 || Math.abs(box.x - x) > box.w / 2 + 3 || Math.abs(box.z - z) > box.d / 2 + 3)
+  const add = (box, base = 0) => {
+    if (
+      base + box.h <= y + 0.04 ||
+      Math.abs(box.x - x) > box.w / 2 + 3 ||
+      Math.abs(box.z - z) > box.d / 2 + 3
+    )
       return
-    walls.push({ x: box.x - x, z: box.z - z, halfX: box.w * 0.5, halfZ: box.d * 0.5, top: box.h - y })
+    walls.push({ x: box.x - x, z: box.z - z, halfX: box.w * 0.5, halfZ: box.d * 0.5, top: base + box.h - y })
   }
+  if (world.phase === 'metro') {
+    for (const box of world.metro?.aboard ? coachSolids : metroSolids) add(box)
+    return walls
+  }
+  if (world.phase === 'heights') {
+    // The local floor, including a cellar, is at actor Y. Objects on the
+    // adjacent storey must never participate in a fall at these X/Z coords.
+    for (const box of uplandSolids) if (Math.abs(box.y - y) < 0.15) add(box, box.y)
+    return walls
+  }
+  if (world.phase !== 'ground') return walls
   for (const box of obstacles) add(box)
   for (const box of world.destructibles ?? []) if (box.hp > 0 && !box.open) add(box)
   return walls
@@ -106,6 +123,18 @@ export function createRagdoll(
   actor,
   { world, impact, side = 1, human = false, lateral = 0, forward = 0, speed = 0 } = {},
 ) {
+  const omit = mesh.geometry.userData.omit
+  const detached = new Set()
+  if (omit)
+    for (const [i, joint] of mesh.geometry.userData.joints.entries()) {
+      if (!omit[i]) continue
+      if (joint.name === 'head') detached.add('crown')
+      if (joint.name.startsWith('hand')) detached.add(joint.name)
+      if (joint.name.startsWith('ankle')) {
+        detached.add(joint.name)
+        detached.add(joint.name.replace('ankle', 'toe'))
+      }
+    }
   const joints = [],
     links = []
   const nodes = Object.create(null)
@@ -137,9 +166,10 @@ export function createRagdoll(
     if (id === 'hips' || id.startsWith('leg')) v.y -= 1.24
     const p = { at: pos, last: pos.clone().addScaledVector(v, -dt), inv: 1 / mass, radius }
     nodes[id] = p
-    joints.push(p)
+    if (!detached.has(id)) joints.push(p)
   }
   function link(l, r, min, max) {
+    if (detached.has(l) || detached.has(r)) return
     const a = nodes[l],
       bb = nodes[r],
       weight = a.inv / (a.inv + bb.inv)

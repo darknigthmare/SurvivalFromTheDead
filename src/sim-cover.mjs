@@ -1,4 +1,5 @@
 import { ignite } from './hazards.mjs'
+import { metroStops } from './metro-layout.mjs'
 import { bounds, obstacles, exits, relays, bunker, wreck } from './world-layout.mjs'
 import { clear, distance, move } from './sim-space.mjs'
 import { wound } from './sim-damage.mjs'
@@ -99,7 +100,7 @@ export function buildCover(g) {
   if (g.phase !== 'ground') return false
   const p = g.player
   const fail = (text) => {
-    g.events.push({ type: 'message', text })
+    g.events.push({ type: 'message', text, slot: p.slot })
     return false
   }
   if ((g.raid.bag.items.parts ?? 0) < 3) return fail('Barricade · 3 pièces nécessaires')
@@ -118,7 +119,7 @@ export function buildCover(g) {
         inside(c, a.x, a.z, (a.length ? a.length / 2 : (a.radius ?? 0.65)) + 0.18) ||
         (a.vault && inside(c, a.vault.end.x, a.vault.end.z, 1)),
     ) ||
-    [...exits, ...relays, bunker, wreck.radio].some((e) => inside(c, e.x, e.z, 1.3))
+    [...exits, ...relays, ...metroStops, bunker, wreck.radio].some((e) => inside(c, e.x, e.z, 1.3))
   )
     return fail('Dégagez l’emplacement de la barricade')
   if (!consume(g.raid.bag, 'parts', 3)) return false
@@ -133,7 +134,8 @@ export function doorAction(g, input) {
   const p = g.player
   const c = g.destructibles?.find((c) => c.kind === 'shutter' && c.hp && distance(p, c) < 2.45)
   if (!c || p.vehicleId != null) return false
-  g.prompt = { action: 'use', text: c.open ? 'Fermer le rideau' : 'Ouvrir le rideau' }
+  const hp = c.batteredAt && !c.open ? ' · ' + Math.ceil((100 * c.hp) / c.maxHp) + ' %' : ''
+  g.prompt = { action: 'use', text: c.open ? 'Fermer le rideau' : 'Ouvrir le rideau' + hp }
   if (!input.use) return true
   if (
     c.open &&

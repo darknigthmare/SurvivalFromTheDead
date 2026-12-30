@@ -1,0 +1,252 @@
+import { bandage } from './medical.mjs'
+import { clear, clamp, distance, move, walkingSpace } from './sim-space.mjs'
+import { floodAt } from './hazards.mjs'
+
+const span = 2.3
+const message = (g, text, slot) => g.events.push({ type: 'message', text, slot })
+
+export function clearCarry(p) {
+  p.carryPose = null
+  p.carrySlot = p.carriedBy = p.rearSlot = null
+}
+
+const patient = (p) => p.carryPose === 'stretcher' || p.carryPose === 'shouldered'
+export const readyForTransit = (p) => !p.disconnected && p.vehicleId == null && (p.hp > 0 || patient(p))
+
+function resting(p) {
+  return !p.parkour && p.vehicleId == null && p.y < 0.1 && !p.vy
+}
+
+function near(g, p, target) {
+  return (
+    distance(p, target) < 2.5 &&
+    Math.abs(p.y - target.y) < 1.2 &&
+    clear(p, target, p.y + 1.2, target.y + 0.6, 0, g)
+  )
+}
+
+function start(p, pose, slot) {
+  Object.assign(p, {
+    carryPose: pose,
+    carrySlot: slot,
+    reviving: 0,
+    prompt: null,
+    sprint: 0,
+    aim: 0,
+    speed: 0,
+    reload: 0,
+    melee: 0,
+    recoil: 0,
+  })
+}
+
+function setDown(g, q) {
+  const front = g.squad[q.carriedBy],
+    rear = g.squad[q.rearSlot]
+  if (front) {
+    if (!rear) {
+      // Déposer à côté du porteur, du côté libre, y compris dans le passage étroit de la rame.
+      for (const turn of [Math.PI / 2, -Math.PI / 2, 0, Math.PI]) {
+        const spot = {
+          x: front.x - Math.sin(front.yaw + turn) * 0.86,
+          z: front.z - Math.cos(front.yaw + turn) * 0.86,
+        }
+        if (!clear(front, spot, 0, 0, q.radius, walkingSpace(g))) continue
+        if (g.squad.some((a) => a !== q && a !== front && !a.left && distance(a, spot) < 0.72)) continue
+        Object.assign(q, spot)
+        break
+      }
+    }
+    clearCarry(front)
+  }
+  if (rear) clearCarry(rear)
+  clearCarry(q)
+  if (!q.left) message(g, 'J' + (q.slot + 1) + ' déposé · Réanimation possible')
+}
+
+export function releasePatients(g) {
+  for (const p of g.squad) if (patient(p)) setDown(g, p)
+}
+
+function backPoint(front) {
+  return { x: front.x + Math.sin(front.yaw) * span, z: front.z + Math.cos(front.yaw) * span }
+}
+
+function attach(q, front, rear) {
+  if (rear) {
+    Object.assign(rear, backPoint(front), { yaw: front.yaw, speed: front.speed })
+    q.x = (front.x + rear.x) * 0.5
+    q.z = (front.z + rear.z) * 0.5
+  } else {
+    q.x = front.x
+    q.z = front.z
+  }
+  q.yaw = front.yaw
+  q.y = 0
+  q.vy = 0
+}
+
+export function checkCarriers(g) {
+  for (const q of g.squad) {
+    if (!patient(q)) continue
+    const front = g.squad[q.carriedBy],
+      rear = g.squad[q.rearSlot]
+    const unavailable = (p) => !p?.hp || p.left || p.disconnected
+    if (
+      q.left ||
+      !q.down ||
+      q.hp ||
+      unavailable(front) ||
+      (rear && (unavailable(rear) || !clear(front, backPoint(front), 0, 0, 0.32, walkingSpace(g))))
+    )
+      setDown(g, q)
+    else attach(q, front, rear)
+  }
+}
+
+// Chaque commande ne peut participer qu'à une opération. Les deux soigneurs
+// libèrent la civière ensemble même si leurs commandes arrivent au même pas.
+export function handleCarries(g, inputs) {
+  checkCarriers(g)
+  const used = new Set()
+  for (const p of g.squad) {
+    if (!p.hp || p.left || !p.carryPose || !inputs[p.slot].carry) continue
+    const q = g.squad[p.carrySlot]
+    used.add(q.carriedBy)
+    used.add(q.rearSlot)
+    setDown(g, q)
+  }
+  for (const p of g.squad) {
+    if (!p.hp || p.left || p.carryPose || !resting(p) || used.has(p.slot) || !inputs[p.slot].carry) continue
+    const q = casualty(g, p)
+    if (!q) {
+      message(g, 'Approchez un équipier à terre', p.slot)
+      continue
+    }
+    if (!resting(q)) {
+      message(g, 'Relevez le blessé sur place', p.slot)
+      continue
+    }
+    if (q.carryPose === 'shouldered') {
+      const front = g.squad[q.carriedBy]
+      const end = backPoint(front)
+      if (
+        !clear(front, end, 0, 0, 0.36, walkingSpace(g)) ||
+        !clear(p, end, 0, 0, p.radius, walkingSpace(g)) ||
+        distance(p, end) > 3.6
+      ) {
+        message(g, 'Placez-vous derrière le porteur · Dégagez le passage', p.slot)
+        continue
+      }
+      start(p, 'rear', q.slot)
+      front.carryPose = 'front'
+      q.carryPose = 'stretcher'
+      q.rearSlot = p.slot
+      attach(q, front, p)
+      message(g, 'Brancard déployé · J' + (front.slot + 1) + ' guide le duo')
+    } else {
+      start(p, 'shoulder', q.slot)
+      q.carryPose = 'shouldered'
+      q.carriedBy = p.slot
+      attach(q, p)
+      message(g, 'J' + (q.slot + 1) + ' sur l’épaule de J' + (p.slot + 1))
+    }
+    for (const ally of g.squad) if (ally.rescue === q.slot) ally.reviving = 0
+  }
+}
+
+export function moveCarriers(g, p, input, dt, previousYaw) {
+  const q = g.squad[p.carrySlot]
+  g.prompt = {
+    action: 'carry',
+    text: 'Déposer J' + (q.slot + 1) + (p.carryPose === 'rear' ? ' · Suivi automatique' : ''),
+  }
+  if (p.carryPose === 'rear') {
+    p.yaw = previousYaw
+    return
+  }
+  const rear = g.squad[q.rearSlot]
+  const { x, z } = p
+  const travel = Math.hypot(input.right, input.forward)
+  const fatigue = p.stamina <= 0 || p.exhausted
+  const speed =
+    (rear ? 4.05 : 2.55) *
+    (fatigue ? 0.68 : 1) *
+    (p.trauma?.fracture ? 0.72 : 1) *
+    (1 - 0.38 * floodAt(g, x, z))
+  const step = (dt * speed) / Math.max(1, travel)
+  const c = Math.cos(p.yaw),
+    s = Math.sin(p.yaw)
+  const map = walkingSpace(g)
+  move(
+    p,
+    (c * input.right - s * input.forward) * step,
+    (-c * input.forward - s * input.right) * step,
+    false,
+    map,
+  )
+  if (rear) {
+    // Limiter la vitesse angulaire de l'arrière et contrôler tout le segment,
+    // pas seulement les poignées, avant d'autoriser le pivot.
+    const delta = p.yaw - previousYaw
+    p.yaw = previousYaw + clamp(Math.atan2(Math.sin(delta), Math.cos(delta)), -dt * 2.9, dt * 2.9)
+    const end = backPoint(p)
+    if (!clear(p, end, 0, 0, 0.34, map) || !clear(rear, end, 0, 0, 0.34, map)) {
+      p.yaw = previousYaw
+      if (!clear(p, backPoint(p), 0, 0, 0.34, map)) Object.assign(p, { x, z })
+      g.prompt = { action: 'carry', text: 'Brancard bloqué · Déposer' }
+    }
+  }
+  p.speed = Math.hypot(p.x - x, p.z - z) / dt
+  if (!p.speed) p.stamina = Math.min(100, p.stamina + dt * 9)
+  else p.stamina = Math.max(0, p.stamina - dt * (rear ? 1.8 : 5.5))
+  if (p.stamina <= 0 || p.stamina > 25) p.exhausted = p.stamina <= 0
+  p.cooldown = Math.max(0, p.cooldown - dt)
+  attach(q, p, rear)
+}
+
+function casualty(g, p, healing = false) {
+  let nearest
+  for (const q of g.squad) {
+    if (q === p || q.left || q.hp || !q.down || q.carryPose === 'stretcher' || !near(g, p, q)) continue
+    if (healing) {
+      // Ne pas abandonner un soin commencé parce qu'un porteur approche.
+      if (p.reviving && q.slot === p.rescue && !q.carryPose) return q
+      if (nearest && Boolean(nearest.carryPose) !== Boolean(q.carryPose)) {
+        if (!q.carryPose) nearest = q
+        continue
+      }
+    }
+    if (!nearest || distance(p, q) < distance(p, nearest)) nearest = q
+  }
+  return nearest
+}
+
+export function revive(g, p, input, dt) {
+  const friend = casualty(g, p, true)
+  if (p.rescue !== friend?.slot) p.reviving = 0
+  p.rescue = friend?.slot
+  if (!friend) return false
+  if (friend.carryPose === 'shouldered') {
+    p.reviving = 0
+    if (!input.use) g.prompt = { action: 'carry', text: 'Aider J' + (friend.carriedBy + 1) + ' · Brancard' }
+    return false
+  }
+  const canCarry = g.phase !== 'plane' && resting(friend) && resting(p)
+  g.prompt = { action: 'use', text: 'Relever J' + (friend.slot + 1), carry: canCarry }
+  if (!input.use && !p.reviving) return false
+  if (input.use && p.reviving) {
+    p.reviving = 0
+    return true
+  }
+  p.reviving += dt
+  if (p.reviving >= 2 - 1e-8) {
+    bandage(friend)
+    Object.assign(friend, { hp: 55, infection: 0, down: 0 })
+    p.reviving = 0
+    ++g.rescues
+    g.prompt = null
+    g.events.push({ type: 'heal', text: 'Équipier relevé' })
+  } else g.prompt = { action: 'use', text: 'Réanimation · ' + Math.ceil(2 - p.reviving) + ' s' }
+  return true
+}

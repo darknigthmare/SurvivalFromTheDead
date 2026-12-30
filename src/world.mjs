@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { randomSource, textureSet } from './world-art.mjs'
+import { createHeights, heightsEntrances } from './heights-art.mjs'
 import { accesses, createMetro } from './metro-art.mjs'
 import { port } from './world-city.mjs'
 import { airdrop, rescue } from './world-aircraft.mjs'
@@ -28,6 +29,9 @@ export function createWorld(scene, { night = false, economy = false } = {}) {
   alert.position.set(1.7, 2.7, 4.6)
   plane.add(emergency, alert)
   root.add(plane, city, sun, ambient)
+  const uplands = new T.Group()
+  root.add(uplands)
+  let heights
   const lower = new T.Group()
   const metroFog = new T.FogExp2(0x132632, 0.035)
   let subway
@@ -40,6 +44,7 @@ export function createWorld(scene, { night = false, economy = false } = {}) {
   const sky = atmosphere(root, night, random)
   cabin(plane, textures)
   const district = port(city, textures, random, night, economy)
+  const roadSigns = heightsEntrances(city, textures)
   const transitSigns = accesses(city)
   const wreck = wreckSite(city, economy)
   const mission = missionSite(city, textures)
@@ -70,12 +75,18 @@ export function createWorld(scene, { night = false, economy = false } = {}) {
       lastPlane = undefined
       return
     }
+    const inHeights = phase === 'heights' || (phase === 'end' && !!game?.heights)
+    if (uplands.visible !== inHeights) {
+      uplands.visible = inHeights
+      sun.shadow.needsUpdate = true
+      lastPlane = undefined
+    }
     const inCabin = phase === 'plane' || (phase === 'end' && lastPlane)
     if (inCabin !== lastPlane) {
       scene.background = haze.color
       lastPlane = inCabin
       plane.visible = inCabin
-      city.visible = !inCabin
+      city.visible = !inCabin && !inHeights
       scene.fog = inCabin ? cabinHaze : haze
       // Fit the shadow map tightly to the two play spaces.
       const radius = inCabin ? 11 : 131
@@ -112,6 +123,12 @@ export function createWorld(scene, { night = false, economy = false } = {}) {
       sun.intensity = (night ? 1.25 : 4.55) * (1 - 0.64 * rain) + 2.8 * flash
       ambient.intensity = (night ? 0.83 : 1.49) + flash * 0.91
       scene.environmentIntensity = (night ? 0.14 : 0.54) * (1 - 0.58 * rain)
+    }
+    if (inHeights) {
+      heights ??= createHeights(uplands, textures, economy, roadSigns)
+      heights(game)
+      sky(time, false, rain, flash)
+      return
     }
     if (inCabin) supplies(time)
     else {

@@ -1,6 +1,44 @@
-# Massilia 0.6 — notes techniques du solo et de l’Escouade
+# Massilia 0.7 — notes techniques du solo et de l’Escouade
 
-## Version 0.6
+## Points de contrôle de la 0.7
+
+Les documents suivants décrivent les règles actuelles. Les notes des versions précédentes sont conservées plus bas pour comparer les résultats.
+
+- [Personnages et combat](PERSONNAGES.md) détaille les matériaux, les vêtements, le portage et la pénétration des panneaux.
+- [Escouade](ESCOUADE.md) couvre la défense des accès, les blessés et le métro, avec les mesures à deux et quatre joueurs.
+- [Les Hautes-Terres](HAUTEURS.md) donne les coordonnées des radios, les deux extractions et les trajets mesurés.
+- [Hébergement](HEBERGEMENT.md) décrit le partage d’une invitation et la reprise sur un autre ordinateur.
+
+### Ce que les essais mesurent
+
+| Parcours ou fonction | En 0.6 | Critère de la 0.7 | Résultat et méthode |
+| --- | --- | --- | --- |
+| Réseau M2 | Solo | Arrivée groupée, aucun blessé laissé sur le quai | 49,65 s à deux par WebSocket local. 52,28 s à quatre en simulation. Itinéraire connu, combat inclus. |
+| A7 via Bellevue | Indisponible | Traversée directe en 25 à 45 s | 36,53 s de marche, 27,20 s avec sprint, hors combat et appel final. |
+| A7 via les bois | Indisponible | Détour en 85 à 150 s | 106,10 s de marche, mêmes exclusions. |
+| Lecture du danger | Panoramique stéréo simple | Un tir se localise du bon côté et le verre réduit son niveau | `npm run smoke:audio` compare l’énergie des deux canaux dans Chromium, vitre fermée puis brisée. Le test vérifie aussi la réverbération et le silence. |
+| Reprise de partie | Réservation de 12 s | Conserver la progression sur un autre processus | `npm run smoke:relay` transfère un duo entre deux ports avec certificat éphémère, vérification WSS et refus d’un accès sans clé. |
+| Matériel perdu | Sac détruit | Une seule récupération possible | `tests/identity-audio.test.mjs` recrée le profil, neutralise le double et vérifie que ni sac ni prime ne réapparaissent. |
+
+Guides utilisés pour la conception et la vérification des parcours et de l’économie du poste, dont [Level Design Master 9152722](https://github.com/darknigthmare/Skills-LevelDesignMaster/tree/9152722b1e9949e9b0beed80fcf79d127e9e0e2e), ainsi que les guides audio et sauvegardes du projet. Les mesures de parcours ne donnent pas la durée d’une première découverte à l’aveugle.
+
+### Défense, persistance et reprise
+
+Le boîtier de secours est posé sur la glissière à (7, −39). Deux assauts sont appelés aux secondes 2 et 12, avec un plafond de 3 puis 4 infectés supplémentaires par vague en plus du nombre de joueurs. Les emplacements sont vérifiés avant apparition et le plafond du groupe s’applique. Les attaquants privilégient la radio, gardent la possibilité de répondre à un leurre ou d’attaquer un défenseur au corps à corps. Une frappe à proximité et sans obstacle retire 12 points. Un même infecté doit attendre 1,25 s entre deux frappes.
+
+Le modèle de radio et son antenne se régénèrent avec Blender 4.3 et `blender -t 3 -b --factory-startup --python-exit-code 1 -P scripts/blender_post.py -- --source`. Le fichier GLB de 261 372 octets est livré dans le jeu. Le module de géométrie des accessoires est commun à la rame et au poste. Un nouvel export du train dans un dossier isolé a donné un fichier identique à l’original.
+
+Les données sont isolées par hôte. Un relais de partie inclut l’état des équipements et de la simulation, sans profil personnel, clé ni ticket de connexion. À la restauration, le serveur reconstruit les grilles, le suivi des cibles et les liens entre les joueurs, les sacs et les véhicules. Les tests de `tests/relay.test.mjs` couvrent le vote et le coût de la première construction, l’échec récupérable, les copies de secours, les conflits de progression, le retour en véhicule et la reprise sous terre.
+
+### Audio et accessibilité
+
+Les effets ponctuels utilisent une direction relative à la caméra, une atténuation par distance et un retard de propagation à 343 m/s. La ligne entre les oreilles et la source est testée au déclenchement. Les impacts sont filtrés selon le premier obstacle et les vitres détruites cessent d’atténuer. L’envoi vers la réverbération est plus fort en galerie qu’à ciel ouvert. L’ambiance baisse brièvement pendant les alertes. Le son reste entièrement synthétisé côté client. Les sous-titres ne dépendent pas du volume. Les palettes tactiques ajustent la carte et les principaux indicateurs du HUD.
+
+### Limites des vérifications
+
+Les captures ont été produites en WebGL avec rendu logiciel. Les scènes de contrôle utilisent des poses, des positions et une caméra choisies pour l’inspection. Le test tactile utilise une émulation. Les lanceurs Windows ont été inspectés, sans exécution native. Les résultats réseau sont locaux. Aucun serveur Internet permanent n’est fourni. La dernière version Vercel confirmée est la 0.5 après le refus de publication lié au quota quotidien. Les tests de la 0.7 portent sur les distributions locales.
+
+## Historique de la version 0.6
 
 La conduite et le franchissement des obstacles sont disponibles en solo et en **Escouade**. Le métro M2 relie deux accès du port en solo. Les règles actuelles précèdent l’historique de la 0.5. Les touches indiquées correspondent aux affectations par défaut.
 

@@ -4,9 +4,19 @@ import { once } from 'node:events'
 import assert from 'node:assert/strict'
 
 // Deux profils de navigateur et le serveur de production, sur un port éphémère.
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+const temp = mkdtempSync(join(tmpdir(), 'massilia-test-'))
 const server = spawn(process.execPath, ['scripts/serve.mjs', '--listen', '--no-browser'], {
   cwd: process.env.COOP_PACKAGE || process.cwd(),
-  env: { ...process.env, PORT: '0', HOST: '127.0.0.1' },
+  env: {
+    ...process.env,
+    MASSILIA_DATA: temp,
+    MASSILIA_RELAY: join(temp, 'test.massilia'),
+    PORT: '0',
+    HOST: '127.0.0.1',
+  },
   stdio: ['ignore', 'pipe', 'inherit'],
 })
 let browser
@@ -17,7 +27,7 @@ try {
       throw Error('Serveur arrêté')
     }),
   ])
-  const match = String(line).match(/port (\d+) (\?salon=([0-9A-F]{6})2)/)
+  const match = String(line).match(/port (\d+) (\?salon=([0-9A-F]{6})2#cle=[a-f0-9]{48})/)
   assert.ok(match, 'Le serveur doit indiquer une invitation valide')
   const [, port, invite, code] = match
   const errors = []
@@ -38,7 +48,10 @@ try {
         if (m.type === 'frame')
           states.push({
             id: m.state.player.slot,
+            gate: m.state.post?.base.gate,
             time: m.state.time,
+            z: m.state.player.z,
+            hp: m.state.player.hp,
             mates: m.state.mates.length,
             phase: m.state.phase,
           })
@@ -53,21 +66,16 @@ try {
         return original.call(this, text, ...args)
       }
     })
-    await page.goto('http://127.0.0.1:' + port + (slot ? '/' + invite : '/'))
+    await page.goto('http://127.0.0.1:' + port + '/' + invite)
     const click = (id) =>
       page
         .locator('[data-action="' + id + '"]:visible')
         .first()
         .click()
-    if (slot) {
-      assert.equal(await page.inputValue('#teamCode'), code)
-      assert.equal(await page.inputValue('#teamSize'), '2')
-    } else {
-      await click('modes')
-      await click('mode-coop')
-      await click('deploy')
-      await page.fill('#teamCode', code)
-    }
+    assert.equal(await page.inputValue('#teamCode'), code)
+    assert.equal(await page.inputValue('#teamSize'), '2')
+    await page.waitForSelector('#postVote')
+    await page.selectOption('#postVote', 'gate')
     await click('join')
     if (!slot)
       await page.waitForFunction(
@@ -84,19 +92,33 @@ try {
       await page.waitForFunction(() => window.seen.includes('VOL CONTAMINÉ'), null, { timeout: 60000 })
       assert.equal(states[0].id, slot)
       assert.equal(states[0].mates, 1)
+      assert.equal(states[0].gate, 1)
     }),
   )
   console.log('OK · salon privé et deux vues de la soute')
-  const { page } = players[0]
+  const { page, states } = players[0]
   await page.keyboard.down('w')
   await page.keyboard.down('Shift')
-  await page.waitForTimeout(2400)
+  // Attendre la rampe dans la simulation. Une attente fixe est trop courte
+  // quand deux vues WebGL partagent un rendu logiciel saturé.
+  const limit = Date.now() + 18000
+  while (states.at(-1)?.phase === 'plane' && states.at(-1).z > -4.3 && Date.now() < limit) {
+    await page.waitForTimeout(70)
+  }
+  assert.ok(states.at(-1)?.z <= -4.3, JSON.stringify({ last: states.at(-1), errors }))
   await page.keyboard.press('Space')
   await page.keyboard.up('Shift')
   await page.keyboard.up('w')
   await Promise.all(
     players.map(async ({ page, states }, i) => {
-      await page.waitForFunction(() => window.seen.includes('Rejoignez une balise'), null, { timeout: 55000 })
+      try {
+        await page.waitForFunction(() => window.seen.includes('Rejoignez une balise'), null, {
+          timeout: 55000,
+        })
+      } catch (error) {
+        console.error('État du client', i, states.at(-1), errors)
+        throw error
+      }
       assert.ok(states.some((s) => s.phase === 'ground'))
       assert.ok(await page.evaluate(() => window.seen.some((s) => s.includes('PV'))))
       if (process.env.SHOT_DIR)
@@ -108,5 +130,10 @@ try {
   console.log('OK · escouade synchronisée sur le port, HUD de chaque équipier')
 } finally {
   await browser?.close()
-  server.kill()
+  if (server.exitCode === null && !server.signalCode) {
+    const ended = once(server, 'exit')
+    server.kill()
+    await ended
+  }
+  rmSync(temp, { recursive: true, force: true })
 }

@@ -1,6 +1,7 @@
 import { movement, combat, distraction } from './simulation.mjs'
 import {
   metroSolids,
+  coachSolids,
   metroStops,
   breaker,
   current,
@@ -18,6 +19,15 @@ import { spawn, updateActors, wound } from './sim-actors.mjs'
 import { advanceTrauma, antidote } from './medical.mjs'
 
 const floor = createSpace(metroSolids, 0, 6)
+const coach = createSpace(coachSolids, terminal.x, -6)
+// Grilles immuables partagées. Elles n'entrent ni dans les trames de jeu
+// ni dans l'état persistant en cas de migration de l'hôte.
+export function restoreMetroSpace(metro) {
+  if (!metro) return metro
+  const value = metro.aboard ? coach : floor
+  if (metro.space !== value) Object.defineProperty(metro, 'space', { value, configurable: true })
+  return metro
+}
 const message = (g, text, type = 'message') => g.events.push({ type, text })
 const prompt = (g, text) => {
   g.prompt = { action: 'use', text }
@@ -31,12 +41,11 @@ const stopAt = (g) =>
       clear(g.player, { x: s.x + s.direction * 0.18, z: s.z }, 1.42, 1.12, 0, g),
   )
 
-function surfaceStop(g) {
+export function surfaceStop(g) {
   if (
     g.phase !== 'ground' ||
     g.net ||
-    g.squad ||
-    g.mode === 'coop' ||
+    (g.mode === 'coop' && !g.squad) ||
     g.vehicle ||
     g.extraction ||
     g.player.parkour?.busy ||
@@ -84,6 +93,9 @@ function exchange(g, from, to) {
     'noise',
     'vehicles',
     'destructibles',
+    'rain',
+    'flood',
+    'fires',
   ]) {
     from[field] = g[field]
     g[field] = to[field]
@@ -94,7 +106,7 @@ function exchange(g, from, to) {
   Object.assign(g.player, { pitch: 0, y: 0, vy: 0, speed: 0, sprint: 0, aim: 0, parkour: null })
 }
 
-function descend(g, stop) {
+export function descend(g, stop) {
   const first = !g.subway
   const destination = g.subway ?? {
     phaseTime: 0,
@@ -104,10 +116,14 @@ function descend(g, stop) {
     crates: [],
     destructibles: [],
     vehicles: [],
+    rain: 0,
+    flood: 0,
+    fires: [],
+    aboard: false,
     power: false,
     shockUntil: 0,
   }
-  if (first) Object.defineProperty(destination, 'space', { value: floor })
+  restoreMetroSpace(destination)
   destination.clock = g.time
   const surface = {}
   exchange(g, surface, destination)
@@ -120,7 +136,7 @@ function descend(g, stop) {
   message(g, 'M2 · ' + stop.name + ' · Sortie derrière vous')
 }
 
-function ascend(g, stop) {
+export function ascend(g, stop) {
   const m = g.metro
   exchange(g, m, m.surface)
   delete m.surface
@@ -172,7 +188,19 @@ export function metroGoal(g) {
   if (g.phase !== 'metro') return ''
   const m = g.metro,
     p = g.player
+  if (p.down) return (p.carryPose ? 'Transport en cours' : 'À terre') + ' · ' + Math.ceil(p.down) + ' s'
   if (g.extraction) {
+    if (m.aboard) {
+      if (g.extraction.progress >= 1 && g.mates?.some((a) => a.disconnected))
+        return 'Rame en attente · Liaison perdue'
+      if (g.extraction.progress >= 1 && g.mates?.some((a) => a.down)) return 'Secourez les blessés de la rame'
+      return 'Défendez la rame · ' + Math.ceil(8 * (1 - g.extraction.progress)) + ' s'
+    }
+    if (
+      g.mates &&
+      [p, ...g.mates].some((a) => distance(a, terminal) > 3.32 || a.disconnected || (a.down && !a.carryPose))
+    )
+      return 'Regroupement sur le marquage bleu'
     const left = Math.ceil(g.extraction.opens - m.clock)
     return left > 0
       ? 'Tenez le quai · Rame dans ' + left + ' s'
@@ -184,25 +212,27 @@ export function metroGoal(g) {
   return 'Quai Saint-Roch · ' + Math.ceil(distance(p, terminal)) + ' m'
 }
 
-function actions(g, input) {
+export function actions(g, input, transport = false) {
   const p = g.player,
     m = g.metro
   g.prompt = null
   if (g.extraction) {
+    if (g.squad) return
     if (!atGate(g) || !canExtract(g, terminal)) {
       g.extraction = null
       message(g, 'Quai quitté · Embarquement annulé')
     }
     return
   }
-  for (const s of metroStops) {
-    if (near(g, s.lift)) {
-      if (input.use) ascend(g, s)
-      else prompt(g, 'Remonter · ' + s.name)
-      return
+  if (!g.squad)
+    for (const s of metroStops) {
+      if (near(g, s.lift)) {
+        if (input.use) ascend(g, s)
+        else prompt(g, 'Remonter · ' + s.name)
+        return
+      }
     }
-  }
-  if (!m.power && near(g, breaker)) {
+  if (!transport && !m.power && near(g, breaker)) {
     if (input.use) {
       m.power = true
       g.wave = 2
@@ -227,6 +257,7 @@ function actions(g, input) {
     } else prompt(g, wait > 0 ? 'Réserver le train · ' + Math.ceil(wait) + ' s' : 'Embarquer · Tenir 8 s')
     return
   }
+  if (transport) return
   let nearest,
     range = 2.6
   for (const c of g.crates) {
@@ -246,19 +277,29 @@ function actions(g, input) {
   }
 }
 
-function electricity(g) {
+export function electricity(g) {
   const m = g.metro,
     p = g.player
-  if (m.power || p.y > 0.09 || m.clock < m.shockUntil) return
+  const cooldown = g.squad ? p : m
+  if (m.power || p.y > 0.09 || m.clock < cooldown.shockUntil) return
   for (const [i, pool] of leaks.entries()) {
     if (!current(m, i) || Math.abs(pool.x - p.x) > pool.w / 2 || Math.abs(pool.z - p.z) > pool.d / 2) continue
-    m.shockUntil = m.clock + 0.64
+    cooldown.shockUntil = m.clock + 0.64
     wound(g, { ...pool, kind: 'current' }, p, 7)
-    message(g, 'Eau sous tension · Prenez la galerie')
+    g.events.push({ type: 'message', text: 'Eau sous tension · Prenez la galerie', slot: p.slot })
   }
 }
 
+export function metroFight(g, input, dt) {
+  if (!input.melee) return combat(g, input, dt)
+  const actors = g.actors
+  g.actors = actors.filter((a) => clear(g.player, a, 1, 1, 0, g))
+  combat(g, input, dt)
+  g.actors = actors
+}
+
 export function stepMetro(g, input, dt) {
+  if (g.squad) return false
   if (g.phase !== 'metro') {
     if (!input.use) return false
     const station = surfaceStop(g)
@@ -291,12 +332,7 @@ export function stepMetro(g, input, dt) {
   }
   actions(g, input)
   if (g.phase !== 'metro') return true
-  if (input.melee) {
-    const actors = g.actors
-    g.actors = actors.filter((a) => clear(p, a, 1, 1, 0, g))
-    combat(g, input, dt)
-    g.actors = actors
-  } else combat(g, input, dt)
+  metroFight(g, input, dt)
   updateActors(g, dt)
   if (!p.hp) finish(g, 'dead')
   else if (g.extraction) {

@@ -1,3 +1,6 @@
+import { heightsPrompt, stepHeights } from './heights.mjs'
+import { projectile, traceSurface } from './combat-ballistics.mjs'
+import { missingAt } from './combat-limbs.mjs'
 import { traumaState, advanceTrauma, antidote } from './medical.mjs'
 import { parkour } from './parkour.mjs'
 import { stepMetro, metroPrompt } from './metro.mjs'
@@ -12,6 +15,8 @@ import { collect, equip, infect, placeCrate, ration, treatPlayer } from './sim-s
 import { createSiege, startSiege, stepSiege } from './sim-siege.mjs'
 import { initCover, damageCover, buildCover } from './sim-cover.mjs'
 import { initMission, missionStep, missionInteract, canExtract } from './mission.mjs'
+
+import { returnInfected, readIdentity, tracksIdentity } from './identity.mjs'
 
 export const PLANE_TIME = 24
 export const DROP_TIME = 6
@@ -40,6 +45,7 @@ export function createGame({
   medkits = 2,
   raid,
   archive = 0,
+  memory = null,
   hooks = {},
   actorBudget = mode === 'siege' ? 72 : 40,
 } = {}) {
@@ -49,6 +55,7 @@ export function createGame({
     siege: mode === 'siege' ? createSiege() : null,
     weapon,
     hooks,
+    memory: tracksIdentity(mode) ? readIdentity(memory) : null,
     actorBudget: Number.isFinite(actorBudget) ? clamp(Math.round(actorBudget), 16, 112) : 40,
     seed: seed >>> 0,
     match: createMatch(),
@@ -208,13 +215,29 @@ function land(g) {
     addCrate('supply', street(p.x - 3, p.z - 3, g))
     addCrate('ammo', street(p.x + 4, p.z + 1, g))
   }
+  // Les rideaux donnent sur des cours étroites. Deux dormeurs côté cour
+  // réagissent au bruit et au passage d'un équipier près du mécanisme.
+  if (g.squad) {
+    for (const c of g.destructibles) {
+      if (c.kind !== 'shutter') continue
+      for (const offset of [-0.77, 0.77]) {
+        const pos =
+          c.w > c.d
+            ? { x: c.x + offset, z: c.z + Math.sign(c.z) * 2.12 }
+            : { x: c.x + Math.sign(c.x) * 2.12, z: c.z + offset }
+        if (safeSpawn(g, pos, 9) && clear(pos, pos, 0, 0, 0.4, g)) spawn(g, 'sleeper', pos)
+      }
+    }
+  }
   g.hooks.land?.(g)
+  returnInfected(g, spawn)
 }
 
 function finish(g, outcome) {
   const p = g.player
   // A death in the cabin occurs before the match's ground settlement phase.
   if (g.phase === 'ground') settle(g.match, SELF, outcome === 'dead' ? 'dead' : 'extracted')
+  if (outcome === 'dead') g.deathSite = g.phase
   g.outcome = outcome
   g.phase = 'end'
   g.phaseTime = 0
@@ -283,7 +306,7 @@ function movement(g, input, dt) {
   }
 }
 
-export function traceShot(g, yaw, pitch, gun) {
+export function traceShot(g, yaw, pitch, gun, excluded) {
   const p = g.player
   const eye = p.y + 1.6
   const sx = Math.sin(yaw),
@@ -304,9 +327,10 @@ export function traceShot(g, yaw, pitch, gun) {
     const radius = a.radius * (head ? 0.8 : 1)
     if (Math.abs(x * cz - z * sx) > radius) continue
     const point = { x: p.x - sx * depth, y, z: p.z - cz * depth }
+    if (a.lost && missingAt(a, point)) continue
     if (
-      (g.phase === 'ground' || g.phase === 'metro') &&
-      !clear(p, point, eye, y, 0, g.phase === 'metro' ? g : undefined)
+      (g.phase === 'ground' || g.phase === 'metro' || g.phase === 'heights') &&
+      !clear(p, point, eye, y, 0, g.phase === 'ground' ? undefined : g)
     )
       continue
     nearest = depth
@@ -316,10 +340,8 @@ export function traceShot(g, yaw, pitch, gun) {
   }
   if (g.phase === 'ground') {
     const end = { x: p.x - sx * nearest, z: p.z - cz * nearest }
-    const obstacle = traceCover(g, p, end, eye, eye + slope * nearest)
-    const car = g.hooks?.traceVehicle?.(g, p, end, eye, eye + slope * nearest)
-    if (car && (!obstacle || distance(p, car.impact) < distance(p, obstacle.impact))) return car
-    if (obstacle) return obstacle
+    const surface = traceSurface(g, p, end, eye, eye + slope * nearest, excluded)
+    if (surface) return surface
   }
   if (hit) return { hit, impact, headshot }
 }
@@ -344,6 +366,8 @@ function combat(g, input, dt) {
       const d = distance(p, a)
       if (!a.hp || d >= reach || a.y > p.y + 0.8) continue
       const facing = (p.x - a.x) * Math.sin(p.yaw) + (p.z - a.z) * Math.cos(p.yaw)
+      if (g.phase === 'heights' && (Math.abs(a.y - p.y) > 0.88 || !clear(p, a, p.y + 1, a.y + 1, 0, g)))
+        continue
       if (facing < d * 0.4 || (g.phase === 'ground' && !clear(p, a, 1, 1, 0, g))) continue
       closest = a
       reach = d
@@ -393,13 +417,14 @@ function combat(g, input, dt) {
   for (let i = 0; i < gun.pellets; ++i) {
     const angle = i ? random(g) * Math.PI * 2 : 0
     const radius = i ? Math.sqrt(random(g)) * (input.aim ? 0.044 : 0.068) : 0
-    const contact = traceShot(g, p.yaw + Math.cos(angle) * radius, p.pitch + Math.sin(angle) * radius, gun)
-    if (contact?.vehicle) g.hooks.impact(g, contact.vehicle, contact.impact, gun.damage, 'shot')
-    else if (contact?.cover) damageCover(g, contact.cover, gun.damage)
-    else if (contact) {
-      const { hit, impact, headshot } = contact
-      wound(g, p, hit, gun.damage * (headshot ? 2 : 1), headshot, impact)
-    }
+    projectile(
+      g,
+      traceShot,
+      gun,
+      p.yaw + Math.cos(angle) * radius,
+      p.pitch + Math.sin(angle) * radius,
+      input.aim,
+    )
   }
 }
 
@@ -413,12 +438,16 @@ function pickup(g, crate) {
       rewards.push('1 antidote')
     }
     p.loot += cash
-    if (g.phase === 'ground') loot(g.match, SELF, cash)
+    if (g.phase === 'ground' || g.phase === 'heights') loot(g.match, SELF, cash)
     rewards.push('+' + cash + ' CR')
   }
   if (Object.keys(items).length) rewards.push(describe({ items }))
   equip(p, g.raid.bag)
   if (!rewards.length) return emit(g, 'message', 'Sac plein')
+  if (crate.identity) {
+    g.recoveredIdentity = true
+    rewards.unshift('Ancien sac')
+  }
   if (g.crates.includes(crate)) rewards.push('Reste sur place')
   emit(g, 'loot', rewards.join('  ·  '))
 }
@@ -427,7 +456,8 @@ function interact(g, input) {
   const p = g.player
   g.prompt = null
   if (p.parkour?.busy) return
-  if (g.phase === 'ground' && (metroPrompt(g) || doorAction(g, input))) return
+  if (heightsPrompt(g)) return
+  if (g.phase === 'ground' && ((!g.squad && metroPrompt(g)) || doorAction(g, input))) return
   if (g.phase === 'plane' && p.z <= -4) {
     g.prompt = { action: 'jump', text: 'Sauter en parachute' }
     return
@@ -460,7 +490,11 @@ function interact(g, input) {
   }
   if (nearest) {
     if (input.use) pickup(g, nearest)
-    else g.prompt = { action: 'use', text: crateLabels[nearest.kind] }
+    else
+      g.prompt = {
+        action: 'use',
+        text: nearest.identity ? 'Reprendre mon ancien sac' : crateLabels[nearest.kind],
+      }
   }
 }
 
@@ -514,6 +548,7 @@ function distraction(g) {
 // Called at a fixed 60 Hz. The caller owns the aim angles and consumes events.
 export function step(g, input, dt) {
   if (g.phase === 'end' || dt <= 0) return
+  if (stepHeights(g, input, dt)) return
   if (stepMetro(g, input, dt)) return
   const p = g.player
   g.time += dt
@@ -550,4 +585,4 @@ export function step(g, input, dt) {
   if (g.phase === 'ground') groundRules(g, dt)
 }
 
-export { movement, combat, interact, deploy, land, distraction }
+export { movement, combat, interact, deploy, land, distraction, pickup }

@@ -11,6 +11,21 @@ export const leaks = [
   { x: 15, z: -1.45, w: 5.7, d: 5.55 },
 ]
 export const platform = { left: -67, right: 67, front: -4.24, back: 9, tunnel: 38, rail: -6.12 }
+// Silhouette intérieure de la voiture de tête, cotée sur le modèle Massilia-204.
+// Les bancs et montants réduisent la largeur de l'allée, les cloisons
+// séparent la cabine de conduite et la jonction de la voiture suivante.
+export const coachSolids = []
+function coach(x, z, w, d, h = 2.3) {
+  coachSolids.push({ x: terminal.x + x, z: platform.rail + z, w, d, h })
+}
+for (const s of [-1, 1]) {
+  coach(0, s * 1.438, 16, 0.14)
+  coach(s * 7.95, 0, 0.24, 2.9)
+  for (const t of [-1, 1]) {
+    coach(s * 2.88, t * 1.18, 2.9, 0.54, 0.54)
+    for (const x of [1.36, 3.8, 6.45]) coach(x * s, 0.8 * t, 0.067, 0.067, 2.18)
+  }
+}
 export const stores = [-20, 20]
 export const stock = [
   ['ammo', -60.4, 5.75],

@@ -1,4 +1,6 @@
 import { randomBytes } from 'node:crypto'
+import { hostFiles } from './relay.mjs'
+import { createServer as httpsServer } from 'node:https'
 import { spawn } from 'node:child_process'
 import { resolve } from 'node:path'
 import { accountsAt } from './accounts.mjs'
@@ -6,9 +8,34 @@ import { networkInterfaces } from 'node:os'
 import { createServer } from 'node:http'
 import { readFile } from 'node:fs/promises'
 import { attachSquads } from './squad-server.mjs'
-const listen = process.argv.includes('--listen')
-const size = ['2', '3', '4'].find((n) => process.argv.includes(n)) || '2'
-const invitation = listen ? '?salon=' + randomBytes(3).toString('hex').toUpperCase() + size : ''
+const resume = process.argv.includes('--resume')
+const listen = resume || process.argv.includes('--listen')
+const dir = resolve(process.env.MASSILIA_DATA || '.massilia')
+const files = listen ? hostFiles(dir, resolve(process.env.MASSILIA_RELAY || 'Relais.massilia')) : null
+let saved
+if (resume) {
+  try {
+    saved = files.resume()
+    if (saved.g.squad.filter((p) => !p.left).length < 2) throw Error('Il faut deux joueurs pour reprendre.')
+  } catch (e) {
+    console.error('Reprise impossible. Vérifiez le fichier Relais.massilia.', e.code ?? e.message)
+    process.exit(1)
+  }
+}
+const size =
+  saved?.g.squad.filter((p) => !p.left).length ??
+  Number(['2', '3', '4'].find((n) => process.argv.includes(n)) || 2)
+const code = randomBytes(3).toString('hex').toUpperCase()
+const key = randomBytes(24).toString('hex')
+const invitation = listen ? '?salon=' + code + size + '#cle=' + key : ''
+const origin = process.env.MASSILIA_ORIGIN
+const tls = !!(process.env.MASSILIA_CERT || process.env.MASSILIA_KEY)
+if (
+  (tls || origin) &&
+  (!listen || !origin || new URL(origin).origin !== origin || !origin.startsWith('https://'))
+)
+  throw Error('Définir MASSILIA_ORIGIN au format https://domaine sans barre finale, puis utiliser --listen.')
+const config = listen ? { origin, code, key, size, files, saved } : null
 const root = new URL('../dist-web/', import.meta.url)
 const types = {
   js: 'text/javascript',
@@ -19,8 +46,22 @@ const types = {
   html: 'text/html; charset=utf-8',
 }
 const index = await readFile(new URL('index.html', root))
-const server = createServer(async (req, res) => {
+const serve = async (req, res) => {
   const path = req.url.split('?')[0]
+  if (path === '/poste' && listen && req.method === 'GET') {
+    if (req.headers.authorization !== 'Bearer ' + key) return res.writeHead(403).end()
+    try {
+      const data = {
+        base: config.saved?.g.post.base ?? files.base(),
+        resume: !!config.saved,
+        restored: files.restored,
+      }
+      res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' })
+      return res.end(JSON.stringify(data))
+    } catch {
+      return res.writeHead(503).end()
+    }
+  }
   const entry = path === '/' || path === '/index.html'
   const type = entry ? 'html' : path.split('.').pop()
   if (
@@ -34,23 +75,66 @@ const server = createServer(async (req, res) => {
       'Content-Type': types[type],
       'Cache-Control': entry ? 'no-cache' : 'public, max-age=31536000, immutable',
       'X-Content-Type-Options': 'nosniff',
+      'Referrer-Policy': 'no-referrer',
+      'X-Frame-Options': 'DENY',
     })
     res.end(body)
   } catch {
     res.writeHead(404).end()
   }
-})
-const accounts = accountsAt(resolve(process.env.MASSILIA_DATA || '.massilia'))
-attachSquads(server, accounts)
+}
+const accounts = accountsAt(dir)
+const server = tls
+  ? httpsServer(
+      {
+        key: await readFile(process.env.MASSILIA_KEY),
+        cert: await readFile(process.env.MASSILIA_CERT),
+        minVersion: 'TLSv1.2',
+      },
+      serve,
+    )
+  : createServer(serve)
+const squads = attachSquads(server, accounts, config)
+if (listen) {
+  const stop = () => {
+    try {
+      if (squads.save())
+        console.log(
+          'Sauvegarde créée. Pour changer d’hôte, transférez Relais.massilia au nouvel hôte puis lancez Reprendre.',
+        )
+    } catch {
+      console.error('Échec de la sauvegarde. Vérifiez la dernière copie.')
+    }
+    squads.close()
+    process.exit(0)
+  }
+  process.once('SIGINT', stop)
+  process.once('SIGTERM', stop)
+  process.stdin.on('data', (data) => {
+    if (String(data).trim().toLowerCase() === 's') stop()
+  })
+}
 server.on('error', (err) => {
   if (err.code !== 'EADDRINUSE') throw err
   console.error('Port occupé. Fermez le serveur précédent ou changez PORT.')
   process.exitCode = 1
 })
-const host = process.env.HOST || '0.0.0.0'
+const host = process.env.HOST || (origin && !tls ? '127.0.0.1' : '0.0.0.0')
 server.listen(Number(process.env.PORT || 3000), host, () => {
   const { port } = server.address()
-  console.log('Massilia · HTTP et WebSocket · port', port, invitation)
+  console.log(
+    'Massilia · ' + (tls ? 'HTTPS et WSS' : 'HTTP et WebSocket') + ' · port',
+    port,
+    origin ? '' : invitation,
+  )
+  if (listen)
+    console.log(
+      'S puis Entrée pour sauvegarder et arrêter le serveur. Les liens donnent accès au salon privé.',
+    )
+  if (origin) {
+    console.log('Invitation privée · ' + origin + '/' + invitation)
+    return
+  }
   if (host === '0.0.0.0' || host === '127.0.0.1') {
     const url = 'http://127.0.0.1:' + port + '/' + invitation
     console.log('Sur ce poste, ouvrez ' + url)

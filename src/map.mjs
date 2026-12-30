@@ -1,3 +1,7 @@
+import { drawHeights, showGates } from './heights-map.mjs'
+import { tactical } from './tactical.mjs'
+import { radio } from './outpost.mjs'
+import { tracker } from './identity.mjs'
 import { drawMetro } from './metro-map.mjs'
 import { metroStops } from './metro-layout.mjs'
 import { basins } from './hazards.mjs'
@@ -5,8 +9,10 @@ import { bunker, canExtract, objective } from './mission.mjs'
 import { bounds, districts, obstacles, exits, wreck } from './world-layout.mjs'
 import { distance } from './sim-space.mjs'
 
-export function drawMap(ctx, game, mode, size = ctx.canvas.width, mini = false) {
-  if (game?.phase === 'metro') return drawMetro(ctx, game, size, mini)
+export function drawMap(ctx, game, mode, size = ctx.canvas.width, mini = false, palette = 'default') {
+  const colors = tactical(palette)
+  if (game?.phase === 'heights') return drawHeights(ctx, game, size, mini, palette)
+  if (game?.phase === 'metro') return drawMetro(ctx, game, size, mini, palette)
   const scale = size / (2 * bounds)
   const p = game && game.phase !== 'plane' && game.player
   ctx.save()
@@ -56,7 +62,7 @@ export function drawMap(ctx, game, mode, size = ctx.canvas.width, mini = false) 
       ctx.arc(f.x, f.z, f.radius + 0.6, 0, Math.PI * 2)
       ctx.fill()
     }
-  if (mode !== 'coop' && !mini)
+  if (!mini)
     for (const e of metroStops) {
       ctx.fillStyle = '#8de2ef'
       ctx.beginPath()
@@ -65,6 +71,24 @@ export function drawMap(ctx, game, mode, size = ctx.canvas.width, mini = false) 
       ctx.fillStyle = '#12191d'
       ctx.fillText('M', e.x, e.z + 2)
     }
+  if (mode !== 'coop') showGates(ctx, mini, palette)
+  if (game?.post) {
+    ctx.fillStyle = game.post.status === 'lost' ? colors.danger : colors.ally
+    ctx.fillRect(radio.x - 3.5, radio.z - 3.5, 7, 7)
+    if (!mini) {
+      ctx.fillStyle = '#10181d'
+      ctx.fillText('R', radio.x, radio.z + 2)
+    }
+  }
+  const ping = tracker(game)
+  if (ping && (!mini || distance(ping, p) < 25)) {
+    ctx.beginPath()
+    ctx.arc(ping.x, ping.z, 4.2, 0, Math.PI * 2)
+    ctx.fillStyle = '#ffcb74'
+    ctx.fill()
+    ctx.fillStyle = '#171715'
+    if (!mini) ctx.fillText('D', ping.x, ping.z + 2)
+  }
   const target = game?.mission ? objective(game) : wreck.radio
   if (target) {
     ctx.save()
@@ -90,7 +114,7 @@ export function drawMap(ctx, game, mode, size = ctx.canvas.width, mini = false) 
       ctx.beginPath()
       ctx.arc(e.x, e.z, 5, 0, Math.PI * 2)
       const boat = e.kind === 'boat'
-      ctx.fillStyle = boat ? '#76d6ff' : '#73f7b8'
+      ctx.fillStyle = boat ? colors.ally : colors.mint
       ctx.fill()
       ctx.fillStyle = '#10181d'
       ctx.fillText(boat ? 'B' : e.kind === 'bunker' ? 'S' : 'H', e.x, e.z + 2)
@@ -108,13 +132,13 @@ export function drawMap(ctx, game, mode, size = ctx.canvas.width, mini = false) 
       for (const c of game.crates) if (distance(p, c) < 25) ctx.fillRect(c.x - 1, c.z - 1, 2, 2)
     for (const a of game.actors)
       if (mode !== 'hardcore' && a.hp && !a.sleep && distance(a, p) < 23) {
-        ctx.fillStyle = a.kind === 'rival' ? '#ff8b28' : '#f23834'
+        ctx.fillStyle = a.kind === 'rival' ? colors.orange : colors.danger
         ctx.beginPath()
         ctx.arc(a.x, a.z, mini ? 2.5 : 1.35, 0, Math.PI * 2)
         ctx.fill()
       }
     for (const mate of game.mates || []) {
-      ctx.fillStyle = mate.down ? '#ff602e' : '#55e8ff'
+      ctx.fillStyle = mate.down ? colors.orange : colors.ally
       ctx.beginPath()
       ctx.arc(mate.x, mate.z, 3.8, 0, Math.PI * 2)
       ctx.fill()

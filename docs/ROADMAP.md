@@ -1,6 +1,25 @@
 # Feuille de route et critères de validation
 
-## Bilan des dix chantiers de Massilia 0.6
+## Bilan de la 0.7
+
+Les priorités de validation concernent la partie en groupe sur des machines distinctes, la découverte des parcours et la fluidité sur GPU physiques. Les mesures de simulation sont dans [le rapport](MASSILIA.md).
+
+| Axe | Version 0.7 | Suite à tester |
+| --- | --- | --- |
+| Personnages | Doigts articulés, couches de tissus et matériaux PBR | Chevelures, regards, mains et continuité entre les niveaux de détail |
+| Métro | Embarquement groupé et première voiture jouable | Deuxième voiture et circulation entre les compartiments |
+| Hébergement | WSS, clé d’invitation, relais de session manuel | Hôtes sur réseaux différents et reprise sans interruption |
+| Bâtiments | Quatre intérieurs, douze volées et toits | Pathfinding des infectés sur les escaliers |
+| Combat | Traversée des surfaces légères, réactions localisées et perte de membres des infectés | Vérification des volumes en mouvement et des tirs depuis les étages |
+| Secours | Épaule, brancard, portage et réanimation | Embarquer un blessé dans un véhicule |
+| Hordes | Points de frappe distribués et brèches | Vérifier les détours sous de fortes latences |
+| Son | Position 3D, filtrage, réverbération, sous-titres et niveaux par groupe | Tests au casque et comparaisons d’accessibilité |
+| Poste Nord | Vote, atelier, infirmerie, fortifications et défense | Visite coopérative du refuge principal |
+| Hautes-Terres | Routes, bois, ferme et fort en solo | Traversée collective de l’A7 et conduite hors du port |
+
+Dans la bible, le premier cycle de **Dead Identity**, les contrats de sauvetage et de défense, la construction d’équipe et les couleurs tactiques ont rejoint la version jouable. L’inventaire partagé entre machines, les vols civils et le format à 100 joueurs restent à étudier.
+
+## Historique des dix chantiers de Massilia 0.6
 
 Le [guide de validation](MASSILIA.md) précise les scénarios reproductibles et les limites observées.
 

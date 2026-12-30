@@ -13,14 +13,26 @@ import {
 import { updateActors, spawnPack } from './sim-actors.mjs'
 import { infect, treatPlayer, ration } from './sim-supplies.mjs'
 import { missionStep } from './mission.mjs'
-import { advanceTrauma, antidote, bandage } from './medical.mjs'
+import { advanceTrauma, antidote } from './medical.mjs'
+import { buildCover } from './sim-cover.mjs'
+import { exits, bunker } from './world-layout.mjs'
+import { electricity, metroFight } from './metro.mjs'
+import { teamTrain, lift, metroSnapshot, subwayUse } from './metro-team.mjs'
+import {
+  clearCarry,
+  handleCarries,
+  moveCarriers,
+  readyForTransit,
+  checkCarriers,
+  revive,
+} from './team-carry.mjs'
 import { fieldHooks } from './vehicles.mjs'
 import { initRider, reconcileSeats, vehicleFor } from './vehicle-seats.mjs'
-import { clear, distance, clamp } from './sim-space.mjs'
+import { distance, clamp } from './sim-space.mjs'
 
 const dt = 1 / 60
 const axes = (n) => (Number.isFinite(n) ? clamp(n, -1, 1) : 0)
-const taps = ['use', 'melee', 'reload', 'heal', 'jump', 'ration', 'decoy', 'antidote']
+const taps = ['use', 'melee', 'reload', 'heal', 'jump', 'ration', 'decoy', 'antidote', 'carry', 'build']
 export function readCommand(input, prev = {}) {
   if (!input || typeof input !== 'object' || Array.isArray(input)) input = {}
   const clean = {
@@ -42,6 +54,7 @@ export function createTeam(weapons, seed = Date.now()) {
   g.squad = weapons.map((gun, i) => {
     const { player, raid } = i === 0 ? g : createGame({ mode: 'coop', weapon: gun, seed })
     initRider(player)
+    clearCarry(player)
     return Object.assign(player, {
       driven: 0,
       visited: [],
@@ -69,43 +82,56 @@ const alive = (p) => p && !p.left && p.hp > 0
 const chooseLeader = (team) => team.find((p) => alive(p) && !p.disconnected) ?? team.find(alive)
 
 function look(g, p, input) {
+  // Le premier paquet reçu à bord peut encore contenir l'angle de visée du quai.
+  if (g.metro?.aboard && g.metro.clock - g.metro.boardedAt <= 4 * dt) return
   if (Number.isFinite(input.yaw)) p.yaw = input.yaw
   // Le premier instantané du parachute ou du sol impose la nouvelle
   // inclinaison. Les entrées encore en vol appartiennent à la phase d'avant.
   if ((g.phase === 'plane' || g.phaseTime > 4 * dt) && Number.isFinite(input.pitch)) p.pitch = input.pitch
 }
 
-function revive(g, p, input) {
-  const friend = g.squad.find(
-    (q) =>
-      q !== p &&
-      !q.left &&
-      q.hp === 0 &&
-      q.down > 0 &&
-      Math.abs(q.y - p.y) < 1.2 &&
-      distance(q, p) < 2.5 &&
-      clear(p, q, p.y + 1.2, q.y + 0.6, 0, g),
-  )
-  if (p.rescue !== friend?.slot) p.reviving = 0
-  p.rescue = friend?.slot
-  if (!friend) return false
-  // Être à côté d’un blessé ne doit pas empêcher de repousser la horde.
-  g.prompt = { action: 'use', text: 'Relever J' + (friend.slot + 1) }
-  if (!input.use && !p.reviving) return false
-  if (input.use && p.reviving) {
-    p.reviving = 0
-    return true
+function onFoot(g, p, input, previousYaw) {
+  const phase = g.phase,
+    carried = !!p.carryPose
+  if (carried) moveCarriers(g, p, input, dt, previousYaw)
+  else {
+    if (input.decoy && phase !== 'plane') distraction(g)
+    if (g.metro?.aboard) input.jump = false
+    movement(g, input, dt)
+    if (phase === 'plane' && ((input.jump && p.z <= -4) || g.phaseTime >= PLANE_TIME)) {
+      launch(g)
+      return
+    }
+    if (input.build && phase === 'ground' && !p.parkour?.busy) buildCover(g)
   }
-  p.reviving += dt
-  if (p.reviving >= 2 - 1e-8) {
-    bandage(friend)
-    Object.assign(friend, { hp: 55, infection: 0, down: 0 })
+  if (p.parkour?.busy) {
     p.reviving = 0
-    ++g.rescues
-    g.prompt = null
-    g.events.push({ type: 'heal', text: 'Équipier relevé' })
-  } else g.prompt = { action: 'use', text: 'Réanimation · ' + Math.ceil(2 - p.reviving) + ' s' }
-  return true
+    return
+  }
+  if (phase === 'metro') electricity(g)
+  if (!p.hp || p.carryPose === 'rear') return
+  if (!carried && revive(g, p, input, dt)) return
+  if (!g.prompt || carried) {
+    if (phase === 'metro') subwayUse(g, input, carried)
+    else if (!lift(g, input)) {
+      const linking = g.mission.transmitting
+      if (!carried) interact(g, input)
+      else if (
+        phase === 'ground' &&
+        !g.extraction &&
+        (exits.some((e) => distance(p, e) <= EXTRACTION_RADIUS) ||
+          (g.mission.transmitted && distance(p, bunker) < 2.6))
+      ) {
+        // Pouvoir appeler le secours en duo, sans abandonner le blessé.
+        interact(g, input)
+      }
+      if (!linking && g.mission.transmitting) g.transmitter = p.slot
+    }
+  }
+  if (!carried && !g.vehicle && phase === g.phase) {
+    if (phase === 'metro') metroFight(g, input, dt)
+    else combat(g, input, dt)
+  }
 }
 function launch(g) {
   // Le membre qui atteint la rampe dirige le largage même si J1 a quitté.
@@ -158,9 +184,14 @@ function rescue(g) {
   if (!nearby.length) {
     g.extraction = null
     g.events.push({ type: 'message', text: 'Extraction annulée · Zone quittée' })
-  } else if (active.every((p) => p.hp > 0 && p.vehicleId == null) && nearby.length === active.length) {
+  } else if (active.every(readyForTransit) && nearby.length === active.length) {
     g.extraction.progress += dt / EXTRACTION_TIME
-    if (g.extraction.progress >= 1 - 1e-8) g.outcome = 'extracted'
+    if (g.extraction.progress >= 1 - 1e-8) {
+      // Un blessé sorti sur l’épaule ou la civière compte comme un
+      // sauvetage pour le contrat de l’équipe, une fois par personne.
+      g.rescues += active.filter((p) => p.carriedBy != null).length
+      g.outcome = 'extracted'
+    }
   } else g.extraction.progress = 0
 }
 function markDown(g) {
@@ -222,14 +253,17 @@ export function teamStep(g, commands = []) {
     // indépendamment de l'ordre des connexions.
     team.sort((a, b) => Number(b.role === 'driver') - Number(a.role === 'driver'))
   }
+  if (g.phase === 'metro') g.metro.clock += dt
+  if (g.phase === 'metro' || g.phase === 'ground') handleCarries(g, inputs)
   // Faire jouer les survivants du début de la frame avant les délais de
   // secours. Une explosion peut toucher un autre joueur pendant cette boucle.
   for (const p of team) {
     if (!p.hp) continue
     const input = inputs[p.slot]
     select(g, p)
+    const previousYaw = p.yaw
     look(g, p, input)
-    if (g.phase === 'ground') advanceTrauma(g, p, dt)
+    if (g.phase === 'ground' || g.phase === 'metro') advanceTrauma(g, p, dt)
     if (p.infection) infect(g, { seconds: dt })
     if (!p.hp) continue
     const personal = g.events.length
@@ -249,17 +283,9 @@ export function teamStep(g, commands = []) {
         p.y = 0
       }
     } else {
-      if (input.decoy && g.phase === 'ground') distraction(g)
-      movement(g, input, dt)
-      if (g.phase === 'plane' && ((input.jump && p.z <= -4) || g.phaseTime >= PLANE_TIME)) return launch(g)
-      if (!p.parkour?.busy && !revive(g, p, input)) {
-        if (!g.prompt) {
-          const linking = g.mission.transmitting
-          interact(g, input)
-          if (!linking && g.mission.transmitting) g.transmitter = p.slot
-        }
-        if (!g.vehicle) combat(g, input, dt)
-      }
+      const phase = g.phase
+      onFoot(g, p, input, previousYaw)
+      if (g.phase !== phase) return
     }
     p.prompt = g.prompt
     for (let i = begin; i < g.events.length; i++) {
@@ -269,7 +295,7 @@ export function teamStep(g, commands = []) {
   }
   for (const p of g.squad) {
     if (p.left || p.hp || !p.down) continue
-    p.down -= dt
+    p.down -= dt * (p.carryPose === 'stretcher' ? 0.2 : p.carryPose === 'shouldered' ? 0.5 : 1)
     if (p.down <= 1e-8) {
       p.down = 0
       g.outcome = 'dead'
@@ -286,12 +312,14 @@ export function teamStep(g, commands = []) {
   updateActors(g, dt)
   if (g.phase === 'ground') reconcileSeats(g)
   markDown(g)
+  checkCarriers(g)
   const survivor = chooseLeader(g.squad)
   if (!survivor) {
     g.outcome = 'dead'
     return
   }
   select(g, survivor)
+  if (g.phase === 'metro') return teamTrain(g, dt)
   if (g.phase !== 'ground') return
   rescue(g)
   if (!g.outcome && g.phaseTime >= g.nextPack) {
@@ -303,7 +331,7 @@ export function teamStep(g, commands = []) {
 
 // État de rendu uniquement. Ne pas sérialiser le graphe de navigation ou les cibles IA.
 const actorKeys =
-  'id kind hp x y z yaw speed attack dead hit plates dash climb sleep scream height radius limp impact'.split(
+  'id kind hp x y z yaw speed attack dead hit plates dash climb sleep scream height radius limp impact lost severAt sever'.split(
     ' ',
   )
 const actorState = (a) => Object.fromEntries(actorKeys.map((k) => [k, a[k]]))
@@ -341,7 +369,11 @@ export function snapshot(g, slot) {
       attack: a.recoil,
       melee: a.melee,
       reload: a.reload,
-      dead: a.down ? 0.92 : 0,
+      dead: a.down && !a.carryPose ? 0.92 : 0,
+      carryPose: a.carryPose,
+      carrySlot: a.carrySlot,
+      carriedBy: a.carriedBy,
+      rearSlot: a.rearSlot,
     }))
   return {
     phase,
@@ -356,6 +388,7 @@ export function snapshot(g, slot) {
     destructibles,
     coverVersion,
     mates,
+    metro: metroSnapshot(g.metro),
     rescues: g.rescues,
     vehicles: g.vehicles,
     parkingVersion: g.parkingVersion,

@@ -110,6 +110,15 @@ function reachWrist(arm, elbow, hand, gripping = false) {
   hand.quaternion.copy(elbow.quaternion).invert().multiply(rotation)
 }
 
+// Fit a hand to an anchor expressed in the actor frame. The anchor stays
+// fixed even as the chest twists independently of the pelvis.
+export function liftWrist(b, s, x, y, z) {
+  const arm = b['arm' + s]
+  target.set(x, y, z).sub(b.hips.position).applyQuaternion(rotation.copy(b.hips.quaternion).invert())
+  target.sub(b.chest.position).applyQuaternion(rotation.copy(b.chest.quaternion).invert()).sub(arm.position)
+  reachWrist(arm, b['elbow' + s], b['hand' + s], true)
+}
+
 // The rider and its motorcycle share their origin, with the front along -Z.
 // The palm targets are fixed to the handlebars as the shoulders absorb motion.
 export function ride(b, breath, speed, pitch) {
@@ -162,7 +171,7 @@ export function contactHeight(mesh, skipArms = false) {
   const firstArm = skipArms ? bind.findIndex((j) => j.name === 'arm-1') : bones.length
   let min = Infinity
   for (let i = 0, k = 0; i < p.length; i += 3, k += 4) {
-    if (idx[k] >= firstArm) continue
+    if (idx[k] >= firstArm || geometry.userData.omit?.[idx[k]]) continue
     const j = 4 * idx[k],
       l = 4 * idx[k + 1]
     let y = p[i] * rows[j] + p[i + 1] * rows[j + 1] + p[i + 2] * rows[j + 2] + rows[j + 3]

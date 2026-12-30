@@ -1,3 +1,5 @@
+import { patientSupport, transport } from './models-carry.mjs'
+import { fragments, compensate } from './models-fragments.mjs'
 import { expression, skinResponse } from './models-face.mjs'
 import { createRagdoll } from './models-ragdoll.mjs'
 import { feedCurve, foot, pulse, ramp, mantle, ride, supportHand } from './models-motion.mjs'
@@ -30,8 +32,8 @@ export function createActor(kind, variant = 0) {
   const material = new THREE.MeshStandardMaterial({
     vertexColors: true,
     map: atlas,
-    bumpMap: atlas,
-    bumpScale: 0.042,
+    bumpMap: finishes,
+    bumpScale: 0.0048,
     roughnessMap: finishes,
     metalnessMap: finishes,
     roughness: 1,
@@ -63,6 +65,8 @@ export function createActor(kind, variant = 0) {
   lod.addLevel(mesh, 0)
   lod.addLevel(far, 16, 0.14)
   actor.add(lod, shade)
+  const support = human ? patientSupport(actor) : null
+  const updatePieces = human ? null : fragments(actor, mesh, far, b, lod)
   const spark = human ? new THREE.Sprite(flash) : null
   if (spark) {
     spark.position.set(0.132, 1.4, -0.906)
@@ -102,10 +106,14 @@ export function createActor(kind, variant = 0) {
     attack = 0,
     flashes = true,
     riding = false,
+    carryPose,
     hit = 0,
     trauma,
     parkour,
     impact,
+    lost = 0,
+    severAt,
+    sever,
     world,
     hp,
     pitch = 0,
@@ -119,9 +127,13 @@ export function createActor(kind, variant = 0) {
     plates = 1,
     y = 0,
   } = {}) => {
+    const carried = human && !dead && carryPose
+    const liftOffset = carried ? 0.016 * Math.sin(time * 8.46) : 0
+    support?.(carried, liftOffset)
+    updatePieces?.(time, lost, sever, severAt, impact, world)
     if (dead > 0) {
       if (!body || dead < deathTime) {
-        updateSkin(impact, trauma, 1, 1)
+        updateSkin(impact, trauma, 1, 1, lost)
         body = createRagdoll(mesh, b, actor, { world, impact, side, human, lateral, forward, speed: travel })
       }
       deathTime = dead
@@ -137,7 +149,7 @@ export function createActor(kind, variant = 0) {
     body = null
     deathTime = 0
     shade.position.x = 0
-    if (spark) spark.visible = !riding && flashes && attack > 0.76 && !dead
+    if (spark) spark.visible = !carried && !riding && flashes && attack > 0.76 && !dead
     const hurtSide = impact?.side === 1 ? 1 : impact?.side === -1 ? -1 : side
     const part = impact?.region
     const curled = kind === 'sleeper' ? ramp(sleep) : 0
@@ -226,6 +238,14 @@ export function createActor(kind, variant = 0) {
         hurtSide * (pain * 0.056 + kick * 0.097 + armInjury * 0.081) +
         (human ? reloading * 0.297 : 0),
     )
+    if (kick && impact?.force && Number.isFinite(impact.x) && Number.isFinite(impact.z)) {
+      // Project the server impact into the moving ribcage frame.
+      const sy = Math.sin(actor.rotation.y),
+        cy = Math.cos(actor.rotation.y)
+      const recoil = kick * impact.force
+      b.chest.rotation.x += recoil * 0.14 * (impact.z * cy + impact.x * sy)
+      b.chest.rotation.z -= recoil * 0.24 * (impact.x * cy - impact.z * sy)
+    }
     b.head.rotation.set(
       0.68 * slouch -
         kick * (part === 'head' ? 0.375 : 0.116) +
@@ -243,7 +263,7 @@ export function createActor(kind, variant = 0) {
             hurtSide * kick * (part === 'head' ? 0.434 : 0.136),
     )
     b.jaw.rotation.x = human ? 0 : -0.009 - 0.018 * breath - 0.147 * punch - 0.348 * calling - 0.057 * charge
-    updateSkin(impact, trauma, pain, kick)
+    updateSkin(impact, trauma, pain, kick, lost)
     if (!human) expression(b, time, seed, punch + charge * 0.61 + pace * 0.165, kick, calling, breath, curled)
     if (armored) {
       shell = mix(shell, plates, response)
@@ -347,13 +367,15 @@ export function createActor(kind, variant = 0) {
         hand.rotation.z -= s * flinch * 0.133
       }
     }
+    if (lost && !human) compensate(b, lost, time, pace)
     if (human) {
       b.receiver.rotation.set(0, 0, 0)
       b.receiver.scale.setScalar(1)
       b.pack.scale.setScalar(1)
       b.pack.position.set(0, 0.331, 0.154)
       b.pack.rotation.set(0, 0, 0)
-      if (riding && !dead) ride(b, breath, speed, pitch)
+      if (carried) transport(b, carried, time, breath, liftOffset)
+      else if (riding && !dead) ride(b, breath, speed, pitch)
       else if (parkour?.busy) mantle(b, actor, parkour)
       else supportHand(b, feed)
     }
@@ -366,7 +388,7 @@ export function createActor(kind, variant = 0) {
     }
     material.emissive.copy(hurt).multiplyScalar(kick * 0.092)
     distantMaterial.emissive.copy(material.emissive)
-    shade.visible = !riding && (y < 0.065 || parkour?.kind === 'roof')
+    shade.visible = !riding && carried !== 'shouldered' && (y < 0.065 || parkour?.kind === 'roof')
     shade.scale.set(1.37 + curled * 0.16, 1.11 + curled * 0.38, 1)
     shade.position.z = 0
   }

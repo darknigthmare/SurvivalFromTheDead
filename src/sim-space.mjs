@@ -73,6 +73,7 @@ const base = createSpace(obstacles)
 // No mutable map state is shared by two matches. The local cache isn't part
 // of snapshots, and is rebuilt only on construction or destruction.
 function space(g) {
+  if (g?.phase === 'heights') return g.heights.space
   if (g?.phase === 'metro' && g.metro?.space) return g.metro.space
   if (!g?.destructibles?.length) return base
   if (g._space && g._space.version === g.coverVersion) return g._space
@@ -128,6 +129,8 @@ function entry(a, dx, dz, from, to, p, left, right, back, front, height) {
 }
 
 export function clear(a, b, startHeight, endHeight, padding = 0, g) {
+  if (g?.phase === 'heights' && !g.heights.local)
+    return g.heights.sight(a, b, startHeight, endHeight, padding)
   const dx = b.x - a.x,
     dz = b.z - a.z
   const minX = Math.min(a.x, b.x) - padding,

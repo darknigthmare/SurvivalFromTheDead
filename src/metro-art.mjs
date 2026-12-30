@@ -575,6 +575,34 @@ function train(group, signs) {
       doors.push({ panel: coach.getObjectByName(name), sign: name === 'Port' ? -1 : 1 })
     consist.add(coach)
     const b = batch(coach, { wayfinding: signs })
+    // Marquage au sol sous la porte centrale, ferrures et bandeaux de
+    // destination sur les deux cloisons intérieures de la voiture.
+    for (const s of [-1, 1]) {
+      const angle = -s * pi * 0.5
+      b.wall(7.86 * s, 1.997, 0, 1.74, 0.224, angle, 0xfffcf4, 'wayfinding', 0.992, 0.061, 0.004, 0.0007)
+      b.box(7.843 * s, 0.115, 0, 0.03, 0.19, 0.936, 0x26373a)
+      b.box(7.865 * s, 1.003, 0.319, 0.053, 0.155, 0.037, 0xe9a235)
+      b.box(0, 0.009, 1.195 * s, 1.98, 0.012, 0.05, 0xd7b661)
+      for (const side of [-1, 1]) {
+        b.box(7.86 * s, 1.413, 0.86 * side, 0.091, 0.66, 0.247, side > 0 ? 0xb5351b : 0xdfd7bf)
+        b.box(7.806 * s, 1.515, 0.86 * side, 0.023, 0.24, 0.211, side > 0 ? 0xd4dedb : 0x358379)
+        b.box(2.94 * s, 1.77, 1.369 * side, 2.65, 0.095, 0.017, 0x096775)
+        for (let i = 0; i < 6; i++)
+          b.box(
+            2.94 * s + (i - 2.5) * 0.416,
+            1.77,
+            1.348 * side,
+            0.042,
+            0.042,
+            0.032,
+            0xf7c75a,
+            0,
+            0,
+            0,
+            'lit',
+          )
+      }
+    }
     b.wall(9.424, 2.112, 0, 1.68, 0.223, pi / 2, 0xffffff, 'wayfinding', 0.992, 0.061, 0.004, 0.0007)
     for (const t of [-1, 1]) {
       b.wall(
@@ -674,7 +702,11 @@ export function createMetro(group, maps, economy, signs) {
     const m = g.metro,
       p = g.player
     if (!updateTrain && template) updateTrain = train(group, signs)
-    const journey = service(m.clock)
+    // Une fois monté, le repère du joueur est celui du wagon. Fermer les
+    // portes même si un soin retarde la sortie au-delà de l'horaire.
+    const journey = m.aboard
+      ? { x: terminal.x, doors: Math.max(0, 1 - (m.clock - m.boardedAt) * 1.25), wait: 0 }
+      : service(m.clock)
     updateTrain?.(journey)
     clocks(g, journey)
     air?.(settings?.motion === false ? 0 : m.clock)
@@ -683,6 +715,13 @@ export function createMetro(group, maps, economy, signs) {
     for (const a of lights) a.r = Math.hypot(a.x - p.x, a.z - p.z)
     lights.sort((a, b) => a.r - b.r)
     for (const [i, lamp] of sources.entries()) {
+      if (m.aboard) {
+        const offset = [-3.85, 3.85, 0, -6.8, 6.8][i]
+        lamp.position.set(terminal.x + offset, 2.1, platform.rail)
+        lamp.color.set(i === 2 ? 0xffc595 : 0xe7fbff)
+        lamp.intensity = economy ? 11 : i === 2 ? 5 : 6.7
+        continue
+      }
       const a = lights[i]
       lamp.position.set(a.x, a.y, a.z)
       lamp.color.set(a.c)

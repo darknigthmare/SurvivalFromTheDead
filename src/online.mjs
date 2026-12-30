@@ -1,3 +1,5 @@
+import { terminal } from './metro-layout.mjs'
+import { restoreMetroSpace } from './metro.mjs'
 import { bunker } from './mission.mjs'
 import { exits } from './world-layout.mjs'
 import { traceVehicle } from './vehicle-impact.mjs'
@@ -13,6 +15,8 @@ export function applyFrame(game, state) {
   const vehicles = receiveFleet(game.vehicles, fleet)
   if (
     game.phase === world.phase &&
+    game.metro?.aboard === world.metro?.aboard &&
+    !['rear', 'shouldered', 'stretcher'].includes(player.carryPose) &&
     game.player &&
     game.player.vehicleId === player.vehicleId &&
     game.player.role === player.role &&
@@ -21,9 +25,14 @@ export function applyFrame(game, state) {
     player.yaw = game.player.yaw
     player.pitch = game.player.pitch
   }
+  if (world.metro) restoreMetroSpace(world.metro)
   if (extraction) {
     extraction.exit =
-      extraction.exit.kind === 'bunker' ? bunker : exits.find((e) => e.name === extraction.exit.name)
+      extraction.exit.kind === 'train'
+        ? terminal
+        : extraction.exit.kind === 'bunker'
+          ? bunker
+          : exits.find((e) => e.name === extraction.exit.name)
   }
   Object.assign(game, world, {
     player: Object.assign(game.player || {}, player),
@@ -62,7 +71,7 @@ export function joinSquad(selection, status, ready, failed, finished) {
     timer,
     next = 0
   const endpoint =
-    import.meta.env?.VITE_COOP_URL ||
+    (!selection.key && import.meta.env?.VITE_COOP_URL) ||
     (location.protocol === 'https:' ? 'wss:' : 'ws:') + '//' + location.host + '/escouade'
   let store
   try {
@@ -74,7 +83,19 @@ export function joinSquad(selection, status, ready, failed, finished) {
   const link = {
     sample(input) {
       if (closed || socket?.readyState !== WebSocket.OPEN) return
-      for (const k of ['jump', 'heal', 'use', 'decoy', 'reload', 'melee', 'ration', 'antidote', 'fire'])
+      for (const k of [
+        'jump',
+        'heal',
+        'use',
+        'decoy',
+        'reload',
+        'melee',
+        'ration',
+        'antidote',
+        'carry',
+        'build',
+        'fire',
+      ])
         if (input[k]) queue[k] = true
       const now = performance.now()
       if (now < next || socket.readyState !== WebSocket.OPEN) return

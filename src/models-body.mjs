@@ -1,3 +1,4 @@
+import { overshirt, shellTone, plateCarrier, headRig } from './models-clothing.mjs'
 import { features, expressionWeights } from './models-face.mjs'
 import { hair, ear, weathering, outseam, hem } from './models-tailoring.mjs'
 import { identities, outfit, headgear, shoulderKit, forearmKit } from './models-fieldkit.mjs'
@@ -239,7 +240,7 @@ function gear(g, fabric, stripe, human, chest) {
     g.bone = chest
   }
   g.tile = nylon
-  for (const s of sides) g.rail(harness, s * 0.119, 1.407, 0.021, 0.063, 0.099, 0.321)
+  for (const s of sides) g.rail(harness, s * 0.119, 1.397, 0.019, 0.063, 0.088, 0.277)
 }
 
 function legs(g, hips, s, pants, uniform) {
@@ -426,24 +427,76 @@ function arms(g, chest, s, human, uniform, clothes, stripe, kind) {
   if (human) {
     g.tile = nylon
     g.oval(rubber, ...wrist, 0.112, 0.094, 0.116, 10)
-    if (!g.distant)
+    if (!g.distant) {
       for (let j = 0; j < 4; j++)
         g.oval(ink, wrist[0] + s * 0.03, wrist[1] + j * 0.018 - 0.022, wrist[2] - 0.019, 0.065, 0.022, 0.058)
+      g.tube(
+        rubber,
+        [wrist[0] - s * 0.025, wrist[1] + 0.014, wrist[2]],
+        [wrist[0] - s * 0.033, wrist[1] + 0.038, wrist[2] - 0.043],
+        0.019,
+        7,
+        0.015,
+      )
+      g.tube(
+        0x665d4e,
+        [wrist[0] - s * 0.034, wrist[1] + 0.038, wrist[2] - 0.043],
+        [wrist[0] - s * 0.016, wrist[1] + 0.04, wrist[2] - 0.062],
+        0.015,
+        7,
+        0.012,
+      )
+    }
   } else {
     g.tile = skin
     const claw = kind === 'nocturnal' ? 0xcdd1d3 : s === 1 ? 0xc2a796 : 0xbba18b
-    g.oval(claw, s * 0.249, 0.758, -0.12, 0.059, 0.124, 0.091)
+    // The metacarpals fan from the wrist into four distinct knuckles.
+    // Successive curved sections model the flexion of each finger.
+    g.loft(
+      claw,
+      [
+        [s * 0.241, 0.71, -0.133, 0.033, 0.074],
+        [s * 0.247, 0.729, -0.126, 0.049, 0.093],
+        [s * 0.248, 0.755, -0.121, 0.056, 0.091],
+        [s * 0.249, 0.782, -0.105, 0.054, 0.072],
+        [s * 0.258, 0.8, -0.102, 0.062, 0.063],
+        [s * 0.258, 0.811, -0.097, 0.059, 0.063],
+      ],
+      9,
+    )
     if (g.distant) return
     for (let i = 0; i < 4; i++) {
-      const d = i * 0.019,
-        y = 0.644 + Math.abs(i - 1) * 0.011
-      const joint = [s * (0.237 + i * 0.005), y + 0.029, -0.166 + d]
-      g.tube(claw, [s * 0.247, 0.725, -0.151 + d], joint, 0.011, 6, 0.009)
-      const tip = [s * (0.225 + i * 0.005), y, -0.18 + d]
-      g.tube(claw, joint, tip, 0.009, 6, 0.007)
-      g.tube(0x8c7160, tip, [tip[0] - 0.007 * s, y - 0.005, tip[2] - 0.008], 0.006, 5, 0.002)
+      const d = -0.158 + 0.021 * i
+      const root = 0.724 - 0.002 * i
+      const tip = 0.637 + Math.abs(i - 1) * 0.008
+      const x = 0.208 + 0.006 * i
+      const z = d - 0.016 + 0.007 * i
+      g.loft(
+        claw,
+        [
+          [s * x, tip, z, 0.011, 0.012],
+          [s * (x + 0.004), tip + 0.008, z + 0.001, 0.015, 0.017],
+          [s * (x + 0.014), tip + 0.02, z + 0.003, 0.019, 0.018],
+          [s * (0.237 + i * 0.003), root - 0.037, d - 0.004, 0.019, 0.021],
+          [s * 0.245, root - 0.014, d, 0.021, 0.022],
+          [s * 0.248, root, d, 0.023, 0.023],
+        ],
+        6,
+      )
+      const nail = [s * (x + 0.008), tip + 0.003, z - 0.005]
+      g.tube(0x95816e, nail, [s * (x + 0.013), tip + 0.013, z - 0.004], 0.0042, 4, 0.0051)
     }
-    g.tube(claw, [s * 0.238, 0.771, -0.145], [s * 0.203, 0.711, -0.186], 0.018, 6, 0.011)
+    g.loft(
+      claw,
+      [
+        [s * 0.2, 0.709, -0.175, 0.017, 0.016],
+        [s * 0.202, 0.72, -0.175, 0.025, 0.023],
+        [s * 0.21, 0.737, -0.163, 0.031, 0.026],
+        [s * 0.232, 0.751, -0.152, 0.04, 0.034],
+        [s * 0.242, 0.77, -0.136, 0.045, 0.045],
+      ],
+      7,
+    )
   }
 }
 
@@ -523,13 +576,17 @@ export function rig(kind, v, distant = false) {
     [0, 1.571, -0.066, 0.112, 0.116],
   ])
   if (human || heavy) gear(g, clothes, stripe, human, chest)
+  if (human) plateCarrier(g, clothes, stripe)
+  overshirt(g, kind, v)
   hem(g, clothes, kind, v)
   outfit(g, kind, chest)
   const skull = g.joint('head', chest, 0, 1.538, -0.051)
   g.joint('jaw', skull, 0, 1.601, -0.065)
   g.bone = skull
-  if (human) operator(g, clothes)
-  else
+  if (human) {
+    operator(g, clothes)
+    headRig(g, stripe)
+  } else
     head(
       g,
       role?.face ?? (heavy ? faceC : fast ? faceB : [faceA, faceC, faceB, faceA][v]),
@@ -537,7 +594,7 @@ export function rig(kind, v, distant = false) {
       heavy || armored,
       kind,
     )
-  for (const s of sides) arms(g, chest, s, human, uniform, clothes, stripe, kind)
+  for (const s of sides) arms(g, chest, s, human, uniform, shellTone(kind, v) ?? clothes, stripe, kind)
   const shape = g.build()
   weathering(shape, human, v)
   return skinBody(shape, human)

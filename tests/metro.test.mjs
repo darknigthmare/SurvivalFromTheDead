@@ -189,7 +189,7 @@ test('la rame exige le courant, le signal ou le quota selon le mode et un quai t
     assert.equal(g.match.players[0].state, 'extracted')
   }
 })
-test('le métro refuse véhicule, transmission, siège actif et coopération', () => {
+test('le métro refuse véhicule, transmission, siège actif et coop sans groupe serveur', () => {
   for (const mode of ['coop', 'siege']) {
     const g = entry(mode)
     step(g, { use: true }, dt)

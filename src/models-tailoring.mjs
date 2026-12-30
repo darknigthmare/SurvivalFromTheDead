@@ -1,19 +1,8 @@
-import { DataTexture, Vector3 } from 'three'
+import { Vector3 } from 'three'
 import { tint } from './models-geometry.mjs'
 import { faceB, nylon, shirt, skin, metal } from './models-surface.mjs'
 
-// The islands of the albedo atlas are also the material IDs. The green
-// channel carries roughness, blue carries metalness, with nearest filtering.
-// DataTexture's first row corresponds to the bottom of the source image.
-export const finishes = new DataTexture(
-  new Uint8Array([
-    0, 102, 148, 255, 0, 201, 4, 255, 0, 151, 0, 255, 0, 228, 0, 255, 0, 209, 0, 255, 0, 211, 0, 255, 0, 143,
-    0, 255, 0, 132, 0, 255, 0, 155, 0, 255,
-  ]),
-  3,
-  3,
-)
-finishes.needsUpdate = true
+export { finishes } from './models-finish.mjs'
 
 const sq = (x) => x * x
 

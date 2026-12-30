@@ -1,3 +1,5 @@
+import { updatePost } from './outpost-art.mjs'
+import { localCues } from './field-sounds.mjs'
 import { citySelector } from './city-visibility.mjs'
 import * as T from 'three'
 import { $ } from './brand.mjs'
@@ -92,6 +94,8 @@ export class GameClient {
     }
     this.effects.reset()
     this.game = g
+    this.nextContact = 0
+    this.docked = false
     this.hud = new HUD($('#hud'), this.settings, this.controls.mobile)
     this.gun = this.guns[g.weapon] ??= createWeapon(g.weapon)
     this.gunScene.add(this.gun)
@@ -157,6 +161,7 @@ export class GameClient {
       if (g.net) g.net.sample(this.controls.sample())
       else simulate(g, this.controls.sample(), tick)
       this.accumulator -= tick
+      localCues(this, g)
       for (const e of g.events) {
         if (e.type === 'station') {
           g.events.length = 0
@@ -165,7 +170,7 @@ export class GameClient {
         }
         if (e.type === 'hit') this.effects.hit(e, g.time)
         this.sound.fx(e.type, e, g)
-        this.hud.event(e, g.time)
+        this.hud.event(e, g.time, g)
       }
       g.events.length = 0
       if (g.outcome) return this.finish()
@@ -198,6 +203,7 @@ export class GameClient {
     this.effects.update(g, this.sound)
     this.destruction.update(g)
     this.hazards(g, this.economy)
+    updatePost(this, g)
     camera.aspect = this.gunCamera.aspect = aspect
     camera.fov = s.fov - p.aim * 22 + (s.motion ? p.sprint * 4 : 0)
     camera.updateProjectionMatrix()
@@ -206,7 +212,7 @@ export class GameClient {
     camera.position.set(p.x, p.y + 1.6 + bob, p.z)
     camera.rotation.set(p.pitch, p.yaw, 0, 'YXZ')
     if (g.vehicle) chaseCamera(g, camera)
-    let showSelf = !g.vehicle && s.third && g.phase === 'ground' && p.aim < 0.15
+    let showSelf = !g.vehicle && s.third && ['ground', 'heights', 'metro'].includes(g.phase) && p.aim < 0.15
     if (showSelf) {
       const eye = camera.position.clone()
       camera.translateZ(2.35)
@@ -217,7 +223,8 @@ export class GameClient {
         showSelf = false
       } else camera.lookAt(new T.Vector3(0, 0, -12).applyEuler(camera.rotation).add(eye))
     }
-    if (!this.visit && g.phase !== 'metro') this.selectCity(scene, camera, this.economy)
+    if (!this.visit && g.phase !== 'metro' && g.phase !== 'heights')
+      this.selectCity(scene, camera, this.economy)
     const active = new Set()
     renderFleet(this, g, active)
     const update = (body, model, playable = false) => {
@@ -241,6 +248,10 @@ export class GameClient {
         trauma: body.trauma,
         parkour: body.parkour,
         impact: body.impact,
+        lost: body.lost,
+        severAt: body.severAt,
+        sever: body.sever,
+        carryPose: body.carryPose,
         hp: body.hp,
         pitch: body.pitch,
         melee: body.melee,
@@ -260,6 +271,12 @@ export class GameClient {
       })
     }
     for (const actor of g.mates ? [...g.actors, ...g.mates] : g.actors) {
+      if (
+        !showSelf &&
+        ((actor.carriedBy === p.slot && actor.carriedBy != null) ||
+          (actor.slot === p.carriedBy && p.carriedBy != null))
+      )
+        continue
       if (actor.vehicleId != null && !actor.ridingBike) continue
       if (hidden(g, camera.position, actor, this.economy)) {
         const model = this.models.get(actor)
@@ -323,7 +340,7 @@ export class GameClient {
       renderer.clear()
       renderer.render(scene, camera)
     }
-    if (!showSelf && (!g.vehicle || p.role === 'gunner') && !p.down && g.phase !== 'drop') {
+    if (!showSelf && (!g.vehicle || p.role === 'gunner') && !p.down && !p.carryPose && g.phase !== 'drop') {
       this.keylight.position.set(-32, 51, -167).applyQuaternion(camera.quaternion.clone().invert())
       this.keylight.color.set(cabin ? 0xff654b : this.night ? 0xa2c8ff : 0xffd7aa)
       const rain = cabin ? 0 : g.weather?.rain || 0

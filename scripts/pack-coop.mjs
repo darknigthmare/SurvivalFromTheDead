@@ -19,7 +19,7 @@ for (const path of ['dist-web', 'node_modules/ws']) {
 const windows = [
   '@echo off',
   'cd /d "%~dp0"',
-  'echo MASSILIA 0.6 - HEBERGER ET JOUER',
+  'echo MASSILIA 0.7 - HEBERGER ET JOUER',
   'choice /c 234 /n /m "Nombre de joueurs [2,3,4] : "',
   'set /a N=%errorlevel%+1',
   'if exist "runtime\\node.exe" (',
@@ -31,6 +31,18 @@ const windows = [
   '',
 ]
 await writeFile(folder + '/Jouer.cmd', windows.join('\r\n'))
+const resumeWindows = [
+  windows[0],
+  windows[1],
+  'echo MASSILIA 0.7 - REPRISE',
+  ...windows.slice(5).map((line) => line.replace('--listen %N%', '--resume')),
+]
+await writeFile(folder + '/Reprendre.cmd', resumeWindows.join('\r\n'))
+await writeFile(
+  folder + '/Reprendre.command',
+  '#!/bin/sh\ncd "$(dirname "$0")" || exit 1\nexec node scripts/serve.mjs --resume\n',
+  { mode: 0o755 },
+)
 const unix = `#!/bin/sh
 cd "$(dirname "$0")" || exit 1
 printf 'Nombre de joueurs [2, 3 ou 4] '
@@ -41,7 +53,7 @@ exec node scripts/serve.mjs --listen "$size"
 await writeFile(folder + '/Jouer.command', unix, { mode: 0o755 })
 await writeFile(
   folder + '/LIRE-MOI.txt',
-  `SURVIVAL FROM THE DEAD    /    MASSILIA 0.6    /    HÉBERGER ET JOUER
+  `SURVIVAL FROM THE DEAD    /    MASSILIA 0.7    /    HÉBERGER ET JOUER
 
 Un seul ordinateur héberge la partie et peut aussi jouer. Les autres rejoignent
 le salon avec un navigateur compatible WebGL 2 sur le même réseau de confiance.
@@ -53,24 +65,44 @@ le salon avec un navigateur compatible WebGL 2 sur le même réseau de confiance
 3. Le navigateur de l’hôte s’ouvre. Si nécessaire, utilisez le lien « Sur ce poste ».
    Gardez le terminal ouvert. Communiquez le lien du réseau local aux invités.
    Si plusieurs adresses apparaissent, prenez celle du réseau partagé.
-4. Cliquez tous sur Rejoindre le salon. Une fois au complet, le groupe embarque.
+4. Partagez le lien complet avec sa clé privée. Votez pour un projet du Poste Nord.
+   Cliquez tous sur Rejoindre le salon. Une fois au complet, le groupe embarque.
    Le premier saut entraîne l’équipe. Pour jouer avec d’autres personnes, le code
    vide active la recherche automatique. Le code regroupe les joueurs.
 5. Avec E, relevez un partenaire à moins de 2,5 m pendant deux secondes. Vous avez
    25 secondes. Montez avec E dans un véhicule. Le premier conduit, le deuxième tire.
    À l’arrêt, Espace permet de changer de place ou d’accepter un échange.
    Pour évacuer, descendez et tenez la même balise pendant huit secondes.
+6. K permet de porter, aider un porteur ou déposer. E relève le blessé au sol.
+   Une fois regroupés devant le même ascenseur M, lancez la descente avec E. Activez les
+   pompes, réservez le train à Saint-Roch et défendez la rame pendant 8 s.
+   Tout le groupe doit être vivant et connecté pour terminer à bord.
+7. Sur la carte M, R signale le Poste Nord. Approchez à pied pour défendre la
+   radio 22 s. X construit une barricade avec trois pièces. Le sac propose aussi
+   la construction et le portage. La défense est facultative.
 
 Le menu ne met pas la simulation réseau en pause. Ctrl+C dans le terminal ferme
 le serveur. Une coupure courte réserve votre place pendant 12 s. Les bilans sont
 enregistrés dans .massilia sur l’hôte et associés au navigateur de chaque joueur.
 Conservez cette adresse et le même navigateur pour retrouver votre profil.
-L’équipement solo reste dans le navigateur. Les parties interrompues ne sont pas
-reprises après redémarrage du serveur.
+L’équipement solo reste dans le navigateur.
+
+CHANGER DE PC HÔTE OU REPRENDRE
+Pendant la partie sur invitation, dans la fenêtre du serveur, tapez S puis Entrée.
+Le serveur s’arrête. Conservez le fichier Relais.massilia ou copiez-le à côté du
+lanceur sur le nouveau PC, dans une nouvelle extraction du paquet 0.7. Lancez
+Reprendre.cmd ou sh Reprendre.command et partagez la nouvelle invitation.
+Rejoignez dans le même ordre pour retrouver vos places. Il faut au moins deux
+joueurs. Le dernier point automatique date normalement de moins de 5 s de jeu.
+Utilisez votre propre fichier de confiance. Les bilans individuels restent sur
+l’hôte initial. Le poste partagé accompagne la partie. Le prochain lancement de
+Jouer peut remplacer le point de reprise dès que le salon est complet.
 
 Ce serveur HTTP écoute sur le réseau local, port 3000 par défaut. Gardez-le sur
-un réseau privé de confiance. Pour un hébergement distant, utilisez HTTPS/WSS et
-un stockage persistant. La licence WebSocket figure dans node_modules/ws/LICENSE.
+un réseau privé de confiance. Pour Internet, définissez MASSILIA_ORIGIN avec
+l’adresse HTTPS sans barre finale et utilisez un proxy HTTPS/WSS sur le même PC
+ou fournissez les chemins PEM MASSILIA_CERT et MASSILIA_KEY au serveur.
+Ne partagez jamais la clé du certificat. Ne publiez pas le port HTTP tel quel. La licence WebSocket figure dans node_modules/ws/LICENSE.
 Dans la distribution Windows, celle de Node.js figure dans runtime/LICENSE.
 `,
 )

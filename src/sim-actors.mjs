@@ -2,8 +2,8 @@ import { bounds } from './world-layout.mjs'
 import { aimAt, wound } from './sim-damage.mjs'
 import { createWeapon, fire, reload, updateWeapon } from './combat.mjs'
 import { supplyAmmo } from './scavenger-raid.mjs'
-import { damageCover } from './sim-cover.mjs'
-import { clear, distance, move, street, traceCover, walkingSpace } from './sim-space.mjs'
+import { assignBreaches, orders, batter } from './sim-breach.mjs'
+import { clear, distance, move, street, traceCover, walkingSpace, navigator } from './sim-space.mjs'
 import { rivalPack, scavenge, treatRival } from './sim-supplies.mjs'
 import { busy, infected, pursue, waveKind } from './infected.mjs'
 
@@ -101,7 +101,8 @@ function decide(g, a) {
   const ranged = armed(a)
   const sightMap = ranged ? g : walkingSpace(g)
   const sight = ranged ? 1.35 : (a.reachHeight ?? 0)
-  let nearest = ranged ? 42 : 17
+  const storming = a.raider && g.phase === 'ground' && g.post?.status === 'alarm'
+  let nearest = storming ? 2.45 : ranged ? 42 : 17
   a.target = null
   if (d < nearest && (inFlight || clear(a, p, sight, sight, ranged ? 0 : a.radius, sightMap))) {
     nearest = d
@@ -122,6 +123,7 @@ function decide(g, a) {
   }
 
   a.waypoint = null
+  if (!a.target && !rival && orders(g, a)) return
   if (!a.target && !inFlight && d < 11 && !rival) {
     const blocked = traceCover(g, a, p, 0.85, 0.85)
     if (blocked && blocked.cover.kind !== 'barrel' && distance(a, blocked.impact) < 1.9) {
@@ -136,6 +138,16 @@ function decide(g, a) {
   if (a.target && !a.waypoint) {
     if (nearest > (ranged ? 14 : 1.1)) a.waypoint = a.target
     if (!rival) pursue(g, a, nearest)
+  } else if (!a.waypoint && storming) {
+    // Champ distinct de celui qui suit les joueurs. Le mât se trouve sur la
+    // glissière. Rejoindre le côté le plus proche puis frapper à portée.
+    if (distance(a, g.post.radio) > 2.02) {
+      const { x, z } = g.post.radio
+      const north = a.z < z
+      const key = north ? 'towardNorth' : 'towardSouth'
+      g[key] ??= navigator(g)
+      a.waypoint = g[key](a, { x, z: z + (north ? -1 : 1) }, g.time)
+    }
   } else if (!a.waypoint && a.rally) {
     a.waypoint = a.rally.navigate(a, a.rally, g.time)
   } else if (alerted && !a.waypoint) {
@@ -240,6 +252,7 @@ function separate(a, grid) {
 }
 
 export function updateActors(g, dt) {
+  assignBreaches(g)
   const grid = g.actors.length > 40 ? neighbors(g) : null
   const cabin = g.phase === 'plane'
   for (let i = g.actors.length - 1; i >= 0; --i) {
@@ -257,17 +270,18 @@ export function updateActors(g, dt) {
     a.cooldown -= dt
     if (a.rally && a.rally.until <= g.time) a.rally = null
     if (busy(g, a, dt)) continue
-    if (a.think <= 0 || a.target?.hp <= 0 || a.target?.left) decide(g, a)
+    if (
+      a.think <= 0 ||
+      a.target?.hp <= 0 ||
+      a.target?.left ||
+      (a.obstruction && (!a.obstruction.hp || a.obstruction.open))
+    )
+      decide(g, a)
     const facing = a.target ?? a.waypoint
     if (facing) a.yaw = aimAt(a, facing)
     if (a.call || a.vault) continue
-    if (a.obstruction?.hp && a.cooldown <= 0 && distance(a, a.waypoint) <= 1.32) {
-      damageCover(g, a.obstruction, a.damage * 2, a)
-      a.cooldown = 0.95
-      a.attack = 1
-      g.events.push({ type: 'growl', x: a.x, z: a.z })
-      if (!a.hp) continue
-    }
+    if (a.obstruction) batter(g, a)
+    if (!a.hp) continue
     if (a.target && a.cooldown <= 0) attack(g, a, a.target, cabin)
 
     a.vx = 0
@@ -286,6 +300,17 @@ export function updateActors(g, dt) {
       for (const other of g.actors) {
         if (other !== a && other.hp > 0 && other.y < 0.8) avoid(a, other, 10)
       }
+    // Resolve knockback with regular swept collision, not by teleporting
+    // the actor on the damage frame. The impulse decays in game time.
+    if (a.pushX || a.pushZ) {
+      const fade = Math.exp(-dt * 11)
+      const damp = 1 - Math.min(0.91, Math.hypot(a.pushX, a.pushZ) * 0.42)
+      a.vx = a.vx * damp + a.pushX
+      a.vz = a.vz * damp + a.pushZ
+      a.pushX *= fade
+      a.pushZ *= fade
+      if (Math.abs(a.pushX) + Math.abs(a.pushZ) < 0.008) a.pushX = a.pushZ = 0
+    }
     const beforeX = a.x,
       beforeZ = a.z
     move(a, a.vx * dt, a.vz * dt, cabin, g)
