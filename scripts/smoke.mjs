@@ -1,0 +1,156 @@
+import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
+import { createServer } from 'node:http'
+import { once } from 'node:events'
+import { chromium } from 'playwright-core'
+
+// Only serve the built HTML so missing assets cannot fall back to the source tree.
+const html = await readFile(new URL('../dist/index.html', import.meta.url))
+const server = createServer((req, res) => {
+  if (req.url !== '/') return res.writeHead(404).end()
+  res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }).end(html)
+}).listen(0, '127.0.0.1')
+await once(server, 'listening')
+const url = `http://127.0.0.1:${server.address().port}/`
+let browser
+const errors = []
+async function open(options) {
+  const page = await browser.newPage(options)
+  page.setDefaultTimeout(25000)
+  page.on('pageerror', (err) => errors.push(err.message))
+  await page.route('**/*', (route) => {
+    const target = route.request().url()
+    if (target === url || target.startsWith('data:')) return route.continue()
+    errors.push(target)
+    return route.abort()
+  })
+  // Read the same prompts the player sees, without importing test hooks into the game.
+  await page.addInitScript(() => {
+    Date.now = () => 1700000000000
+    const ctx = CanvasRenderingContext2D.prototype
+    const { fillText, clearRect } = ctx
+    window.lines = []
+    ctx.clearRect = function (...args) {
+      if (this.canvas.id === 'hud') window.lines = []
+      return clearRect.apply(this, args)
+    }
+    ctx.fillText = function (text, ...args) {
+      if (this.canvas.id === 'hud') window.lines.push(String(text))
+      return fillText.call(this, text, ...args)
+    }
+  })
+  await page.goto(url)
+  await page.evaluate(() => document.fonts.ready)
+  return page
+}
+
+async function sortie() {
+  const page = await open({ viewport: { width: 1280, height: 720 } })
+  const click = (name) => page.click(`[data-action="${name}"]:visible`)
+  const until = (prompt) => page.waitForFunction((t) => window.lines.some((l) => l.includes(t)), prompt)
+  const key = (k) => page.keyboard.press(k)
+  const dialog = page.locator('dialog')
+  await click('arsenal')
+  await click('gun-smg')
+  await click('close')
+  await click('base')
+  await click('buy-vest')
+  await click('visit')
+  await until('REFUGE')
+  await page.mouse.click(640, 360)
+  await key('p')
+  await click('home')
+  await click('deploy')
+  await until('VOL CONTAMINÉ')
+  await key('p')
+  await key('p')
+  await dialog.waitFor({ state: 'hidden' })
+  await page.keyboard.down('w')
+  await until('Prendre')
+  await key('e')
+  await until('Sauter en parachute')
+  await page.keyboard.up('w')
+  await key('Space')
+  await until('Parachute')
+  await until('Rejoignez une balise')
+  await key('b')
+  await dialog.waitFor()
+  await key('b')
+  await key('v')
+  await page.keyboard.down('w')
+  await page.keyboard.down('Shift')
+  for (const prompt of ['Récupérer', 'Prendre les munitions', 'Ouvrir']) {
+    await until(prompt)
+    await key('e')
+  }
+  await until('Appeler')
+  await page.keyboard.up('w')
+  await page.keyboard.up('Shift')
+  await key('e')
+  await until('Tenez la zone')
+  const deadline = Date.now() + 30000
+  while (!(await dialog.isVisible()) && Date.now() < deadline) {
+    if (await page.evaluate(() => window.lines.some((l) => l.startsWith('+ ') && parseInt(l.slice(2)) < 60)))
+      await key('h')
+    await page.waitForTimeout(300)
+  }
+  assert.equal((await page.locator('#panelTitle').innerText()).toLowerCase(), 'extraction réussie')
+  await click('home')
+  await page.reload()
+  const profile = await page.evaluate(() => JSON.parse(localStorage.getItem('sftd.profile.v1')))
+  assert.equal(profile.evacs, 1)
+  assert.equal(profile.weapon, 'smg')
+  assert.ok(profile.loot > 0)
+  assert.equal(profile.credits, 250 - 80 + profile.loot + 50)
+  await click('base')
+  await click('equip')
+  await click('close')
+  await click('contracts')
+  await click('claim-1')
+  await click('close')
+  await click('modes')
+  await click('mode-horde')
+  await click('deploy')
+  await until('VOL CONTAMINÉ')
+  await page.keyboard.down('w')
+  await until('Sauter en parachute')
+  await page.keyboard.up('w')
+  await key('Space')
+  await until('Infectés abattus')
+  await page.close()
+  console.log('OK · Refuge, avion, butin, extraction, sauvegarde, contrat et redéploiement de nuit')
+}
+
+async function mobile() {
+  const page = await open({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
+  const tap = (selector) => page.tap(selector)
+  await tap('#deploy')
+  await tap('#pause')
+  await page.waitForSelector('dialog[open]')
+  await page.setViewportSize({ width: 844, height: 390 })
+  await tap('[data-action=resume]')
+  await tap('[data-control=fire]')
+  await tap('[data-control=map]')
+  await page.waitForSelector('#tactical')
+  await tap('.dismiss')
+  await tap('[data-control=bag]')
+  for (const action of ['resume', 'pause', 'abort', 'leave', 'home']) {
+    await tap(`[data-action="${action}"]:visible`)
+  }
+  await page.waitForSelector('#deploy')
+  await page.close()
+  console.log('OK · Émulation tactile, rotation, carte, sac, pause et abandon')
+}
+
+try {
+  browser = await chromium.launch({
+    executablePath: process.env.CHROMIUM_PATH || '/usr/bin/chromium',
+    args: ['--enable-unsafe-swiftshader'],
+  })
+  await sortie()
+  await mobile()
+  assert.deepEqual(errors, [])
+} finally {
+  await browser?.close()
+  server.close()
+}

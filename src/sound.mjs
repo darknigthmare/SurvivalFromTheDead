@@ -1,0 +1,272 @@
+// Original sound design. The noise buffer, oscillators and envelopes are generated
+// locally. Effects use audio time, while footsteps and alarms follow simulation time.
+const jitter = () => 0.94 + Math.random() * 0.12
+
+export class Sound {
+  constructor(settings) {
+    this.settings = settings
+    this.loops = []
+    this.lastHit = -1
+  }
+
+  unlock() {
+    try {
+      if (!this.ctx) {
+        const Audio = globalThis.AudioContext || globalThis.webkitAudioContext
+        if (!Audio) return
+        const ctx = new Audio()
+        const mix = ctx.createDynamicsCompressor()
+        mix.threshold.value = -12
+        mix.knee.value = 10
+        mix.ratio.value = 5
+        mix.attack.value = 0.002
+        mix.release.value = 0.14
+        const master = ctx.createGain()
+        master.gain.value = 0
+        mix.connect(master).connect(ctx.destination)
+        const noise = ctx.createBuffer(1, ctx.sampleRate * 3, ctx.sampleRate)
+        const data = noise.getChannelData(0)
+        for (let i = 0; i < data.length; ++i) data[i] = Math.random() * 2 - 1
+        Object.assign(this, { ctx, mix, master, noise })
+        this.volume()
+      }
+      if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {})
+    } catch {
+      // An unavailable or disabled audio device must never block deployment.
+      this.ctx = null
+    }
+  }
+
+  volume() {
+    if (!this.ctx) return
+    const { muted, volume } = this.settings
+    const level = muted ? 0 : (volume / 100) ** 1.35
+    this.master.gain.setTargetAtTime(level, this.ctx.currentTime, 0.012)
+  }
+
+  // A noise voice sweeps the filter; an oscillator sweeps its pitch. Continuous
+  // voices can modulate their gain for rotor beats, engine vibration or gusts.
+  voice(shape, hz, to, gain, seconds, delay = 0, pan = 0, pulse = 0) {
+    const { ctx, mix } = this
+    const start = ctx.currentTime + delay
+    const env = ctx.createGain()
+    const filtered = shape === 'lowpass' || shape === 'bandpass'
+    let src, pitch
+    if (filtered) {
+      src = ctx.createBufferSource()
+      src.buffer = this.noise
+      src.loop = true
+      const filter = ctx.createBiquadFilter()
+      filter.type = shape
+      filter.Q.value = shape === 'bandpass' ? 1.4 : 0.6
+      src.connect(filter).connect(env)
+      pitch = filter.frequency
+    } else {
+      src = ctx.createOscillator()
+      src.type = shape
+      src.connect(env)
+      pitch = src.frequency
+    }
+    pitch.setValueAtTime(hz, start)
+    if (pan && ctx.createStereoPanner) {
+      const stereo = ctx.createStereoPanner()
+      stereo.pan.value = pan
+      env.connect(stereo).connect(mix)
+    } else env.connect(mix)
+    const volume = env.gain
+    volume.setValueAtTime(0, start)
+    if (seconds) {
+      pitch.exponentialRampToValueAtTime(to, start + seconds)
+      volume.linearRampToValueAtTime(gain, start + Math.min(seconds / 10, 0.009))
+      volume.exponentialRampToValueAtTime(0.0001, start + seconds)
+    } else {
+      volume.setTargetAtTime(gain, start, 0.18)
+      let mod
+      if (pulse) {
+        mod = ctx.createOscillator()
+        mod.frequency.value = pulse
+        const depth = ctx.createGain()
+        depth.gain.setValueAtTime(0, start)
+        depth.gain.setTargetAtTime(gain * 0.66, start, 0.18)
+        mod.connect(depth).connect(volume)
+        mod.start(start)
+        this.loops.push({ src: mod, volume: depth.gain })
+      }
+      this.loops.push({ src, volume })
+    }
+    if (filtered) src.start(start, Math.random() * 2)
+    else src.start(start)
+    if (seconds) src.stop(start + seconds + 0.01)
+  }
+
+  fx(type, event = {}, game = null) {
+    if (!this.ctx || this.settings.muted || !this.settings.volume) return
+    const p = game?.player
+    let pan = 0,
+      level = 1
+    if (p && event.x != null && event.z != null) {
+      const dx = event.x - p.x,
+        dz = event.z - p.z
+      const d = Math.hypot(dx, dz)
+      if (d > 62) return
+      pan = (dx * Math.cos(p.yaw) - dz * Math.sin(p.yaw)) / Math.max(d, 1)
+      level = 1 / (1 + d * 0.09)
+    } else if (p && event.angle != null) pan = Math.sin(p.yaw - event.angle)
+    const play = (shape, hz, to, gain, seconds, delay) =>
+      this.voice(shape, hz, to, gain * level, seconds, delay, pan * 0.87)
+    const snap = (delay = 0, strength = 1) => {
+      play('bandpass', 3800 * jitter(), 1230, 0.32 * strength, 0.072, delay)
+      play('triangle', 870, 230, 0.1 * strength, 0.043, delay + 0.012)
+    }
+    const thud = (strength, delay = 0) => {
+      play('sine', 135 * jitter(), 38, 0.26 * strength, 0.24, delay)
+      play('lowpass', 920, 160, 0.62 * strength, 0.19, delay)
+    }
+    switch (type) {
+      case 'click':
+        snap(0, 0.65)
+        play('sine', 1300, 1060, 0.055, 0.052)
+        break
+      case 'shot':
+      case 'enemyShot': {
+        const far = type === 'enemyShot'
+        const heavy = !far && game?.weapon === 'shotgun'
+        const compact = !far && game?.weapon === 'smg'
+        const tail = heavy ? 0.54 : compact ? 0.16 : 0.29
+        const punch = heavy ? 1.45 : compact ? 0.7 : 1
+        play('lowpass', far ? 2600 : 7800, 280, punch, tail * 0.55)
+        play('triangle', (compact ? 210 : 146) * jitter(), 32, 0.39 * punch, tail)
+        play('lowpass', 1350 * jitter(), 95, 0.88 * punch, tail * 1.7, 0.018)
+        play('bandpass', 1300, 660, 0.22, tail, 0.11)
+        if (!far) snap(heavy ? 0.37 : 0.04, heavy ? 1 : 0.42)
+        break
+      }
+      case 'empty':
+        snap()
+        break
+      case 'reload':
+        snap()
+        play('bandpass', 720, 2290, 0.55, 0.46, 0.18)
+        snap(0.61, 1.35)
+        snap(1.11)
+        snap(1.21, 1.35)
+        break
+      case 'melee':
+        play('bandpass', 340, 2500, 0.74, 0.57)
+        break
+      case 'damage':
+        thud(1.5)
+        play('bandpass', 2400, 440, 0.75, 0.31)
+        break
+      case 'hit':
+        // Multiple pellets landing in the same frame share an impact.
+        if (this.ctx.currentTime - this.lastHit < 0.04) return
+        this.lastHit = this.ctx.currentTime
+        play('bandpass', 2100, 470, 0.54, 0.16, 0.026)
+        if (event.headshot) play('sine', 1940, 1550, 0.1, 0.14, 0.035)
+        break
+      case 'kill':
+        play('triangle', 1150, 310, 0.21, 0.23, 0.055)
+        thud(0.59, 0.17)
+        break
+      case 'growl':
+        play('sawtooth', 93 * jitter(), 43, 0.064, 0.82)
+        play('bandpass', 560 * jitter(), 155, 1.05, 0.94)
+        play('bandpass', 920, 640, 0.63, 0.51, 0.11)
+        break
+      case 'loot':
+      case 'heal':
+        play('bandpass', 1970, 4400, 0.32, 0.55)
+        snap(0.13)
+        play('sine', 870, 1450, 0.087, 0.16, 0.17)
+        break
+      case 'decoy':
+        play('triangle', 860, 1780, 0.28, 0.18)
+        play('sine', 1760, 900, 0.32, 0.19, 0.12)
+        break
+      case 'jump':
+        thud(0.48)
+        break
+      case 'drop':
+        play('lowpass', 3900, 155, 0.75, 1.16)
+        thud(1.3, 0.2)
+        break
+      case 'land':
+        thud(1.2)
+        thud(0.66, 0.11)
+        break
+      case 'message':
+      case 'call':
+        play('bandpass', 3100, 1500, 0.14, 0.56)
+        play('sine', 980, 960, 0.11, 0.18)
+        if (type === 'call') play('sine', 980, 960, 0.11, 0.18, 0.19)
+        break
+      case 'end':
+        thud(1.35)
+        play('lowpass', 2300, 110, 0.94, 1.48)
+        if (game?.outcome !== 'dead') play('sine', 630, 1330, 0.12, 0.45, 0.12)
+        break
+    }
+  }
+
+  stop() {
+    this.scene = null
+    if (!this.ctx) return
+    const now = this.ctx.currentTime
+    for (const { src, volume } of this.loops) {
+      volume.setTargetAtTime(0, now, 0.03)
+      src.stop(now + 0.17)
+    }
+    this.loops.length = 0
+  }
+
+  update(game) {
+    if (!this.ctx) return
+    if (!game || game.phase === 'end' || this.settings.muted || !this.settings.volume) {
+      if (this.scene) this.stop()
+      return
+    }
+    const { time, phase, player } = game
+    const scene = game.extraction ? 'evac' : phase
+    if (this.scene !== scene) {
+      this.stop()
+      this.scene = scene
+      this.nextStep = time
+      this.nextCue = time + 0.75
+      const loop = (shape, hz, gain, pulse, pan = 0) => this.voice(shape, hz, hz, gain, 0, 0, pan, pulse)
+      if (scene === 'plane') {
+        loop('triangle', 59, 0.096, 14)
+        loop('lowpass', 520, 0.54, 0.23, -0.32)
+        loop('bandpass', 1580, 0.135, 0.36, 0.4)
+      } else if (scene === 'drop') {
+        loop('lowpass', 1330, 0.65, 0.63, -0.45)
+        loop('bandpass', 680, 0.76, 0.88, 0.45)
+      } else {
+        loop('lowpass', 410, 0.29, 0.14, -0.38)
+        loop('bandpass', 1690, 0.065, 0.31, 0.45)
+        if (scene === 'evac') {
+          loop('lowpass', 440, 0.9, 9.2)
+          loop('triangle', 76, 0.098, 9.2)
+          loop('bandpass', 1250, 0.26, 18.4)
+        }
+      }
+    }
+    if (scene !== 'drop' && time >= this.nextStep && !player.y && player.speed > 0.6) {
+      this.nextStep = time + Math.max(0.245, Math.min(0.49, 1.72 / player.speed))
+      this.foot = !this.foot
+      const pan = this.foot ? -0.22 : 0.22
+      this.voice('lowpass', 570 * jitter(), 120, 0.57, 0.22, 0, pan)
+      this.voice('bandpass', scene === 'plane' ? 880 : 2350, 580, 0.23, 0.17, 0.021, pan)
+    }
+    if (time >= this.nextCue) {
+      if (scene === 'plane') {
+        this.nextCue += 2.45
+        this.voice('triangle', 760, 705, 0.06, 0.61)
+        this.voice('triangle', 760, 705, 0.06, 0.61, 0.32)
+      } else {
+        this.nextCue = time + 5 + Math.random() * 5
+        if (phase === 'ground') this.voice('lowpass', 550, 80, 0.64, 2.8, 0, Math.random() * 2 - 1)
+      }
+    }
+  }
+}

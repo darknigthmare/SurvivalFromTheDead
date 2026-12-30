@@ -1,1 +1,65 @@
-<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SurvivalFromTheDead</title><link rel="stylesheet" href="style.css"><main><header>SURVIVAL<span>FROM THE DEAD</span><small> OPERATION 01 / PROTOTYPE</small></header><canvas id="world" width="960" height="540" aria-label="Simulation tactique"></canvas><section id="status" aria-live="polite"></section><div id="actions"><button id="start">Embarquer / Rejouer</button><button id="jump">Sauter</button><button id="extract">Extraire</button></div><p>ZQSD / WASD / flèches : déplacement · Espace : tir · E : extraction. Vue tactique prototype.</p></main><script type="module" src="src/demo.mjs"></script></html>
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#111313">
+  <title>Survival From The Dead — Massilia</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 42 40'%3E%3Cpath fill='%23ff6121' d='M0 38L11 4l9-3L8 37zm12 0L23 4l8-2-11 34zm12-3L34 5l8-2-11 30z'/%3E%3C/svg%3E">
+</head>
+<body>
+  <main id="lobby">
+    <div id="cover"></div>
+    <div class="embers"></div>
+    <header>
+      <button class="brand" data-action="home" aria-label="Accueil">
+        <svg viewBox="0 0 65 54" fill="currentColor" aria-hidden="true">
+          <path d="M1 47 17 6l12-3-7 19 2-1L11 46l-6 2 2-5zm15 4L33 4l12-3-4 12 2-1-16 37-6 2 2-7zm18-5L50 5l13-3-7 16h2L43 44l-6 2 1-5z"/>
+        </svg>
+      </button>
+      <nav aria-label="Menu principal">
+        <button data-action="home" class="selected">Jouer</button>
+        <button data-action="arsenal">Armurerie</button>
+        <button data-action="base">Refuge</button>
+        <button data-action="contracts">Contrats<i hidden></i></button>
+      </nav>
+      <div class="utils">
+        <button data-action="base" id="money" aria-label="Crédits du refuge"></button>
+        <span class="divider"></span>
+        <button id="sound" data-action="sound"></button>
+        <button data-action="settings" title="Paramètres" aria-label="Paramètres" data-icon="Settings"></button>
+      </div>
+    </header>
+    <section class="launch">
+      <h1 aria-label="Survival From The Dead">
+        <span class="titleTop">Survival</span>
+        <span class="titleBottom"><span>From<span>The</span></span><strong>Dead</strong></span>
+      </h1>
+      <div class="launch-actions">
+        <button data-action="modes" id="select-mode" aria-haspopup="dialog"></button>
+        <button data-action="deploy" class="primary" id="deploy">Se déployer <span data-icon="ChevronsRight"></span></button>
+      </div>
+    </section>
+    <button id="location" data-action="map" aria-label="Carte tactique de Massilia">
+      <span class="pin" data-icon="MapPin"></span>
+      <span class="loc-label">Massilia<small>Marseille, France</small></span>
+      <span data-icon="ChevronRight"></span>
+    </button>
+    <footer>
+      <button data-action="controls"><span data-icon="Keyboard"></span>Commandes</button>
+      <button data-action="guide"><span data-icon="NotebookText"></span>Guide de survie</button>
+      <button class="fullscreen" data-action="fullscreen"></button>
+    </footer>
+  </main>
+  <div id="mission" hidden>
+    <canvas id="view" aria-label="Massilia, vue de combat"></canvas>
+    <canvas id="hud"></canvas>
+    <div id="touch"></div>
+    <button aria-label="Pause" data-action="pause" data-icon="Pause" id="pause"></button>
+  </div>
+  <div id="loading" hidden><div class="spinner"></div>Embarquement…</div>
+  <dialog id="panel" aria-labelledby="panelTitle"></dialog>
+  <div id="toast" role="status"></div>
+  <script type="module" src="./src/main.mjs"></script>
+</body>
+</html>

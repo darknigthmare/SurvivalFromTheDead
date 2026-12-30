@@ -1,0 +1,457 @@
+import * as THREE from 'three'
+import { Assembly, falloff, tint } from './models-geometry.mjs'
+
+// Camera space, metres. The bore lies on -Z. All sights sit on the
+// same optical axis so a zoom never changes the point of impact.
+const black = 0x12161a,
+  steel = 0x343d42,
+  gunmetal = 0x242b2e,
+  silver = 0x818b8b
+const orange = 0xdc6320,
+  brass = 0xc89247,
+  rubber = 0x191c1e,
+  strap = 0x3a3931
+const signal = tint(0x55fed3, 2)
+const axis = 0.095
+// Tiled matt finish with flecks of darker paint. Deterministic generation
+// keeps the same surface pattern across reloads without fetching textures.
+function finish() {
+  let seed = 47
+  const pixels = new Uint8Array(128 * 128 * 4)
+  for (let i = 0; i < 128 * 128; i++) {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+    const light = seed % 100 < 2 ? 110 : 201 + ((seed >> 10) & 63) * 0.84
+    pixels.set([light, light, light, 255], i * 4)
+  }
+  const map = new THREE.DataTexture(pixels, 128, 128)
+  map.wrapS = map.wrapT = THREE.RepeatWrapping
+  map.magFilter = THREE.LinearFilter
+  map.minFilter = THREE.LinearMipmapLinearFilter
+  map.generateMipmaps = true
+  map.needsUpdate = true
+  return map
+}
+const paint = finish()
+const materials = {
+  weapon: new THREE.MeshPhongMaterial({
+    vertexColors: true,
+    map: paint,
+    specular: 0x343b3e,
+    specularMap: paint,
+    shininess: 33,
+    fog: false,
+  }),
+  fabric: new THREE.MeshLambertMaterial({ vertexColors: true, map: paint, fog: false }),
+  glass: new THREE.MeshBasicMaterial({
+    color: 0x58c4ae,
+    transparent: true,
+    depthWrite: false,
+    opacity: 0.095,
+    fog: false,
+  }),
+  indicator: new THREE.MeshBasicMaterial({ color: 0xff3611, fog: false }),
+  flash: new THREE.SpriteMaterial({
+    map: falloff(5),
+    color: 0xffb345,
+    opacity: 0.88,
+    blending: THREE.AdditiveBlending,
+    transparent: true,
+    depthWrite: false,
+    fog: false,
+  }),
+  flame: new THREE.MeshBasicMaterial({
+    vertexColors: true,
+    blending: THREE.AdditiveBlending,
+    transparent: true,
+    depthWrite: false,
+    fog: false,
+  }),
+}
+
+function mesh(g, parent, material = materials.weapon) {
+  const part = new THREE.Mesh(g.build(material.map ? 0.153 : 0), material)
+  parent.add(part)
+  return part
+}
+
+function bolt(g, x, y, z, r = 0.0038) {
+  const end = x + Math.sign(x) * 0.002
+  g.tube(black, [x, y, z], [end, y, z], r, 10)
+  g.tube(silver, [end, y, z], [end + Math.sign(x) * 0.0004, y, z], r * 0.56, 6)
+}
+
+function receiver(g, color, smg) {
+  g.rail(gunmetal, 0, -0.013, 0.11, 0.053, 0.069, 0.28)
+  g.rail(black, 0, 0.002, 0.087, 0.063, 0.071, 0.241, 0.015)
+  g.rail(color, 0, 0.002, 0.08, 0.066, 0.066, 0.235, 0.015)
+  g.rail(tint(color, 0.7), 0, -0.037, 0.053, 0.064, 0.043, 0.202, 0.005)
+  for (const s of [-1, 1]) {
+    // Inset bolt channel, selector, captive pins and a stamped data plate.
+    g.rail(gunmetal, s * 0.033, 0.008, 0.072, 0.005, 0.021, 0.149, 0.0015)
+    g.rail(black, s * 0.036, 0.008, 0.049, 0.004, 0.014, 0.091, 0.001)
+    g.rail(steel, s * 0.043, 0.008, 0.04, 0.021, 0.014, 0.018, 0.002)
+    g.rail(silver, s * 0.036, 0.009, 0.118, 0.004, 0.003, 0.043, 0.001)
+    g.rail(black, s * 0.032, -0.032, 0.121, 0.005, 0.024, 0.052)
+    for (let i = 0; i < 4; i++)
+      g.box(i === 0 ? orange : silver, s * 0.035, -0.026 - i * 0.004, 0.12, 0.001, 0.0016, 0.035 - i * 0.003)
+    g.rail(gunmetal, s * 0.031, -0.032, 0.006, 0.007, 0.033, 0.07)
+    g.tube(steel, [0.033 * s, -0.035, -0.001], [0.039 * s, -0.025, 0.018], 0.005)
+    for (const z of [-0.013, 0.049, 0.153, 0.183]) bolt(g, s * 0.033, -0.011, z)
+    for (let i = 0; i < 4; i++) bolt(g, s * 0.035, -0.031, 0.166 - 0.016 * i, 0.0024)
+  }
+  g.rail(black, 0, -0.002, 0.225, 0.045, 0.051, 0.056)
+  g.rail(smg ? steel : gunmetal, 0, -0.015, 0.264, 0.05, 0.058, 0.081)
+  g.rail(black, 0, 0.035, 0.08, 0.031, 0.013, 0.205)
+  for (let i = 0; i < 20; i++) g.rail(steel, 0, 0.044, -0.016 + i * 0.011, 0.043, 0.008, 0.006, 0.002)
+  // Cocking grip and rear fold-down aperture.
+  g.rail(black, 0, 0.027, 0.154, 0.103, 0.015, 0.022, 0.005)
+  g.rail(steel, 0, 0.047, 0.142, 0.054, 0.02, 0.036)
+  g.rail(rubber, 0, 0.059, 0.141, 0.032, 0.011, 0.029, 0.005)
+  for (const s of [-1, 1]) {
+    g.rail(black, s * 0.021, 0.055, 0.14, 0.012, 0.021, 0.04, 0.003)
+    bolt(g, s * 0.026, 0.057, 0.14)
+    g.box(signal, s * 0.017, 0.055, 0.1605, 0.005, 0.003, 0.0015)
+  }
+  g.tube(black, [0, -0.04, 0.074], [0, -0.154, 0.115], 0.033, 8, 0.029)
+  g.rail(gunmetal, 0, -0.06, 0.058, 0.025, 0.014, 0.067)
+}
+
+function sight(g, gun, smg) {
+  const width = smg ? 0.031 : 0.038,
+    height = 0.027
+  const depth = smg ? 0.062 : 0.033
+  const z = 0.014
+  g.rail(black, 0, 0.055, z, 0.079, 0.023, 0.099, 0.009)
+  g.rail(steel, 0, 0.064, z, 0.066, 0.013, 0.088, 0.004)
+  g.tube(steel, [-0.05, 0.053, 0.014], [0.048, 0.053, 0.014], 0.009, 10)
+  if (smg) {
+    // Tube reflex sight. Two concentric bands leave the centre unobstructed.
+    for (let i = 0; i < 16; i++) {
+      const t = (i * Math.PI) / 8,
+        angle = ((i + 1) * Math.PI) / 8
+      const ring = (a, r, d) => [r * Math.cos(a), axis + r * Math.sin(a), z + d]
+      const a = ring(t, 0.036, depth / 2),
+        b = ring(angle, 0.036, depth / 2)
+      const c = ring(t, 0.027, depth / 2),
+        d = ring(angle, 0.027, depth / 2)
+      g.face(steel, a, b, d, c)
+      g.face(black, c, d, ring(angle, 0.027, -depth / 2), ring(t, 0.027, -depth / 2))
+      g.face(gunmetal, b, a, ring(t, 0.036, -depth / 2), ring(angle, 0.036, -depth / 2))
+    }
+    g.tube(black, [0, 0.126, z], [0, 0.138, z], 0.013, 10)
+    g.tube(steel, [0, 0.136, z], [0, 0.138, z], 0.011, 10)
+  } else {
+    g.rail(steel, 0, axis + height + 0.004, z, 0.07, 0.009, depth)
+    g.rail(black, 0, axis + height + 0.002, z, 0.063, 0.006, depth + 0.003)
+    for (const s of [-1, 1]) {
+      g.rail(steel, s * width, axis - 0.004, z, 0.008, 0.058, depth)
+      g.rail(black, s * (width - 0.003), axis - 0.003, z, 0.004, 0.051, depth + 0.002)
+      g.tube(
+        steel,
+        [s * (width - 0.011), axis + height + 0.004, z],
+        [s * width, axis + height - 0.009, z],
+        0.007,
+      )
+      g.tube(black, [s * 0.033, 0.083, z], [s * 0.049, 0.083, z], 0.011, 10)
+      bolt(g, s * 0.049, 0.083, z)
+    }
+  }
+  for (let i = 0; i < 3; i++)
+    g.rail(i === 1 ? orange : black, (i - 1) * 0.017, 0.053, z + 0.05, 0.012, 0.01, 0.004)
+  const glass = new THREE.Mesh(
+    smg ? new THREE.CircleGeometry(0.027, 16) : new THREE.PlaneGeometry(width * 2 - 0.006, height * 2),
+    materials.glass,
+  )
+  glass.position.set(0, axis, z)
+  gun.add(glass)
+  const dot = new THREE.Mesh(new THREE.CircleGeometry(0.0018, 12), materials.indicator)
+  dot.position.set(0, axis, z + 0.003)
+  gun.add(dot)
+  return dot
+}
+
+function handguard(g, color, smg) {
+  const length = smg ? 0.158 : 0.266
+  const z = -0.033 - length / 2
+  g.rail(black, 0, 0, z, 0.058, 0.075, length)
+  g.rail(color, 0, 0, z, 0.072, 0.069, length - 0.009, 0.014)
+  const n = smg ? 5 : 10
+  for (const s of [-1, 1]) {
+    for (let i = 0; i < n; i++) {
+      const off = -0.056 - i * 0.025
+      g.rail(black, s * 0.036, 0.009, off, 0.002, 0.011, 0.018, 0.001)
+      g.rail(steel, s * 0.036, -0.006, off, 0.003, 0.008, 0.017, 0.001)
+      g.rail(gunmetal, s * 0.036, -0.017, off, 0.002, 0.006, 0.018, 0.001)
+    }
+    // Clamp, hand stop, and wear strip.
+    g.rail(black, s * 0.036, -0.001, -0.059, 0.009, 0.052, 0.025)
+    bolt(g, s * 0.04, -0.002, -0.059)
+    g.box(silver, s * 0.027, 0.027, z, 0.003, 0.003, length - 0.023)
+  }
+  g.rail(black, 0, 0.036, z, 0.03, 0.008, length)
+  for (let i = 0; i < Math.floor(length / 0.012); i++)
+    g.rail(steel, 0, 0.041, -0.044 - i * 0.012, 0.043, 0.007, 0.007, 0.002)
+  const tip = -0.033 - length
+  g.rail(gunmetal, 0, -0.001, tip, 0.075, 0.081, 0.017, 0.017)
+  g.rail(orange, 0, -0.001, tip + 0.018, 0.074, 0.072, 0.009, 0.016)
+  g.tube(black, [0, 0, tip], [0, 0, tip - 0.091], 0.016, 12)
+  g.tube(steel, [0, 0, tip - 0.046], [0, 0, tip - 0.054], 0.02, 12)
+  g.tube(gunmetal, [0, 0, tip - 0.061], [0, 0, tip - 0.159], 0.023, 12)
+  for (let i = 0; i < 4; i++)
+    g.tube(black, [0, 0, tip - 0.068 - i * 0.008], [0, 0, tip - 0.072 - i * 0.008], 0.024, 12)
+  // Flashlight clipped to the rail.
+  const light = smg ? -0.095 : -0.195
+  g.rail(black, -0.039, 0.006, light, 0.03, 0.036, 0.064)
+  g.tube(steel, [-0.061, 0.012, light + 0.052], [-0.061, 0.012, light - 0.055], 0.017, 10)
+  g.tube(rubber, [-0.061, 0.012, light + 0.059], [-0.061, 0.012, light + 0.036], 0.018, 10)
+  g.tube(black, [-0.061, 0.012, light - 0.071], [-0.061, 0.012, light - 0.039], 0.023, 12)
+  g.tube(orange, [-0.061, 0.012, light - 0.06], [-0.061, 0.012, light - 0.055], 0.024, 12)
+  return tip - 0.16
+}
+
+function shotgunBarrel(g, pump) {
+  g.tube(black, [0, 0.01, -0.032], [0, 0.01, -0.522], 0.021, 12)
+  g.tube(steel, [0, -0.034, -0.032], [0, -0.034, -0.49], 0.018, 12)
+  g.rail(steel, 0, 0.029, -0.272, 0.014, 0.012, 0.493)
+  g.rail(gunmetal, 0, -0.01, -0.447, 0.05, 0.09, 0.024)
+  g.rail(orange, 0, 0.04, -0.497, 0.009, 0.009, 0.023)
+  g.rail(black, 0, -0.035, -0.057, 0.069, 0.055, 0.046)
+  pump.rail(0x86482a, 0, -0.032, -0.204, 0.079, 0.082, 0.186, 0.025)
+  for (let i = 0; i < 12; i++) pump.rail(0x57321e, 0, -0.034, -0.123 - i * 0.015, 0.081, 0.079, 0.006, 0.023)
+  // Side carrier with brass-capped shells.
+  g.rail(black, -0.044, -0.022, 0.032, 0.022, 0.065, 0.132)
+  for (let i = 0; i < 5; i++) {
+    const z = -0.015 + i * 0.024
+    g.tube(0x97261c, [-0.056, -0.052, z], [-0.056, 0.016, z], 0.011, 10)
+    g.tube(brass, [-0.056, 0.016, z], [-0.056, 0.025, z], 0.012, 10)
+    g.tube(black, [-0.056, -0.024, z], [-0.056, -0.011, z], 0.012, 10)
+    g.tube(0x845431, [-0.056, 0.025, z], [-0.056, 0.026, z], 0.005)
+  }
+  return -0.523
+}
+
+function grip(g, left, z) {
+  const glove = 0x4d483b,
+    seams = 0x28271f,
+    fabric = 0x525247
+  if (left) {
+    const palm = [-0.046, -0.061, z],
+      wrist = [-0.096, -0.101, z + 0.055],
+      elbow = [-0.314, -0.233, z + 0.287]
+    g.tube(fabric, wrist, elbow, 0.062, 9, 0.087)
+    g.tube(tint(fabric, 0.69), [-0.123, -0.119, z + 0.084], [-0.141, -0.132, z + 0.104], 0.069, 9, 0.068)
+    g.tube(strap, [-0.188, -0.157, z + 0.153], [-0.219, -0.173, z + 0.188], 0.078, 9, 0.08)
+    g.tube(black, wrist, [-0.116, -0.113, z + 0.077], 0.064, 9)
+    g.tube(glove, wrist, palm, 0.051, 9, 0.052)
+    g.oval(glove, ...palm, 0.098, 0.091, 0.108)
+    // Thumb on the left side, four fingers wrap around the lower rail.
+    g.tube(glove, [-0.062, -0.058, z + 0.026], [-0.053, -0.007, z + 0.062], 0.017, 7, 0.015)
+    g.oval(seams, -0.053, -0.009, z + 0.061, 0.029, 0.044, 0.032, 7)
+    for (let i = 0; i < 4; i++) {
+      const p = z + 0.036 - i * 0.024
+      g.tube(glove, [-0.046, -0.077, p], [0.032, -0.068, p], 0.014, 6, 0.012)
+      g.tube(seams, [0.028, -0.071, p], [0.045, -0.035, p - 0.003], 0.014, 7, 0.011)
+      g.tube(0x766c58, [-0.079, -0.048, p], [-0.062, -0.027, p], 0.011, 6)
+    }
+  } else {
+    g.tube(fabric, [0.065, -0.127, 0.142], [0.237, -0.214, 0.357], 0.058, 9, 0.08)
+    g.oval(glove, 0.032, -0.09, 0.113, 0.098, 0.112, 0.127)
+    g.tube(black, [0.056, -0.127, 0.147], [0.085, -0.139, 0.166], 0.061, 9, 0.066)
+    g.tube(glove, [0.041, -0.063, 0.089], [0.018, -0.064, 0.014], 0.014)
+    for (let i = 0; i < 3; i++)
+      g.tube(seams, [-0.027, -0.081 - i * 0.022, 0.088], [-0.024, -0.081 - i * 0.022, 0.049], 0.013, 6)
+  }
+}
+
+// Mechanical chronograph on the support arm. Its hands show time spent
+// in the current sortie. The dial follows the cuff through every animation.
+function watch(g, z) {
+  const centre = new THREE.Vector3(-0.145, -0.132, z + 0.107)
+  const up = new THREE.Vector3(0.218, 0.132, -0.232).normalize()
+  const right = new THREE.Vector3().crossVectors(up, new THREE.Vector3(-0.21, 0.93, 0.33)).normalize()
+  const normal = new THREE.Vector3().crossVectors(right, up)
+  const point = (r, a, d) =>
+    centre
+      .clone()
+      .addScaledVector(right, Math.sin(a) * r)
+      .addScaledVector(up, Math.cos(a) * r)
+      .addScaledVector(normal, d)
+      .toArray()
+  g.tube(black, [-0.122, -0.117, z + 0.084], [-0.166, -0.146, z + 0.131], 0.072, 12)
+  g.tube(black, point(0, 0, 0.052), point(0, 0, 0.079), 0.039, 20)
+  g.tube(steel, point(0, 0, 0.079), point(0, 0, 0.081), 0.036, 24)
+  g.tube(0x0b1417, point(0, 0, 0.081), point(0, 0, 0.082), 0.033, 24)
+  for (let i = 0; i < 12; i++) {
+    const a = (i * Math.PI) / 6
+    g.tube(
+      i === 0 ? orange : signal,
+      point(i % 3 ? 0.026 : 0.022, a, 0.082),
+      point(0.03, a, 0.082),
+      i % 3 ? 0.0008 : 0.0018,
+      4,
+    )
+  }
+  const dial = new THREE.Group()
+  dial.position.fromArray(point(0, 0, 0.083))
+  dial.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(right, up, normal))
+  for (const minute of [true, false]) {
+    const hand = new Assembly()
+    hand.tube(
+      minute ? signal : tint(orange, 2),
+      [0, -0.006, 0],
+      [0, minute ? 0.018 : 0.025, 0],
+      minute ? 0.0023 : 0.0014,
+      6,
+    )
+    hand.tube(silver, [0, 0, 0], [0, 0, 0.001], 0.0035)
+    const pointer = mesh(hand, dial)
+    pointer.position.z = minute ? 0 : 0.001
+  }
+  return dial
+}
+
+function fire(gun, z) {
+  const flash = new THREE.Group()
+  flash.position.set(0, 0.01, z)
+  const flame = new Assembly()
+  flame.tube(0xfffbab, [0, 0, 0], [0, 0, -0.201], 0.04, 7, 0.002)
+  for (let i = 0; i < 7; i++) {
+    const r = i % 2 ? 0.064 : 0.137
+    flame.tube(
+      i % 2 ? 0xffc745 : 0xff9229,
+      [0, 0, -0.022],
+      [Math.cos(i * 0.9) * r, Math.sin(i * 0.9) * r, -0.091],
+      0.018,
+      5,
+      0.002,
+    )
+  }
+  mesh(flame, flash, materials.flame)
+  const bloom = new THREE.Sprite(materials.flash)
+  bloom.scale.setScalar(0.405)
+  flash.add(bloom)
+  gun.add(flash)
+  return flash
+}
+
+// Short-lived empty cases are local to the view model. Allocate a small pool
+// once so firing continuously does not churn GPU buffers.
+function ejector(gun, pump, smg) {
+  const shape = new Assembly()
+  const r = pump ? 0.01 : 0.005,
+    h = pump ? 0.055 : smg ? 0.022 : 0.037
+  shape.tube(pump ? 0x96281f : brass, [0, -h / 2, 0], [0, h / 2, 0], r)
+  shape.tube(0xedbc5c, [0, -h / 2, 0], [0, -h / 2 - 0.004, 0], r * 1.1)
+  shape.tube(black, [0, h / 2, 0], [0, h / 2 + 0.001, 0], r * 0.72)
+  const geometry = shape.build(0.062)
+  const pool = Array.from({ length: pump ? 1 : 3 }, () => {
+    const shell = new THREE.Mesh(geometry, materials.weapon)
+    gun.add(shell)
+    return { shell, start: -1 }
+  })
+  let slot = 0,
+    priorKick = 0,
+    priorAmmo
+  return (time, kick, ammo) => {
+    if (kick > priorKick + 0.08 || ammo < priorAmmo) {
+      pool[slot].start = time + (pump ? 0.15 : 0)
+      slot = (slot + 1) % pool.length
+    }
+    priorKick = kick
+    priorAmmo = ammo
+    for (const { shell, start } of pool) {
+      const t = time - start
+      shell.visible = t >= 0 && t < 0.195
+      if (!shell.visible) continue
+      shell.position.set(0.043 + t * 1.6, 0.01 + 1.41 * t - 4.9 * t * t, 0.054 + t * 0.21)
+      shell.rotation.set(t * 31, t * 17, t * 38)
+    }
+  }
+}
+
+export function createWeapon(id) {
+  const pump = id === 'shotgun',
+    smg = id === 'smg'
+  const color = pump ? steel : smg ? 0x565d51 : 0x8b7b60
+  const gun = new THREE.Group()
+  const main = new Assembly(),
+    slide = new Assembly(),
+    hands = new Assembly()
+  receiver(main, color, smg)
+  const dot = sight(main, gun, smg)
+  const tip = pump ? shotgunBarrel(main, slide) : handguard(main, color, smg)
+  if (!pump) {
+    const depth = smg ? 0.044 : 0.077
+    slide.rail(gunmetal, 0, -0.116, -0.018, 0.044, 0.139, depth)
+    slide.rail(black, 0, -0.177, -0.018, 0.049, 0.024, depth + 0.004)
+    slide.rail(orange, 0, -0.155, -0.018, 0.046, 0.017, depth + 0.003)
+    for (let i = 0; i < 3; i++) slide.rail(steel, -0.022, -0.099, -0.036 + i * 0.017, 0.003, 0.08, 0.005)
+  }
+  grip(main, false)
+  const gripZ = smg ? -0.131 : -0.211
+  grip(hands, true, gripZ)
+  const dial = watch(hands, gripZ)
+  mesh(main, gun)
+  const support = mesh(hands, gun, materials.fabric)
+  support.add(dial)
+  const magazine = mesh(slide, gun)
+  const flash = fire(gun, tip)
+  const eject = ejector(gun, pump, smg)
+  gun.userData.animate = ({
+    time = 0,
+    speed = 0,
+    recoil = 0,
+    aim = 0,
+    reload = 0,
+    melee = 0,
+    sprint = 0,
+    aspect = 1.778,
+    ammo,
+  } = {}) => {
+    eject(time, recoil, ammo)
+    dial.children[0].rotation.z = (-time * Math.PI) / 1800
+    dial.children[1].rotation.z = (-time * Math.PI) / 30
+    const rest = 1 - aim,
+      motion = Math.min(1, speed * 0.22) * rest
+    const stride = time * (sprint > 0.4 ? 12.8 : 9.8)
+    const breath = Math.sin(time * 2.52) * 0.0025 * rest
+    const change = Math.sin(reload * Math.PI)
+    const hand = Math.max(0, Math.sin(((reload - 0.16) / 0.65) * Math.PI))
+    const cycle = pump ? Math.sin(Math.PI * recoil) : 0
+    const swing = Math.sin(melee * Math.PI)
+    const thrust = Math.sin(melee * 2 * Math.PI)
+    const kick = recoil * (pump ? 1.57 : smg ? 0.67 : 1)
+    const narrow = Math.min(1, aspect / 0.95)
+    gun.position.set(
+      rest * 0.151 * narrow + Math.sin(stride) * motion * 0.011 - change * 0.047 - swing * 0.085,
+      -axis -
+        0.092 * rest +
+        breath +
+        Math.sin(stride * 2) * motion * 0.009 +
+        kick * 0.008 -
+        change * 0.032 +
+        swing * 0.114 -
+        sprint * 0.032,
+      -0.354 - aim * 0.048 + kick * 0.037 - swing * 0.098 - change * 0.041 - (1 - narrow) * 0.076,
+    )
+    gun.rotation.set(
+      0.049 * rest + kick * 0.086 + change * 0.48 + thrust * 0.47 - sprint * 0.19,
+      0.063 * rest + motion * Math.cos(stride) * 0.042 + change * 0.29 + swing * 0.36 + sprint * 0.42,
+      -0.058 * rest +
+        motion * Math.cos(stride) * 0.028 +
+        kick * 0.051 +
+        change * 0.84 +
+        swing * 0.55 +
+        sprint * 0.24,
+    )
+    support.position.set(-hand * 0.058, -hand * 0.238, hand * 0.135 + cycle * 0.061)
+    magazine.position.y = pump ? 0 : -hand * 0.185
+    magazine.position.z = pump ? cycle * 0.061 : hand * 0.043
+    dot.visible = aim > 0.6
+    flash.visible = recoil > 0.68
+    flash.rotation.z = time * 218
+    flash.scale.setScalar((pump ? 1.38 : smg ? 0.77 : 1) * recoil)
+  }
+  gun.userData.animate()
+  return gun
+}

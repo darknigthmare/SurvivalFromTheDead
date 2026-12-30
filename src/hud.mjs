@@ -1,0 +1,295 @@
+import { weight } from './scavenger-inventory.mjs'
+import { Vector3 } from 'three'
+import { exits } from './world-layout.mjs'
+import { PLANE_TIME, EXTRACTION_TIME, traceShot, weapons } from './simulation.mjs'
+import { distance } from './sim-space.mjs'
+import { drawMap } from './map.mjs'
+
+const orange = '#ff7e42',
+  mint = '#84ffd2',
+  white = '#fffcf4'
+const keyLabel = (k) =>
+  ({ Space: 'ESPACE', ShiftLeft: 'MAJ', ShiftRight: 'MAJ', KeyW: 'Z/W', KeyA: 'Q/A' })[k] ||
+  k.replace('Key', '').replace('Digit', '')
+export class HUD {
+  constructor(canvas, settings, mobile) {
+    this.ctx = canvas.getContext('2d')
+    this.settings = settings
+    this.mobile = mobile
+    this.messages = []
+  }
+  event(e, t) {
+    if (e.type === 'hit' || e.type === 'kill') {
+      this.hit = t + 0.22
+      this.killed = e.type === 'kill'
+    }
+    if (e.type === 'damage') {
+      this.damage = t + 0.72
+      this.direction = e.angle
+    }
+    const label =
+      e.text ||
+      {
+        kill: (e.headshot ? 'Tête · ' : '') + (e.kind === 'rival' ? 'Rival abattu' : 'Infecté abattu'),
+        heal: 'Soin appliqué',
+        land: 'Massilia  //  Zone portuaire',
+        call: 'Signal envoyé',
+      }[e.type]
+    if (label) {
+      this.messages.unshift({ label, until: t + 2.25 })
+      this.messages.length = Math.min(3, this.messages.length)
+    }
+  }
+  draw(g, camera, third) {
+    const c = this.ctx,
+      canvas = c.canvas,
+      p = g.player,
+      t = g.time
+    const ratio = Math.min(2, devicePixelRatio)
+    const w = innerWidth,
+      h = innerHeight,
+      x = w / 2,
+      y = h / 2
+    if (canvas.width !== Math.round(w * ratio) || canvas.height !== Math.round(h * ratio)) {
+      canvas.width = Math.round(w * ratio)
+      canvas.height = Math.round(h * ratio)
+    }
+    c.setTransform(ratio, 0, 0, ratio, 0, 0)
+    c.clearRect(0, 0, w, h)
+    const small = w < 760 || h < 500,
+      compact = w < 540,
+      edge = small ? 12 : 26
+    const flight = g.phase === 'plane',
+      drop = g.phase === 'drop'
+    const size = small ? 15 : 19
+    const key = (k) => keyLabel(this.settings.keys[k])
+    const rect = (a, b, width, height, color) => {
+      c.fillStyle = color
+      c.fillRect(a, b, width, height)
+    }
+    function label(str, a, b, fs = size, color = white, align = 'left', box = false) {
+      c.font = `600 ${fs}px "Barlow Condensed",sans-serif`
+      c.textBaseline = 'middle'
+      c.textAlign = align
+      if (box) {
+        const width = c.measureText(str).width
+        rect(
+          a - (align === 'center' ? width / 2 : align === 'right' ? width : 0) - 10,
+          b - fs * 0.86,
+          width + 20,
+          fs * 1.72,
+          '#0b1014db',
+        )
+      }
+      c.shadowColor = '#000d'
+      c.shadowBlur = 4
+      c.fillStyle = color
+      c.fillText(str, a, b, w - 2 * edge)
+      c.shadowBlur = 0
+    }
+    const hurt = Math.max(0, (this.damage || 0) - t)
+    const shade = c.createRadialGradient(x, y, Math.min(x, y) * 0.42, x, y, Math.hypot(x, y))
+    shade.addColorStop(0, 'transparent')
+    shade.addColorStop(1, hurt || p.hp < 25 ? `rgba(170,8,2,${0.35 + hurt * 0.8})` : '#000a')
+    rect(0, 0, w, h, shade)
+    if (hurt) {
+      c.save()
+      c.translate(x, y)
+      c.rotate(p.yaw - this.direction)
+      c.fillStyle = '#ff3e1a'
+      c.beginPath()
+      c.moveTo(-14, -62)
+      c.lineTo(0, -73)
+      c.lineTo(14, -62)
+      c.fill()
+      c.restore()
+    }
+    if (!drop) {
+      c.save()
+      // In shoulder view the camera and barrel rays diverge at close range.
+      const aim = third && traceShot(g, p.yaw, p.pitch, weapons[g.weapon])
+      if (aim) {
+        const point = new Vector3().copy(aim.impact).project(camera)
+        c.translate(x * (1 + point.x), y * (1 - point.y))
+      } else c.translate(x, y)
+      const gap = 5 + p.recoil * 8 + Math.min(3, p.speed)
+      c.shadowColor = 'black'
+      c.shadowBlur = 3
+      const color = this.settings.contrast ? '#fff000' : white
+      if (p.aim < 0.6 || this.settings.contrast) {
+        rect(-1.5, -1.5, 3, 3, color)
+        for (let i = 0; i < 4; i++) {
+          rect(-1, gap, 2, 7, color)
+          c.rotate(Math.PI / 2)
+        }
+      }
+      if (this.hit > t) {
+        c.rotate(Math.PI / 4)
+        for (let i = 0; i < 4; i++) {
+          rect(-1.5, 6, 3, 9, this.killed ? '#ff5926' : white)
+          c.rotate(Math.PI / 2)
+        }
+      }
+      c.restore()
+    }
+    const top = edge + 10
+    if (g.phase === 'refuge') {
+      label('REFUGE  //  STAND DE TIR', edge, top, size + 2, orange)
+      label(`${g.hits} / ${g.shots}  ·  ${g.score} PTS`, edge, top + size + 7, size)
+      label(`FA-47    ${p.ammo} / ∞`, w - edge, h - edge - 10, size + 4, white, 'right')
+      if (g.prompt)
+        label(
+          (this.mobile ? '' : '[' + key('use') + ']  ') + g.prompt.text,
+          x,
+          h * (compact ? 0.4 : 0.65),
+          size + 3,
+          orange,
+          'center',
+          true,
+        )
+      if (!small)
+        label(
+          'Armurerie et contrats à gauche   /   Infirmerie et embarquement à droite',
+          x,
+          h - 32,
+          17,
+          white,
+          'center',
+          true,
+        )
+      if (p.reload) label('RECHARGEMENT', x, y + 49, 15, white, 'center')
+      return
+    }
+    if (flight) {
+      label('VOL CONTAMINÉ', edge, top, size + 3, orange)
+      label(`Largage dans ${Math.ceil(PLANE_TIME - t)} s`, edge, top + size + 5, size)
+      if (!g.prompt) label('Rejoignez la rampe', x, h * 0.235, size + 2, white, 'center', true)
+    } else {
+      const dim = small ? 83 : 142
+      c.save()
+      c.translate(edge, edge)
+      drawMap(c, g, g.mode, dim, true)
+      c.strokeStyle = '#ffffff63'
+      c.strokeRect(0, 0, dim, dim)
+      c.restore()
+      if (!this.mobile) label('[' + key('map') + ']  CARTE', edge, edge + dim + 13, size - 4)
+      let goal
+      if (drop) goal = 'Parachute  ·  ' + Math.ceil(p.y) + ' m'
+      else if (g.extraction)
+        goal = `Tenez la zone  ·  ${Math.ceil((1 - g.extraction.progress) * EXTRACTION_TIME)} s`
+      else if (g.mode === 'horde' && p.infectedKills < g.quota)
+        goal = `Infectés abattus   ${p.infectedKills} / ${g.quota}`
+      else if (g.mode === 'royale') goal = 'Restez le dernier en vie'
+      else goal = 'Rejoignez une balise'
+      label(goal, x, top + 4, size, white, 'center', true)
+      if (g.extraction) rect(x - 90, top + 23, 180 * g.extraction.progress, 4, mint)
+      if (!compact) {
+        const heading = Math.round((-p.yaw * 180) / Math.PI)
+        const degree = ((heading % 360) + 360) % 360
+        label(
+          ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'][Math.round(degree / 45) % 8] + '  ' + degree + '°',
+          x,
+          top + size + 16,
+          size - 2,
+          white,
+          'center',
+        )
+      }
+      if (!g.extraction && g.mode !== 'royale' && (g.mode !== 'horde' || p.infectedKills >= g.quota)) {
+        for (const e of exits) {
+          const d = distance(p, e)
+          const screen = new Vector3(e.x, 3, e.z).project(camera)
+          if (d < 5 || screen.z > 1 || screen.z < 0 || Math.abs(screen.x) > 0.92 || Math.abs(screen.y) > 0.65)
+            continue
+          const a = x * (screen.x + 1),
+            b = y * (1 - screen.y)
+          label('◇  ' + Math.round(d) + ' m', a, b - 12, size - 3, mint, 'center', true)
+        }
+      }
+    }
+    const right = w - 62
+    const counters = g.mode === 'horde' ? 'VAGUE ' + g.wave : `${g.rivals + 1} EN VIE`
+    label(counters, right, compact ? top + 39 : top, size, white, 'right')
+    label(
+      `${p.kills} ÉLIM.  /  ${p.loot} CR`,
+      right,
+      compact ? top + 58 : top + size + 5,
+      size - 2,
+      white,
+      'right',
+    )
+    const bar = compact ? 113 : small ? 150 : 208
+    label(`+ ${p.hp}   /   ${p.armor} ARM.`, edge, h - edge - 38, size + 2, p.hp < 30 ? '#ff7755' : white)
+    for (const [i, [value, tint]] of [
+      [p.hp, white],
+      [p.armor, '#7ecbff'],
+      [p.stamina, orange],
+    ].entries()) {
+      const oy = h - edge - 20 + 9 * i
+      rect(edge, oy, bar, 6, '#0009')
+      rect(edge, oy, (bar * value) / 100, 6, tint)
+    }
+    const heal = this.mobile ? 'SOINS' : '[' + key('heal') + '] SOINS'
+    const meds = p.medkits + (g.raid.bag.items.medkit || 0)
+    const capacity = weight(g.raid.bag).toFixed(1) + ' kg'
+    if (!this.mobile)
+      label(heal + ' × ' + meds + '     [' + key('bag') + '] ' + capacity, edge, h - edge - 64, size - 3)
+    else label('+ ' + meds + '  ·  ' + capacity, edge, h - edge - 58, size - 2, mint)
+    if (p.infection) label('NEX-13   ' + Math.ceil(p.infection) + ' %', edge, h - edge - 84, size - 2, orange)
+    const ax = w - edge,
+      align = 'right'
+    if (!drop) {
+      label(
+        `${p.ammo} / ${p.reserve}`,
+        ax,
+        h - edge - (this.mobile ? 3 : 18),
+        this.mobile ? 22 : small ? 30 : 42,
+        p.ammo < 6 ? orange : white,
+        align,
+      )
+      if (!this.mobile)
+        label(weapons[g.weapon].name.toUpperCase(), ax, h - edge - (small ? 44 : 55), size, white, align)
+      if (p.reload) {
+        label('RECHARGEMENT', x, y + 49, 15, white, 'center')
+        rect(x - 50, y + 61, p.reload * 100, 3, orange)
+      } else if (!p.ammo && !p.reserve)
+        label('Arme vide  ·  Corps à corps', x, y + 53, 15, orange, 'center', true)
+    }
+    this.messages
+      .filter((m) => m.until > t)
+      .forEach(({ label: text }, i) => {
+        label(text, x, h * 0.32 - i * (size + 2), size - 1, white, 'center')
+      })
+    if (g.prompt) {
+      const prefix = this.mobile
+        ? g.prompt.action === 'jump'
+          ? '↑  '
+          : '☞  '
+        : '[' + key(g.prompt.action) + ']   '
+      label(prefix + g.prompt.text, x, h * (compact ? 0.4 : 0.66), size + 3, orange, 'center', true)
+    }
+    if (!flight && !drop && !compact && (g.decoy || g.raid.bag.items.parts >= 2)) {
+      const message = g.decoy
+        ? 'LEURRE   ' + Math.ceil(g.decoy.until - t) + ' s'
+        : (this.mobile ? 'SAC' : '[' + key('decoy') + ']') + '   LEURRE'
+      label(message, right, top + size * 2 + 10, size - 2, orange, 'right')
+    }
+    if (!this.mobile && !small) {
+      const help = flight
+        ? `${key('forward')} · ${key('left')} · ${key('back')} · ${key('right')}   Bouger      Clic gauche   Tirer      ${key('use')}   Fouiller      ${key('jump')}   Sauter`
+        : drop
+          ? 'Dirigez la voile avec les touches de déplacement'
+          : `${key('reload')}   Recharger      ${key('melee')}   Frapper      ${key('view')}   Vue      ÉCHAP   Pause`
+      label(help, x, h - 26, 15, white, 'center')
+    } else if (flight && this.mobile && !g.prompt)
+      label(
+        'Gauche · Marcher     /     Droite · Regarder',
+        x,
+        h * (compact ? 0.275 : 0.72),
+        14,
+        white,
+        'center',
+        true,
+      )
+  }
+}

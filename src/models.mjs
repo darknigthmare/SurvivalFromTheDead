@@ -1,0 +1,83 @@
+import * as THREE from 'three'
+import { Assembly, shadow, tint } from './models-geometry.mjs'
+export { createActor } from './models-actors.mjs'
+export { createWeapon } from './models-weapons.mjs'
+
+// Field cases have the same silhouette and latches, but each carries
+// its own relief symbol. They stay identifiable without colour cues.
+const cases = {
+  supply: { body: 0x346460, mark: 0x60ffe8 },
+  medical: { body: 0x8e3833, mark: 0xff675e },
+  ammo: { body: 0x425344, mark: 0xb9ec6e },
+  treasure: { body: 0x835126, mark: 0xffb235 },
+}
+const caseGeometry = new Map()
+const laminate = new THREE.MeshLambertMaterial({ vertexColors: true })
+const indicator = new THREE.MeshBasicMaterial({ vertexColors: true })
+const black = 0x1b2225,
+  metal = 0x64706c,
+  ivory = 0xd7d5b9
+
+function buildCase(kind) {
+  const { body, mark } = cases[kind]
+  const g = new Assembly(),
+    beacon = new Assembly()
+  g.rail(black, 0, 0.196, 0, 0.811, 0.39, 0.455, 0.04)
+  g.rail(body, 0, 0.162, 0, 0.815, 0.243, 0.466, 0.03)
+  g.rail(tint(body, 1.3), 0, 0.353, 0, 0.821, 0.119, 0.468, 0.025)
+  g.rail(black, 0, 0.401, 0, 0.284, 0.037, 0.119)
+  g.box(metal, 0, 0.421, 0, 0.23, 0.015, 0.069)
+  for (const s of [-1, 1]) {
+    const x = s * 0.322
+    g.rail(black, x, 0.214, 0, 0.095, 0.428, 0.49, 0.014)
+    g.rail(metal, x, 0.207, 0, 0.048, 0.436, 0.498, 0.009)
+    g.rail(body, x, 0.164, 0, 0.044, 0.197, 0.505)
+    g.rail(black, x, 0.308, 0, 0.071, 0.104, 0.528)
+    g.rail(metal, x, 0.311, 0, 0.054, 0.072, 0.539)
+    g.rail(black, s * 0.414, 0.23, 0, 0.019, 0.076, 0.246)
+    g.rail(metal, s * 0.432, 0.23, 0, 0.031, 0.042, 0.208)
+    g.rail(mark, s * 0.236, 0.349, 0, 0.044, 0.133, 0.478)
+  }
+  g.rail(tint(body, 0.5), 0, 0.168, 0, 0.336, 0.191, 0.479, 0.032)
+  if (kind === 'medical') {
+    g.box(ivory, 0, 0.168, 0, 0.053, 0.147, 0.484)
+    g.box(ivory, 0, 0.168, 0, 0.147, 0.053, 0.486)
+  } else if (kind === 'supply') {
+    for (let i = 0; i < 2; i++)
+      for (const s of [-1, 1]) {
+        const y = 0.149 + i * 0.057
+        for (const d of [-1, 1])
+          g.tube(mark, [s * 0.083, y - 0.024, d * 0.242], [0, y + 0.016, d * 0.242], 0.012, 4)
+      }
+  } else if (kind === 'ammo') {
+    for (let i = -1; i <= 1; i++) {
+      g.box(mark, i * 0.053, 0.151, 0, 0.033, 0.081, 0.485)
+      g.box(ivory, i * 0.053, 0.205, 0, 0.019, 0.026, 0.485)
+    }
+  } else {
+    g.box(mark, 0, 0.148, 0, 0.162, 0.065, 0.486)
+    g.box(ivory, 0, 0.208, 0, 0.09, 0.033, 0.486)
+  }
+  // Twin light strips and a pulsing, floating diamond over the latch.
+  const led = tint(mark, 1.25)
+  beacon.box(led, 0, 0.286, 0, 0.42, 0.012, 0.479)
+  for (const s of [-1, 1]) {
+    beacon.tube(led, [s * 0.108, 0.735, 0], [0, 0.847, 0], 0.014, 5)
+    beacon.tube(led, [s * 0.108, 0.735, 0], [0, 0.623, 0], 0.014, 5)
+    beacon.tube(led, [0, 0.735, s * 0.108], [0, 0.847, 0], 0.014, 5)
+    beacon.tube(led, [0, 0.735, s * 0.108], [0, 0.623, 0], 0.014, 5)
+  }
+  return { shell: g.build(), light: beacon.build() }
+}
+
+export function createCrate(kind = 'supply') {
+  if (!caseGeometry.has(kind)) caseGeometry.set(kind, buildCase(kind))
+  const { shell, light } = caseGeometry.get(kind)
+  const group = new THREE.Group()
+  const lit = new THREE.Mesh(light, indicator)
+  group.add(new THREE.Mesh(shell, laminate), lit, shadow(1.69, 1.17))
+  group.userData.animate = ({ time = 0 } = {}) => {
+    lit.position.y = Math.sin(time * 3 + group.position.x) * 0.039
+  }
+  return group
+}

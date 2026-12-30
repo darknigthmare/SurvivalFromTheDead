@@ -1,0 +1,64 @@
+import { bounds, obstacles, exits } from './world-layout.mjs'
+import { distance } from './sim-space.mjs'
+
+export function drawMap(ctx, game, mode, size = ctx.canvas.width, mini = false) {
+  const scale = size / (2 * bounds)
+  const p = game && game.phase !== 'plane' && game.player
+  ctx.save()
+  ctx.translate(size / 2, size / 2)
+  ctx.scale(scale, scale)
+  ctx.fillStyle = '#10181def'
+  ctx.fillRect(-bounds, -bounds, 2 * bounds, 2 * bounds)
+  ctx.fillStyle = '#ffffff22'
+  for (let i = -bounds; i <= bounds; i += 20) {
+    ctx.fillRect(-bounds, i, 2 * bounds, 0.27)
+    ctx.fillRect(i, -bounds, 0.27, 2 * bounds)
+  }
+  for (const o of obstacles) {
+    ctx.fillStyle = o.h > 4 ? '#727b79' : '#465151'
+    ctx.fillRect(o.x - o.w / 2, o.z - o.d / 2, o.w, o.d)
+  }
+  ctx.textAlign = 'center'
+  ctx.font = 'bold 6px "Barlow Condensed"'
+  if (mode !== 'royale')
+    for (const e of exits) {
+      ctx.beginPath()
+      ctx.arc(e.x, e.z, 5, 0, Math.PI * 2)
+      ctx.fillStyle = '#73f7b8'
+      ctx.fill()
+      ctx.fillStyle = '#10181d'
+      ctx.fillText('H', e.x, e.z + 2)
+      if (!mini) {
+        ctx.lineWidth = 1.5
+        ctx.strokeStyle = '#10181d'
+        ctx.strokeText(e.name, e.x, e.z - 7)
+        ctx.fillStyle = '#c2ffdd'
+        ctx.fillText(e.name, e.x, e.z - 7)
+      }
+    }
+  if (p) {
+    ctx.fillStyle = '#ffc370'
+    for (const c of game.crates) if (distance(p, c) < 25) ctx.fillRect(c.x - 1, c.z - 1, 2, 2)
+    for (const a of game.actors)
+      if (a.hp && distance(a, p) < 23) {
+        ctx.fillStyle = a.kind === 'rival' ? '#ff8b28' : '#f23834'
+        ctx.beginPath()
+        ctx.arc(a.x, a.z, mini ? 2.5 : 1.35, 0, Math.PI * 2)
+        ctx.fill()
+      }
+    ctx.translate(p.x, p.z)
+    ctx.rotate(-p.yaw)
+    ctx.fillStyle = '#fff'
+    ctx.strokeStyle = '#1b1b1b'
+    ctx.lineWidth = 0.9
+    ctx.beginPath()
+    ctx.moveTo(0, -6)
+    ctx.lineTo(-4, 4)
+    ctx.lineTo(0, 2.4)
+    ctx.lineTo(4, 4)
+    ctx.closePath()
+    ctx.fill()
+    ctx.stroke()
+  }
+  ctx.restore()
+}
