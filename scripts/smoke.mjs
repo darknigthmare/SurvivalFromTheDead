@@ -61,7 +61,7 @@ async function open(options) {
 }
 
 async function sortie() {
-  const page = await open({ viewport: { width: 1280, height: 720 } })
+  const page = await open({ viewport: { width: 960, height: 540 } })
   const click = (name) => page.click(`[data-action="${name}"]:visible`)
   const until = (prompt) => page.waitForFunction((t) => window.lines.some((l) => l.includes(t)), prompt)
   const key = (k) => page.keyboard.press(k)
@@ -71,9 +71,10 @@ async function sortie() {
   await click('close')
   await click('base')
   await click('buy-vest')
+  await click('buy-kit')
   await click('visit')
   await until('REFUGE')
-  await page.mouse.click(640, 360)
+  await page.mouse.click(480, 270)
   await key('p')
   await click('home')
   await click('deploy')
@@ -106,12 +107,16 @@ async function sortie() {
   await page.keyboard.up('Shift')
   await key('e')
   await until('Tenez la zone')
-  console.log('OK · Collecte et appel des secours')
+  // A real diversion keeps the reinforcements off the beacon while the
+  // player treats bites. No changes to the game clock or enemy damage.
+  await key('g')
+  await until('LEURRE   ')
+  console.log('OK · Collecte, appel des secours et diversion')
   const deadline = Date.now() + 60000
   while (!(await dialog.isVisible()) && Date.now() < deadline) {
-    if (await page.evaluate(() => window.lines.some((l) => l.startsWith('+ ') && parseInt(l.slice(2)) < 60)))
+    if (await page.evaluate(() => window.lines.some((l) => l.startsWith('+ ') && parseInt(l.slice(2)) < 65)))
       await key('h')
-    await page.waitForTimeout(300)
+    await page.waitForTimeout(120)
   }
   assert.equal((await page.locator('#panelTitle').innerText()).toLowerCase(), 'extraction réussie')
   await click('home')
@@ -120,7 +125,7 @@ async function sortie() {
   assert.equal(profile.evacs, 1)
   assert.equal(profile.weapon, 'smg')
   assert.ok(profile.loot > 0)
-  assert.equal(profile.credits, 250 - 80 + profile.loot + 50)
+  assert.equal(profile.credits, 250 - 80 - 60 + profile.loot + 50)
   await click('base')
   await click('equip')
   await click('close')
