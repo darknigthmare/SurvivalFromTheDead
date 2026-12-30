@@ -1,2 +1,11 @@
-# Unified operation
-Operation module connects flight, parachute, aggregate horde, director, infection, inventory and extraction. It is a headless single-player prototype; browser demo still uses its own loop. Direct finish is a low-level settlement helper, not a trusted multiplayer endpoint. Client input must not authorize extraction or loot in production. Next: connect UI to operation, add spatial movement and collision, integrate weapon and health modules, server-owned commands and persistent database. Existing tests are authored but not verified in CI here. No 3D or multiplayer claim.
+# État de l’intégration
+
+## Massilia 0.5
+
+Le [guide du jeu](../README.md) et les [contrôles reproductibles](MASSILIA.md) concernent le client livré depuis `index.html`. Il utilise `src/simulation.mjs` pour la soute, le largage, les combats et les issues. Le mode Siège fait le lien avec les groupes de `src/horde-aggregate.mjs`. La progression et la réserve sont conservées dans le navigateur.
+
+En Escouade, le serveur `scripts/squad-server.mjs` utilise `src/team.mjs` et la simulation commune pour arbitrer les commandes, les caisses partagées, les blessés et l’évacuation. Le serveur conserve la partie en mémoire. Un compte persistant, les transactions de butin côté serveur et la reprise après redémarrage restent à développer.
+
+## Prototype historique
+
+Le module `operation` et la démo `unified.html` restent consultables pour les essais initiaux. Leur boucle et leur règlement de partie sont indépendants du serveur d’Escouade. La fonction de règlement direct du prototype est réservée aux appels locaux de confiance.
