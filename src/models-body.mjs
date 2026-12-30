@@ -1,3 +1,4 @@
+import { hair, ear, weathering, outseam, hem } from './models-tailoring.mjs'
 import { identities, outfit, headgear, shoulderKit, forearmKit } from './models-fieldkit.mjs'
 import { tint } from './models-geometry.mjs'
 import { Surface, faceA, faceB, faceC, camo, shirt, denim, metal, skin, nylon } from './models-surface.mjs'
@@ -27,10 +28,13 @@ function head(g, index, v, heavy, kind) {
     [1.561, 0.069, 0.082, -0.069, lips - 0.051, 0.002],
     [1.568, 0.07, 0.084, -0.068, lips - 0.081, 0.001],
     [1.582, 0.073, 0.087, -0.064, lips - 0.138, 0.007],
+    [1.588, 0.074, 0.089, -0.062, 0.544, 0.015],
     [1.594, 0.075, 0.09, -0.061, 0.509, 0.024],
     [1.605, 0.077, 0.089, -0.06, 0.448, 0.021],
     [1.624, 0.078, 0.09, -0.059, eye + 0.075, 0.011],
+    [1.632, 0.078, 0.091, -0.058, eye + 0.034, 0.009],
     [1.639, 0.078, 0.092, -0.058, eye, 0.008],
+    [1.645, 0.078, 0.093, -0.057, eye - 0.03, 0.008],
     [1.65, 0.079, 0.094, -0.057, eye - 0.051, 0.008],
     [1.658, 0.08, 0.096, -0.056, eye - 0.083, 0.004],
     [1.678, 0.082, 0.097, -0.054, 0.098, 0.001],
@@ -41,7 +45,7 @@ function head(g, index, v, heavy, kind) {
     [1.764, 0.024, 0.029, -0.05, 0.01, 0],
   ]
   const faceTint = kind === 'nocturnal' ? 0xb9d3dc : kind === 'screamer' ? 0xffcbb0 : 0xfff8ea
-  g.sweep(tint(faceTint, 1.28), rows, 36, ([y, w, d, z, t, nose], u) => {
+  g.sweep(tint(faceTint, 1.28), rows, 48, ([y, w, d, z, t, nose], u) => {
     const a = 2 * Math.PI * (u - 0.5),
       front = Math.max(0, Math.cos(a))
     const x = Math.sin(a) * w
@@ -49,10 +53,33 @@ function head(g, index, v, heavy, kind) {
     const cheeks = 0.007 * Math.exp(-sq((Math.abs(x) - 0.045) / 0.019) - sq((y - 1.614) / 0.016))
     const brow = 0.0045 * Math.exp(-sq((Math.abs(x) - 0.038) / 0.023) - sq((y - 1.654) / 0.01))
     const cheekHollow = 0.006 * Math.exp(-sq((Math.abs(x) - 0.05) / 0.018) - sq((y - 1.566) / 0.021))
-    const relief = nose * Math.exp(-sq(x / 0.014)) - sockets + cheeks + brow - cheekHollow
+    // Retain a little curvature on the eyeball within the recessed socket.
+    const eyeball = 0.004 * Math.exp(-sq((Math.abs(x) - 0.033) / 0.011) - sq((y - 1.639) / 0.006))
+    const ala = 0.006 * Math.exp(-sq((Math.abs(x) - 0.014) / 0.008) - sq((y - 1.589) / 0.008))
+    const temple = 0.003 * Math.exp(-sq((Math.abs(x) - 0.065) / 0.013) - sq((y - 1.649) / 0.021))
+    const muzzle = 0.003 * Math.exp(-sq(x / 0.032) - sq((y - 1.562) / 0.021))
+    const relief =
+      nose * Math.exp(-sq(x / 0.014)) -
+      sockets +
+      cheeks +
+      brow -
+      cheekHollow +
+      eyeball +
+      ala -
+      temple +
+      muzzle
     const p = [x, y, z - Math.cos(a) * d - front * relief]
-    p.uv = [centre - 0.43 * Math.sin(Math.max(-1.5, Math.min(1.5, a))), t]
+    const sx = Math.sin(Math.max(-1.5, Math.min(1.5, a)))
+    p.uv = [centre - 0.43 * sx + 0.069 * sx ** 7, t]
     p.shade = 0.58 + 0.42 * front
+    if (front <= 0.52) {
+      // A cylindrical UV island wraps from the cheekbone around the nape.
+      // It keeps the flat portrait from stretching behind the ear.
+      p.seam = p.slice()
+      p.seam.tile = skin
+      p.seam.uv = [0.1 + (0.77 * (Math.abs(a) - 1)) / 2.16, 0.058 + (0.84 * (1.765 - y)) / 0.258]
+      p.seam.shade = (0.48 + front * 0.22) * (1 - 0.18 * Math.exp(-sq((y - 1.621) / 0.02)))
+    }
     if (y < 1.581 && y > 1.514 && Math.abs(x) < 0.04) p.shade *= kind === 'screamer' ? 0.7 : 0.94
     return p
   })
@@ -63,7 +90,7 @@ function head(g, index, v, heavy, kind) {
     0xb9a893,
     [
       [0, 1.52, -0.059, 0.102, 0.107],
-      [0, 1.575, -0.034, 0.133, 0.111],
+      [0, 1.575, -0.034, 0.138, 0.114],
       [0, 1.622, -0.018, 0.142, 0.117],
       [0, 1.666, -0.016, 0.134, 0.103],
     ],
@@ -71,46 +98,12 @@ function head(g, index, v, heavy, kind) {
   )
   if (!g.distant)
     for (const s of sides) {
-      g.oval(warm, 0.078 * s, 1.627, -0.047, 0.031, 0.062, 0.032, 8)
-      g.oval(0x98675e, 0.087 * s, 1.629, -0.048, 0.017, 0.041, 0.018, 6)
-      g.tube(0x97756a, [s * 0.064, 1.627, -0.067], [s * 0.078, 1.599, -0.067], 0.004, 5)
-      // Corneal catchlights stay under the brow and respond to scene light.
-      g.oval(0xd0c8b3, s * 0.034, 1.641, -0.132, 0.0037, 0.002, 0.003, 5)
+      ear(g, s)
+      g.tile = skin
+      // Catchlights from the cloudy cornea, lit by the scene.
+      g.oval(0xc3bcae, s * 0.034, 1.641, -0.134, 0.0037, 0.002, 0.003, 5)
     }
-  g.tile = faceB
-  const hair = [0xbba18e, 0xe8c39e, 0xffeee0, 0xe0cdbb][v]
-  // A receding hairline sweeps down behind the ears to the nape.
-  const length = index === faceB ? 0.078 : 0.018
-  g.sweep(hair, [0, 0.09, 0.3, 0.55, 0.73, 0.88, 1], 24, (t, u) => {
-    const a = 2 * Math.PI * (u - 0.5),
-      front = Math.cos(a),
-      wave = Math.sin(a * 7.0 + v)
-    const edge = 1.665 + 0.05 * front + 0.006 * wave - (length * (1 - front)) / 2
-    const y = edge + (1.77 - edge) * t
-    const r = Math.sqrt(1 - Math.min(0.985, sq(Math.max(0, y - 1.687) / 0.084))) + 0.021 * wave
-    const p = [0.087 * Math.sin(a) * r, y, -0.052 - 0.103 * front * r]
-    p.uv = [0.04 + 0.03 * Math.sin(a * 7) + t * 0.016, 0.03 + 0.36 * (1 - t)]
-    return p
-  })
-  if (!g.distant && !heavy && kind !== 'climber' && kind !== 'nocturnal') {
-    // Uneven tapered locks break up the temple and fringe silhouette.
-    g.tile = nylon
-    for (let i = 0; i < 17; i++) {
-      const a = i * 0.16 - 1.28
-      const x = 0.083 * Math.sin(a),
-        z = -0.053 - 0.103 * Math.cos(a)
-      const y = 1.665 + 0.05 * Math.cos(a) + 0.006 * Math.sin(a * 7 + v) - length * (1 - Math.cos(a)) * 0.5
-      const tip = y - (0.005 + Math.sin(7.7 * i) ** 2 * (index === faceB ? 0.031 : 0.013))
-      g.tube(
-        0x44332b,
-        [x * 0.94, y + 0.007, z + 0.009],
-        [x + 0.009 * Math.sin(i), tip, z - 0.001],
-        0.005,
-        5,
-        0.0008,
-      )
-    }
-  }
+  hair(g, index, v, heavy || kind === 'climber' || kind === 'nocturnal')
   if (heavy) hardHat(g, 0x96968f)
   headgear(g, kind)
 }
@@ -192,7 +185,7 @@ function operator(g, jacket) {
   }
 }
 
-function gear(g, fabric, stripe, human) {
+function gear(g, fabric, stripe, human, chest) {
   g.tile = nylon
   g.loft(
     harness,
@@ -215,6 +208,7 @@ function gear(g, fabric, stripe, human) {
   }
   g.box(stripe, 0, 1.341, -0.182, 0.097, 0.022, 0.008)
   if (human) {
+    g.joint('pack', chest, 0, 1.34, 0.154)
     g.tile = camo
     g.rail(fabric, 0, 1.266, 0.201, 0.33, 0.406, 0.203, 0.065)
     g.rail(fabric, 0, 1.185, 0.267, 0.292, 0.213, 0.16, 0.038)
@@ -229,6 +223,7 @@ function gear(g, fabric, stripe, human) {
     g.box(stripe, 0, 1.325, 0.349, 0.116, 0.019, 0.006)
     g.tube(ink, [-0.153, 1.295, 0.225], [-0.2, 1.76, 0.267], 0.005, 6)
     g.tile = metal
+    const receiver = g.joint('receiver', chest, 0.132, 1.3, -0.252)
     g.rail(ink, 0.132, 1.365, -0.327, 0.071, 0.094, 0.595)
     g.rail(steel, 0.132, 1.37, -0.59, 0.076, 0.079, 0.247)
     if (!g.distant)
@@ -236,7 +231,10 @@ function gear(g, fabric, stripe, human) {
     g.rail(harness, 0.132, 1.444, -0.293, 0.061, 0.071, 0.138)
     g.tube(ink, [0.132, 1.36, -0.65], [0.132, 1.36, -0.85], 0.021)
     g.tube(steel, [0.132, 1.36, -0.78], [0.132, 1.36, -0.87], 0.026)
+    g.joint('magazine', receiver, 0.132, 1.326, -0.369)
     g.rail(ink, 0.132, 1.253, -0.369, 0.047, 0.171, 0.087)
+    g.rail(steel, 0.132, 1.174, -0.369, 0.051, 0.016, 0.093)
+    g.bone = chest
   }
   g.tile = nylon
   for (const s of sides) g.rail(harness, s * 0.119, 1.407, 0.021, 0.063, 0.099, 0.321)
@@ -266,6 +264,7 @@ function legs(g, hips, s, pants, uniform) {
     g.rail(harness, s * 0.172, 0.705, 0, 0.059, 0.151, 0.133)
     g.rail(ink, s * 0.191, 0.751, 0, 0.029, 0.035, 0.144)
   }
+  if (!uniform) outseam(g, s, x)
   const knee = g.joint('knee' + s, thigh, x, 0.465, -0.041)
   g.tile = uniform ? camo : denim
   g.loft(pants, [
@@ -302,8 +301,24 @@ function legs(g, hips, s, pants, uniform) {
     ],
     12,
   )
+  if (!g.distant) {
+    // Creased leather around a scuffed toecap and a pair of brass eyelets.
+    g.loft(
+      0x514b44,
+      [
+        [x, 0.034, -0.149, 0.122, 0.121],
+        [x, 0.063, -0.149, 0.118, 0.116],
+        [x, 0.076, -0.153, 0.103, 0.08],
+      ],
+      10,
+    )
+    g.tile = metal
+    for (const t of sides)
+      g.tube(steel, [x + 0.032 * t, 0.124, -0.082], [x + 0.035 * t, 0.13, -0.088], 0.005, 6)
+    g.tile = nylon
+  }
   if (!g.distant)
-    for (let i = 0; i < 3; i++)
+    for (let i = 0; i < 4; i++)
       g.tube(
         harness,
         [x - 0.033, 0.112 + i * 0.012, -0.094 + i * 0.011],
@@ -320,7 +335,17 @@ function arms(g, chest, s, human, uniform, clothes, stripe, kind) {
   const wrist = human ? (s < 0 ? [0.102, 1.312, -0.521] : [0.129, 1.257, -0.254]) : [s * 0.255, 0.798, -0.102]
   const upper = g.joint('arm' + s, chest, ...shoulder)
   g.tile = uniform ? camo : shirt
-  g.oval(clothes, ...shoulder, 0.148, 0.143, 0.157, 10)
+  g.loft(
+    clothes,
+    [
+      [x, 1.319, 0, 0.136, 0.145],
+      [x, 1.357, 0, 0.155, 0.167, 0.018],
+      [s * 0.194, 1.393, 0, 0.154, 0.166, 0.021],
+      [s * 0.179, 1.422, 0, 0.138, 0.149, 0.021],
+      [s * 0.154, 1.442, 0, 0.078, 0.099, 0.009],
+    ],
+    12,
+  )
   g.sleeve(clothes, shoulder, elbow, [
     [0, 0.079],
     [0.17, 0.085, 0.024],
@@ -495,7 +520,8 @@ export function rig(kind, v, distant = false) {
     [0, 1.517, -0.049, 0.119, 0.122],
     [0, 1.571, -0.066, 0.112, 0.116],
   ])
-  if (human || heavy) gear(g, clothes, stripe, human)
+  if (human || heavy) gear(g, clothes, stripe, human, chest)
+  hem(g, clothes, kind, v)
   outfit(g, kind, chest)
   const skull = g.joint('head', chest, 0, 1.538, -0.051)
   g.joint('jaw', skull, 0, 1.601, -0.065)
@@ -510,7 +536,9 @@ export function rig(kind, v, distant = false) {
       kind,
     )
   for (const s of sides) arms(g, chest, s, human, uniform, clothes, stripe, kind)
-  return skinBody(g.build(), human)
+  const shape = g.build()
+  weathering(shape, human, v)
+  return skinBody(shape, human)
 }
 
 // Soft transitions are local to the anatomical joint; webbing, soles and hard

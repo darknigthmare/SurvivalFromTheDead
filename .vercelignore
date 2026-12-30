@@ -1,6 +1,7 @@
 node_modules/
 dist/
 dist-web/
+dist-coop/
 .env*
 .github/
 .agents/
@@ -8,7 +9,9 @@ dist-web/
 .claude/
 docs/
 tests/
-scripts/
+scripts/*.py
+scripts/measure*.mjs
+scripts/smoke*.mjs
 *.log
 fps.html
 prototype.html

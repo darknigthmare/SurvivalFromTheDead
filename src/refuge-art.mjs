@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { batch } from './world-batch.mjs'
 import { fittings, finishMetal, paint, weathering } from './cabin-finish.mjs'
+import { staff } from './base.mjs'
 import { randomSource } from './world-art.mjs'
 
 const ink = 0x171d20,
@@ -602,6 +603,62 @@ function range({ box, label, quad, wall, beam }) {
   }
 }
 
+// Le tableau est lisible depuis la circulation centrale et reflète le profil
+// courant dès que le joueur ferme une commande de construction.
+function workshop(root, maps, b) {
+  const x = -6.91,
+    z = 5.61
+  b.box(x - 0.08, 1.66, z, 0.18, 1.43, 2.95, ink)
+  for (const s of [-1, 1]) {
+    b.box(x + 0.013, 1.65, z + s * 1.41, 0.054, 1.43, 0.1, brass)
+    for (let i = 0; i < 6; i++) b.box(x + 0.064, 1.06 + i * 0.22, z + s * 1.41, 0.045, 0.086, 0.084, steel)
+    b.box(x + 0.03, 0.79, z + s * 0.81, 0.096, 0.084, 1.31, slate)
+    b.box(x + 0.03, 2.48, z + s * 0.81, 0.096, 0.084, 1.31, slate)
+  }
+  const screen = document.createElement('canvas')
+  screen.width = 1024
+  screen.height = 480
+  const map = (maps.workshop = new T.CanvasTexture(screen))
+  map.colorSpace = T.SRGBColorSpace
+  const display = new T.Mesh(new T.PlaneGeometry(2.62, 1.235), new T.MeshBasicMaterial({ map }))
+  display.rotation.y = halfPi
+  display.position.set(x + 0.021, 1.66, z)
+  root.add(display)
+  let previous
+  return (base) => {
+    if (!base) return
+    const code = [base.power, base.lab, base.garage, base.arsenal, base.duty].join('-')
+    if (code === previous) return
+    previous = code
+    const ctx = screen.getContext('2d')
+    ctx.fillStyle = '#111f22'
+    ctx.fillRect(0, 0, 1024, 480)
+    ctx.fillStyle = '#87eccc'
+    ctx.font = 'bold 59px "Barlow Condensed",sans-serif'
+    ctx.fillText('ATELIER  /  MASSILIA', 44, 82)
+    ctx.font = 'bold 38px "Barlow Condensed",sans-serif'
+    ctx.fillStyle = '#ffd38e'
+    ctx.fillText('GÉNÉRATEUR  ' + base.power + ' / 3', 688, 77, 280)
+    for (const [i, [k, name]] of [
+      ['lab', 'LABORATOIRE'],
+      ['garage', 'MÉCANIQUE'],
+      ['arsenal', 'ARMURERIE'],
+    ].entries()) {
+      const left = 40 + i * 320
+      ctx.fillStyle = base[k] ? '#224641' : '#302f2a'
+      ctx.fillRect(left, 126, 302, 188)
+      ctx.fillStyle = base[k] ? '#7effcb' : '#ffb16b'
+      ctx.fillRect(left, 126, 302, 9)
+      ctx.fillText(name, left + 26, 205, 252)
+      ctx.fillStyle = '#d5dad3'
+      ctx.fillText(base[k] ? 'EN LIGNE' : 'HORS LIGNE', left + 26, 268)
+    }
+    ctx.fillStyle = '#e2dbc8'
+    ctx.fillText('PERMANENCE    /    ' + (staff[base.duty]?.[0] || 'Aucune affectation'), 44, 401, 933)
+    map.needsUpdate = true
+  }
+}
+
 export function createShelter(scene, fixtures, target) {
   const random = randomSource(5317)
   const maps = textures(random, fixtures)
@@ -618,6 +675,7 @@ export function createShelter(scene, fixtures, target) {
   structure(b)
   equipment(b, random)
   range(b)
+  const refreshBoard = workshop(root, maps, b)
   b.flush()
   finishMetal(room, maps)
   for (const obj of room.children) {
@@ -679,7 +737,8 @@ export function createShelter(scene, fixtures, target) {
     }),
   )
   root.add(particles)
-  function update(time) {
+  function update(time, phase, extraction, game) {
+    refreshBoard(game?.base)
     for (const { lane, mesh } of targets) {
       const { x, y, z } = target(lane, time)
       mesh.position.set(x, y, z)

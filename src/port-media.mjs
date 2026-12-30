@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 
 // Decode once before entering WebGL. Keeping the original pixels here allows
 // world disposal and recreation without downloading the materials again.
@@ -6,23 +7,38 @@ const files = [
   new URL('./art/port-surfaces.webp', import.meta.url).href,
   new URL('./art/port-sky.webp', import.meta.url).href,
 ]
-let loading, atlas, panorama
+const scannerURL = new URL('./art/scanner.glb', import.meta.url).href
+let loading, atlas, panorama, scanner
 export async function preparePort() {
   if (!loading)
-    loading = Promise.all(
-      files.map(async (src) => {
+    loading = Promise.all([
+      ...files.map(async (src) => {
         const image = new Image()
         image.src = src
         await image.decode()
         return image
       }),
-    )
+      new GLTFLoader().loadAsync(scannerURL),
+    ])
   try {
-    ;[atlas, panorama] = await loading
+    ;[atlas, panorama, scanner] = await loading
   } catch (error) {
     loading = null
     throw error
   }
+}
+
+// Retain the source mesh in CPU memory. Each game owns the GPU buffers.
+export function scanUnit() {
+  if (!scanner) return null
+  const unit = scanner.scene.clone()
+  unit.traverse((part) => {
+    if (!part.isMesh) return
+    part.geometry = part.geometry.clone()
+    part.material = part.material.clone()
+    part.castShadow = part.receiveShadow = true
+  })
+  return unit
 }
 
 // A gutter keeps the four materials independent down to the last mip.

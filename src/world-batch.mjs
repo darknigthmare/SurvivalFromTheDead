@@ -12,20 +12,20 @@ export function batch(parent, textures, split = false) {
   const v = new T.Vector3()
   function material(key) {
     if (!materials.has(key)) {
-      const basic = key === 'lit' || key === 'labels'
+      const basic = key === 'lit' || key === 'labels' || key === 'wayfinding'
       const options = { vertexColors: true, map: textures[key] || null }
-      const physical = ['steel', 'rough', 'deck', 'facade'].includes(key) && options.map
+      const physical = ['steel', 'rough', 'deck', 'facade', 'tile'].includes(key) && options.map
       let material
       if (basic) material = new T.MeshBasicMaterial(options)
       else if (physical) {
         const metal = key === 'steel' || key === 'deck'
         material = new T.MeshStandardMaterial({
           ...options,
-          roughness: metal ? 0.53 : 0.84,
+          roughness: key === 'tile' ? 0.36 : metal ? 0.53 : 0.84,
           metalness: metal ? 0.37 : 0.01,
           color: metal ? 0xfefdfa : 0xffffff,
           bumpMap: options.map,
-          bumpScale: metal ? 0.018 : 0.025,
+          bumpScale: key === 'tile' ? 0.004 : metal ? 0.018 : 0.025,
         })
         material.color.multiplyScalar(metal ? 1.54 : 1.22)
       } else {
@@ -39,7 +39,7 @@ export function batch(parent, textures, split = false) {
     // Découpage spatial des petits objets pour le rejet hors champ.
     const { x, z } = transform.position
     const cell =
-      split && Math.abs(x) < 80 && Math.abs(z) < 80 && !key
+      split && Math.abs(x) < 111 && Math.abs(z) < 111 && !key
         ? '/' + Math.floor(x / 40) + '/' + Math.floor(z / 40)
         : ''
     const id = shape + key + cell

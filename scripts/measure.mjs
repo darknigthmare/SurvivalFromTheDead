@@ -13,10 +13,10 @@ try {
   page.on('pageerror', console.error)
   await page.goto(`http://127.0.0.1:${port}/`)
   const data = await page.evaluate(async (quality) => {
-    const { GameClient, step, createGame, profile, preparePort, prepareWreck } =
+    const { GameClient, step, createGame, profile, preparePort, prepareWreck, prepareFleet, fieldHooks } =
       await import('/scripts/measure-client.mjs')
     const start = performance.now()
-    await Promise.all([preparePort(), prepareWreck()])
+    await Promise.all([preparePort(), prepareWreck(), prepareFleet()])
     const settings = profile().settings
     settings.quality = quality
     const c = new GameClient(
@@ -28,7 +28,7 @@ try {
     )
     document.querySelector('#mission').hidden = false
     document.querySelector('#lobby').hidden = true
-    const g = createGame({ seed: 11 })
+    const g = createGame({ seed: 11, hooks: fieldHooks(profile().base) })
     g.player.z = -5
     step(g, { jump: true }, 1 / 60)
     for (let i = 0; i < 370; i++) step(g, {}, 1 / 60)

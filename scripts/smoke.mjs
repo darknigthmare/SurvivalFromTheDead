@@ -66,6 +66,27 @@ async function open(options) {
   return page
 }
 
+async function workshop() {
+  const page = await open({ viewport: { width: 960, height: 540 } })
+  const click = (name) => page.click(`[data-action="${name}"]:visible`)
+  await click('base')
+  await click('construction')
+  const garage = page.locator('[data-action="buildbase-garage"]')
+  assert.equal(await garage.isDisabled(), true)
+  await click('buildbase-power')
+  await click('buildbase-garage')
+  await page.reload()
+  await click('base')
+  await click('construction')
+  await garage.filter({ hasText: 'En service' }).waitFor()
+  const profile = await page.evaluate(() => JSON.parse(localStorage.getItem('sftd.profile.v1')))
+  assert.equal(profile.credits, 50)
+  assert.equal(profile.base.garage, true)
+  assert.equal(profile.base.power, 1)
+  await page.close()
+  console.log('OK · Énergie, atelier, crédits et sauvegarde des constructions')
+}
+
 async function sortie() {
   const page = await open({ viewport: { width: 960, height: 540 } })
   const click = (name) => page.click(`[data-action="${name}"]:visible`)
@@ -184,6 +205,7 @@ try {
     executablePath: process.env.CHROMIUM_PATH || '/usr/bin/chromium',
     args: ['--enable-unsafe-swiftshader'],
   })
+  await workshop()
   await sortie()
   await mobile()
   assert.deepEqual(errors, [])

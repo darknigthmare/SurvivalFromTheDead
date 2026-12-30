@@ -8,6 +8,8 @@ import { createActor, createWeapon, createCrate } from './models.mjs'
 import { Controls } from './input.mjs'
 import { Effects } from './effects.mjs'
 import { HUD } from './hud.mjs'
+import { renderFleet, chaseCamera } from './fleet-art.mjs'
+import { createDestruction } from './destruction-art.mjs'
 import { step } from './simulation.mjs'
 import { clear, clamp } from './sim-space.mjs'
 
@@ -54,6 +56,7 @@ export class GameClient {
     this.flare = new T.PointLight(0xff964a, 0, 1.4)
     this.flare.position.set(0.1, -0.03, -0.74)
     this.gunScene.add(this.keylight, this.fill, this.flare)
+    this.destruction = createDestruction(this.scene)
     this.models = new Map()
     this.guns = {}
     this.frame = this.frame.bind(this)
@@ -140,7 +143,8 @@ export class GameClient {
     const g = this.game
     while (this.accumulator >= tick) {
       const simulate = this.visit ? visitStep : step
-      simulate(g, this.controls.sample(), tick)
+      if (g.net) g.net.sample(this.controls.sample())
+      else simulate(g, this.controls.sample(), tick)
       this.accumulator -= tick
       for (const e of g.events) {
         if (e.type === 'station') {
@@ -181,6 +185,7 @@ export class GameClient {
     if (renderer.domElement.width !== w || renderer.domElement.height !== h) renderer.setSize(w, h, false)
     this.world.update(g.time, g.phase, g.extraction, g, s)
     this.effects.update(g, this.sound)
+    this.destruction.update(g)
     camera.aspect = this.gunCamera.aspect = aspect
     camera.fov = s.fov - p.aim * 22 + (s.motion ? p.sprint * 4 : 0)
     camera.updateProjectionMatrix()
@@ -188,27 +193,38 @@ export class GameClient {
     const bob = s.motion ? Math.sin(g.time * 14) * 0.005 * p.speed * (1 - p.aim) : 0
     camera.position.set(p.x, p.y + 1.6 + bob, p.z)
     camera.rotation.set(p.pitch, p.yaw, 0, 'YXZ')
-    let showSelf = s.third && g.phase === 'ground' && p.aim < 0.15
+    if (g.vehicle) chaseCamera(g, camera)
+    let showSelf = !g.vehicle && s.third && g.phase === 'ground' && p.aim < 0.15
     if (showSelf) {
       const eye = camera.position.clone()
       camera.translateZ(2.35)
       camera.translateX(0.59)
       camera.translateY(0.39)
-      if (camera.position.y < 0.3 || !clear(eye, camera.position, eye.y, camera.position.y, 0.25)) {
+      if (camera.position.y < 0.3 || !clear(eye, camera.position, eye.y, camera.position.y, 0.25, g)) {
         camera.position.copy(eye)
         showSelf = false
       } else camera.lookAt(new T.Vector3(0, 0, -12).applyEuler(camera.rotation).add(eye))
     }
     const active = new Set()
+    renderFleet(this, g, active)
     const update = (body, model, playable = false) => {
       active.add(body)
       model.position.set(body.x, body.y || 0, body.z)
-      model.rotation.y = body.yaw || 0
+      model.rotation.set(0, body.yaw || 0, 0)
       model.userData.animate({
         time: g.time,
         speed: body.speed,
         attack: playable ? p.recoil : body.attack,
         flashes: s.flashes,
+        riding: playable && g.vehicle?.kind === 'bike',
+        hp: body.hp,
+        pitch: body.pitch,
+        melee: body.melee,
+        reload:
+          body.reload ??
+          (body.weapon?.reloadUntil && body.weapon.reloadTime
+            ? clamp(1 - (body.weapon.reloadUntil - g.time) / body.weapon.reloadTime, 0, 1)
+            : 0),
         hit: body.hit,
         dead: body.dead,
         sleep: body.sleep,
@@ -219,7 +235,15 @@ export class GameClient {
         y: body.y,
       })
     }
-    for (const actor of g.actors) {
+    for (const actor of g.mates ? [...g.actors, ...g.mates] : g.actors) {
+      if (
+        g.phase === 'ground' &&
+        this.economy &&
+        actor.kind !== 'player' &&
+        Math.hypot(actor.x - p.x, actor.z - p.z) > 42 &&
+        !clear(camera.position, actor, camera.position.y, actor.y + 2.25, 0, g)
+      )
+        continue
       if (!this.models.has(actor)) {
         const mesh = createActor(actor.kind, actor.id)
         this.addModel(mesh)
@@ -228,6 +252,7 @@ export class GameClient {
       update(actor, this.models.get(actor))
     }
     for (const crate of g.crates) {
+      if (this.economy && Math.hypot(crate.x - p.x, crate.z - p.z) > 44) continue
       if (!this.models.has(crate)) {
         const mesh = createCrate(crate.kind)
         this.addModel(mesh)
@@ -235,14 +260,16 @@ export class GameClient {
       }
       update(crate, this.models.get(crate))
     }
-    if (s.third && !this.visit) {
+    if ((s.third || g.vehicle?.kind === 'bike') && !this.visit) {
       if (!this.models.has(p)) {
         const mesh = createActor('player', 0)
         this.addModel(mesh)
         this.models.set(p, mesh)
       }
       update(p, this.models.get(p), true)
-      this.models.get(p).visible = showSelf
+      if (g.vehicle?.kind === 'bike' && this.models.has(g.vehicle))
+        this.models.get(p).quaternion.copy(this.models.get(g.vehicle).quaternion)
+      this.models.get(p).visible = showSelf || g.vehicle?.kind === 'bike'
     }
     for (const [body, obj] of this.models) {
       if (!active.has(body)) {
@@ -264,7 +291,7 @@ export class GameClient {
       renderer.clear()
       renderer.render(scene, camera)
     }
-    if (!showSelf && g.phase !== 'drop') {
+    if (!showSelf && !g.vehicle && !p.down && g.phase !== 'drop') {
       this.keylight.position.set(-32, 51, -167).applyQuaternion(camera.quaternion.clone().invert())
       this.keylight.color.set(cabin ? 0xff654b : this.night ? 0xa2c8ff : 0xffd7aa)
       const rain = cabin ? 0 : g.weather?.rain || 0

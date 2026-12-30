@@ -52,6 +52,7 @@ export function objective(g) {
 }
 export function canExtract(g, exit) {
   if (g.mode === 'royale' || (g.mode === 'horde' && g.player.infectedKills < g.quota)) return false
+  if (g.mode === 'siege' && g.siege?.remaining !== 0) return false
   if (signalMode(g) || exit?.kind === 'bunker') return !!g.mission.transmitted
   return true
 }
@@ -61,15 +62,15 @@ function announce(g, text, type = 'message') {
 function alarm(g, point, seconds) {
   g.noise = { x: point.x, z: point.z, until: g.time + seconds }
 }
-function near(p, point, range = 2.6) {
-  return distance(p, point) <= range && clear(p, point, 1.35, 1)
+function near(g, p, point, range = 2.6) {
+  return distance(p, point) <= range && clear(p, point, 1.35, 1, 0, g)
 }
 export function missionInteract(g, input) {
   const m = g.mission,
     p = g.player
   if (m.transmitting) return true
   const point = objective(g)
-  if (point && near(p, point)) {
+  if (point && near(g, p, point)) {
     if (!input.use)
       g.prompt = { action: 'use', text: m.recovered ? 'Transmettre les données' : 'Prendre la boîte noire' }
     else if (!m.recovered) {
@@ -82,7 +83,7 @@ export function missionInteract(g, input) {
     }
     return true
   }
-  if (m.transmitted && canExtract(g, bunker) && near(p, bunker)) {
+  if (m.transmitted && canExtract(g, bunker) && near(g, p, bunker)) {
     if (!input.use) g.prompt = { action: 'use', text: 'Déverrouiller le bunker' }
     else {
       g.extraction = { exit: bunker, progress: 0 }
@@ -110,7 +111,7 @@ export function missionStep(g, dt) {
   }
   if (!m.transmitting) return
   const point = reports[m.chapter]
-  if (!near(g.player, point, signalRadius)) {
+  if (!near(g, g.player, point, signalRadius)) {
     m.transmitting = false
     m.progress = 0
     announce(g, 'Liaison perdue · Relancez le relais')

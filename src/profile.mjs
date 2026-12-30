@@ -1,3 +1,4 @@
+import { readBase } from './base.mjs'
 import { reports } from './mission.mjs'
 export const modes = {
   classic: [
@@ -9,6 +10,16 @@ export const modes = {
     'Signal perdu',
     'Opération  ·  PvE',
     'Sous l’orage, retrouvez la boîte noire de l’épave au nord-ouest. Transmettez son contenu au relais puis évacuez. Trois archives à rapporter.',
+  ],
+  siege: [
+    'Siège de Massilia',
+    'Solo  ·  Mégahorde',
+    'Survivez à trois vagues pendant une minute. Construisez des barricades avec trois pièces puis évacuez.',
+  ],
+  coop: [
+    'Escouade',
+    'Réseau  ·  2 à 4 joueurs',
+    'Saut groupé, munitions partagées sur le terrain, réanimation et extraction en équipe. Serveur de jeu requis.',
   ],
   royale: [
     'Dernier survivant',
@@ -38,6 +49,16 @@ export const contracts = [
   ['Écoute clandestine', 'Rapporter les trois archives de Massilia', 'archives', 3, 480],
   ['Sous douane', 'Sortir par le bunker des douanes', 'bunkers', 1, 300],
   ['Au strict minimum', 'Survivre en mode extrême', 'hardcore', 1, 420],
+  ['Dernier rempart', 'S’extraire après le siège', 'sieges', 1, 460],
+  ['Tous à bord', 'Réussir une extraction en escouade', 'teamWins', 1, 240],
+  [
+    'Reconnaissance',
+    'Visiter quatre nouveaux sites puis revenir en vie, en une ou plusieurs sorties',
+    'explored',
+    4,
+    320,
+  ],
+  ['Carburant précieux', 'Parcourir 150 m au volant en une ou plusieurs sorties', 'mileage', 150, 240],
 ]
 export const upgrades = {
   vest: ['Plaques balistiques', '+25 d’armure au prochain départ', 80],
@@ -65,11 +86,18 @@ export const initialBindings = {
   bag: 'KeyB',
   decoy: 'KeyG',
   torch: 'KeyT',
+  build: 'KeyX',
 }
 const count = (n) => (Number.isSafeInteger(n) && n >= 0 ? n : 0)
 export function profile(data = {}) {
   const p = {
     credits: 250,
+    sieges: 0,
+    teamWins: 0,
+    explored: 0,
+    mileage: 0,
+    districts: [],
+    base: readBase(data?.base),
     games: 0,
     wins: 0,
     evacs: 0,
@@ -107,6 +135,10 @@ export function profile(data = {}) {
     if (typeof p[k] === 'number' && k in data) p[k] = count(data[k])
     if (typeof p[k] === 'boolean') p[k] = data[k] === true
   }
+  p.districts = ['hospital', 'police', 'market', 'metro'].filter(
+    (id) => Array.isArray(data.districts) && data.districts.includes(id),
+  )
+  p.explored = p.districts.length
   if (Object.hasOwn(modes, data.mode)) p.mode = data.mode
   if (['smg', 'shotgun', 'rifle'].includes(data.weapon)) p.weapon = data.weapon
   if (Array.isArray(data.claimed)) p.claimed = data.claimed.filter(Number.isInteger)
@@ -118,11 +150,14 @@ export function profile(data = {}) {
   if (['auto', 'low', 'high'].includes(s.quality)) p.settings.quality = s.quality
   p.settings.fov = Math.max(55, p.settings.fov)
   const keys = Object.keys(initialBindings).map((k) => s.keys?.[k] ?? initialBindings[k])
-  // A pre-lamp profile can already have assigned T to another action.
-  if (!s.keys?.torch && keys.slice(0, -1).includes('KeyT'))
-    keys[keys.length - 1] = Array.from('LJKNUIOXQWERTYASDFGHZCVB', (letter) => 'Key' + letter).find(
-      (code) => !keys.includes(code),
-    )
+  // Réserver d’abord les affectations existantes, puis choisir une touche libre pour chaque nouvelle action.
+  for (const action of ['torch', 'build']) {
+    const i = Object.keys(initialBindings).indexOf(action)
+    if (!s.keys?.[action] && keys.some((v, j) => v === keys[i] && j !== i))
+      keys[i] = Array.from('LJKNUIOXQWERTYASDFGHZCVB', (letter) => 'Key' + letter).find(
+        (code) => !keys.includes(code),
+      )
+  }
   if (
     new Set(keys).size === keys.length &&
     keys.every((k) => /^(Key[A-OQ-Z]|Digit[0-9]|Space|ShiftLeft|ShiftRight)$/.test(k))
@@ -144,17 +179,18 @@ export function buy(p, item) {
   p.credits -= cost
 }
 export function loadout(p) {
-  const hard = p.mode === 'hardcore'
+  const hard = p.mode === 'hardcore',
+    coop = p.mode === 'coop'
   return {
     weapon: p.weapon,
     mode: p.mode,
     archive: p.archives,
-    armor: hard ? 0 : p.vest ? 50 : 25,
-    medkits: hard ? 1 : p.kit ? 4 : 2,
+    armor: hard ? 0 : !coop && p.vest ? 50 : 25,
+    medkits: hard ? 1 : coop ? 2 : (p.kit ? 4 : 2) + Number(p.base.lab),
   }
 }
 export function commitEquipment(p, g) {
-  if (g.mode !== 'hardcore') {
+  if (g.mode !== 'hardcore' && g.mode !== 'coop') {
     if (p.insurance) g.insured = p.vest ? 'vest' : p.kit ? 'kit' : null
     p.insurance = p.vest = p.kit = false
   }
@@ -170,7 +206,14 @@ export function record(p, g) {
     p[g.insured] = true
     recovered = upgrades[g.insured][0]
   }
-  if ((won || evac) && g.mission?.transmitted) {
+  p.mileage += Math.floor(g.driven || 0)
+  if (evac && g.mode === 'coop') ++p.teamWins
+  if (evac && g.mode === 'siege') ++p.sieges
+  if (won || evac) {
+    for (const id of g.visited || []) if (!p.districts.includes(id)) p.districts.push(id)
+    p.explored = p.districts.length
+  }
+  if ((won || evac) && g.mode !== 'coop' && g.mission?.transmitted) {
     archive = reports[g.mission.chapter]
     if (archive && p.archives < Number.MAX_SAFE_INTEGER) ++p.archives
   }

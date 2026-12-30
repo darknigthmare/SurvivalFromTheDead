@@ -5,6 +5,7 @@ import { createShelter } from './refuge-art.mjs'
 const stations = [
   [-5.8, -4.5, 'arsenal', 'Choisir une arme'],
   [5.8, -4.5, 'base', 'Préparer les renforts'],
+  [-7.35, 5.55, 'construction', 'Développer le refuge'],
   [-7.3, 0.65, 'contracts', 'Consulter les contrats'],
   [7.6, 0.65, 'deploy', 'Embarquer pour Massilia'],
   [0, 7.6, 'home', 'Retour au menu'],

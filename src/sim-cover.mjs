@@ -1,0 +1,143 @@
+import { bounds, obstacles, exits, relays, bunker, wreck } from './world-layout.mjs'
+import { clear, distance, move } from './sim-space.mjs'
+import { wound } from './sim-damage.mjs'
+import { consume } from './scavenger-raid.mjs'
+import { damageBarrier } from './barricades.mjs'
+
+const specs = {
+  barrel: { w: 0.73, d: 0.73, h: 1.13, hp: 28 },
+  glass: { w: 2.9, d: 0.16, h: 2.35, hp: 15 },
+  barricade: { w: 3.26, d: 0.56, h: 1.84, hp: 140 },
+}
+
+function shape(kind, x, z, turned) {
+  const { w, d, h, hp } = specs[kind]
+  return { kind, x, z, w: turned ? d : w, d: turned ? w : d, h, hp, maxHp: hp, brokenAt: null }
+}
+function overlaps(c, b, pad = 0.08) {
+  return Math.abs(c.x - b.x) < (c.w + b.w) / 2 + pad && Math.abs(c.z - b.z) < (c.d + b.d) / 2 + pad
+}
+function free(g, c) {
+  if (Math.abs(c.x) + c.w / 2 >= bounds || Math.abs(c.z) + c.d / 2 >= bounds) return false
+  return !obstacles.some((o) => overlaps(c, o)) && !g.destructibles.some((o) => o.hp && overlaps(c, o))
+}
+function place(g, c) {
+  c.id = g.destructibles.length + 1
+  g.destructibles.push(c)
+  g.coverVersion++
+  return c
+}
+
+export function initCover(g) {
+  g.coverVersion = 0
+  g.destructibles = []
+  // Storefront glazing and improvised checkpoints on the side streets.
+  for (const [kind, x, z, turn] of [
+    ['glass', -68, 94, true],
+    ['barricade', 54, 94, true],
+    ['glass', -94, -4],
+    ['barricade', 94, -44],
+    ['glass', -33, 1],
+    ['glass', 9, 1, true],
+    ['glass', 37, -13],
+    ['glass', -56, 11, true],
+    ['barricade', -33, 27],
+    ['barricade', -6, 16],
+    ['barricade', 27, 33, true],
+    ['barricade', 37, -38],
+    ['barricade', 44, 25, true],
+    ['barrel', -5, 13],
+    ['barrel', 8, -10],
+    ['barrel', 9, -11.2],
+    ['barrel', -8, -34],
+    ['barrel', 10, 24],
+    ['barrel', 32, -10],
+    ['barrel', 44, 36],
+    ['barrel', -34, 25],
+    ['barrel', -61, 28],
+    ['barrel', -54, -59],
+    ['barrel', 40, -57],
+    ['barrel', 28, 60],
+    ['barrel', 93, -48],
+    ['barrel', -91, -5],
+    ['barrel', -71, 95],
+    ['barrel', 58, 92],
+  ]) {
+    const c = shape(kind, x, z, turn)
+    if (free(g, c)) place(g, c)
+  }
+}
+
+function inside(c, x, z, r) {
+  return Math.abs(x - c.x) < c.w / 2 + r && Math.abs(z - c.z) < c.d / 2 + r
+}
+export function coverAt(g, x, z, radius = 0) {
+  return g.destructibles?.find((c) => c.hp && inside(c, x, z, radius))
+}
+
+export function buildCover(g) {
+  if (g.phase !== 'ground') return false
+  const p = g.player
+  const fail = (text) => {
+    g.events.push({ type: 'message', text })
+    return false
+  }
+  if ((g.raid.bag.items.parts ?? 0) < 3) return fail('Barricade · 3 pièces nécessaires')
+  if (g.destructibles.filter((c) => c.built && c.hp).length >= 4)
+    return fail('Quatre barricades déjà en place')
+  const sx = Math.sin(p.yaw),
+    cz = Math.cos(p.yaw)
+  const c = shape('barricade', p.x - sx * 2.7, p.z - cz * 2.7, Math.abs(sx) > Math.abs(cz))
+  const nearby = [...(g.squad ?? [p]), ...g.actors, ...g.crates, ...(g.vehicles ?? [])]
+  if (
+    !free(g, c) ||
+    !clear(p, c, 0, 0, 0.25, g) ||
+    p.y > 0.05 ||
+    nearby.some(
+      (a) =>
+        inside(c, a.x, a.z, (a.length ? a.length / 2 : (a.radius ?? 0.65)) + 0.18) ||
+        (a.vault && inside(c, a.vault.end.x, a.vault.end.z, 1)),
+    ) ||
+    [...exits, ...relays, bunker, wreck.radio].some((e) => inside(c, e.x, e.z, 1.3))
+  )
+    return fail('Dégagez l’emplacement de la barricade')
+  if (!consume(g.raid.bag, 'parts', 3)) return false
+  c.built = true
+  place(g, c)
+  g.noise = { x: c.x, z: c.z, until: g.time + 2.5 }
+  g.events.push({ type: 'build', kind: c.kind, x: c.x, y: 1, z: c.z, text: 'Barricade déployée' })
+  return true
+}
+
+function blast(g, c, source) {
+  const squad = g.squad ?? [g.player]
+  for (const target of [...squad, ...g.actors]) {
+    if (!target.hp || target.left) continue
+    const d = distance(c, target)
+    if (d >= 7 || !clear(c, target, 0.8, target.y + 1, 0, g)) continue
+    const player = squad.includes(target)
+    const power = 1 - d / 7
+    const force = ((player ? 0.78 : 1.65) * power) / (d || 1)
+    if (!target.vault) move(target, (target.x - c.x) * force, (target.z - c.z) * force, false, g)
+    // Blast exposure is physical damage, never a bite. Credit kills to the
+    // person who ignited the fuel, including an adjacent chain reaction.
+    wound(g, player ? c : source, target, Math.ceil(power * (player ? 65 : 185)))
+  }
+  for (const neighbor of g.destructibles) {
+    if (!neighbor.hp || distance(c, neighbor) > 4.4 || !clear(c, neighbor, 0.7, 0.7)) continue
+    damageCover(g, neighbor, 150, source)
+  }
+}
+
+export function damageCover(g, c, amount, source = g.player) {
+  if (!c?.hp || !Number.isFinite(amount) || amount <= 0 || !g.destructibles.includes(c)) return false
+  if (!damageBarrier(c, amount)) return false
+  const explosive = c.kind === 'barrel'
+  c.brokenAt = g.time
+  g.coverVersion++
+  if (explosive || (g.noise?.until ?? 0) <= g.time + 3)
+    g.noise = { x: c.x, z: c.z, until: g.time + (explosive ? 9 : 3) }
+  g.events.push({ type: explosive ? 'explosion' : 'break', kind: c.kind, x: c.x, y: c.h * 0.6, z: c.z })
+  if (explosive) blast(g, c, source)
+  return true
+}

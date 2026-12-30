@@ -1,9 +1,11 @@
 import { begin, board, createMatch, jump, loot, settle } from './match.mjs'
 import { exits, bounds } from './world-layout.mjs'
-import { clamp, clear, distance, move, navigator, street } from './sim-space.mjs'
-import { random, spawn, spawnPack, updateActors, wound } from './sim-actors.mjs'
+import { clamp, clear, distance, move, navigator, street, traceCover } from './sim-space.mjs'
+import { random, safeSpawn, spawn, spawnPack, updateActors, wound } from './sim-actors.mjs'
 import { consume, createRaid, describe, supplyAmmo } from './scavenger-raid.mjs'
 import { collect, equip, infect, placeCrate, ration, treatPlayer } from './sim-supplies.mjs'
+import { createSiege, startSiege, stepSiege } from './sim-siege.mjs'
+import { initCover, damageCover, buildCover } from './sim-cover.mjs'
 import { initMission, missionStep, missionInteract, canExtract } from './mission.mjs'
 
 export const PLANE_TIME = 24
@@ -33,11 +35,16 @@ export function createGame({
   medkits = 2,
   raid,
   archive = 0,
+  hooks = {},
+  actorBudget = mode === 'siege' ? 72 : 40,
 } = {}) {
   const { mag } = weapons[weapon]
   const g = {
     mode,
+    siege: mode === 'siege' ? createSiege() : null,
     weapon,
+    hooks,
+    actorBudget: Number.isFinite(actorBudget) ? clamp(Math.round(actorBudget), 16, 112) : 40,
     seed: seed >>> 0,
     match: createMatch(),
     raid: raid ?? createRaid(),
@@ -51,8 +58,7 @@ export function createGame({
     actors: [],
     crates: [],
     nextId: 0,
-    navigate: navigator(),
-    rivals: mode === 'horde' || mode === 'signal' ? 0 : 7,
+    rivals: ['horde', 'signal', 'siege', 'coop'].includes(mode) ? 0 : 7,
     horde: 0,
     wave: 0,
     quota: 12,
@@ -84,6 +90,8 @@ export function createGame({
       cooldown: 0,
     },
   }
+  initCover(g)
+  g.navigate = navigator(g)
   board(g.match, SELF)
   equip(g.player, g.raid.bag)
   // Reserve numeric IDs for the rival roster before spawning cabin actors.
@@ -91,6 +99,7 @@ export function createGame({
   spawn(g, 'walker', { x: random(g) - 0.5, z: -3.2 })
   placeCrate(g, 'supply', { x: -1.35, z: 2.65 })
   initMission(g, archive)
+  hooks.init?.(g)
   return g
 }
 
@@ -123,7 +132,7 @@ function deploy(g) {
 
 function land(g) {
   const p = g.player
-  Object.assign(p, street(p.x, p.z), { y: 0, pitch: 0, speed: 0, stamina: 100 })
+  Object.assign(p, street(p.x, p.z, g), { y: 0, pitch: 0, speed: 0, stamina: 100 })
   begin(g.match)
   if (p.loot) loot(g.match, SELF, p.loot)
   g.phase = 'ground'
@@ -142,8 +151,8 @@ function land(g) {
     [39, 43],
   ]
   for (let i = 0; i < g.rivals; ++i) {
-    const start = street(...rivalStarts[i])
-    const place = distance(p, start) < 15 ? street(-start.x, -start.z) : start
+    const start = street(...rivalStarts[i], g)
+    const place = distance(p, start) < 15 ? street(-start.x, -start.z, g) : start
     spawn(g, 'rival', place, i + 1)
   }
   // The avenue always has a slow initial contact. One of the side streets
@@ -156,7 +165,8 @@ function land(g) {
     [-12, 17, 1],
     [9, 23, 2],
   ]) {
-    if (distance(p, { x, z }) > 8) spawn(g, side === runnerSide ? 'runner' : 'walker', street(x, z))
+    const loc = street(x, z, g)
+    if (safeSpawn(g, loc, 8)) spawn(g, side === runnerSide ? 'runner' : 'walker', loc)
   }
   spawnPack(g, 9, p, 26)
   const kinds = Object.keys(crateLabels)
@@ -164,12 +174,12 @@ function land(g) {
     if (g.crates.some((c) => distance(c, loc) < 1.5)) return
     placeCrate(g, kind, loc, variant)
   }
-  addCrate('treasure', street(p.x + 1, p.z - 4))
+  addCrate('treasure', street(p.x + 1, p.z - 4, g))
   addCrate('ammo', street(-1, -16))
   addCrate('medical', street(2, -25))
   const sample = () => (random(g) * 2 - 1) * (bounds - 10)
   for (let i = 0; i < 32; ++i) {
-    const loc = street(sample(), sample())
+    const loc = street(sample(), sample(), g)
     if (g.crates.every((c) => distance(c, loc) > 5) && exits.every((e) => distance(e, loc) > 6)) {
       addCrate(kinds[i % kinds.length], loc, Math.floor(i / kinds.length))
     }
@@ -184,9 +194,15 @@ function land(g) {
     ['nocturnal', 39, -19],
   ]) {
     if (kind === 'nocturnal' && g.mode !== 'horde') continue
-    const loc = street(x, z)
-    if (distance(p, loc) > 12 && !g.actors.some((a) => distance(a, loc) < 1.5)) spawn(g, kind, loc)
+    const loc = street(x, z, g)
+    if (safeSpawn(g, loc, 12) && !g.actors.some((a) => distance(a, loc) < 1.5)) spawn(g, kind, loc)
   }
+  if (g.siege) {
+    startSiege(g)
+    addCrate('supply', street(p.x - 3, p.z - 3, g))
+    addCrate('ammo', street(p.x + 4, p.z + 1, g))
+  }
+  g.hooks.land?.(g)
 }
 
 function finish(g, outcome) {
@@ -227,17 +243,17 @@ function movement(g, input, dt) {
     p.x += dx
     p.z += dz
     if (p.y < 17 && !g.flared) {
-      Object.assign(p, street(p.x, p.z))
+      Object.assign(p, street(p.x, p.z, g))
       g.flared = true
     } else if (g.flared) {
       p.x = x
       p.z = z
-      move(p, dx, dz, false)
+      move(p, dx, dz, false, g)
     }
     if (p.y <= 0) land(g)
     return
   }
-  move(p, dx, dz, g.phase === 'plane')
+  move(p, dx, dz, g.phase === 'plane', g)
   p.speed = Math.hypot(p.x - x, p.z - z) / dt
   p.sprint += (Number(Boolean(sprint)) - p.sprint) * Math.min(dt * 9, 1)
   p.aim += (Number(Boolean(input.aim && !p.reload && !p.melee)) - p.aim) * Math.min(dt * 15, 1)
@@ -284,6 +300,11 @@ export function traceShot(g, yaw, pitch, gun) {
     impact = point
     headshot = head
   }
+  if (g.phase === 'ground') {
+    const end = { x: p.x - sx * nearest, z: p.z - cz * nearest }
+    const obstacle = traceCover(g, p, end, eye, eye + slope * nearest)
+    if (obstacle) return obstacle
+  }
   if (hit) return { hit, impact, headshot }
 }
 
@@ -307,9 +328,17 @@ function combat(g, input, dt) {
       const d = distance(p, a)
       if (!a.hp || d >= reach || a.y > p.y + 0.8) continue
       const facing = (p.x - a.x) * Math.sin(p.yaw) + (p.z - a.z) * Math.cos(p.yaw)
-      if (facing < d * 0.4 || (g.phase === 'ground' && !clear(p, a, 1, 1))) continue
+      if (facing < d * 0.4 || (g.phase === 'ground' && !clear(p, a, 1, 1, 0, g))) continue
       closest = a
       reach = d
+    }
+    if (g.phase === 'ground') {
+      const end = { x: p.x - Math.sin(p.yaw) * reach, z: p.z - Math.cos(p.yaw) * reach }
+      const blocked = traceCover(g, p, end, 1, 1, 0.08)
+      if (blocked) {
+        damageCover(g, blocked.cover, 55)
+        return
+      }
     }
     if (closest) wound(g, p, closest, 55)
     return
@@ -349,7 +378,8 @@ function combat(g, input, dt) {
     const angle = i ? random(g) * Math.PI * 2 : 0
     const radius = i ? Math.sqrt(random(g)) * (input.aim ? 0.044 : 0.068) : 0
     const contact = traceShot(g, p.yaw + Math.cos(angle) * radius, p.pitch + Math.sin(angle) * radius, gun)
-    if (contact) {
+    if (contact?.cover) damageCover(g, contact.cover, gun.damage)
+    else if (contact) {
       const { hit, impact, headshot } = contact
       wound(g, p, hit, gun.damage * (headshot ? 2 : 1), headshot, impact)
     }
@@ -380,13 +410,14 @@ function interact(g, input) {
     return
   }
   if (g.phase === 'ground' && !g.extraction && missionInteract(g, input)) return
+  if (g.phase === 'ground' && !g.extraction && g.hooks.interact?.(g, input)) return
   if (g.phase === 'ground' && !g.extraction && canExtract(g)) {
     const exit = exits.find((e) => canExtract(g, e) && distance(e, p) <= EXTRACTION_RADIUS)
     if (exit) {
       if (input.use) {
         g.extraction = { exit, progress: 0 }
         emit(g, 'call')
-        spawnPack(g, exit.kind === 'boat' ? 3 : 7, exit, 13)
+        if (!g.siege) spawnPack(g, exit.kind === 'boat' ? 3 : 7, exit, 13)
       } else {
         g.prompt = {
           action: 'use',
@@ -400,7 +431,7 @@ function interact(g, input) {
     range = 2.6
   for (const c of g.crates) {
     const d = distance(p, c)
-    if (d >= range || (g.phase === 'ground' && !clear(p, c, 0.8, 0.8))) continue
+    if (d >= range || (g.phase === 'ground' && !clear(p, c, 0.8, 0.8, 0, g))) continue
     nearest = c
     range = d
   }
@@ -411,7 +442,7 @@ function interact(g, input) {
 }
 
 function groundRules(g, dt) {
-  if (g.mode !== 'horde' && g.mode !== 'signal' && !g.rivals) return finish(g, 'victory')
+  if (!['horde', 'signal', 'siege', 'coop'].includes(g.mode) && !g.rivals) return finish(g, 'victory')
   if (g.extraction) {
     if (distance(g.extraction.exit, g.player) > EXTRACTION_RADIUS) {
       g.extraction = null
@@ -421,6 +452,7 @@ function groundRules(g, dt) {
       if (g.extraction.progress >= 1 - 1e-8) return finish(g, 'extracted')
     }
   }
+  if (g.siege) return stepSiege(g)
   if (g.phaseTime >= g.nextPack) {
     ++g.wave
     g.nextPack += Math.max(6, 16 - g.wave)
@@ -446,12 +478,13 @@ function distraction(g) {
   let pos
   for (let d = 1; d <= 16; d++) {
     const target = { x: p.x - Math.sin(p.yaw) * d, z: p.z - Math.cos(p.yaw) * d }
-    if (Math.max(Math.abs(target.x), Math.abs(target.z)) > bounds - 1 || !clear(p, target, 0, 0, 0.25)) break
+    if (Math.max(Math.abs(target.x), Math.abs(target.z)) > bounds - 1 || !clear(p, target, 0, 0, 0.25, g))
+      break
     if (d >= 3) pos = target
   }
   if (!pos) return emit(g, 'message', 'Dégagez la trajectoire du leurre')
   if (!consume(g.raid.bag, 'parts', 2)) return emit(g, 'message', 'Leurre · 2 pièces nécessaires')
-  g.decoy = { ...pos, navigate: navigator(), originX: p.x, originZ: p.z, start: g.time, until: g.time + 6.6 }
+  g.decoy = { ...pos, navigate: navigator(g), originX: p.x, originZ: p.z, start: g.time, until: g.time + 6.6 }
   g.events.push({ type: 'message', text: 'Leurre lancé · 6 s' })
 }
 
@@ -467,7 +500,8 @@ export function step(g, input, dt) {
   if (input.ration) ration(g)
   if (g.phase === 'drop') return movement(g, input, dt)
 
-  movement(g, input, dt)
+  const riding = g.phase === 'ground' && g.hooks.control?.(g, input, dt)
+  if (!riding) movement(g, input, dt)
   if (g.phase === 'plane') {
     if (g.phaseTime >= PLANE_TIME || (input.jump && p.z <= -4)) return deploy(g)
     if (g.phaseTime >= 11 && !g.reinforcement) {
@@ -477,11 +511,17 @@ export function step(g, input, dt) {
     }
   }
   if (g.decoy && g.time >= g.decoy.until) g.decoy = null
-  if (g.phase === 'ground' && input.decoy) distraction(g)
+  if (!riding && g.phase === 'ground' && input.build) buildCover(g)
+  if (!riding && g.phase === 'ground' && input.decoy) distraction(g)
   if (g.phase === 'ground') missionStep(g, dt)
-  interact(g, input)
-  combat(g, input, dt)
+  if (!riding) {
+    interact(g, input)
+    combat(g, input, dt)
+  }
+  if (g.phase === 'ground') g.hooks.simulate?.(g, input, dt)
   updateActors(g, dt)
   if (!p.hp) return finish(g, 'dead')
   if (g.phase === 'ground') groundRules(g, dt)
 }
+
+export { movement, combat, interact, deploy, land, distraction }

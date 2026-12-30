@@ -34,6 +34,9 @@ import {
   Flashlight,
   Radio,
   ShieldAlert,
+  Users,
+  ShieldHalf,
+  Hammer,
 } from 'lucide'
 const icons = {
   MapPin,
@@ -70,6 +73,9 @@ const icons = {
   Flashlight,
   Radio,
   ShieldAlert,
+  Users,
+  ShieldHalf,
+  Hammer,
 }
 export const $ = (sel) => document.querySelector(sel)
 export const icon = (name) =>
@@ -81,7 +87,11 @@ const chute =
 export const modeIcon = (mode) =>
   mode === 'classic'
     ? chute
-    : icon({ horde: 'Biohazard', signal: 'Radio', hardcore: 'ShieldAlert' }[mode] || 'Skull')
+    : icon(
+        { coop: 'Users', siege: 'ShieldHalf', horde: 'Biohazard', signal: 'Radio', hardcore: 'ShieldAlert' }[
+          mode
+        ] || 'Skull',
+      )
 export function initArt() {
   for (const el of document.querySelectorAll('[data-icon]')) el.innerHTML = icon(el.dataset.icon)
   // Use one stippled alpha mask for the worn paint on the title and insignia.

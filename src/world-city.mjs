@@ -1,11 +1,12 @@
 import * as T from 'three'
 import { batch } from './world-batch.mjs'
+import { buildDistricts } from './city-districts.mjs'
 import { roadSurface } from './world-art.mjs'
 import { building, hangar } from './city-blocks.mjs'
 import { car } from './city-vehicles.mjs'
 import { freighter } from './city-freighter.mjs'
 import { decal, face, detailTextures } from './city-detail.mjs'
-import { obstacles, exits } from './world-layout.mjs'
+import { obstacles, exits, bounds, shore } from './world-layout.mjs'
 
 const ink = 0x172129,
   concrete = 0xada593,
@@ -154,21 +155,21 @@ function outskirts(b, random) {
   for (const [x, z, h, angle] of [
     [-25, -88, 27, 0.25],
     [35, -90, 35, -0.3],
-    [88, -15, 25, 2.13],
-    [90, 53, 33, -2.36],
+    [118, -15, 25, 2.13],
+    [118, 53, 33, -2.36],
   ]) {
     crane(b, x, z, h, angle)
   }
   freighter(b, -46, -119, 0.08, 0)
   freighter(b, -114, -128, 1.18, 1)
-  freighter(b, 126, -21, -1.47, 2)
+  freighter(b, 152, -21, -1.47, 2)
   northQuay(b)
   // Les trois autres rives. Le bassin au nord reste ouvert jusqu'à la mer.
-  box(-145.5, -2, 0, 129, 4, 162, concrete)
-  box(0, -2, 145.5, 420, 4, 129, concrete)
-  box(89.5, -2, 0, 17, 4, 162, concrete)
+  box(-175.5, -2, 15, 129, 4, 192, concrete)
+  box(0, -2, 175.5, 480, 4, 129, concrete)
+  box(119.5, -2, 15, 17, 4, 192, concrete)
   for (let n = 0; n < 204; n++) {
-    const r = 98 + random() * 84,
+    const r = 122 + random() * 84,
       u = random() * 278 - 105
     const x = n % 2 ? -r : -u,
       z = n % 2 ? u + 40 : r
@@ -190,21 +191,15 @@ function outskirts(b, random) {
   }
   // Limite physique du port. Une rambarde métallique côté mer.
   for (const sign of [-1, 1]) {
-    box(sign * 81, 0.34, 0, 1.5, 0.9, 162, concrete)
-    if (sign === 1) box(0, 0.34, 81, 162, 0.9, 1.5, concrete)
-    if (sign === -1) {
-      for (let j = 0; j < 2; j++) {
-        box(-82, 2 + j * 3, 0, 2, 3, 162, 0x7f7c74)
-        box(0, 2 + j * 3, 82, 166, 3, 2, 0x7f7c74)
-      }
-    }
-    for (let i = -80; i <= 80; i += 5) {
-      if (sign === 1) box(i, 1, 81, 0.14, 1.6, 0.18, ink)
-      box(81 * sign, 1, i, 0.18, 1.6, 0.14, ink)
-    }
-    box(81 * sign, 1.72, 0, 0.12, 0.1, 162, metal)
-    if (sign === 1) box(0, 1.72, 81, 162, 0.1, 0.12, metal)
+    box(sign * 111, 0.36, 15, 1.5, 0.9, 192, concrete)
+    box(sign * 111, 1.72, 15, 0.12, 0.1, 192, metal)
+    for (let i = shore; i <= bounds; i += 5) box(111 * sign, 1, i, 0.18, 1.6, 0.14, ink)
   }
+  for (let j = 0; j < 2; j++) {
+    box(-112, 2 + j * 3, 15, 2, 3, 192, 0x7f7c74, 0, 0, 0, 'rough')
+    box(0, 2 + j * 3, 112, 226, 3, 2, 0x7f7c74, 0, 0, 0, 'rough')
+  }
+  box(0, 0.34, 111, 222, 0.9, 1.5, concrete)
   // Lampadaires du boulevard et ligne aérienne.
   for (let i = -67; i <= 72; i += 24) {
     for (const s of [-1, 1]) {
@@ -222,10 +217,13 @@ function outskirts(b, random) {
   }
 }
 
-export function port(group, textures, random, night) {
-  const floorGeo = new T.PlaneGeometry(162, 162)
+export function port(group, textures, random, night, economy) {
+  const span = bounds * 2 + 2
+  const depth = bounds - shore + 2
+  const floorGeo = new T.PlaneGeometry(span, depth)
   const floorMat = roadSurface(night, random)
   const floor = new T.Mesh(floorGeo, floorMat)
+  floor.position.z = (bounds + shore) / 2
   floor.receiveShadow = true
   floor.renderOrder = -1
   floor.rotation.x = -halfPi
@@ -233,8 +231,7 @@ export function port(group, textures, random, night) {
   const maps = detailTextures()
   const b = batch(group, { ...textures, ...maps }, true)
   const builders = { building, hangar, car, cargo, barrier: cover, crate: cover, palm }
-  for (const obstacle of obstacles)
-    if (obstacle.kind !== 'wreck' && obstacle.kind !== 'relay') builders[obstacle.kind](b, obstacle, random)
+  for (const obstacle of obstacles) if (builders[obstacle.kind]) builders[obstacle.kind](b, obstacle, random)
   outskirts(b, random)
   for (const { x, z, kind } of exits) {
     for (const s of [-1, 1]) {
@@ -268,6 +265,11 @@ export function port(group, textures, random, night) {
       mesh.material.alphaTest = 0.34
       mesh.material.side = T.DoubleSide
     }
+  }
+  const districts = buildDistricts(group, { ...textures, ...maps }, night, economy)
+  return (time, rain, player) => {
+    floorMat.userData.wetness.value = rain
+    districts(time, rain, player)
   }
 }
 
@@ -333,6 +335,7 @@ function street(b, r) {
   }
   for (const o of obstacles) {
     const { x, z, w, d, kind } = o
+    if (kind === 'sea' || kind === 'interior') continue
     if (kind === 'cargo' || kind === 'hangar' || kind === 'building' || kind === 'palm') {
       for (let j = 0; j < 9; j++) {
         const s = j % 2 ? 1 : -1
@@ -375,9 +378,9 @@ function street(b, r) {
     }
   }
   // Clôture haute des quais et pontons.
-  for (let i = -80; i < 80; i += 5) {
+  for (let i = shore; i < bounds; i += 5) {
     for (const s of [-1, 1]) {
-      const x = s * 80.35
+      const x = s * 110.35
       decal(b, 'mesh', x, 1.85, i + 2.5, 4.99, 2.37, halfPi)
       pipe(x, 1.76, i, 0.083, 3.52, metal)
       beam(x, 3.08, i, x, 3.08, i + 5, 0.062, metal)
@@ -408,15 +411,15 @@ function northQuay(b) {
       b.quad([p(a, 0.32, 0.31), p(a, 0.32, 0), p(c, 0.32, 0), p(c, 0.32, 0.31)], ink)
     }
   }
-  box(0, -1.56, -80.67, 162, 3.105, 0.66, 0x6a6b60, 0, 0, 0, 'rough')
+  box(0, -1.56, -80.67, 222, 3.105, 0.66, 0x6a6b60, 0, 0, 0, 'rough')
   for (const s of [-1, 1]) {
     // La rambarde se termine à x = ±3 m. L'accostage reste libre à z = -81 m.
-    box(s * 42, 0.11, -80.69, 78, 0.22, 0.59, 0x9b9589, 0, 0, 0, 'rough')
-    for (const h of [0.72, 1.22]) box(s * 42, h, -80.69, 78, 0.069, 0.073, metal)
-    for (let i = 0; i <= 26; i++) {
+    box(s * 57, 0.11, -80.69, 108, 0.22, 0.59, 0x9b9589, 0, 0, 0, 'rough')
+    for (const h of [0.72, 1.22]) box(s * 57, h, -80.69, 108, 0.069, 0.073, metal)
+    for (let i = 0; i <= 36; i++) {
       const x = s * (3.0625 + i * 2.99)
       pipe(x, 0.742, -80.69, 0.105, 1.11, metal)
-      if (i < 26) {
+      if (i < 36) {
         b.wall(x + s * 1.49, 0.18, -80.384, 2.978, 0.081, 0, i % 2 ? 0xa78a58 : 0x574e44, 'rough')
         b.wall(x + s * 1.49, -1.12, -81.01, 2.99, 2.38, Math.PI, 0x857a66, 'rough')
       }

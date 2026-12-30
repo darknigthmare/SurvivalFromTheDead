@@ -50,7 +50,7 @@ export function scavenge(g, rival) {
   const free = rival.bag.capacity - weight(rival.bag)
   for (const crate of g.crates) {
     const d = distance(rival, crate)
-    if (d >= range || !clear(rival, crate, 0, 0, rival.radius)) continue
+    if (d >= range || !clear(rival, crate, 0, 0, rival.radius, g)) continue
     if (!crate.cash && !Object.keys(crate.bag.items).some((id) => catalog[id].mass <= free + 1e-9)) continue
     nearest = crate
     range = d
@@ -78,7 +78,8 @@ export function infect(g, options) {
   const before = infectionStage(p.infection)
   p.infection = advanceInfection(p.infection, options)
   const after = infectionStage(p.infection)
-  if (after !== before && !options.treatment) g.events.push({ type: 'message', text: notices[after] })
+  if (after !== before && !options.treatment)
+    g.events.push({ type: 'message', text: notices[after], slot: p.slot })
   if (after === 'turned') p.hp = 0
 }
 
@@ -95,7 +96,7 @@ export function treatPlayer(g) {
   }
   p.hp = Math.min(100, p.hp + 55)
   const infected = p.infection > 0
-  infect(g, { treatment: 55 })
+  infect(g, { treatment: g.duty === 'medic' ? 70 : 55 })
   g.events.push({ type: 'heal', text: infected ? 'Infection traitée' : 'Soin appliqué' })
 }
 

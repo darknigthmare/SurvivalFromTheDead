@@ -123,6 +123,19 @@ export class Sound {
       play('lowpass', 920, 160, 0.62 * strength, 0.19, delay)
     }
     switch (type) {
+      case 'motor':
+        play('sawtooth', 48, 120, 0.053, 0.54)
+        break
+      case 'crash':
+      case 'break':
+      case 'build':
+        play('highpass', type === 'break' ? 6500 : 3000, 350, 0.27, 0.25)
+        play('lowpass', 720, 80, 0.51, 0.28)
+        break
+      case 'explosion':
+        play('lowpass', 1600, 47, 0.88, 1.3)
+        play('sine', 125, 31, 0.38, 0.72)
+        break
       case 'click':
         snap(0, 0.65)
         play('sine', 1300, 1060, 0.055, 0.052)
@@ -251,6 +264,11 @@ export class Sound {
       return
     }
     const { time, phase, player } = game
+    if (game.vehicle && time >= (this.nextMotor || 0)) {
+      this.nextMotor = time + 0.09
+      const hz = game.vehicle.hp && game.vehicle.fuel ? 42 + Math.abs(game.vehicle.v) * 4 : 0
+      if (hz) this.voice('triangle', hz, hz * 0.92, 0.17, 0.19)
+    } else if (!game.vehicle) this.nextMotor = 0
     const transport = game.extraction?.exit.kind
     const scene = game.extraction ? transport || 'evac' : phase
     const raining = phase === 'ground' && game.weather?.rain > 0.2

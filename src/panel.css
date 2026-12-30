@@ -1,3 +1,18 @@
+#teamCode {
+  min-width: 0;
+  width: 10em;
+  max-width: 52%;
+  border: 1px solid #797b75;
+  background: #10191c;
+  color: #fff;
+  text-transform: uppercase;
+  padding: 0.6em;
+  font: inherit;
+  letter-spacing: 0.08em;
+}
+#teamCode:focus {
+  outline: 2px solid #ff8248;
+}
 dialog {
   width: min(580px, 94vw);
   max-width: 96vw;

@@ -1,3 +1,4 @@
+import { animateView } from './models-view.mjs'
 import * as THREE from 'three'
 import { Assembly, falloff, tint } from './models-geometry.mjs'
 import { Surface, surfaceMap, metal, nylon, camo } from './models-surface.mjs'
@@ -76,7 +77,7 @@ function bolt(g, x, y, z, r = 0.0038) {
   g.tube(silver, [end, y, z], [end + Math.sign(x) * 0.0004, y, z], r * 0.56, 6)
 }
 
-function receiver(g, color, smg) {
+function receiver(g, color, smg, action) {
   g.rail(gunmetal, 0, -0.013, 0.11, 0.053, 0.069, 0.28)
   g.rail(black, 0, 0.002, 0.087, 0.063, 0.071, 0.241, 0.015)
   g.rail(color, 0, 0.002, 0.08, 0.066, 0.066, 0.235, 0.015)
@@ -85,7 +86,10 @@ function receiver(g, color, smg) {
     // Inset bolt channel, selector, captive pins and a stamped data plate.
     g.rail(gunmetal, s * 0.033, 0.008, 0.072, 0.005, 0.021, 0.149, 0.0015)
     g.rail(black, s * 0.036, 0.008, 0.049, 0.004, 0.014, 0.091, 0.001)
-    g.rail(steel, s * 0.043, 0.008, 0.04, 0.021, 0.014, 0.018, 0.002)
+    action.rail(steel, s * 0.043, 0.008, 0.04, 0.021, 0.014, 0.018, 0.002)
+    action.rail(silver, s * 0.036, 0.008, 0.015, 0.003, 0.012, 0.038, 0.001)
+    for (let i = 0; i < 5; i++)
+      action.rail(gunmetal, s * 0.052, 0.008, 0.033 + i * 0.003, 0.006, 0.014, 0.0017, 0.0004)
     g.rail(silver, s * 0.036, 0.009, 0.118, 0.004, 0.003, 0.043, 0.001)
     g.rail(black, s * 0.032, -0.032, 0.121, 0.005, 0.024, 0.052)
     for (let i = 0; i < 4; i++)
@@ -238,7 +242,7 @@ function shotgunBarrel(g, pump) {
   return -0.523
 }
 
-function grip(g, left, z) {
+function grip(g, left, z, fingers) {
   const glove = 0x4d483b,
     seams = 0x28271f,
     fabric = 0x525247
@@ -306,6 +310,7 @@ function grip(g, left, z) {
       ],
       20,
     )
+    g = fingers
     g.sleeve(
       glove,
       wrist,
@@ -319,7 +324,17 @@ function grip(g, left, z) {
       ],
       20,
     )
-    g.oval(glove, ...palm, 0.098, 0.091, 0.108)
+    g.oval(glove, ...palm, 0.098, 0.091, 0.108, 14)
+    // Double-stitched reinforcement on the thumb and back of the glove.
+    for (const offset of [-0.018, 0.012]) {
+      g.tube(seams, [-0.099, -0.078, z + 0.026 + offset], [-0.074, -0.039, z + 0.03 + offset], 0.0042, 6)
+      g.tube(0x746c51, [-0.1, -0.078, z + 0.026 + offset], [-0.074, -0.038, z + 0.03 + offset], 0.0012, 5)
+    }
+    for (let i = 0; i < 4; i++) {
+      const d = z + 0.032 - i * 0.021
+      g.oval(0x34352d, -0.079, -0.04, d, 0.029, 0.035, 0.021, 7)
+      g.tube(0x655b46, [-0.091, -0.046, d], [-0.084, -0.026, d], 0.003, 5)
+    }
     // Thumb on the left side, four fingers wrap around the lower rail.
     g.tube(glove, [-0.062, -0.058, z + 0.026], [-0.053, -0.007, z + 0.062], 0.017, 7, 0.015)
     g.oval(seams, -0.053, -0.009, z + 0.061, 0.029, 0.044, 0.032, 7)
@@ -365,8 +380,8 @@ function watch(g, z) {
   const point = (r, a, d) =>
     centre
       .clone()
-      .addScaledVector(right, Math.sin(a) * r)
-      .addScaledVector(up, Math.cos(a) * r)
+      .addScaledVector(right, Math.sin(a) * r * 0.81)
+      .addScaledVector(up, Math.cos(a) * r * 0.81)
       .addScaledVector(normal, d)
       .toArray()
   g.tube(0x383633, [-0.122, -0.117, z + 0.084], [-0.166, -0.146, z + 0.131], 0.069, 24)
@@ -375,9 +390,9 @@ function watch(g, z) {
     g.tube(0x2a2926, center, new THREE.Vector3(...center).addScaledVector(up, 0.004).toArray(), 0.071, 24)
   }
   g.tile = metal
-  g.tube(black, point(0, 0, 0.052), point(0, 0, 0.079), 0.039, 20)
-  g.tube(steel, point(0, 0, 0.079), point(0, 0, 0.081), 0.036, 24)
-  g.tube(0x0b1417, point(0, 0, 0.081), point(0, 0, 0.082), 0.033, 48)
+  g.tube(black, point(0, 0, 0.052), point(0, 0, 0.079), 0.0316, 24)
+  g.tube(steel, point(0, 0, 0.079), point(0, 0, 0.081), 0.029, 24)
+  g.tube(0x0b1417, point(0, 0, 0.081), point(0, 0, 0.082), 0.0267, 48)
   for (let i = 0; i < 60; i++) {
     const a = (i * Math.PI) / 30
     g.tube(i % 5 ? 0x92968d : 0xc3b9ab, point(0.03, a, 0.082), point(0.032, a, 0.082), 0.00042, 4)
@@ -398,6 +413,7 @@ function watch(g, z) {
     )
   }
   const dial = new THREE.Group()
+  dial.scale.setScalar(0.81)
   dial.position.fromArray(point(0, 0, 0.083))
   dial.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(right, up, normal))
   for (const minute of [true, false]) {
@@ -458,7 +474,12 @@ function ejector(gun, pump, smg) {
   let slot = 0,
     priorKick = 0,
     priorAmmo
-  return (time, kick, ammo) => {
+  return (time, kick, ammo, reset) => {
+    if (reset) {
+      priorAmmo = ammo
+      priorKick = 0
+      for (const entry of pool) entry.start = -1
+    }
     if (kick > priorKick + 0.08 || ammo < priorAmmo) {
       pool[slot].start = time + (pump ? 0.15 : 0)
       slot = (slot + 1) % pool.length
@@ -483,7 +504,9 @@ export function createWeapon(id) {
   const main = new Surface(metal),
     slide = new Surface(metal),
     hands = new Surface(nylon)
-  receiver(main, color, smg)
+  const action = new Surface(metal),
+    fingers = new Surface(nylon)
+  receiver(main, color, smg, action)
   const dot = sight(main, gun, smg)
   const tip = pump ? shotgunBarrel(main, slide) : handguard(main, color, smg)
   if (!pump) {
@@ -495,7 +518,7 @@ export function createWeapon(id) {
   }
   grip(main, false)
   const gripZ = smg ? -0.131 : -0.211
-  grip(hands, true, gripZ)
+  grip(hands, true, gripZ, fingers)
   const dial = watch(hands, gripZ)
   mesh(main, gun)
   const support = mesh(hands, gun, materials.fabric)
@@ -503,62 +526,22 @@ export function createWeapon(id) {
   const magazine = mesh(slide, gun)
   const flash = fire(gun, tip)
   const eject = ejector(gun, pump, smg)
-  gun.userData.animate = ({
-    time = 0,
-    speed = 0,
-    recoil = 0,
-    flashes = true,
-    aim = 0,
-    reload = 0,
-    melee = 0,
-    sprint = 0,
-    aspect = 1.778,
-    ammo,
-  } = {}) => {
-    eject(time, recoil, ammo)
-    dial.children[0].rotation.z = (-time * Math.PI) / 1800
-    dial.children[1].rotation.z = (-time * Math.PI) / 30
-    const rest = 1 - aim,
-      motion = Math.min(1, speed * 0.22) * rest
-    const stride = time * (sprint > 0.4 ? 12.8 : 9.8)
-    const breath = Math.sin(time * 2.52) * 0.0025 * rest
-    const change = Math.sin(reload * Math.PI)
-    const hand = Math.max(0, Math.sin(((reload - 0.16) / 0.65) * Math.PI))
-    const cycle = pump ? Math.sin(Math.PI * recoil) : 0
-    const swing = Math.sin(melee * Math.PI)
-    const thrust = Math.sin(melee * 2 * Math.PI)
-    const kick = recoil * (pump ? 1.57 : smg ? 0.67 : 1)
-    const narrow = Math.min(1, aspect / 0.95)
-    gun.position.set(
-      rest * 0.151 * narrow + Math.sin(stride) * motion * 0.011 - change * 0.047 - swing * 0.085,
-      -axis -
-        0.092 * rest +
-        breath +
-        Math.sin(stride * 2) * motion * 0.009 +
-        kick * 0.008 -
-        change * 0.032 +
-        swing * 0.114 -
-        sprint * 0.032,
-      -0.354 - aim * 0.048 + kick * 0.037 - swing * 0.098 - change * 0.041 - (1 - narrow) * 0.076,
-    )
-    gun.rotation.set(
-      0.049 * rest + kick * 0.086 + change * 0.48 + thrust * 0.47 - sprint * 0.19,
-      0.063 * rest + motion * Math.cos(stride) * 0.042 + change * 0.29 + swing * 0.36 + sprint * 0.42,
-      -0.058 * rest +
-        motion * Math.cos(stride) * 0.028 +
-        kick * 0.051 +
-        change * 0.84 +
-        swing * 0.55 +
-        sprint * 0.24,
-    )
-    support.position.set(-hand * 0.058, -hand * 0.238, hand * 0.135 + cycle * 0.061)
-    magazine.position.y = pump ? 0 : -hand * 0.185
-    magazine.position.z = pump ? cycle * 0.061 : hand * 0.043
-    dot.visible = aim > 0.6
-    flash.visible = flashes && recoil > 0.68
-    flash.rotation.z = time * 218
-    flash.scale.setScalar((pump ? 1.38 : smg ? 0.77 : 1) * recoil)
+  const hand = mesh(fingers, gun, materials.fabric)
+  const bolt = mesh(action, gun)
+  let round
+  if (pump) {
+    const shell = new Surface(metal)
+    shell.tube(0xb22f21, [0, 0, -0.041], [0, 0, 0.018], 0.011, 12)
+    shell.tube(brass, [0, 0, 0.018], [0, 0, 0.028], 0.0116, 12)
+    shell.tube(silver, [0, 0, 0.028], [0, 0, 0.029], 0.004, 10)
+    round = mesh(shell, gun)
+    round.name = 'cartridge'
   }
-  gun.userData.animate()
+  hand.name = 'support-hand'
+  support.name = 'support-sleeve'
+  bolt.name = 'bolt'
+  dot.name = 'reticle'
+  magazine.name = pump ? 'pump' : 'magazine'
+  animateView({ gun, pump, smg, axis, dot, dial, flash, eject, support, hand, gripZ, magazine, bolt, round })
   return gun
 }

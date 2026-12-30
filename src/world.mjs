@@ -35,7 +35,7 @@ export function createWorld(scene, { night = false, economy = false } = {}) {
   scene.background = haze.color
   const sky = atmosphere(root, night, random)
   cabin(plane, textures)
-  port(city, textures, random, night)
+  const district = port(city, textures, random, night, economy)
   const wreck = wreckSite(city, economy)
   const mission = missionSite(city, textures)
   const shower = precipitation(city, economy)
@@ -60,7 +60,7 @@ export function createWorld(scene, { night = false, economy = false } = {}) {
       city.visible = !inCabin
       scene.fog = inCabin ? cabinHaze : haze
       // Fit the shadow map tightly to the two play spaces.
-      const radius = inCabin ? 11 : 97
+      const radius = inCabin ? 11 : 131
       const shadow = sun.shadow
       Object.assign(shadow.camera, {
         left: -radius,
@@ -100,6 +100,7 @@ export function createWorld(scene, { night = false, economy = false } = {}) {
       helicopter(time, extraction?.exit.kind ? null : extraction)
       wreck(time, game?.mission?.recovered)
       if (game) mission(game)
+      district?.(time, rain, game?.player)
       shower(time, rain, night, flash)
       boat(time, extraction)
     }

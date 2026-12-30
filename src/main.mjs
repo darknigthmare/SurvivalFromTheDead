@@ -4,6 +4,9 @@ import rifle from './art/rifle.webp'
 import smg from './art/smg.webp'
 import shotgun from './art/shotgun.webp'
 import { $, icon, credit, modeIcon, initArt } from './brand.mjs'
+import { buildBase, assign, basePanel } from './base.mjs'
+import { fieldHooks } from './vehicles.mjs'
+import { joinSquad } from './online.mjs'
 import { reports } from './mission.mjs'
 import {
   modes,
@@ -24,7 +27,8 @@ import { openStorage } from './storage.mjs'
 import { empty, labels as itemNames, describe, prepareLoadout } from './scavenger-raid.mjs'
 import { catalog, weight } from './scavenger-inventory.mjs'
 const photos = { rifle, smg, shotgun }
-let game,
+let connection,
+  game,
   engine,
   result,
   page,
@@ -66,11 +70,16 @@ const labels = {
   ration: 'Ravitaillement',
   decoy: 'Leurre sonore',
   torch: 'Lampe tactique',
+  build: 'Barricade',
 }
 const keyName = (c) =>
   ({ KeyW: 'Z / W', KeyA: 'Q / A', Space: 'Espace', ShiftLeft: 'Maj', ShiftRight: 'Maj D.' })[c] ||
   c.replace('Key', '').replace('Digit', '')
 const names = {
+  construction: 'Développer le refuge',
+  squad: 'Escouade',
+  waiting: 'Formation de l’escouade',
+  offline: 'Connexion indisponible',
   archives: 'Archives NEX-13',
   licenses: 'Licences',
   bag: 'Sac à dos',
@@ -129,10 +138,23 @@ const inventory = (bag) =>
     )
     .join('')}</div>`
 const pages = {
+  construction: () => basePanel(p, button, balance),
+  squad:
+    () => `<p>Le premier saut lance la descente de toute l’équipe. Relevez les blessés à portée avec Interagir. Rejoignez tous la même sortie pendant 8 s. Le serveur fournit les provisions de départ.</p>
+    <label class="row">Taille de l’équipe<select id="teamSize"><option value="2">Duo</option><option value="3">Trio</option><option value="4">Quatuor</option></select></label>
+    <label class="row">Code privé<input id="teamCode" type="text" maxlength="10" inputmode="text" placeholder="Facultatif" autocomplete="off"></label>
+    <p>Laissez le code vide pour la recherche automatique. Entre amis, saisissez le même code de 4 à 10 lettres ou chiffres et choisissez la même taille.</p>
+    ${button('join', 'Chercher des partenaires', 'primary')}
+    <small>Serveur Massilia requis. Les parties réseau continuent pendant les menus. Le matériel du refuge reste en réserve.</small>`,
+  waiting: () =>
+    `<p id="teamStatus" role="status">Connexion au serveur…</p>${button('close', 'Annuler la recherche')}`,
+  offline: () =>
+    `<p>Ce salon est indisponible ou le serveur de jeu ne répond pas. Vérifiez le code, la taille et la connexion. La version autonome et un hébergement statique sans serveur WebSocket permettent le jeu solo.</p>${button('squad', 'Réessayer', 'primary')}${button('modes', 'Changer de mode')}`,
   licenses: () => '<pre id="licenses"></pre>',
   bag: () => `<div class="row"><b>${weight(game.raid.bag).toFixed(1)} / 15 kg</b>${balance(game.player.loot)}</div>
     ${inventory(game.raid.bag)}
     <p>Les objets de ce sac et les crédits rejoindront la réserve si vous survivez. Les munitions et protections sont utilisées automatiquement.</p>
+    ${game.phase === 'ground' && !game.net ? button('build', 'Fabriquer une barricade · 3 pièces', 'secondary', !!game.vehicle || !(game.raid.bag.items.parts >= 3)) : ''}
     ${button('decoy', 'Lancer un leurre · 2 pièces', 'secondary', game.phase !== 'ground' || !(game.raid.bag.items.parts >= 2) || !!game.decoy)}
     ${button('ration', 'Se ravitailler', 'secondary', !(game.raid.bag.items.food || game.raid.bag.items.water))}
     ${button('resume', 'Reprendre', 'primary')}`,
@@ -172,8 +194,9 @@ const pages = {
   base: () => `<div class="row"><h3>Réserve</h3>${balance(p.credits)}</div>
     ${visiting() ? button('resume', 'Continuer la visite', 'primary') : button('visit', 'Explorer le refuge  ' + icon('ChevronsRight'), 'primary')}
     <div class="stats">${stat('Sorties', p.games)}${stat('Extractions', p.evacs)}${stat('Victoires', p.wins)}${stat('Éliminations', p.infected + p.rivals)}</div>
+    ${button('construction', icon('Hammer') + ' Développer le refuge · ' + p.base.power + ' / 3')}
     ${button('archives', icon('Radio') + ' Archives NEX-13 · ' + Math.min(reports.length, p.archives) + ' / ' + reports.length)}
-    ${p.mode === 'hardcore' ? '<p>En mode extrême, le lot et les renforts achetés restent au refuge.</p>' : ''}
+    ${['hardcore', 'coop'].includes(p.mode) ? '<p>Dans ce mode, le lot et les renforts achetés restent au refuge.</p>' : ''}
     <h3>Équipement de départ</h3><p>${weapons[p.weapon].name} · ${loadout(p).armor} d’armure · ${loadout(p).medkits} soins</p>
     ${Object.entries(upgrades)
       .map(
@@ -183,7 +206,7 @@ const pages = {
       .join('')}
     <small>Chaque renfort sert pour une sortie.</small><h3>Entrepôt</h3>${inventory(store.stash)}
     <p>Lot disponible pour une sortie · ${describe(prepareLoadout(store.stash).raid.bag)}</p>
-    ${button('equip', equipped ? 'Laisser le lot au refuge' : 'Emporter ce lot', 'secondary', empty(store.stash) || p.mode === 'hardcore')}`,
+    ${button('equip', equipped ? 'Laisser le lot au refuge' : 'Emporter ce lot', 'secondary', empty(store.stash) || ['hardcore', 'coop'].includes(p.mode))}`,
   contracts: () =>
     contracts
       .map(([name, desc, k, n, reward], i) => {
@@ -245,6 +268,16 @@ const pages = {
         'Les tirs attirent les infectés. Deux pièces du sac permettent de lancer un leurre sonore. Pendant six secondes, les infectés proches se détournent, sauf ceux déjà au contact.',
       ],
       [
+        'Hammer',
+        'Siège de Massilia',
+        'Tenez une minute puis évacuez. Depuis le sac ou avec X, dépensez 3 pièces pour bloquer une rue. Tirez sur un baril à distance. Le verre et le bois cèdent aussi sous les impacts.',
+      ],
+      [
+        'Map',
+        'Sur la route',
+        'Le V de la carte signale un véhicule en solo. Interagir pour monter, avancer pour accélérer, reculer pour freiner puis passer la marche arrière. Clic droit ou tir pour freiner. Recharger répare la coque et Frapper complète le réservoir à l’arrêt. Chaque service coûte 2 pièces sauf intervention de l’atelier.',
+      ],
+      [
         'Radio',
         'Signal perdu',
         'Visez le nord-ouest en parachute. Fouillez le boîtier orange de l’épave puis activez le relais au losange ambre. Tenez six secondes dans un rayon de quatre mètres. Le code ouvre le bunker des douanes. Retrouvez les enregistrements au refuge après votre retour.',
@@ -266,8 +299,9 @@ const pages = {
       )
       .join('') + button('controls', 'Commandes'),
   map: () =>
-    `<canvas id="tactical" width="720" height="720"></canvas><p>${p.mode === 'royale' ? 'Évacuation verrouillée. Restez le dernier en vie.' : 'H en vert indique une piste pour l’hélicoptère. B en bleu indique le bateau.'} Le losange ambre indique l’épave ou le relais. Le S marque le sas des douanes quand il est accessible.</p>`,
+    `<canvas id="tactical" width="720" height="720"></canvas><p>${p.mode === 'royale' ? 'Évacuation verrouillée. Restez le dernier en vie.' : 'H en vert indique une piste pour l’hélicoptère. B en bleu indique le bateau.'} Le losange ambre indique l’épave ou le relais. Le S marque le sas des douanes quand il est accessible. En solo, V signale un véhicule. Les quatre nouveaux quartiers abritent des ressources.</p>`,
   pause: () =>
+    (game.net ? '<p>La partie continue en ligne.</p>' : '') +
     button('resume', 'Reprendre', 'primary') +
     (visiting()
       ? button('deploy', 'Se déployer') + button('base', 'Entrepôt')
@@ -308,7 +342,11 @@ function open(name) {
 }
 function close() {
   waitingKey = null
-  if (page === 'archives') return open('base')
+  if (page === 'waiting') {
+    connection?.close()
+    connection = null
+  }
+  if (page === 'archives' || page === 'construction') return open('base')
   if (page === 'licenses') return open('settings')
   if (game && !game.outcome) {
     if (visiting() || page === 'pause' || engine.quick === page) resume()
@@ -320,6 +358,8 @@ function close() {
   }
 }
 function home() {
+  connection?.close()
+  connection = null
   engine?.stop()
   sound.stop()
   page = game = null
@@ -342,6 +382,9 @@ function resume() {
   engine.resume()
 }
 function finish() {
+  if (!game || game.recorded) return
+  connection?.close()
+  connection = null
   engine.pause()
   sound.stop()
   result = { ...record(p, game), ...store.settle(game.raid, game.outcome) }
@@ -355,8 +398,12 @@ function station(name) {
   sound.stop()
   open(name)
 }
-async function deploy(visit = false) {
+async function deploy(visit = false, matchmaking = null) {
   if (!$('#loading').hidden) return
+  if (!visit && p.mode === 'coop' && !matchmaking) {
+    home()
+    return open('squad')
+  }
   panel.close()
   $('#loading').hidden = false
   sound.unlock()
@@ -365,13 +412,59 @@ async function deploy(visit = false) {
       const { GameClient } = await import('./client.mjs')
       const { preparePort } = await import('./port-media.mjs')
       const { prepareWreck } = await import('./crash-art.mjs')
-      await Promise.all([preparePort(), prepareWreck()])
+      const { prepareFleet } = await import('./fleet-art.mjs')
+      await Promise.all([preparePort(), prepareWreck(), prepareFleet()])
       engine = new GameClient(settings, sound, pause, finish, station)
+    }
+    if (matchmaking) {
+      open('waiting')
+      connection = joinSquad(
+        matchmaking,
+        ({ count, size, code }) => {
+          if (page === 'waiting')
+            $('#teamStatus').textContent =
+              (code ? 'Salon ' + code : 'Recherche automatique') +
+              ' · ' +
+              count +
+              ' / ' +
+              size +
+              ' joueurs · En attente…'
+        },
+        (state) => {
+          try {
+            panel.close()
+            page = null
+            game = state
+            $('#mission').hidden = false
+            $('#mission').classList.remove('visiting')
+            $('#lobby').hidden = true
+            engine.start(game)
+            commitEquipment(p, game)
+            save()
+          } catch (err) {
+            console.error(err)
+            home()
+            open('failure')
+          }
+        },
+        () => {
+          home()
+          open('offline')
+        },
+        finish,
+      )
+      return
     }
     const withdrawal = !visit && equipped && p.mode !== 'hardcore' ? store.prepareWithdrawal() : null
     game = visit
       ? (await import('./refuge.mjs')).createVisit()
-      : createGame({ ...loadout(p), raid: withdrawal?.raid })
+      : createGame({
+          ...loadout(p),
+          hooks: fieldHooks(p.base),
+          raid: withdrawal?.raid,
+          actorBudget: p.mode === 'siege' && engine.economyMode() ? 48 : undefined,
+        })
+    if (visit) game.base = p.base
     $('#mission').hidden = false
     $('#mission').classList.toggle('visiting', visit)
     $('#lobby').hidden = true
@@ -413,6 +506,23 @@ function action(value) {
     case 'visit':
       deploy(true)
       break
+    case 'buildbase':
+      buildBase(p, v)
+      save()
+      open('construction')
+      break
+    case 'duty':
+      assign(p, v)
+      save()
+      open('construction')
+      break
+    case 'join': {
+      const code = $('#teamCode').value.trim().toUpperCase()
+      if (!/^([A-Z0-9]{4,10})?$/.test(code)) return toast('Utilisez 4 à 10 lettres ou chiffres')
+      deploy(false, { size: Number($('#teamSize').value), code, weapon: p.weapon })
+      break
+    }
+    case 'build':
     case 'ration':
     case 'decoy':
       resume()

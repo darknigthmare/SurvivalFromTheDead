@@ -66,6 +66,7 @@ export class Surface extends Assembly {
       Array.from({ length: n + 1 }, (_, i) => {
         const p = makePoint(row, i / n, j)
         p.normal = new T.Vector3()
+        if (p.seam) p.seam.normal = p.normal
         p.tile ??= this.tile
         return p
       }),
@@ -82,7 +83,10 @@ export class Surface extends Assembly {
         ac.set(d[0] - a[0], d[1] - a[1], d[2] - a[2])
         ab.cross(ac).normalize()
         for (const p of [a, b, d, e]) p.normal.add(ab)
-        this.face(c, a, b, e, d)
+        // A seam can switch UV islands without a hard edge in the normal
+        // field, for instance where the face turns into the side of the jaw.
+        if (a.seam && b.seam && e.seam && d.seam) this.face(c, a.seam, b.seam, e.seam, d.seam)
+        else this.face(c, a, b, e, d)
       }
     }
     for (const ring of rings) {
@@ -99,15 +103,20 @@ export class Surface extends Assembly {
     this.sweep(c, sections, count, ([x, y, z, w, d, wrinkle = 0], u, j) => {
       const angle = (u - 0.5) * Math.PI * 2
       const fold = Math.sin(angle * 5.0 + j * 0.65) + Math.cos(angle * 3.0 - j * 0.81)
-      const scale = 1 + wrinkle * fold
+      // Gather at the belt and drape around the edge of the rib cage.
+      const cloth = this.tile === shirt && d > 0.19
+      const drape = cloth ? Math.sin(22 * (y - min) + 1.2 * Math.sin(angle * 2)) : 0
+      const scale = 1 + wrinkle * fold + 0.018 * drape
       const p = [
         x + Math.sin(angle) * w * scale * 0.5,
         y + wrinkle * fold * 0.051,
-        z - Math.cos(angle) * d * scale * 0.5,
+        z -
+          Math.cos(angle) * d * scale * 0.5 -
+          (cloth ? 0.011 * Math.max(0, Math.cos(angle)) * Math.exp(-((y - 1.355) ** 2) / 0.003) : 0),
       ]
       const collar = this.tile === shirt ? 0.22 : 0
       p.uv = [oscillate(2 * u + 0.5), 1 - ((1 - collar) * (y - min)) / height]
-      p.shade = 1 + wrinkle * fold * 2
+      p.shade = 1 + wrinkle * fold * 2 + 0.077 * drape
       return p
     })
   }
@@ -121,7 +130,15 @@ export class Surface extends Assembly {
     this.sweep(c, rows, count, ([along, r, crease = 0], u, j) => {
       const a = u * Math.PI * 2
       const wave = Math.sin(4 * a + j * 0.94) + Math.cos(a * 3 - j * 0.17)
-      const radius = r * (1 + wave * crease)
+      // Pronator and extensor masses taper to the radial and ulnar ridges.
+      // Keep cuffs circular while breaking up the underlying skin profile.
+      const flesh = this.tile === skin
+      const muscle = flesh
+        ? Math.sin(Math.PI * along) *
+          (0.082 * Math.cos(a * 2 - 0.7 * along) + 0.055 * Math.sin(a * 3 + along))
+        : 0
+      const tendon = flesh ? along ** 4 * 0.045 * Math.sin(a * 7) : 0
+      const radius = r * (1 + wave * crease + muscle + tendon)
       const p = origin
         .clone()
         .addScaledVector(axis, along + crease * 0.09 * wave)
@@ -129,7 +146,7 @@ export class Surface extends Assembly {
         .addScaledVector(v, Math.sin(a) * radius)
         .toArray()
       p.uv = [u, this.tile === shirt ? 0.22 + 0.73 * along : along]
-      p.shade = 1 + wave * crease * 3
+      p.shade = 1 + wave * crease * 3 + muscle + tendon
       return p
     })
   }

@@ -38,7 +38,12 @@ export function waveKind(g, odds, place) {
 }
 
 function nearbySurvivor(g, a) {
-  if (distance(a, g.player) < (g.player.speed > 5 ? 10 : 5)) return true
+  if (
+    g.squad
+      ? g.squad.some((p) => p.hp && !p.left && distance(a, p) < (p.speed > 5 ? 10 : 5))
+      : distance(a, g.player) < (g.player.speed > 5 ? 10 : 5)
+  )
+    return true
   return g.actors.some((b) => b.kind === 'rival' && b.hp && distance(a, b) < 5)
 }
 
@@ -60,7 +65,7 @@ function broadcast(g, a) {
 
   // Only the living infected in earshot respond. The source survives the
   // caller as a fixed sound, so killing it after the cry cannot undo it.
-  const rally = { x, z, until: g.time + 6, navigate: navigator() }
+  const rally = { x, z, until: g.time + 6, navigate: navigator(g) }
   for (const other of g.actors) {
     if (other === a || !other.hp || other.kind === 'rival' || distance(a, other) > 38) continue
     other.rally = rally
@@ -77,13 +82,13 @@ function vault(g, a, range) {
     x: a.x + (a.target.x - a.x) * (d / range),
     z: a.z + (a.target.z - a.z) * (d / range),
   })
-  if (clear(a, at(Math.min(range, 0.91)), 0, 0, a.radius)) return
+  if (clear(a, at(Math.min(range, 0.91)), 0, 0, a.radius, g)) return
   const stop = Math.min(range - 0.65, 6)
   for (let d = 0.95; d <= stop; d += 0.1) {
     const end = at(d)
-    if (!clear(end, end, 0, 0, a.radius + 0.05)) continue
+    if (!clear(end, end, 0, 0, a.radius + 0.05, g)) continue
     // A jersey barrier, supply box and parked car have different rooflines.
-    const top = ledges.find((h) => clear(a, end, h, h, a.radius))
+    const top = ledges.find((h) => clear(a, end, h, h, a.radius, g))
     if (top === undefined) break
     a.vault = { start: g.time, fromX: a.x, fromZ: a.z, end, top, travel: d / 4.7 }
     return

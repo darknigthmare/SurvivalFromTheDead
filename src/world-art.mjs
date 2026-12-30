@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { surface } from './port-media.mjs'
-import { bounds, exits, obstacles } from './world-layout.mjs'
+import { bounds, exits, obstacles, shore } from './world-layout.mjs'
 
 export function randomSource(seed = 2027) {
   return () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296
@@ -49,10 +49,11 @@ export function groundArt(night, random) {
   const map = paint(2048, 2048, (c, w) => {
     c.scale(w / size, w / size)
     c.translate(size / 2, size / 2)
-    rect(c, '#998f80', -81, -81, size, size)
+    rect(c, '#998f80', -size / 2, -size / 2, size, size)
     // Béton coulé par panneaux et chaussées.
-    for (let x = -81; x < 81; x += 6)
-      for (let z = -81; z < 81; z += 6) rect(c, random() > 0.5 ? '#c2b9a2' : '#b4aea0', x, z, 5.94, 5.94)
+    for (let x = -size / 2; x < size / 2; x += 6)
+      for (let z = shore - 1; z < size / 2; z += 6)
+        rect(c, random() > 0.5 ? '#c2b9a2' : '#b4aea0', x, z, 5.94, 5.94)
     const roads = [
       [0, 0, 15, 162],
       [-103 / 2, -34, 59, 8],
@@ -63,7 +64,10 @@ export function groundArt(night, random) {
       [0, 31, 162, 8],
       [0, 54, 162, 7],
       [37, 0, 7, 162],
-      [77, 0, 6, 162],
+      [-79, 15, 8, 192],
+      [79, 15, 8, 192],
+      [0, 78, 222, 8],
+      [0, 96, 15, 30],
       [-60, 0, 6, 162],
     ]
     for (const [x, z, rw, rd] of roads) {
@@ -74,7 +78,20 @@ export function groundArt(night, random) {
           rect(c, '#3c3a36', x + s * (rw / 2 - 0.1), z - rd / 2, 0.07, rd)
         }
     }
-    for (let z = -79; z < 81; z += 5) {
+    // Chaussée périphérique, passages protégés et voies prioritaires.
+    for (let i = -108; i < 109; i += 5) {
+      rect(c, '#e1d8be', i, 78, 2.85, 0.17)
+      if (i > shore) for (const x of [-79, 79]) rect(c, '#e1d8be', x, i, 0.16, 2.4)
+    }
+    for (const z of [74.6, 81.4]) rect(c, '#e1d8be', -110, z, 220, 0.12)
+    for (const x of [-54, 41])
+      for (let j = 0; j < 8; j++) rect(c, '#dcd5be', x - 1.6, 74.4 + j * 0.96, 3, 0.52)
+    for (const [x, z] of [
+      [-79, 10],
+      [79, -30],
+    ])
+      for (let j = 0; j < 8; j++) rect(c, '#dcd5be', x - 3.6 + j * 0.96, z - 1.5, 0.52, 3)
+    for (let z = -79; z < bounds; z += 5) {
       rect(c, '#ded5bd', -0.18, z, 0.12, 2.4)
       rect(c, '#ded5bd', 0.06, z, 0.12, 2.4)
       for (const x of [-14, 34, 60]) rect(c, '#f8eaca', z, x, 2.5, 0.1)
@@ -104,8 +121,8 @@ export function groundArt(night, random) {
       c.restore()
     }
     for (let i = 0; i < 800; i++) {
-      let x = random() * 162 - 81,
-        z = random() * 162 - 81
+      let x = (random() - 0.5) * size,
+        z = (random() - 0.5) * size
       // Éclats, fissures et traces de pneus.
       c.beginPath()
       c.moveTo(x, z)
@@ -120,7 +137,7 @@ export function groundArt(night, random) {
     }
     for (let i = 0; i < 130; i++) {
       const x = (random() - 0.5) * 12,
-        z = random() * 160 - 80
+        z = (random() - 0.5) * size
       const length = random() * 7,
         shift = random() * 2 - 1
       for (const s of [-1, 1]) {
@@ -133,8 +150,8 @@ export function groundArt(night, random) {
       }
     }
     for (let i = 0; i < 8500; i++) {
-      const x = random() * 160 - 80,
-        z = random() * 160 - 80
+      const x = (random() - 0.5) * size,
+        z = (random() - 0.5) * size
       rect(
         c,
         random() < 0.7 ? '#24140932' : '#f0e2d936',
@@ -371,7 +388,10 @@ export function roadSurface(night, random) {
       rect(c, '#777777', 0, 0, 64, 64)
       grain(c, 60, random)
     })
-  aggregate.repeat.set(40, 40)
+  const depth = bounds - shore + 2
+  map.repeat.y = depth / (2 * bounds + 2)
+  aggregate.repeat.set((2 * bounds + 2) / 4, depth / 4)
+  const rain = { value: 0 }
   const mat = new T.MeshStandardMaterial({
     map,
     roughness: 0.74,
@@ -379,7 +399,10 @@ export function roadSurface(night, random) {
     bumpMap: aggregate,
     bumpScale: 0.055,
   })
+  mat.userData.wetness = rain
   mat.onBeforeCompile = (shader) => {
+    shader.uniforms.streetRain = rain
+    shader.fragmentShader = 'uniform float streetRain;\n' + shader.fragmentShader
     shader.fragmentShader = shader.fragmentShader
       .replace(
         '#include <map_fragment>',
@@ -388,15 +411,17 @@ export function roadSurface(night, random) {
       vec3 gravel=texture2D(bumpMap,vBumpMapUv).rgb;
       float wear=texture2D(bumpMap,mat2(.72,.69,-.69,.72)*vBumpMapUv*.41).r;
       float damp=smoothstep(.22,.37,1.-texture2D(bumpMap,vBumpMapUv*.28,2.).r-.58);
+      float puddle = smoothstep(.1,.45,damp+.1*wear);
+      float wet = streetRain*(.33+.67*puddle);
       float aggregate=clamp(0.23+gravel.g*2.35+wear*1.1,.33,1.52);
-      diffuseColor.rgb*=aggregate*(1.-damp*.28);
+      diffuseColor.rgb*=aggregate*(1.-damp*.23-wet*.3);
     `,
       )
       .replace(
         '#include <roughnessmap_fragment>',
         `
       #include <roughnessmap_fragment>
-      roughnessFactor=clamp(.68+.24*aggregate-damp*.47,.28,.96);
+      roughnessFactor=mix(clamp(.68+.24*aggregate-damp*.47,.28,.96),.105,wet);
     `,
       )
   }

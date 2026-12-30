@@ -1,5 +1,5 @@
 // Plan en mètres. Même empreinte pour les collisions, la carte et les décors 3D.
-export const bounds = 80
+export const bounds = 110
 export const bunker = { x: -41, z: -41.4, kind: 'bunker', name: 'Douanes' }
 export const relays = [
   { x: -32, z: -60, site: 'Fret ouest' },
@@ -156,3 +156,152 @@ add('wreck', [
   [-69.7, -72.6, 1.18, 2.13, 2.17],
   [-67.7, -63.46, 3.17, 2.68, 2.28],
 ])
+
+// L'extension contourne le port sur trois côtés. La mer bloque les pas,
+// jamais la ligne de vue : le quai et le ponton restent à z = -80.
+export const shore = -80
+add('sea', [[0, (shore - bounds) / 2, bounds * 2, bounds + shore, 0]])
+
+// Rocade de 8 m : x = ±79, z = 78. Les voies de secours restent traversantes.
+add('building', [
+  [-95, -50, 16, 20, 15, 3],
+  [-96, -18, 19, 16, 12, 1],
+  [-95, 43, 16, 22, 12, 2],
+  [-92, 63, 12, 10, 9, 3],
+  [-94, 95, 18, 19, 15, 1],
+  [-24, 95, 17, 18, 12, 2],
+  [16, 94, 12, 15, 9, 1],
+  [94, 95, 19, 17, 12, 2],
+])
+add('hangar', [
+  [95, -62, 18, 14, 7, 3],
+  [92, 1, 13, 16, 8, 2],
+  [96, 33, 18, 20, 9, 4],
+  [94, 62, 16, 15, 7, 1],
+])
+add('cargo', [
+  [-94, -69, 12, 2.6, 2.6, 1],
+  [101, -5, 2.6, 12, 2.6, 2],
+  [90, 50, 12, 2.6, 2.6, 3],
+  [68, 98, 2.6, 12, 5.2, 1],
+  [63, 101, 2.6, 12, 2.6],
+])
+place('car', 2, 4.5, 1.53, [
+  [-88, -32, 0],
+  [-89, 29, 1],
+  [-85, 68, 2],
+  [-68, 83, 2, 1],
+  [-34, 96, 1],
+  [-10, 89, 1],
+  [27, 105, 2, 1],
+  [65, 87, 0, 1],
+  [85, 58, 1],
+  [90, 16, 0, 1],
+  [86, -49, 2],
+  [101, -11, 1, 1],
+])
+place('palm', 0.65, 0.65, 8, [
+  [-85, -11],
+  [-85, -60],
+  [-85, 51],
+  [-72, 86],
+  [-38, 84],
+  [-10, 104],
+  [23, 86],
+  [57, 86],
+  [70, 85],
+  [84, 25],
+  [84, -8],
+  [84, -60],
+])
+place('barrier', 3.5, 0.75, 1, [
+  [-88, -64],
+  [-97, 30],
+  [-69, 100, 0, 1],
+  [-10, 95, 0, 1],
+  [9, 86],
+  [58, 101],
+  [96, -51],
+  [101, 12],
+])
+
+// Repère local de chaque site : u longe la façade, v va de l'entrée au fond.
+// Le mobilier, les couverts et les murs reprennent la même liste au rendu.
+function site(id, name, x, z, width, depth, turn, furniture) {
+  const horizontal = !turn
+  const w = horizontal ? width : depth,
+    d = horizontal ? depth : width
+  const parts = []
+  function solid(type, u, v, a, b, h) {
+    const box = {
+      x: x + (horizontal ? u : v * turn),
+      z: z + (horizontal ? v : -u * turn),
+      w: horizontal ? a : b,
+      d: horizontal ? b : a,
+      h,
+      kind: 'interior',
+      style: id,
+    }
+    parts.push({ type, u, v, a, b, h })
+    obstacles.push(box)
+  }
+  for (const sign of [-1, 1]) {
+    for (const side of [-1, 1]) {
+      const door = side === -1 ? 5 : 3.6
+      solid('wall', (sign * (width + door)) / 4, side * (depth / 2 - 0.18), (width - door) / 2, 0.36, 4.35)
+      solid('wall', side * (width / 2 - 0.18), (sign * (depth + 3.6)) / 4, 0.36, (depth - 3.6) / 2, 4.35)
+    }
+  }
+  for (const f of furniture) solid(...f)
+  return { id, name, x, z, w, d, width, depth, turn, parts }
+}
+
+export const districts = [
+  site('hospital', 'Hôpital Saint-Roch', -54, 94, 28, 20, 0, [
+    ['bench', -8, -7, 4.6, 0.72, 1.05],
+    ['bench', -8, -4.7, 4.6, 0.72, 1.05],
+    ['desk', 5.9, -4.3, 6, 1.15, 1.25],
+    ['locker', 12.9, -6, 0.76, 4, 2.24],
+    ['partition', -7, -2.16, 7, 0.28, 3.8],
+    ['partition', -3.5, 5, 0.28, 5.8, 3.8],
+    ['scanner', -8.6, 5.62, 2.98, 2.4, 2.38],
+    ['partition', 7.9, 2.4, 7.2, 0.23, 3.8],
+    ['bed', 5.4, 6.1, 1.05, 2.38, 1.15],
+    ['bed', 9.4, 6.1, 1.05, 2.38, 1.15],
+    ['locker', 13, 6.7, 0.76, 4, 2.24],
+  ]),
+  site('police', 'Commissariat du Port', 41, 94, 26, 18, 0, [
+    ['desk', -5.8, -3.3, 5.7, 1.17, 1.25],
+    ['bench', 7.5, -6.9, 5, 0.72, 1.05],
+    ['partition', 4.2, -4.7, 0.28, 4, 3.8],
+    ['locker', 12, -4.6, 0.74, 4.7, 2.24],
+    ['bars', -7.3, 2.24, 6.9, 0.2, 3.95],
+    ['bars', -3.9, 5.4, 0.2, 6.2, 3.95],
+    ['bench', -8, 7.48, 4.9, 0.74, 1.05],
+    ['partition', 8.4, 2.15, 5.3, 0.28, 3.8],
+    ['desk', 6.6, 5.1, 3.8, 1.23, 1.23],
+    ['locker', 11.9, 5.7, 0.74, 4.7, 2.24],
+  ]),
+  site('metro', 'Métro du Fort', -94, 10, 28, 20, -1, [
+    ['tickets', -9, -6.95, 4.8, 1.28, 2.45],
+    ['desk', 8, -5.7, 5.8, 1.38, 1.34],
+    ['partition', 6.6, -2.5, 7.6, 0.36, 3.8],
+    ['turnstile', -9, -2.6, 0.47, 1.76, 1.13],
+    ['turnstile', -6.4, -2.6, 0.47, 1.76, 1.13],
+    ['turnstile', -3.8, -2.6, 0.47, 1.76, 1.13],
+    ['bench', -7.4, 6.4, 6, 0.83, 1.1],
+    ['bench', 7.4, 6.4, 6, 0.83, 1.1],
+    ['pillar', -4.8, 2.9, 0.74, 0.74, 4],
+    ['pillar', 4.8, 2.9, 0.74, 0.74, 4],
+  ]),
+  site('market', 'Marché des Docks', 94, -30, 28, 20, 1, [
+    ['stall', -8.5, -6.7, 6, 1.9, 1.41],
+    ['stall', 6.9, -6.7, 6, 1.9, 1.41],
+    ['shelf', -7, -2.6, 6, 0.95, 2.3],
+    ['shelf', 6, -2.6, 6, 0.95, 2.3],
+    ['shelf', -8, 2.9, 6, 0.95, 2.3],
+    ['stall', 7, 3.45, 6, 1.9, 1.41],
+    ['stall', -6.8, 7.4, 6, 1.9, 1.41],
+    ['desk', 8, 7.5, 4.8, 1.08, 1.28],
+  ]),
+]

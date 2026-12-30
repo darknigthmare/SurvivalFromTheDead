@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { districts } from './world-layout.mjs'
 import { randomSource } from './world-art.mjs'
 
 // Wrap world-space trajectories around the camera. The streaks are depth
@@ -9,6 +10,8 @@ export function precipitation(city, economy) {
   const seeds = Float32Array.from({ length: count * 4 }, () => hash())
   const coords = new T.InstancedBufferAttribute(seeds, 4)
   const uniforms = { t: { value: 0 }, rain: { value: 0 }, gain: { value: 1 } }
+  // Keep rain on the street even when the camera is inside a doorway.
+  uniforms.roofs = { value: districts.map((d) => new T.Vector4(d.x, d.z, d.w * 0.5, d.d * 0.5)) }
   function layer(splash) {
     const geo = new T.InstancedBufferGeometry()
     const plane = new T.PlaneGeometry(1, 1)
@@ -26,6 +29,7 @@ export function precipitation(city, economy) {
       vertexShader: `
         attribute vec4 seed;
         uniform float t;
+        uniform vec4 roofs[${districts.length}];
         varying vec2 coord;
         varying float alpha;
         void main(){
@@ -47,6 +51,12 @@ export function precipitation(city, economy) {
             vec3 side=normalize(cross(pos,wind));
             pos+=coord.y*wind*.014+coord.x*side*(.003+radius*.0017);
           #endif
+          vec3 point = pos+cameraPosition;
+          if(point.y<4.2) {
+            for(int i=0;i<${districts.length};i++){
+              if(all(lessThan(abs(point.xz-roofs[i].xy),roofs[i].zw))) alpha=0.;
+            }
+          }
           gl_Position=projectionMatrix*vec4(mat3(viewMatrix)*pos,1.);
         }`,
       fragmentShader: `

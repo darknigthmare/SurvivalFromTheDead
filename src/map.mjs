@@ -1,5 +1,5 @@
 import { bunker, canExtract, objective } from './mission.mjs'
-import { bounds, obstacles, exits, wreck } from './world-layout.mjs'
+import { bounds, districts, obstacles, exits, wreck } from './world-layout.mjs'
 import { distance } from './sim-space.mjs'
 
 export function drawMap(ctx, game, mode, size = ctx.canvas.width, mini = false) {
@@ -16,11 +16,31 @@ export function drawMap(ctx, game, mode, size = ctx.canvas.width, mini = false) 
     ctx.fillRect(i, -bounds, 0.27, 2 * bounds)
   }
   for (const o of obstacles) {
-    ctx.fillStyle = o.h > 4 ? '#727b79' : '#465151'
+    ctx.fillStyle = o.kind === 'sea' ? '#153b50' : o.h > 4 ? '#727b79' : '#465151'
     ctx.fillRect(o.x - o.w / 2, o.z - o.d / 2, o.w, o.d)
   }
   ctx.textAlign = 'center'
   ctx.font = 'bold 6px "Barlow Condensed"'
+  if (!mini)
+    for (const d of districts) {
+      ctx.font = '600 4.8px "Barlow Condensed"'
+      ctx.lineWidth = 1.6
+      ctx.strokeStyle = '#10181d'
+      ctx.fillStyle = game?.visited?.includes(d.id) ? '#85ffbd' : '#ffffff'
+      ctx.strokeText(d.name, d.x, d.z + 1, 31)
+      ctx.fillText(d.name, d.x, d.z + 1, 31)
+    }
+  ctx.font = 'bold 6px "Barlow Condensed"'
+  if (game?.phase === 'ground')
+    for (const v of game.vehicles || []) {
+      if (mini && (mode === 'hardcore' || distance(v, p) > 36)) continue
+      ctx.fillStyle = '#ffae52'
+      ctx.fillRect(v.x - 3.1, v.z - 3.1, 6.2, 6.2)
+      if (!mini) {
+        ctx.fillStyle = '#10181d'
+        ctx.fillText('V', v.x, v.z + 2)
+      }
+    }
   const target = game?.mission ? objective(game) : wreck.radio
   if (target) {
     ctx.save()
@@ -69,6 +89,16 @@ export function drawMap(ctx, game, mode, size = ctx.canvas.width, mini = false) 
         ctx.arc(a.x, a.z, mini ? 2.5 : 1.35, 0, Math.PI * 2)
         ctx.fill()
       }
+    for (const mate of game.mates || []) {
+      ctx.fillStyle = mate.down ? '#ff602e' : '#55e8ff'
+      ctx.beginPath()
+      ctx.arc(mate.x, mate.z, 3.8, 0, Math.PI * 2)
+      ctx.fill()
+      if (!mini) {
+        ctx.fillStyle = '#10181d'
+        ctx.fillText((mate.slot + 1).toString(), mate.x, mate.z + 2)
+      }
+    }
     ctx.translate(p.x, p.z)
     ctx.rotate(-p.yaw)
     ctx.fillStyle = '#fff'
