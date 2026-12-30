@@ -373,9 +373,12 @@ function interact(g, input) {
       if (input.use) {
         g.extraction = { exit, progress: 0 }
         emit(g, 'call')
-        spawnPack(g, 7, exit, 13)
+        spawnPack(g, exit.kind === 'boat' ? 3 : 7, exit, 13)
       } else {
-        g.prompt = { action: 'use', text: 'Appeler l’hélicoptère' }
+        g.prompt = {
+          action: 'use',
+          text: exit.kind === 'boat' ? 'Appeler le bateau' : 'Appeler l’hélicoptère',
+        }
       }
       return
     }

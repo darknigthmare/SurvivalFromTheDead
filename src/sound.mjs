@@ -227,7 +227,7 @@ export class Sound {
       return
     }
     const { time, phase, player } = game
-    const scene = game.extraction ? 'evac' : phase
+    const scene = game.extraction?.exit.kind === 'boat' ? 'boat' : game.extraction ? 'evac' : phase
     if (this.scene !== scene) {
       this.stop()
       this.scene = scene
@@ -244,6 +244,11 @@ export class Sound {
       } else {
         loop('lowpass', 410, 0.29, 0.14, -0.38)
         loop('bandpass', 1690, 0.065, 0.31, 0.45)
+        if (scene === 'boat') {
+          loop('triangle', 94, 0.083, 22, -0.16)
+          loop('lowpass', 720, 0.54, 14, -0.26)
+          loop('bandpass', 2480, 0.17, 0.7, 0.33)
+        }
         if (scene === 'evac') {
           loop('lowpass', 440, 0.9, 9.2)
           loop('triangle', 76, 0.098, 9.2)

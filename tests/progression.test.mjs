@@ -115,3 +115,37 @@ test('un champ de réglages invalide laisse les crédits et les touches par déf
   assert.equal(profile.credits, 42)
   assert.equal(profile.settings.keys.use, 'KeyE')
 })
+
+test('seule une évacuation réussie en bateau donne la prime du passeur', () => {
+  const db = browserStorage()
+  const store = openStorage(db)
+  const p = store.profile
+  const exit = { kind: 'boat' }
+  const run = (outcome) =>
+    record(p, {
+      outcome,
+      mode: 'classic',
+      player: { loot: 0, rivalKills: 0, infectedKills: 0 },
+      extraction: { exit },
+    })
+  run('dead')
+  run('victory')
+  assert.equal(p.boats, 0)
+  run('extracted')
+  const before = p.credits
+  assert.ok(store.save())
+  const q = openStorage(db).profile
+  claim(q, 6)
+  claim(q, 6)
+  assert.equal(q.credits, before + 220)
+  assert.equal(q.boats, 1)
+  assert.equal(q.evacs, 1)
+})
+
+test('la lampe conserve le remappage existant des anciens profils', () => {
+  const db = browserStorage()
+  db.setItem('sftd.profile.v1', JSON.stringify({ settings: { keys: { heal: 'KeyT' } } }))
+  const keys = openStorage(db).profile.settings.keys
+  assert.equal(keys.heal, 'KeyT')
+  assert.notEqual(keys.torch, keys.heal)
+})

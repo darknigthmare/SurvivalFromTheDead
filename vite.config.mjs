@@ -17,9 +17,17 @@ const notices = libraries
   .join('\n\n')
 
 // Preserve the runtime dependency notices inside the standalone distribution.
-export default defineConfig({
-  base: './',
-  define: { __LICENSES__: JSON.stringify(notices) },
-  plugins: [viteSingleFile()],
-  build: { target: 'es2022', cssCodeSplit: false },
+export default defineConfig(({ mode }) => {
+  const web = mode === 'web'
+  return {
+    base: './',
+    define: { __LICENSES__: JSON.stringify(notices) },
+    plugins: web ? [] : [viteSingleFile()],
+    build: {
+      outDir: web ? 'dist-web' : 'dist',
+      target: 'es2022',
+      cssCodeSplit: false,
+      ...(web ? { assetsInlineLimit: 0, chunkSizeWarningLimit: 700 } : {}),
+    },
+  }
 })

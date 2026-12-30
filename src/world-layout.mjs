@@ -4,6 +4,7 @@ export const exits = [
   { x: 0, z: -34, name: 'Quai Nord' },
   { x: 51, z: 40, name: 'Digue Est' },
   { x: -50, z: 23, name: 'Place du Fort' },
+  { x: 0, z: -76, name: 'Embarcadère', kind: 'boat' },
 ]
 
 export const obstacles = []

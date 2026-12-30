@@ -398,3 +398,28 @@ test('chaque arme conserve sa cadence quel que soit le rythme du rendu', () => {
     }
   }
 })
+
+test('le bateau du quai nord sécurise le butin après huit secondes et exige un nouvel appel après sortie', () => {
+  const boat = exits.find((e) => e.kind === 'boat')
+  assert.ok(boat)
+  assert.ok(clear({ x: 0, z: 0 }, boat, 0, 0, 0.34))
+  const g = createGame({ seed: 17, mode: 'horde' })
+  jumpAndLand(g)
+  g.player.z = boat.z
+  tick(g, { use: true })
+  assert.equal(g.extraction, null)
+  g.player.infectedKills = g.quota
+  tick(g)
+  assert.match(g.prompt.text, /bateau/)
+  tick(g, { use: true })
+  assert.equal(g.extraction.exit, boat)
+  g.player.z += 6
+  tick(g)
+  assert.equal(g.extraction, null)
+  g.player.z = boat.z
+  tick(g, { use: true })
+  for (let i = 1; i < EXTRACTION_TIME * 60 - 1; ++i) tick(g, nearestEnemy(g))
+  assert.equal(g.outcome, null)
+  tick(g)
+  assert.equal(g.outcome, 'extracted')
+})

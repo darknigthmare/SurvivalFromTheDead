@@ -434,3 +434,16 @@ kbd {
   font: 12px/1.5 var(--mono);
   color: var(--muted);
 }
+#touch [data-control='torch'] {
+  right: 12px;
+  top: 176px;
+  width: 36px;
+  height: 36px;
+  font-size: 15px;
+}
+@media (max-height: 430px) {
+  #touch [data-control='torch'] {
+    right: 53px;
+    top: 94px;
+  }
+}

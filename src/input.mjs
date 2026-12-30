@@ -24,6 +24,7 @@ export class Controls {
           ['map', 'Map', 'Carte'],
           ['view', 'Eye', 'Changer de vue'],
           ['bag', 'Package', 'Sac'],
+          ['torch', 'Flashlight', 'Lampe tactique'],
         ]
           .map(([k, i, l]) => `<button data-control="${k}" aria-label="${l}">${icon(i)}</button>`)
           .join('')
@@ -31,6 +32,7 @@ export class Controls {
       if (flag) {
         if (a === 'map' || a === 'bag') return pause(a)
         if (a === 'view') settings.third = !settings.third
+        if (a === 'torch') this.torch = !this.torch
         if (taps.includes(a)) this.press[a] = true
       }
       this.hold[a] = flag

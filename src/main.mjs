@@ -53,6 +53,7 @@ const labels = {
   bag: 'Sac à dos',
   ration: 'Ravitaillement',
   decoy: 'Leurre sonore',
+  torch: 'Lampe tactique',
 }
 const keyName = (c) =>
   ({ KeyW: 'Z / W', KeyA: 'Q / A', Space: 'Espace', ShiftLeft: 'Maj', ShiftRight: 'Maj D.' })[c] ||
@@ -170,7 +171,7 @@ const pages = {
     setting('muted', 'Couper le son') +
     slider('sensitivity', 'Sensibilité') +
     slider('fov', 'Champ de vision', 55) +
-    `<label class="row">Résolution<select data-setting="quality">${[
+    `<label class="row">Qualité graphique<select data-setting="quality">${[
       ['auto', 'Automatique'],
       ['low', 'Performance'],
       ['high', 'Haute'],
@@ -216,7 +217,7 @@ const pages = {
       [
         'Map',
         'Quitter le port',
-        'Rejoignez une balise verte et appelez l’hélicoptère. Tenez la position 8 secondes pour emporter votre butin et 50 crédits. Dernier en vie en mode compétitif ? Vous repartez avec 200 crédits de prime.',
+        'Appelez l’hélicoptère sur une balise verte ou rejoignez l’embarcadère au nord. Le bateau attire moins d’infectés à l’appel. Tenez la position 8 secondes pour emporter votre butin et 50 crédits. Dernier en vie en mode compétitif ? Vous repartez avec 200 crédits de prime.',
       ],
     ]
       .map(
@@ -225,7 +226,7 @@ const pages = {
       )
       .join('') + button('controls', 'Commandes'),
   map: () =>
-    `<canvas id="tactical" width="720" height="720"></canvas><p>${p.mode === 'royale' ? 'Évacuation verrouillée. Restez le dernier en vie.' : 'Les balises vertes indiquent les trois zones d’extraction.'} Les obstacles apparaissent en gris.</p>`,
+    `<canvas id="tactical" width="720" height="720"></canvas><p>${p.mode === 'royale' ? 'Évacuation verrouillée. Restez le dernier en vie.' : 'H en vert indique une piste pour l’hélicoptère. B en bleu indique le bateau.'} Les obstacles apparaissent en gris.</p>`,
   pause: () =>
     button('resume', 'Reprendre', 'primary') +
     (visiting()
@@ -319,6 +320,8 @@ async function deploy(visit = false) {
   try {
     if (!engine) {
       const { GameClient } = await import('./client.mjs')
+      const { preparePort } = await import('./port-media.mjs')
+      await preparePort()
       engine = new GameClient(settings, sound, pause, finish, station)
     }
     const withdrawal = !visit && equipped ? store.prepareWithdrawal() : null

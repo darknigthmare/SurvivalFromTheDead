@@ -1,6 +1,7 @@
 import * as T from 'three'
+import { portSky } from './port-media.mjs'
 import { paint } from './world-art.mjs'
-import { exits } from './world-layout.mjs'
+import { exits, obstacles } from './world-layout.mjs'
 
 // Bruit périodique pour les nuages, les vagues et les colonnes de fumée.
 function clouds(random) {
@@ -26,6 +27,7 @@ function clouds(random) {
 export function atmosphere(parent, night, random) {
   const noise = clouds(random)
   const uniforms = {
+    panorama: { value: portSky() },
     skyNoise: { value: noise },
     night: { value: night },
     t: { value: 0 },
@@ -44,36 +46,29 @@ export function atmosphere(parent, night, random) {
           gl_Position=pos.xyww;
         }`,
       fragmentShader: `
-        uniform sampler2D skyNoise;
+        uniform sampler2D panorama;
         uniform bool night;
-        uniform float t;
         varying vec3 vPos;
         void main(){
           vec3 d=normalize(vPos);
-          float h=max(0.,d.y);
-          vec3 sun=normalize(vec3(.043,.124,-1.));
+          float angle=atan(d.x,-d.z)/6.2831853;
+          float y=asin(clamp(d.y,-1.,1.))/3.14159265;
+          vec2 uv=vec2(fract(.438+angle),.48+y);
+          vec3 clouds=texture2D(panorama,uv).rgb;
+          // Cross-fade at the meridian and zenith so the panorama has no visible edge.
+          float other=uv.x<.5?.999-uv.x:1.001-uv.x;
+          clouds=mix(clouds,texture2D(panorama,vec2(other,uv.y)).rgb,.5*(1.-smoothstep(0.,.03,min(uv.x,1.-uv.x))));
+          clouds=mix(clouds,vec3(.125,.155,.205),smoothstep(.88,1.,d.y));
+          vec3 sun=normalize(vec3(-32.,51.,-167.));
           float ds=length(d-sun);
-          vec3 edge=night?vec3(.044,.075,.123):vec3(1.,.49,.23);
-          vec3 top=night?vec3(.003,.007,.03):vec3(.027,.109,.195);
-          vec3 sky=mix(edge,top,pow(smoothstep(0.,.85,h),.46));
-          vec2 uv=d.xz/(h+.08)*.1;
-          uv.x+=t*.002;
-          float n=texture2D(skyNoise,uv).r*.82+texture2D(skyNoise,uv*4.).r*.18;
-          float cover=smoothstep(.435,.67,n)*smoothstep(.0,.24,h);
-          vec3 shade=night?vec3(.008,.015,.031):mix(vec3(1.,.66,.47),vec3(.132,.17,.23),smoothstep(.41,.69,n));
-          sky=mix(sky,shade,cover);
-          vec3 light=night?vec3(.56,.82,1.):vec3(1.,.44,.14);
-          float glow=exp(-ds*5.5)*(night?.26:1.35);
-          sky+=light*(glow+3.*exp(-ds*39.))*(1.-cover*.77);
-          sky+=vec3(2.6)*(1.-smoothstep(.039,.042,ds))*(1.-cover*.6);
-          // La ligne de crête des calanques se détache dans la brume.
-          vec2 coast=d.xz*1.77;
-          float ridge=texture2D(skyNoise,coast,4.).r*.32+texture2D(skyNoise,coast*2.,3.).r*.06-.123;
-          float ridge2=texture2D(skyNoise,coast+.2,3.).r*.25-.106;
-          sky=mix(sky,mix(edge,top,.39),1.-smoothstep(ridge-.003,ridge,d.y));
-          sky=mix(sky,mix(edge,top,.6),1.-smoothstep(ridge2-.002,ridge2,d.y));
-          sky=mix(sky,mix(edge,top,.49),1.-smoothstep(-.02,.04,d.y));
-          gl_FragColor=vec4(sky,1.);
+          vec3 light=vec3(1.,.57,.246);
+          vec3 color=clouds*1.35+light*(.3*exp(-ds*4.)+.7*exp(-ds*18.)+2.5*exp(-ds*76.));
+          if(night) {
+            float l=dot(clouds,vec3(.25,.58,.17));
+            color=vec3(.007,.013,.032)+vec3(.077,.149,.27)*l;
+            color+=vec3(.54,.74,1.)*(.09*exp(-ds*8.)+1.6*(1.-smoothstep(.017,.02,ds)));
+          }
+          gl_FragColor=vec4(color,1.);
           #include <colorspace_fragment>
         }`,
     }),
@@ -92,20 +87,31 @@ export function atmosphere(parent, night, random) {
       }`,
       fragmentShader: `
       uniform sampler2D skyNoise;
+      uniform sampler2D panorama;
       uniform float t;
       uniform bool night;
       varying vec3 vPos;
       void main() {
-        vec2 uv=vPos.xz*vec2(.01,.088);
+        vec2 uv=vPos.xz*vec2(.029,.086);
         vec3 dir=normalize(vPos-cameraPosition);
-        float n=texture2D(skyNoise,uv+vec2(.02,.012)*t).r;
-        vec3 water=night?vec3(.01,.02,.04):vec3(.05,.16,.19);
-        vec3 haze=night?vec3(.044,.075,.123):vec3(.55,.35,.23);
-        vec3 color=mix(water*(.5+n),haze,pow(1.-abs(dir.y),5.));
-        float glare=smoothstep(.985,1.,dot(normalize(dir.xz),normalize(vec2(.043,-1.))));
-        color+=haze*glare*2.35*smoothstep(.42,.64,n);
-        vec3 horizon=night?vec3(.024,.042,.078):vec3(.523,.303,.213);
-        color=mix(color,horizon,smoothstep(164.,287.,length(vPos-cameraPosition)));
+        vec2 ripple=vec2(
+          texture2D(skyNoise,uv+vec2(.015,.018)*t).r,
+          texture2D(skyNoise,uv.yx*1.76-vec2(.034,.009)*t).g
+        )-.5;
+        vec3 n=normalize(vec3(ripple.x*.27,1.,ripple.y*.66));
+        vec3 refl=reflect(dir,n);
+        vec2 proj=vec2(.438+atan(refl.x,-refl.z)/6.2831853,.48+asin(abs(refl.y))*.31831);
+        vec3 sky=texture2D(panorama,proj).rgb;
+        float glare=pow(max(0.,dot(refl,normalize(vec3(-32.,51.,-167.)))),225.);
+        vec3 color=mix(vec3(.016,.052,.059),sky,.24+.63*pow(1.-abs(dir.y),4.));
+        color+=vec3(1.,.50,.19)*glare*3.;
+        if(night)color=vec3(.08,.14,.29)*dot(color,vec3(.26,.65,.09));
+        float radius=length(vPos-cameraPosition);
+        vec2 uvHorizon=vec2(.438+atan(dir.x,-dir.z)/6.2831853,.48+asin(dir.y)*.31831);
+        vec3 photo=texture2D(panorama,uvHorizon).rgb;
+        if(night)photo=vec3(.007,.013,.032)+vec3(.077,.149,.27)*dot(photo,vec3(.25,.58,.17));
+        else photo=photo*1.35+vec3(1.,.57,.246)*.30*exp(-4.*length(dir-normalize(vec3(-32.,51.,-167.))));
+        color=mix(color,photo,smoothstep(185.,365.,radius));
         gl_FragColor=vec4(color,1.);
         #include <colorspace_fragment>
       }`,
@@ -121,7 +127,7 @@ export function atmosphere(parent, night, random) {
 }
 
 // Batching des halos et particules animées. Le même quad est répété face caméra.
-function billboards(parent, map, count, additive) {
+function billboards(parent, map, count, additive, clock = null) {
   const geo = new T.InstancedBufferGeometry()
   const ref = new T.PlaneGeometry(1, 1)
   geo.setIndex(ref.index)
@@ -136,7 +142,8 @@ function billboards(parent, map, count, additive) {
     transparent: true,
     depthWrite: false,
     blending: additive ? T.AdditiveBlending : T.NormalBlending,
-    uniforms: { tex: { value: map }, additive: { value: additive } },
+    uniforms: { tex: { value: map }, additive: { value: additive }, clock },
+    defines: clock ? { FIRE: 1 } : {},
     vertexShader: `
       attribute vec4 coords, tints;
       varying vec4 tint;
@@ -152,12 +159,26 @@ function billboards(parent, map, count, additive) {
     fragmentShader: `
       uniform sampler2D tex;
       uniform bool additive;
+      uniform float clock;
       varying vec4 tint;
       varying vec2 vUV;
       void main(){
+        #ifdef FIRE
+        vec2 p=vec2(vUV.x-.5,vUV.y);
+        vec2 advect=vec2(0.,-clock*.43);
+        float drift=texture2D(tex,p*.41+advect).r-.5;
+        p.x+=p.y*(drift*.48-.085);
+        float noise=texture2D(tex,p*vec2(.7,.44)+advect*.82).r;
+        float fine=texture2D(tex,p*vec2(1.7,.67)+advect*1.28).r;
+        float heat=noise*.8+fine*.48-abs(p.x)*1.6-p.y*.68;
+        float a=smoothstep(.04,.31,heat)*smoothstep(0.,.16,p.y)*(1.-smoothstep(.76,1.,p.y));
+        vec3 color=mix(vec3(1.,.04,.002),vec3(3.2,1.31,.11),smoothstep(.22,.57,heat));
+        gl_FragColor=vec4(color,a*tint.a);
+        #else
         float n=texture2D(tex,vUV).r;
         float a=additive?texture2D(tex,vUV).a:smoothstep(.03,.38,n-length(vUV-.5));
         gl_FragColor=vec4(tint.rgb,a*tint.a);
+        #endif
         #include <colorspace_fragment>
       }`,
   })
@@ -175,18 +196,14 @@ function billboards(parent, map, count, additive) {
 }
 
 export function effects(plane, city, textures, random, night) {
-  const fires = [
-    [-7, -27],
-    [36, -4],
-    [-8, 36],
-    [-61, 18],
-    [-13, -89],
-    [49, -73],
-  ]
+  const fires = obstacles.filter((o) => o.kind === 'car' && o.style === 2)
+  const noise = clouds(random)
+  const clock = { value: 0 }
+  const flames = billboards(city, noise, fires.length, true, clock)
   const glow = billboards(plane, textures.flare, 14, true)
-  const halos = billboards(city, textures.flare, 30, true)
-  const smoke = billboards(city, clouds(random), 144, false)
-  const embers = billboards(city, textures.flare, 96, true)
+  const halos = billboards(city, textures.flare, 12 + 2 * fires.length + 2 * exits.length, true)
+  const smoke = billboards(city, noise, 18 * fires.length + 12 * exits.length, false)
+  const embers = billboards(city, textures.flare, 16 * fires.length, true)
   return (time, inCabin) => {
     const t = time
     if (inCabin) {
@@ -201,9 +218,17 @@ export function effects(plane, city, textures, random, night) {
     let i = 0,
       j = 0,
       k = 0
-    for (const { x, z } of exits) {
+    for (const { x, z, kind } of exits) {
       for (const s of [-1, 1]) {
-        halos(i++, x + 5 * s, 1.25, z, 3.8, 0x35ffce, 0.83 + Math.sin(t * 4) * 0.17)
+        halos(
+          i++,
+          x + 5 * s,
+          1.25,
+          z,
+          3.8,
+          kind === 'boat' ? 0x43bcff : 0x35ffce,
+          0.83 + Math.sin(t * 4) * 0.17,
+        )
         for (let n = 0; n < 6; n++) {
           const a = ((n + t * 1.6) % 6) / 6
           smoke(
@@ -212,7 +237,7 @@ export function effects(plane, city, textures, random, night) {
             1.35 + 5 * a,
             z + 0.35 * Math.sin(a * 7),
             0.7 + 2 * a,
-            0x39e6ac,
+            kind === 'boat' ? 0x62caff : 0x39e6ac,
             (1 - a) * 0.44,
           )
         }
@@ -220,7 +245,9 @@ export function effects(plane, city, textures, random, night) {
     }
     for (let z = -67; z <= 72; z += 24)
       for (const s of [-1, 1]) halos(i++, s * 6, 7.01, z, 4.2, 0xffbb60, night ? 0.85 : 0.19)
-    for (const [x, z] of fires) {
+    clock.value = t
+    for (const [index, { x, z }] of fires.entries()) {
+      flames(index, x, 1.75, z, 2.38 + 0.17 * Math.sin(10 * t + x), 0xffffff, 0.9)
       halos(i++, x, 1.75, z, 7 + Math.sin(t * 12 + x), 0xff5211, 0.65)
       halos(i++, x, 1.46, z, 3.8, 0xffb629, 0.98)
       for (let n = 0; n < 18; n++) {

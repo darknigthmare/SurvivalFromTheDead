@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { Assembly, shadow, tint } from './models-geometry.mjs'
+import { Surface, surfaceMap, metal as plate, nylon } from './models-surface.mjs'
 export { createActor } from './models-actors.mjs'
 export { createWeapon } from './models-weapons.mjs'
 
@@ -12,7 +13,12 @@ const cases = {
   treasure: { body: 0x835126, mark: 0xffb235 },
 }
 const caseGeometry = new Map()
-const laminate = new THREE.MeshLambertMaterial({ vertexColors: true })
+const laminate = new THREE.MeshPhongMaterial({
+  vertexColors: true,
+  map: surfaceMap(),
+  specular: 0x414345,
+  shininess: 18,
+})
 const indicator = new THREE.MeshBasicMaterial({ vertexColors: true })
 const black = 0x1b2225,
   metal = 0x64706c,
@@ -20,7 +26,7 @@ const black = 0x1b2225,
 
 function buildCase(kind) {
   const { body, mark } = cases[kind]
-  const g = new Assembly(),
+  const g = new Surface(plate),
     beacon = new Assembly()
   g.rail(black, 0, 0.196, 0, 0.811, 0.39, 0.455, 0.04)
   g.rail(body, 0, 0.162, 0, 0.815, 0.243, 0.466, 0.03)
@@ -29,7 +35,9 @@ function buildCase(kind) {
   g.box(metal, 0, 0.421, 0, 0.23, 0.015, 0.069)
   for (const s of [-1, 1]) {
     const x = s * 0.322
+    g.tile = nylon
     g.rail(black, x, 0.214, 0, 0.095, 0.428, 0.49, 0.014)
+    g.tile = plate
     g.rail(metal, x, 0.207, 0, 0.048, 0.436, 0.498, 0.009)
     g.rail(body, x, 0.164, 0, 0.044, 0.197, 0.505)
     g.rail(black, x, 0.308, 0, 0.071, 0.104, 0.528)
@@ -37,6 +45,13 @@ function buildCase(kind) {
     g.rail(black, s * 0.414, 0.23, 0, 0.019, 0.076, 0.246)
     g.rail(metal, s * 0.432, 0.23, 0, 0.031, 0.042, 0.208)
     g.rail(mark, s * 0.236, 0.349, 0, 0.044, 0.133, 0.478)
+    for (const z of [-1, 1]) {
+      g.rail(black, s * 0.319, 0.295, z * 0.272, 0.037, 0.036, 0.012)
+      g.tube(metal, [s * 0.319, 0.295, z * 0.275], [s * 0.319, 0.295, z * 0.282], 0.011)
+      g.tube(black, [s * 0.319, 0.295, z * 0.282], [s * 0.319, 0.295, z * 0.284], 0.005, 6)
+    }
+    for (let i = 0; i < 4; i++)
+      g.rail(tint(body, 0.69), s * (0.167 + i * 0.026), 0.164, 0, 0.013, 0.176, 0.481)
   }
   g.rail(tint(body, 0.5), 0, 0.168, 0, 0.336, 0.191, 0.479, 0.032)
   if (kind === 'medical') {
@@ -58,16 +73,12 @@ function buildCase(kind) {
     g.box(mark, 0, 0.148, 0, 0.162, 0.065, 0.486)
     g.box(ivory, 0, 0.208, 0, 0.09, 0.033, 0.486)
   }
-  // Twin light strips and a pulsing, floating diamond over the latch.
-  const led = tint(mark, 1.25)
-  beacon.box(led, 0, 0.286, 0, 0.42, 0.012, 0.479)
-  for (const s of [-1, 1]) {
-    beacon.tube(led, [s * 0.108, 0.735, 0], [0, 0.847, 0], 0.014, 5)
-    beacon.tube(led, [s * 0.108, 0.735, 0], [0, 0.623, 0], 0.014, 5)
-    beacon.tube(led, [0, 0.735, s * 0.108], [0, 0.847, 0], 0.014, 5)
-    beacon.tube(led, [0, 0.735, s * 0.108], [0, 0.623, 0], 0.014, 5)
-  }
-  return { shell: g.build(), light: beacon.build() }
+  // The tracking strobe sits inside a protective ring on the lid.
+  g.tube(black, [0, 0.423, 0], [0, 0.451, 0], 0.062, 12)
+  g.tube(metal, [0, 0.451, 0], [0, 0.465, 0], 0.057, 12)
+  beacon.tube(tint(mark, 1.42), [0, 0.465, 0], [0, 0.505, 0], 0.048, 12, 0.04)
+  beacon.box(tint(mark, 0.81), 0, 0.286, 0, 0.422, 0.009, 0.479)
+  return { shell: g.build(0.55), light: beacon.build() }
 }
 
 export function createCrate(kind = 'supply') {
@@ -75,9 +86,11 @@ export function createCrate(kind = 'supply') {
   const { shell, light } = caseGeometry.get(kind)
   const group = new THREE.Group()
   const lit = new THREE.Mesh(light, indicator)
-  group.add(new THREE.Mesh(shell, laminate), lit, shadow(1.69, 1.17))
+  const box = new THREE.Mesh(shell, laminate)
+  box.castShadow = box.receiveShadow = true
+  group.add(box, lit, shadow(1.69, 1.17))
   group.userData.animate = ({ time = 0 } = {}) => {
-    lit.position.y = Math.sin(time * 3 + group.position.x) * 0.039
+    lit.visible = Math.sin(time * 4 + group.position.x) > -0.75
   }
   return group
 }

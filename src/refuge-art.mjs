@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { batch } from './world-batch.mjs'
-import { paint, randomSource } from './world-art.mjs'
+import { fittings, finishMetal, paint, weathering } from './cabin-finish.mjs'
+import { randomSource } from './world-art.mjs'
 
 const ink = 0x171d20,
   slate = 0x36474c,
@@ -18,7 +19,7 @@ const lamps = [
   [2.35, -2.7],
   [-5.68, 3.2],
   [5.68, 3.2],
-  [0, 3.2],
+  [1.71, 3.2],
 ]
 const orange = 0xf89937
 
@@ -72,7 +73,7 @@ function textures(random, fixtures) {
     }
   })
   const tile = paint(512, 512, (c) => {
-    c.fillStyle = '#a1a39f'
+    c.fillStyle = '#b4b1a6'
     c.fillRect(0, 0, 512, 512)
     for (let i = 0; i < 40000; i++) {
       c.fillStyle = random() > 0.5 ? '#54433225' : '#ffedd535'
@@ -83,6 +84,26 @@ function textures(random, fixtures) {
       c.fillRect(0, 128 * i, 512, 4)
       c.fillRect((i % 2) * 256, 128 * i, 4, 128)
     }
+    for (let i = 0; i < 40; i++) {
+      const n = random() * 512
+      c.fillStyle = '#37221b4c'
+      c.fillRect(n, 0, random() * 2, random() * 395)
+    }
+    for (let i = 0; i < 14; i++) {
+      let x = random() * 512,
+        y = random() * 420
+      c.beginPath()
+      c.moveTo(x, y)
+      for (let j = 0; j < 7; j++) {
+        x += (random() - 0.45) * 12
+        y += random() * 16
+        c.lineTo(x, y)
+      }
+      c.lineWidth = 0.85 + random() * 0.8
+      c.strokeStyle = '#28212060'
+      c.stroke()
+    }
+    weathering(c, random, 69)
     for (let i = 0; i < 45; i++) {
       c.fillStyle = '#35221629'
       c.fillRect(random() * 512, 0, random() * 15, random() * 280)
@@ -112,6 +133,46 @@ function textures(random, fixtures) {
       c.fillStyle = random() > 0.5 ? '#141c2340' : '#e0cec030'
       c.fillRect(random() * 16 - 8, random() * 16 - 8, random() * 0.054, random() * 0.086)
     }
+    // Glazing projects the late-afternoon light across the worn range floor.
+    for (const z of [-3.57, 0.49, 4.55]) {
+      c.save()
+      c.transform(1, -0.28, 0, 1, 1.1, z - 1.54)
+      c.shadowColor = '#ffdd8d65'
+      c.shadowBlur = 16
+      for (let i = 0; i < 5; i++) {
+        c.fillStyle = '#fff0bb3b'
+        c.fillRect(0, 0.63 * i, 1.1, 0.54)
+        c.fillRect(1.23, 0.63 * i, 1.1, 0.54)
+      }
+      c.shadowBlur = 0
+      c.restore()
+    }
+    for (let j = 0; j < 9; j++) {
+      const cx = (random() - 0.5) * 15,
+        cz = (random() - 0.5) * 10
+      const stain = c.createRadialGradient(cx, cz, 0, cx, cz, 0.8)
+      stain.addColorStop(0, '#2d221783')
+      stain.addColorStop(1, '#2d221700')
+      c.fillStyle = stain
+      c.fillRect(cx - 0.8, cz - 0.8, 1.6, 1.6)
+      for (let k = 0; k < 55; k++) {
+        const a = random() * Math.PI * 2,
+          d = random() ** 2
+        c.fillStyle = '#2d221728'
+        c.beginPath()
+        c.ellipse(
+          cx + d * Math.cos(a),
+          cz + d * Math.sin(a),
+          0.04 + random() * 0.09,
+          0.016 + random() * 0.09,
+          random(),
+          0,
+          Math.PI * 2,
+        )
+        c.fill()
+      }
+    }
+    weathering(c, random, 44)
     for (const [x, z, width, depth] of fixtures) {
       for (let k = 1; k <= 8; k++) {
         c.fillStyle = '#1419202b'
@@ -213,7 +274,71 @@ function textures(random, fixtures) {
     c.fillStyle = radial
     c.fillRect(0, 0, 128, 128)
   })
-  return { labels, tile, deck, board, target, halo, graffiti }
+  const pegboard = paint(256, 256, (c, w, h) => {
+    c.fillStyle = '#7d8174'
+    c.fillRect(0, 0, w, h)
+    for (let i = 0; i < w; i += 16)
+      for (let j = 0; j < h; j += 16) {
+        c.fillStyle = '#b9bcaf'
+        c.beginPath()
+        c.arc(i + 8, j + 9, 3, 0, Math.PI * 2)
+        c.fill()
+        c.fillStyle = '#171d1d'
+        c.beginPath()
+        c.arc(i + 8, j + 8, 3, 0, Math.PI * 2)
+        c.fill()
+      }
+    weathering(c, random, 32)
+  })
+  const lumber = paint(512, 256, (c, w, h) => {
+    c.fillStyle = '#d5b590'
+    c.fillRect(0, 0, w, h)
+    for (let j = 0; j < 1000; j++) {
+      const a = random() * Math.PI,
+        b = random() * h
+      c.strokeStyle = j % 3 ? '#65280038' : '#fff0c538'
+      c.lineWidth = random() * 0.91
+      const x = random() * w - 120
+      c.beginPath()
+      c.moveTo(x, b)
+      c.bezierCurveTo(x + 65, b + 5 * Math.sin(a), x + 200, b - 8 * Math.cos(a), x + random() * 240, b)
+      c.stroke()
+    }
+    for (let j = 0; j < 4; j++) {
+      c.fillStyle = '#291e1a'
+      c.fillRect(0, j * 64, w, 2)
+      c.fillStyle = '#f8eaca'
+      c.fillRect(0, j * 64 + 2, w, 2)
+    }
+    weathering(c, random, 43)
+  })
+  const glowglass = paint(512, 256, (c, w, h) => {
+    const grad = c.createLinearGradient(0, 0, 0, 256)
+    grad.addColorStop(0, '#e4f6ff')
+    grad.addColorStop(0.59, '#fff7dd')
+    grad.addColorStop(1, '#a17f6a')
+    c.fillStyle = grad
+    c.fillRect(0, 0, w, h)
+    for (let i = 0; i < 256; i++) {
+      const y = random() * h
+      c.fillStyle = '#1e191728'
+      c.fillRect(random() * w, y, random() * 3, random() * h)
+    }
+    for (let i = 0; i < 17; i++) {
+      const x = random() * w,
+        y = random() * h
+      c.strokeStyle = '#37322d78'
+      c.beginPath()
+      c.moveTo(x, y)
+      c.lineTo(x + 13, y + 24)
+      c.lineTo(x + 30, y + 39)
+      c.lineTo(x + 28, y + 78)
+      c.stroke()
+    }
+    weathering(c, random, 55)
+  })
+  const { panel, placard } = fittings()
+  return { labels, tile, deck, board, target, halo, graffiti, pegboard, lumber, glowglass, panel, placard }
 }
 
 function structure({ box, beam, wall, pipe, label, quad }) {
@@ -227,7 +352,7 @@ function structure({ box, beam, wall, pipe, label, quad }) {
     0xd7d3cb,
     'deck',
   )
-  box(0, 6.32, 1.25, 16.3, 0.24, 13.8, slate)
+  box(0, 6.32, 1.25, 16.3, 0.24, 13.8, slate, 0, 0, 0, 'panel')
   box(0, 3.2, 8.12, 16.5, 6.4, 0.24, ink)
   wall(0, 3.1, 7.99, 16, 6.2, Math.PI, 0xb4bbb5, 'tile', 4, 2)
   for (const s of [-1, 1]) {
@@ -250,14 +375,16 @@ function structure({ box, beam, wall, pipe, label, quad }) {
             0.05,
             0.74,
             0.58,
-            s === 1 ? [0xffbd68, 0xffdb9c][j] : [0x437a84, 0x6aadae][j],
+            s === 1 ? [0xffbd79, 0xffe6c1][j] : [0x759ca9, 0xa2c8e3][j],
             0,
             0,
             0,
-            'lit',
+            'glowglass',
           )
         }
-      box(s * 7.67, 3.93, z, 0.08, 0.19, 3.55, 0x795335, 0, n === 1 ? 0.15 : -0.15)
+      box(s * 7.67, 3.93, z, 0.08, 0.19, 3.55, 0xa48058, 0, n === 1 ? 0.15 : -0.15, 0, 'lumber')
+      for (const y of [3.52, 5.25]) box(s * 7.75, y, z, 0.26, 0.095, 3.54, steel)
+      for (let i = -2; i <= 2; ++i) box(s * 7.726, 4.41, z + i * 0.65 - 0.316, 0.055, 1.72, 0.039, 0x444946)
     }
     for (let i = 0; i < 4; i++) {
       const z = -5.19 + i * 4.26
@@ -301,7 +428,8 @@ function structure({ box, beam, wall, pipe, label, quad }) {
   for (const [x, z] of lamps) {
     pipe(x, 4.57, z, 0.06, 1.42, ink)
     pipe(x, 3.98, z, 0.31, 0.31, slate)
-    pipe(x, 3.79, z, 0.81, 0.16, ink)
+    for (let i = 0; i < 5; i++) pipe(x, 3.947 - i * 0.039, z, 0.34 + i * 0.113, 0.058, slate)
+    pipe(x, 3.74, z, 0.83, 0.052, 0x413b32)
     pipe(x, 3.68, z, 0.58, 0.087, cream, 'lit')
   }
 }
@@ -309,18 +437,32 @@ function equipment({ box, pipe, label, wall }, random) {
   // Deux établis, des étagères et des casiers.
   for (const s of [-1, 1]) {
     const x = s * 5.8
-    box(x, 0.94, -4.55, 4, 0.16, 1.42, pine)
+    box(x, 0.94, -4.55, 4, 0.16, 1.42, 0xbba582, 0, 0, 0, 'lumber')
+    wall(x, 1.93, -5.13, 3.82, 1.78, 0, 0x838579, 'pegboard', 3, 1.5)
+    box(x, 2.77, -4.966, 3.77, 0.074, 0.311, 0x41494e)
+    box(x, 2.726, -4.93, 3.6, 0.022, 0.097, s > 0 ? 0xc1faff : 0xffe7b6, 0, 0, 0, 'lit')
+    for (const k of [-1, 1]) {
+      box(x + k * 1.912, 1.89, -4.99, 0.052, 1.86, 0.24, steel)
+      for (let i = 0; i < 9; i++) box(x + k * 1.912, 1.1 + i * 0.192, -4.857, 0.022, 0.071, 0.018, ink)
+    }
     box(x, 0.43, -4.68, 3.8, 0.85, 1.01, slate)
     box(x, 1.93, -5.24, 3.84, 1.8, 0.19, ink)
     label(x, 3.08, -5, 3.8, 0, s === 1 ? 1 : 0)
     for (let i = 0; i < 5; i++) {
       const px = x - 1.42 + i * 0.71
       for (const y of [0.23, 0.63]) {
-        box(px, y, -4.1, 0.65, 0.31, 0.16, steel)
+        box(px, y, -4.1, 0.65, 0.31, 0.16, 0x727c77, 0, 0, 0, 'panel')
+        wall(px + 0.18, y + 0.044, -4.014, 0.133, 0.067, 0, sand, 'placard')
         box(px, y, -4, 0.23, 0.06, 0.12, ink)
       }
-      pipe(px, 1.16, -4.39, 0.18, 0.28, s === 1 ? cream : slate)
-      pipe(px, 1.32, -4.39, 0.15, 0.057, s === 1 ? rust : brass)
+      const px2 = px + random() * 0.18,
+        y = 1.02 + random() * 0.061,
+        pz = -4.15 - random() * 0.42
+      pipe(px2, y + 0.1, pz, 0.123, 0.2, s === 1 ? cream : slate)
+      pipe(px2, y + 0.22, pz, 0.106, 0.045, s === 1 ? rust : brass)
+      pipe(px2, y + 0.114, pz, 0.127, 0.069, s === 1 ? 0x447880 : 0xb1aa84)
+      box(px2 - 0.14, 1.031, pz, 0.186, 0.012, 0.22, sand, random())
+      if (i < 3) box(px2 + 0.13, 1.061, -4.05, 0.14, 0.08, 0.23, 0x4c4945, random() * 0.3, 0, 0, 'panel')
     }
     for (const z of [4, 5.63, 7.3]) box(s * 7.52, 1.41, z, 0.95, 2.82, 0.095, ink)
     for (let i = 0; i < 4; i++) {
@@ -344,12 +486,12 @@ function equipment({ box, pipe, label, wall }, random) {
     for (let j = 0; j < 5; j++) {
       const px = x - s * (2.94 - 0.85 * j)
       box(px, 1.23, 7.32, 0.81, 2.46, 1.04, slate)
-      box(px, 1.22, 6.76, 0.75, 2.27, 0.1, j === 3 ? rust : steel)
+      box(px, 1.22, 6.76, 0.75, 2.27, 0.1, j === 3 ? rust : steel, 0, 0, 0, 'panel')
       for (let i = 0; i < 5; i++) box(px, 2.07 - i * 0.073, 6.7, 0.45, 0.024, 0.03, ink)
       box(px - 0.22, 1.11, 6.69, 0.06, 0.22, 0.07, ink)
     }
     const px = s * 4.4
-    box(px, 0.49, 2.95, 1.3, 0.98, 1.24, 0x927357)
+    box(px, 0.49, 2.95, 1.3, 0.98, 1.24, 0x927357, 0, 0, 0, 'lumber')
     for (const k of [-1, 1]) box(px + k * 0.39, 0.49, 2.95, 0.11, 1.01, 1.26, slate)
     box(px, 1.15, 3, 0.75, 0.32, 0.61, 0x525d46)
     box(px, 1.31, 3, 0.79, 0.07, 0.63, 0x626e53)
@@ -365,6 +507,15 @@ function equipment({ box, pipe, label, wall }, random) {
     box(x - 0.13, 1.62, -5, 0.08, 0.23, 0.15, slate, 0, 0, -0.17)
     box(x, 2.04, -5, 0.21, 0.31, 0.18, i === 2 ? rust : slate)
     box(x, 2.63, -5, 0.11, 0.085, 0.11, ink)
+    pipe(x, 2.655, -5, 0.078, 0.132, ink)
+    for (let n = 0; n < 6; n++) box(x, 2.207 - n * 0.051, -4.9, 0.168, 0.026, 0.015, ink)
+    for (let n = 0; n < 4; n++) box(x, 1.328 - n * 0.057, -4.96, 0.14, 0.017, 0.024, ink)
+    box(x + 0.144, 1.782, -4.948, 0.139, 0.23, 0.085, ink, 0, 0, 0.37)
+    pipe(x - 0.146, 1.947, -4.98, 0.078, 0.265, ink)
+    pipe(x - 0.146, 2.083, -4.98, 0.124, 0.086, steel)
+    box(x - 0.094, 1.971, -4.983, 0.086, 0.073, 0.06, slate)
+    box(x, 1.53, -4.944, 0.29, 0.041, 0.15, ink)
+    box(x, 1.144, -4.99, 0.227, 0.061, 0.17, ink)
   }
   for (let i = 0; i < 9; i++) box(-4.75 + i * 0.045, 1.12, -4.28, 0.032, 0.19, 0.037, brass)
   // Infirmerie.
@@ -375,8 +526,13 @@ function equipment({ box, pipe, label, wall }, random) {
     for (const y of [1.32, 1.96]) {
       box(x, y, -4.99, 0.99, 0.065, 0.37, steel)
       for (let i = 0; i < 4; i++) {
-        pipe(x - 0.36 + i * 0.23, y + 0.23, -4.89, 0.16, 0.37, i % 2 ? 0xaacccd : 0xc7955f)
-        pipe(x - 0.36 + i * 0.23, y + 0.43, -4.89, 0.15, 0.08, rust)
+        const cx = x - 0.36 + i * 0.23,
+          size = 0.12 + random() * 0.22
+        pipe(cx, y + 0.041 + size * 0.5, -4.89, 0.155, size, i % 2 ? 0xaacccd : 0xc7955f)
+        pipe(cx, y + 0.041 + size * 0.55, -4.89, 0.161, size * 0.48, cream)
+        pipe(cx, y + 0.051 + size, -4.89, 0.117, 0.05, steel)
+        pipe(cx, y + 0.097 + size, -4.89, 0.123, 0.064, i % 2 ? rust : 0x68828d)
+        wall(cx, y + 0.041 + size * 0.55, -4.803, 0.1, 0.047, 0, sand, 'placard')
       }
     }
   }
@@ -392,12 +548,33 @@ function equipment({ box, pipe, label, wall }, random) {
   box(-7.17, 1.15, 2.06, 0.04, 0.14, 0.21, 0x65efde, 0, 0, 0, 'lit')
 }
 
-function range({ box, label, quad, wall }) {
+function range({ box, label, quad, wall, beam }) {
   box(0, 4.75, -5.53, 7.18, 3.26, 0.39, slate)
   label(0, 3.55, -5.24, 4.6, 0, 5)
   label(0, 4.31, -5.26, 4.67, 0, 6)
   box(0, 0.41, -5.1, 7.28, 0.82, 0.5, slate)
-  box(0, 0.87, -5.1, 7.28, 0.12, 0.59, pine)
+  wall(0, 0.41, -4.84, 7.23, 0.78, 0, 0x8e8f84, 'panel', 9)
+  for (const x of [-2.15, 0, 2.15]) {
+    for (const k of [-1, 1]) box(x + k * 0.42, 2.946, -9.6, 0.063, 0.12, 8.52, steel)
+    for (let j = 0; j < 5; j++) box(x, 2.91, -6.85 - j * 1.45, 2.015, 0.143, 0.078, ink)
+    for (let i = 0; i < 12; i++) {
+      const offset = x + 0.537 * Math.cos(i * 3.46)
+      beam(
+        offset,
+        0.944,
+        -4.974,
+        offset + 0.048,
+        0.944,
+        -4.974 + 0.047 * Math.sin(i),
+        0.019,
+        brass,
+        0.019,
+        '',
+        true,
+      )
+    }
+  }
+  box(0, 0.87, -5.1, 7.28, 0.12, 0.59, pine, 0, 0, 0, 'lumber')
   for (const s of [-1, 1]) {
     box(s * 3.55, 1.58, -5.28, 0.24, 3.17, 0.23, ink)
     box(s * 3.56, 1.55, -5.14, 0.11, 2.98, 0.08, orange, 0, 0, 0, 'lit')
@@ -435,11 +612,21 @@ export function createShelter(scene, fixtures, target) {
   const fog = new T.Fog(0x362a23, 8, 35)
   scene.fog = fog
   scene.background = fog.color
-  const b = batch(root, maps)
+  const room = new T.Group()
+  root.add(room)
+  const b = batch(room, maps)
   structure(b)
   equipment(b, random)
   range(b)
   b.flush()
+  finishMetal(room, maps)
+  for (const obj of room.children) {
+    if (obj.material?.map === maps.glowglass) {
+      obj.material.emissiveMap = maps.glowglass
+      obj.material.emissive.set(0xffe8cd)
+      obj.material.emissiveIntensity = 0.76
+    }
+  }
   const targets = []
   const paper = new T.MeshBasicMaterial({ map: maps.target })
   const card = new T.PlaneGeometry(1.17, 1.17)
@@ -455,13 +642,15 @@ export function createShelter(scene, fixtures, target) {
     targets.push({ lane, mesh })
   }
   const ambient = new T.HemisphereLight(0xffece0, 0xb6cfdf, 1.14)
-  const key = new T.DirectionalLight(0xffbb7b, 1.9)
+  const key = new T.DirectionalLight(0xffcb95, 1.35)
   key.position.set(4, 5, 4)
   const amber = new T.PointLight(0xff9d43, 48, 13, 1.6)
   const cyan = new T.PointLight(0x6bb2ea, 28, 12, 1.6)
   amber.position.set(4, 3.32, -2.62)
   cyan.position.set(-5.4, 3.1, -2.4)
-  root.add(ambient, key, amber, cyan)
+  const flood = new T.PointLight(0xffe0b0, 23, 9, 1.65)
+  flood.position.set(0, 2.83, -7.07)
+  root.add(ambient, key, amber, cyan, flood)
   const bloom = new T.SpriteMaterial({
     map: maps.halo,
     transparent: true,

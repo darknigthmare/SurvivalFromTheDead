@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { Assembly, falloff, tint } from './models-geometry.mjs'
+import { Surface, surfaceMap, metal, nylon, camo } from './models-surface.mjs'
 
 // Camera space, metres. The bore lies on -Z. All sights sit on the
 // same optical axis so a zoom never changes the point of impact.
@@ -13,35 +14,30 @@ const orange = 0xdc6320,
   strap = 0x3a3931
 const signal = tint(0x55fed3, 2)
 const axis = 0.095
-// Tiled matt finish with flecks of darker paint. Deterministic generation
-// keeps the same surface pattern across reloads without fetching textures.
-function finish() {
-  let seed = 47
-  const pixels = new Uint8Array(128 * 128 * 4)
-  for (let i = 0; i < 128 * 128; i++) {
-    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
-    const light = seed % 100 < 2 ? 110 : 201 + ((seed >> 10) & 63) * 0.84
-    pixels.set([light, light, light, 255], i * 4)
-  }
-  const map = new THREE.DataTexture(pixels, 128, 128)
-  map.wrapS = map.wrapT = THREE.RepeatWrapping
-  map.magFilter = THREE.LinearFilter
-  map.minFilter = THREE.LinearMipmapLinearFilter
-  map.generateMipmaps = true
-  map.needsUpdate = true
-  return map
-}
-const paint = finish()
+// Paint and sleeve use different areas of the character atlas. Only the
+// close-up first-person meshes sample a second time for surface relief.
+const paint = surfaceMap()
 const materials = {
-  weapon: new THREE.MeshPhongMaterial({
+  weapon: new THREE.MeshStandardMaterial({
     vertexColors: true,
     map: paint,
-    specular: 0x343b3e,
-    specularMap: paint,
-    shininess: 33,
+    bumpMap: paint,
+    bumpScale: 0.21,
+    color: new THREE.Color(2.42, 2.48, 2.6),
+    metalness: 0.31,
+    roughness: 0.37,
     fog: false,
   }),
-  fabric: new THREE.MeshLambertMaterial({ vertexColors: true, map: paint, fog: false }),
+  fabric: new THREE.MeshStandardMaterial({
+    vertexColors: true,
+    map: paint,
+    bumpMap: paint,
+    bumpScale: 0.17,
+    color: new THREE.Color(1.7, 1.71, 1.76),
+    metalness: 0.04,
+    roughness: 0.76,
+    fog: false,
+  }),
   glass: new THREE.MeshBasicMaterial({
     color: 0x58c4ae,
     transparent: true,
@@ -69,7 +65,7 @@ const materials = {
 }
 
 function mesh(g, parent, material = materials.weapon) {
-  const part = new THREE.Mesh(g.build(material.map ? 0.153 : 0), material)
+  const part = new THREE.Mesh(g.build(0.22), material)
   parent.add(part)
   return part
 }
@@ -167,6 +163,18 @@ function sight(g, gun, smg) {
   const dot = new THREE.Mesh(new THREE.CircleGeometry(0.0018, 12), materials.indicator)
   dot.position.set(0, axis, z + 0.003)
   gun.add(dot)
+  // Slotted adjusters and mechanical lock tabs behind the lens.
+  for (const s of [-1, 1]) {
+    g.tube(black, [s * 0.033, 0.053, z + 0.049], [s * 0.033, 0.053, z + 0.052], 0.004, 10)
+    g.tube(silver, [s * 0.033, 0.053, z + 0.052], [s * 0.033, 0.053, z + 0.0524], 0.0025, 8)
+    g.rail(black, s * 0.033, 0.053, z + 0.0528, 0.004, 0.0009, 0.0007)
+    if (!smg) {
+      g.rail(0x81796a, s * 0.0377, 0.094, 0.031, 0.0016, 0.049, 0.001, 0.0004)
+      g.tube(steel, [s * 0.042, 0.083, z], [s * 0.05, 0.083, z], 0.009, 18)
+    }
+  }
+  for (const y of [0.053, 0.0575]) g.box(0x967a54, 0, y, 0.067, 0.006, 0.0007, 0.001)
+  g.rail(0x4b4842, 0, 0.058, 0.13, 0.024, 0.002, 0.023)
   return dot
 }
 
@@ -238,11 +246,79 @@ function grip(g, left, z) {
     const palm = [-0.046, -0.061, z],
       wrist = [-0.096, -0.101, z + 0.055],
       elbow = [-0.314, -0.233, z + 0.287]
-    g.tube(fabric, wrist, elbow, 0.062, 9, 0.087)
+    g.tile = camo
+    g.sleeve(
+      0x958d73,
+      wrist,
+      elbow,
+      [
+        [0, 0.049],
+        [0.09, 0.056, 0.055],
+        [0.14, 0.059, 0.038],
+        [0.19, 0.061, 0.01],
+        [0.28, 0.062, 0.01],
+        [0.34, 0.062, 0.025],
+        [0.365, 0.068, 0.056],
+        [0.392, 0.067, 0.061],
+        [0.43, 0.076, 0.039],
+        [0.471, 0.071, 0.074],
+        [0.52, 0.083, 0.05],
+        [0.574, 0.086, 0.084],
+        [0.61, 0.079, 0.065],
+        [0.64, 0.085, 0.029],
+        [0.8, 0.084, 0.042],
+        [1, 0.09, 0.04],
+      ],
+      24,
+    )
+    g.tile = nylon
     g.tube(tint(fabric, 0.69), [-0.123, -0.119, z + 0.084], [-0.141, -0.132, z + 0.104], 0.069, 9, 0.068)
-    g.tube(strap, [-0.188, -0.157, z + 0.153], [-0.219, -0.173, z + 0.188], 0.078, 9, 0.08)
-    g.tube(black, wrist, [-0.116, -0.113, z + 0.077], 0.064, 9)
-    g.tube(glove, wrist, palm, 0.051, 9, 0.052)
+    g.sleeve(
+      strap,
+      wrist,
+      elbow,
+      [
+        [0.68, 0.089],
+        [0.71, 0.09],
+        [0.742, 0.088],
+      ],
+      18,
+    )
+    g.sleeve(
+      0x48433a,
+      wrist,
+      elbow,
+      [
+        [0, 0.053],
+        [0.035, 0.059],
+        [0.08, 0.061],
+        [0.105, 0.06],
+      ],
+      20,
+    )
+    g.sleeve(
+      0x888273,
+      wrist,
+      elbow,
+      [
+        [0.058, 0.061],
+        [0.064, 0.0616],
+      ],
+      20,
+    )
+    g.sleeve(
+      glove,
+      wrist,
+      palm,
+      [
+        [0, 0.049],
+        [0.18, 0.051, 0.043],
+        [0.38, 0.047, 0.045],
+        [0.69, 0.048, 0.045],
+        [1, 0.049],
+      ],
+      20,
+    )
     g.oval(glove, ...palm, 0.098, 0.091, 0.108)
     // Thumb on the left side, four fingers wrap around the lower rail.
     g.tube(glove, [-0.062, -0.058, z + 0.026], [-0.053, -0.007, z + 0.062], 0.017, 7, 0.015)
@@ -254,7 +330,23 @@ function grip(g, left, z) {
       g.tube(0x766c58, [-0.079, -0.048, p], [-0.062, -0.027, p], 0.011, 6)
     }
   } else {
-    g.tube(fabric, [0.065, -0.127, 0.142], [0.237, -0.214, 0.357], 0.058, 9, 0.08)
+    g.tile = camo
+    g.sleeve(
+      fabric,
+      [0.065, -0.127, 0.142],
+      [0.237, -0.214, 0.357],
+      [
+        [0, 0.059],
+        [0.15, 0.058, 0.022],
+        [0.25, 0.069, 0.061],
+        [0.33, 0.072, 0.054],
+        [0.46, 0.075, 0.09],
+        [0.8, 0.08, 0.05],
+        [1, 0.083],
+      ],
+      18,
+    )
+    g.tile = nylon
     g.oval(glove, 0.032, -0.09, 0.113, 0.098, 0.112, 0.127)
     g.tube(black, [0.056, -0.127, 0.147], [0.085, -0.139, 0.166], 0.061, 9, 0.066)
     g.tube(glove, [0.041, -0.063, 0.089], [0.018, -0.064, 0.014], 0.014)
@@ -277,10 +369,24 @@ function watch(g, z) {
       .addScaledVector(up, Math.cos(a) * r)
       .addScaledVector(normal, d)
       .toArray()
-  g.tube(black, [-0.122, -0.117, z + 0.084], [-0.166, -0.146, z + 0.131], 0.072, 12)
+  g.tube(0x383633, [-0.122, -0.117, z + 0.084], [-0.166, -0.146, z + 0.131], 0.069, 24)
+  for (const d of [-0.018, 0.018]) {
+    const center = point(d, 0, 0.001)
+    g.tube(0x2a2926, center, new THREE.Vector3(...center).addScaledVector(up, 0.004).toArray(), 0.071, 24)
+  }
+  g.tile = metal
   g.tube(black, point(0, 0, 0.052), point(0, 0, 0.079), 0.039, 20)
   g.tube(steel, point(0, 0, 0.079), point(0, 0, 0.081), 0.036, 24)
-  g.tube(0x0b1417, point(0, 0, 0.081), point(0, 0, 0.082), 0.033, 24)
+  g.tube(0x0b1417, point(0, 0, 0.081), point(0, 0, 0.082), 0.033, 48)
+  for (let i = 0; i < 60; i++) {
+    const a = (i * Math.PI) / 30
+    g.tube(i % 5 ? 0x92968d : 0xc3b9ab, point(0.03, a, 0.082), point(0.032, a, 0.082), 0.00042, 4)
+  }
+  for (const i of [1, 3, 5, 7]) {
+    const a = (i * Math.PI) / 4
+    g.tube(0x1d1b19, point(0.034, a, 0.081), point(0.034, a, 0.082), 0.0014, 6)
+  }
+  g.tube(steel, point(0.038, 1.57, 0.067), point(0.043, 1.57, 0.067), 0.005, 14)
   for (let i = 0; i < 12; i++) {
     const a = (i * Math.PI) / 6
     g.tube(
@@ -295,7 +401,7 @@ function watch(g, z) {
   dial.position.fromArray(point(0, 0, 0.083))
   dial.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(right, up, normal))
   for (const minute of [true, false]) {
-    const hand = new Assembly()
+    const hand = new Surface(metal)
     hand.tube(
       minute ? signal : tint(orange, 2),
       [0, -0.006, 0],
@@ -337,7 +443,7 @@ function fire(gun, z) {
 // Short-lived empty cases are local to the view model. Allocate a small pool
 // once so firing continuously does not churn GPU buffers.
 function ejector(gun, pump, smg) {
-  const shape = new Assembly()
+  const shape = new Surface(metal)
   const r = pump ? 0.01 : 0.005,
     h = pump ? 0.055 : smg ? 0.022 : 0.037
   shape.tube(pump ? 0x96281f : brass, [0, -h / 2, 0], [0, h / 2, 0], r)
@@ -374,9 +480,9 @@ export function createWeapon(id) {
     smg = id === 'smg'
   const color = pump ? steel : smg ? 0x565d51 : 0x8b7b60
   const gun = new THREE.Group()
-  const main = new Assembly(),
-    slide = new Assembly(),
-    hands = new Assembly()
+  const main = new Surface(metal),
+    slide = new Surface(metal),
+    hands = new Surface(nylon)
   receiver(main, color, smg)
   const dot = sight(main, gun, smg)
   const tip = pump ? shotgunBarrel(main, slide) : handguard(main, color, smg)

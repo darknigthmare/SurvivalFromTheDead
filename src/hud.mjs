@@ -176,7 +176,7 @@ export class HUD {
       let goal
       if (drop) goal = 'Parachute  ·  ' + Math.ceil(p.y) + ' m'
       else if (g.extraction)
-        goal = `Tenez la zone  ·  ${Math.ceil((1 - g.extraction.progress) * EXTRACTION_TIME)} s`
+        goal = `${g.extraction.exit.kind === 'boat' ? 'Bateau en approche' : 'Tenez la zone'}  ·  ${Math.ceil((1 - g.extraction.progress) * EXTRACTION_TIME)} s`
       else if (g.mode === 'horde' && p.infectedKills < g.quota)
         goal = `Infectés abattus   ${p.infectedKills} / ${g.quota}`
       else if (g.mode === 'royale') goal = 'Restez le dernier en vie'
@@ -203,7 +203,17 @@ export class HUD {
             continue
           const a = x * (screen.x + 1),
             b = y * (1 - screen.y)
-          label('◇  ' + Math.round(d) + ' m', a, b - 12, size - 3, mint, 'center', true)
+          const boat = e.kind === 'boat'
+          if (boat && d > 50) continue
+          label(
+            (boat ? 'Bateau  ' : '◇  ') + Math.round(d) + ' m',
+            a,
+            b - 12,
+            size - 3,
+            boat ? '#76d6ff' : mint,
+            'center',
+            true,
+          )
         }
       }
     }
@@ -279,7 +289,7 @@ export class HUD {
         ? `${key('forward')} · ${key('left')} · ${key('back')} · ${key('right')}   Bouger      Clic gauche   Tirer      ${key('use')}   Fouiller      ${key('jump')}   Sauter`
         : drop
           ? 'Dirigez la voile avec les touches de déplacement'
-          : `${key('reload')}   Recharger      ${key('melee')}   Frapper      ${key('view')}   Vue      ÉCHAP   Pause`
+          : `${key('reload')}   Recharger      ${key('melee')}   Frapper      ${key('view')}   Vue      ${key('torch')}   Lampe      ÉCHAP   Pause`
       label(help, x, h - 26, 15, white, 'center')
     } else if (flight && this.mobile && !g.prompt)
       label(

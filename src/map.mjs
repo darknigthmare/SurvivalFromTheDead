@@ -24,16 +24,17 @@ export function drawMap(ctx, game, mode, size = ctx.canvas.width, mini = false) 
     for (const e of exits) {
       ctx.beginPath()
       ctx.arc(e.x, e.z, 5, 0, Math.PI * 2)
-      ctx.fillStyle = '#73f7b8'
+      const boat = e.kind === 'boat'
+      ctx.fillStyle = boat ? '#76d6ff' : '#73f7b8'
       ctx.fill()
       ctx.fillStyle = '#10181d'
-      ctx.fillText('H', e.x, e.z + 2)
+      ctx.fillText(boat ? 'B' : 'H', e.x, e.z + 2)
       if (!mini) {
         ctx.lineWidth = 1.5
         ctx.strokeStyle = '#10181d'
-        ctx.strokeText(e.name, e.x, e.z - 7)
+        ctx.strokeText(e.name, e.x, e.z + (boat ? 11 : -7))
         ctx.fillStyle = '#c2ffdd'
-        ctx.fillText(e.name, e.x, e.z - 7)
+        ctx.fillText(e.name, e.x, e.z + (boat ? 11 : -7))
       }
     }
   if (p) {

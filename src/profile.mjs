@@ -22,6 +22,7 @@ export const contracts = [
   ['Mercenaire', 'Éliminer 3 rivaux', 'rivals', 3, 300],
   ['Seul au monde', 'Remporter une victoire en dernier survivant', 'wins', 1, 500],
   ['Nettoyage de nuit', 'S’extraire en mode Nuit des hordes', 'night', 1, 400],
+  ['Le dernier passeur', 'S’extraire en bateau depuis l’embarcadère', 'boats', 1, 220],
 ]
 export const upgrades = {
   vest: ['Plaques balistiques', '+25 d’armure au prochain départ', 80],
@@ -43,6 +44,7 @@ export const initialBindings = {
   ration: 'KeyC',
   bag: 'KeyB',
   decoy: 'KeyG',
+  torch: 'KeyT',
 }
 const count = (n) => (Number.isSafeInteger(n) && n >= 0 ? n : 0)
 export function profile(data = {}) {
@@ -55,6 +57,7 @@ export function profile(data = {}) {
     rivals: 0,
     loot: 0,
     night: 0,
+    boats: 0,
     mode: 'classic',
     weapon: 'rifle',
     vest: false,
@@ -88,6 +91,11 @@ export function profile(data = {}) {
   if (['auto', 'low', 'high'].includes(s.quality)) p.settings.quality = s.quality
   p.settings.fov = Math.max(55, p.settings.fov)
   const keys = Object.keys(initialBindings).map((k) => s.keys?.[k] ?? initialBindings[k])
+  // A pre-lamp profile can already have assigned T to another action.
+  if (!s.keys?.torch && keys.slice(0, -1).includes('KeyT'))
+    keys[keys.length - 1] = Array.from('LJKNUIOXQWERTYASDFGHZCVB', (letter) => 'Key' + letter).find(
+      (code) => !keys.includes(code),
+    )
   if (
     new Set(keys).size === keys.length &&
     keys.every((k) => /^(Key[A-OQ-Z]|Digit[0-9]|Space|ShiftLeft|ShiftRight)$/.test(k))
@@ -117,6 +125,7 @@ export function record(p, g) {
     evac = g.outcome === 'extracted'
   if (won) ++p.wins
   if (evac) ++p.evacs
+  if (evac && g.extraction?.exit.kind === 'boat') ++p.boats
   if (evac && g.mode === 'horde') ++p.night
   p.infected += g.player.infectedKills
   p.rivals += g.player.rivalKills

@@ -1,6 +1,10 @@
 import * as T from 'three'
 import { batch } from './world-batch.mjs'
-import { groundArt } from './world-art.mjs'
+import { roadSurface } from './world-art.mjs'
+import { building, hangar } from './city-blocks.mjs'
+import { car } from './city-vehicles.mjs'
+import { freighter } from './city-freighter.mjs'
+import { decal, face, detailTextures } from './city-detail.mjs'
 import { obstacles, exits } from './world-layout.mjs'
 
 const ink = 0x172129,
@@ -9,239 +13,8 @@ const ink = 0x172129,
   gold = 0xe6a13d
 const halfPi = Math.PI / 2
 
-function building(b, { x, z, w, d, h, style }, random) {
-  const { box, wall, label, pipe } = b
-  const plaster = [0xe8c2a3, 0xecc88b, 0xefdfca, 0xd18d74][style]
-  const awning = [0xad3224, 0x366260, 0x25445c, 0xa27b37][style]
-  box(x, h / 2, z, w, h, d, plaster)
-  box(x, 0.34, z, w + 0.14, 0.68, d + 0.14, concrete)
-  box(x, h + 0.16, z, w + 0.74, 0.33, d + 0.74, 0x9d543a)
-  box(x, h + 0.35, z, w - 0.5, 0.2, d - 0.5, 0xa26047, 0, 0, 0, 'rough')
-  for (let f = 0; f < 4; f++) {
-    const yaw = halfPi * f,
-      dx = Math.sin(yaw),
-      dz = Math.cos(yaw)
-    const width = f % 2 ? d : w
-    const px = x + (dx * (f % 2 ? w : d)) / 2,
-      pz = z + (dz * (f % 2 ? w : d)) / 2
-    const repeats = Math.round(width / 3)
-    wall(
-      px + dx * 0.02,
-      (h + 3) / 2,
-      pz + dz * 0.02,
-      width,
-      h - 3,
-      yaw,
-      plaster,
-      'facade',
-      repeats / 2,
-      (h - 3) / 6,
-    )
-    box(px + dx * 0.08, 3.2, pz + dz * 0.08, width + 0.25, 0.22, 0.35, 0xded1b7, yaw)
-    // Arcades, vitrines et devantures abandonnées.
-    for (let i = 0; i < repeats; i++) {
-      const along = ((i + 0.5) / repeats - 0.5) * width
-      const xx = px + along * dz,
-        zz = pz - along * dx
-      const open = random() > 0.36
-      box(xx + dx * 0.03, 1.3, zz + dz * 0.03, 2.48, 2.6, 0.12, 0x685746, yaw)
-      wall(
-        xx + dx * 0.1,
-        1.22,
-        zz + dz * 0.1,
-        2.22,
-        2.42,
-        yaw,
-        open ? 0x22343a : 0x887e6b,
-        open ? 'rough' : 'steel',
-      )
-      if (open) {
-        box(xx + dx * 0.12, 1.2, zz + dz * 0.12, 0.07, 2.4, 0.05, metal, yaw)
-        box(xx + dx * 0.12, 1.9, zz + dz * 0.12, 2.2, 0.06, 0.05, metal, yaw)
-        if (random() > 0.65) {
-          box(xx + dx * 0.15, 1.05, zz + dz * 0.15, 2.42, 0.25, 0.06, 0x886141, yaw, 0, 0.24)
-          box(xx + dx * 0.16, 1.42, zz + dz * 0.16, 2.42, 0.22, 0.06, 0x8e6947, yaw, 0, -0.2)
-        }
-      }
-    }
-    if (f === 0 || f === 1) {
-      box(px + dx * 0.44, 2.8, pz + dz * 0.44, width * 0.58, 0.16, 1.08, awning, yaw, 0.24)
-      box(px + dx * 0.94, 2.56, pz + dz * 0.94, width * 0.58, 0.25, 0.08, awning, yaw)
-      label(px + dx * 0.85, 3.55, pz + dz * 0.85, 5.6, yaw, style === 3 ? 5 : style)
-    }
-    for (let y = 5; y < h; y += 6) {
-      const offset = (random() > 0.5 ? -1 : 1) * width * 0.21
-      const bx = px + dz * offset,
-        bz = pz - dx * offset
-      const len = width * 0.43
-      box(bx + dx * 0.35, y - 1.6, bz + dz * 0.35, len, 0.16, 0.9, concrete, yaw)
-      for (let j = 0; j < 2; j++)
-        box(bx + dx * 0.76, y - 1.3 + j * 0.52, bz + dz * 0.76, len, 0.07, 0.07, ink, yaw)
-      for (let j = -3; j <= 3; j++)
-        box(
-          bx + dx * 0.76 + (dz * j * len) / 6,
-          y - 1.16,
-          bz + dz * 0.76 - (dx * j * len) / 6,
-          0.05,
-          0.95,
-          0.05,
-          ink,
-        )
-    }
-    pipe(
-      px + dz * (width / 2 - 0.28) + dx * 0.06,
-      h / 2,
-      pz - dx * (width / 2 - 0.28) + dz * 0.06,
-      0.15,
-      h,
-      metal,
-    )
-  }
-  for (let j = 0; j < 3; j++) {
-    const xx = x + w * (random() - 0.5) * 0.8,
-      zz = z + d * (random() - 0.5) * 0.8
-    box(xx, h + 1, zz, 1.3, 1.65, 1.3, 0xba9e81)
-    box(xx, h + 1.85, zz, 1.58, 0.22, 1.58, 0xb85d45)
-  }
-  pipe(x, h + 2, z, 0.06, 4, metal)
-  for (let j = 0; j < 3; j++) box(x, h + 3 + j * 0.4, z, 1.6 - j * 0.26, 0.04, 0.05, ink)
-}
-
-function hangar({ box, wall, label, pipe }, { x, z, w, d, h, style }) {
-  const color = [0x6a8993, 0x798075, 0x92867e][style % 3]
-  box(x, h / 2, z, w, h, d, color)
-  box(x, 1, z, w + 0.18, 2, d + 0.18, concrete)
-  for (let f = 0; f < 4; f++) {
-    const yaw = f * halfPi,
-      dx = Math.sin(yaw),
-      dz = Math.cos(yaw)
-    const width = f % 2 ? d : w
-    const px = x + (dx * (f % 2 ? w : d)) / 2,
-      pz = z + (dz * (f % 2 ? w : d)) / 2
-    wall(px + dx * 0.015, h / 2 + 1, pz + dz * 0.015, width, h - 2, yaw, color, 'steel', width / 6, 1)
-    wall(px + dx * 0.025, h - 1.4, pz + dz * 0.025, width, 1.4, yaw, ink)
-    for (let i = 0; i <= 6; i++) {
-      const t = (i / 6 - 0.5) * width
-      box(px + dz * t + dx * 0.14, h / 2, pz - dx * t + dz * 0.14, 0.25, h, 0.25, metal)
-      if (i < 6)
-        box(
-          px + dz * (t + width / 12) + dx * 0.08,
-          h - 1.4,
-          pz - dx * (t + width / 12) + dz * 0.08,
-          0.06,
-          1.45,
-          0.06,
-          concrete,
-        )
-    }
-    if (f === 0 || f === 3) {
-      box(px + dx * 0.21, 2.3, pz + dz * 0.21, 7.3, 4.6, 0.23, ink, yaw)
-      wall(px + dx * 0.34, 2.15, pz + dz * 0.34, 6.65, 4.3, yaw, 0x888983, 'steel', 2)
-      wall(px + dx * 0.35, 0.43, pz + dz * 0.35, 6.65, 0.45, yaw, 0xffffff, 'caution', 7)
-      label(px + dx * 0.36, 4.94, pz + dz * 0.36, 5.8, yaw, style === 1 ? 4 : 1)
-      box(px + dx * 0.72, 5.52, pz + dz * 0.72, 7.8, 0.14, 1.6, 0x5b483c, yaw)
-    }
-  }
-  box(x, h + 0.15, z, w + 0.65, 0.32, d + 0.65, metal)
-  for (const s of [-1, 1]) {
-    const xx = x + s * w * 0.25
-    box(xx, h + 0.84, z, w * 0.54, 0.2, d + 0.65, 0x758087, 0, 0, -s * 0.13, 'steel')
-    pipe(xx, h + 1.4, z, 0.84, 2, concrete)
-    pipe(xx, h + 2.42, z, 1.1, 0.19, metal)
-  }
-}
-
-function cargo({ box, wall, label }, { x, z, w, d, h, style }) {
-  const colors = [0xb7492b, 0x396274, 0xb48c48, 0x42655b]
-  for (let y = 0; y < h; y += 2.6) {
-    const tint = colors[(style + (y > 0 ? 1 : 0)) % 4]
-    box(x, y + 1.3, z, w, 2.58, d, tint)
-    for (let i = 0; i < 4; i++) {
-      const yaw = i * halfPi,
-        dx = Math.sin(yaw),
-        dz = Math.cos(yaw)
-      const width = i % 2 ? d : w
-      const px = x + dx * ((i % 2 ? w : d) / 2 + 0.02),
-        pz = z + dz * ((i % 2 ? w : d) / 2 + 0.02)
-      wall(px, y + 1.3, pz, width, 2.5, yaw, tint, 'steel', width / 5.2)
-      for (const s of [-1, 1]) {
-        box(px, y + 1.3 + s * 1.21, pz, width + 0.08, 0.14, 0.12, tint, yaw)
-        const offset = width > 3 ? width / 2 - 0.07 : 0.62
-        box(
-          px + dz * offset + dx * 0.055,
-          y + 1.3,
-          pz - dx * offset + dz * 0.055,
-          0.12,
-          2.5,
-          0.1,
-          width > 3 ? tint : concrete,
-          yaw,
-        )
-      }
-      if (width > 3) label(px + dx * 0.025, y + 1.3, pz + dz * 0.025, 3.7, yaw, style === 3 ? 6 : 0)
-      else {
-        box(px + dx * 0.05, y + 1.3, pz + dz * 0.05, 0.06, 2.5, 0.08, ink, yaw)
-        wall(px + dx * 0.09, y + 0.6, pz + dz * 0.09, 1.08, 0.18, yaw, 0xffffff, 'caution', 3)
-      }
-    }
-  }
-}
-
-function car({ box, beam, quad }, { x, z, w, d, style }) {
-  const yaw = w > d ? halfPi : 0,
-    dx = Math.sin(yaw),
-    dz = Math.cos(yaw)
-  const point = (u, y, v) => [x + dz * u + dx * v, y, z + dz * v - dx * u]
-  const panel = (u, y, v, a, b, c, color, key = '') => box(...point(u, y, v), a, b, c, color, yaw, 0, 0, key)
-  const tint = [0xa05739, 0xd4d0b4, 0x41586b][style]
-  panel(0, 0.55, 0, 1.96, 0.68, 4.48, tint, 'rough')
-  panel(0, 0.37, 0, 2, 0.19, 4.52, ink)
-  panel(0, 0.86, 0, 2, 0.1, 4.49, tint)
-  panel(0, 1.16, 0.13, 1.78, 0.6, 2.5, ink)
-  panel(0, 1.48, 0.13, 1.84, 0.12, 2.54, tint)
-  for (const end of [-1, 1]) {
-    const edge = 0.13 + end * 1.22,
-      base = edge + end * 0.47
-    quad(
-      [
-        point(-0.9 * end, 0.9, base),
-        point(0.9 * end, 0.9, base),
-        point(0.88 * end, 1.43, edge),
-        point(-0.88 * end, 1.43, edge),
-      ],
-      0x233440,
-    )
-    panel(0, 0.6, 2.25 * end, 0.88, 0.26, 0.04, ink)
-    panel(0, 0.52, 2.28 * end, 0.54, 0.11, 0.025, 0xe2dfd5)
-    for (const s of [-1, 1]) {
-      beam(...point(0.9 * s, 0.88, base), ...point(0.89 * s, 1.46, edge), 0.083, tint)
-      panel(s * 0.9, 1.16, 0.18, 0.065, 0.6, 0.1, tint)
-      panel(s * 0.68, 0.73, 2.24 * end, 0.4, 0.18, 0.06, end === 1 ? 0x801c18 : 0xaca78c)
-      panel(s * 0.99, 0.69, 0.32 + end * 0.56, 0.05, 0.05, 0.21, ink)
-      beam(
-        ...point(s * 0.79, 0.35, end * 1.46),
-        ...point(s * 1.03, 0.35, end * 1.46),
-        0.75,
-        0x121619,
-        0.75,
-        '',
-        true,
-      )
-      beam(
-        ...point(s * 1.03, 0.35, end * 1.46),
-        ...point(s * 1.05, 0.35, end * 1.46),
-        0.42,
-        metal,
-        0.42,
-        '',
-        true,
-      )
-    }
-  }
-}
-
 function palm({ pipe, quad }, { x, z, h }, random) {
-  pipe(x, h / 2, z, 0.55, h, 0x80644b)
+  pipe(x, h / 2, z, 0.49, h, 0x8e7255, 'rough')
   for (let j = 0; j < 10; j++) pipe(x, h - 0.16 * j, z, 0.7, 0.08, 0x3e382a)
   for (let j = 0; j < 21; j++) {
     const angle = j * 2.4,
@@ -255,21 +28,47 @@ function palm({ pipe, quad }, { x, z, h }, random) {
       h + rise * t * 2 - drop * t * t * 1.7,
       z + dz * t * length - dx * s,
     ]
-    const tint = [0x414824, 0x637039, 0x354429, 0x4c6030][j % 4]
-    for (let k = 0; k < 6; k++) {
-      const a = k / 6,
-        b = a + 1 / 6,
-        r = 0.06 + Math.sin(a * Math.PI) * 0.34
-      const corners = [point(a, -r), point(b, -r * 0.55), point(b + 0.045, r * 0.5), point(a, r)]
-      quad(corners, tint)
-      quad(corners.reverse(), tint)
+    const tint = [0xc1b8a2, 0xfffff5, 0xaab99b, 0xcca27b][j % 4]
+    for (let i = 0; i < 5; i++) {
+      const a = i / 5,
+        v = (i + 1) / 5,
+        r = 0.68
+      quad(
+        [point(a, -r), point(a, r), point(v, r), point(v, -r)],
+        tint,
+        'cutouts',
+        0.242,
+        0.242 / 5,
+        0.004,
+        0.754 + (i * 0.242) / 5,
+      )
     }
   }
 }
 
-function cover({ box, wall }, { x, z, w, d, h, kind }) {
+function cover(b, { x, z, w, d, h, kind }) {
+  const { box, wall } = b
   if (kind === 'crate') {
-    box(x, h / 2, z, w, h, d, 0xa98158, 0, 0, 0, 'rough')
+    box(x, h / 2, z, w, h, d, 0x9b7856, 0, 0, 0, 'rough')
+    for (let i = 0; i < 4; i++) {
+      const yaw = i * halfPi,
+        dx = Math.sin(yaw),
+        dz = Math.cos(yaw)
+      decal(b, 'crate', x + dx * (w * 0.5 + 0.007), h / 2, z + dz * (d * 0.5 + 0.007), w, h, yaw)
+      box(
+        x + dx * (w * 0.5 + 0.02),
+        h / 2,
+        z + dz * (d * 0.5 + 0.02),
+        w * 1.14,
+        0.12,
+        0.064,
+        0x93724c,
+        yaw,
+        0,
+        0.681,
+        'rough',
+      )
+    }
     for (const s of [-1, 1]) {
       box(x + s * w * 0.32, h / 2, z, 0.095, h + 0.025, d + 0.035, 0x393832)
       box(x, h / 2, z + s * d * 0.32, w + 0.04, h + 0.025, 0.095, 0x393832)
@@ -277,7 +76,29 @@ function cover({ box, wall }, { x, z, w, d, h, kind }) {
     }
   } else {
     const yaw = w < d ? halfPi : 0
-    box(x, 0.17, z, 3.5, 0.34, 0.75, concrete, yaw)
+    box(x, 0.133, z, 3.5, 0.266, 0.75, 0xd4cfc5, yaw, 0, 0, 'rough')
+    const p = (u, y, v) => [
+      x + Math.cos(yaw) * u + Math.sin(yaw) * v,
+      y,
+      z + Math.cos(yaw) * v - Math.sin(yaw) * u,
+    ]
+    for (const s of [-1, 1]) {
+      b.quad(
+        [
+          p(-1.75 * s, 0.25, 0.375 * s),
+          p(1.75 * s, 0.25, 0.375 * s),
+          p(1.75 * s, 0.53, 0.22 * s),
+          p(-1.75 * s, 0.53, 0.22 * s),
+        ],
+        0xc0b5ac,
+        'rough',
+        1,
+        0.15,
+      )
+      box(...p(s * 1.49, 1.04, 0), 0.23, 0.09, 0.078, metal, yaw)
+      box(...p(s * 1.49, 1.064, 0), 0.128, 0.054, 0.084, ink, yaw)
+      for (const k of [-1, 1]) box(...p(s * 1.28, 0.116, k * 0.381), 0.22, 0.117, 0.023, ink, yaw)
+    }
     box(x, 0.64, z, 3.5, 0.72, 0.44, concrete, yaw, 0, 0, 'rough')
     for (const s of [-1, 1])
       wall(
@@ -287,7 +108,7 @@ function cover({ box, wall }, { x, z, w, d, h, kind }) {
         3.42,
         0.32,
         yaw + (s < 0 ? Math.PI : 0),
-        0xffffff,
+        0xa89875,
         'caution',
         6,
       )
@@ -338,37 +159,19 @@ function outskirts(b, random) {
   ]) {
     crane(b, x, z, h, angle)
   }
-  for (const [x, z] of [
-    [0, -119],
-    [-86, -103],
-    [126, -21],
-  ]) {
-    box(x, 2, z, 55, 7, 17, 0x313d49)
-    box(x - 11, 6, z, 13, 13, 16, 0xc0ad8e)
-    for (let i = 0; i < 4; i++) box(x - 11, 7 + i * 1.5, z, 13.2, 0.69, 16.3, ink)
-    pipe(x - 11, 15, z, 2.6, 6, 0xa5422a)
-    for (let i = 0; i < 12; i++)
-      box(
-        x + (i % 6) * 4 + 0.4,
-        7 + Math.floor(i / 6) * 3,
-        z,
-        3.9,
-        2.8,
-        10,
-        [0x854431, 0x555f5d, 0x494f63, 0x897152][i % 4],
-      )
-  }
-  for (const s of [-1, 1]) {
-    const p = s === 1 ? 145 : 89
-    const width = s === 1 ? 130 : 18
-    box(-p * s, -2, 0, width, 4, 162, concrete)
-    box(0, -2, p * s, 420, 4, width, concrete)
-  }
+  freighter(b, -46, -119, 0.08, 0)
+  freighter(b, -114, -128, 1.18, 1)
+  freighter(b, 126, -21, -1.47, 2)
+  northQuay(b)
+  // Les trois autres rives. Le bassin au nord reste ouvert jusqu'à la mer.
+  box(-145.5, -2, 0, 129, 4, 162, concrete)
+  box(0, -2, 145.5, 420, 4, 129, concrete)
+  box(89.5, -2, 0, 17, 4, 162, concrete)
   for (let n = 0; n < 204; n++) {
     const r = 98 + random() * 84,
       u = random() * 278 - 105
     const x = n % 2 ? -r : -u,
-      z = n % 2 ? u : r
+      z = n % 2 ? u + 40 : r
     const h = (r - 90) * 0.22 + random() ** 3 * 25 + 8
     box(
       x,
@@ -388,19 +191,19 @@ function outskirts(b, random) {
   // Limite physique du port. Une rambarde métallique côté mer.
   for (const sign of [-1, 1]) {
     box(sign * 81, 0.34, 0, 1.5, 0.9, 162, concrete)
-    box(0, 0.34, sign * 81, 162, 0.9, 1.5, concrete)
+    if (sign === 1) box(0, 0.34, 81, 162, 0.9, 1.5, concrete)
     if (sign === -1) {
       for (let j = 0; j < 2; j++) {
-        box(-82, 2 + j * 3, 0, 2, 3, 166, 0x7f7c74)
+        box(-82, 2 + j * 3, 0, 2, 3, 162, 0x7f7c74)
         box(0, 2 + j * 3, 82, 166, 3, 2, 0x7f7c74)
       }
     }
     for (let i = -80; i <= 80; i += 5) {
-      box(i, 1, 81 * sign, 0.14, 1.6, 0.18, ink)
+      if (sign === 1) box(i, 1, 81, 0.14, 1.6, 0.18, ink)
       box(81 * sign, 1, i, 0.18, 1.6, 0.14, ink)
     }
     box(81 * sign, 1.72, 0, 0.12, 0.1, 162, metal)
-    box(0, 1.72, 81 * sign, 162, 0.1, 0.12, metal)
+    if (sign === 1) box(0, 1.72, 81, 162, 0.1, 0.12, metal)
   }
   // Lampadaires du boulevard et ligne aérienne.
   for (let i = -67; i <= 72; i += 24) {
@@ -421,31 +224,27 @@ function outskirts(b, random) {
 
 export function port(group, textures, random, night) {
   const floorGeo = new T.PlaneGeometry(162, 162)
-  const detail = textures.rough.clone()
-  detail.repeat.set(28, 28)
-  const floorMat = new T.MeshBasicMaterial({
-    map: groundArt(night, random),
-    aoMap: detail,
-    aoMapIntensity: 0.91,
-    color: night ? 0x9cbfe1 : 0xfff1de,
-  })
+  const floorMat = roadSurface(night, random)
   const floor = new T.Mesh(floorGeo, floorMat)
+  floor.receiveShadow = true
   floor.renderOrder = -1
   floor.rotation.x = -halfPi
   group.add(floor)
-  const b = batch(group, textures, true)
+  const maps = detailTextures()
+  const b = batch(group, { ...textures, ...maps }, true)
   const builders = { building, hangar, car, cargo, barrier: cover, crate: cover, palm }
   for (const obstacle of obstacles) builders[obstacle.kind](b, obstacle, random)
   outskirts(b, random)
-  for (const { x, z } of exits) {
+  for (const { x, z, kind } of exits) {
     for (const s of [-1, 1]) {
       b.pipe(x + s * 5, 0.62, z, 0.16, 1.24, ink)
-      b.pipe(x + s * 5, 1.2, z, 0.2, 0.44, 0x58ffbc, 'lit')
+      b.pipe(x + s * 5, 1.2, z, 0.2, 0.44, kind === 'boat' ? 0x76d6ff : 0x58ffbc, 'lit')
       b.pipe(x + s * 5, 0.8, z, 0.21, 0.08, gold)
     }
     // Balises de guidage au sol.
     for (let i = 0; i < 16; i++) {
       const yaw = (i * Math.PI) / 8
+      if (kind === 'boat' && Math.cos(yaw) < -0.85) continue
       b.box(
         x + 5.25 * Math.sin(yaw),
         0.035,
@@ -453,7 +252,7 @@ export function port(group, textures, random, night) {
         0.45,
         0.07,
         0.17,
-        0x48ffcd,
+        kind === 'boat' ? 0x76d6ff : 0x48ffcd,
         yaw,
         0,
         0,
@@ -461,20 +260,197 @@ export function port(group, textures, random, night) {
       )
     }
   }
-  for (let j = 0; j < 700; j++) {
-    const x = (random() - 0.5) * (j < 200 ? 18 : 158),
-      z = (random() - 0.5) * 158
-    const size = 0.04 + random() ** 3 * 0.25
-    b.box(
-      x,
-      0.018,
-      z,
-      size,
-      0.02 + random() * 0.04,
-      size * 0.7,
-      [0x4c433c, 0x292d2e, 0x887968, 0xcac0a6][j % 4],
-      random() * 6,
-    )
-  }
+  street(b, random)
   b.flush()
+  for (const mesh of group.children) {
+    if (mesh.material?.map === maps.cutouts) {
+      mesh.material.alphaTest = 0.34
+      mesh.material.side = T.DoubleSide
+    }
+  }
+}
+
+function cargo(b, { x, z, w, d, h, style }) {
+  const colors = [0xb96549, 0x558399, 0xc49b62, 0x5c887e]
+  for (let y = 0; y < h; y += 2.6) {
+    const tint = colors[(style + (y > 0 ? 1 : 0)) % 4]
+    b.box(x, y + 1.3, z, w, 2.58, d, tint, 0, 0, 0, 'steel')
+    for (let i = 0; i < 4; i++) {
+      const yaw = i * halfPi,
+        dx = Math.sin(yaw),
+        dz = Math.cos(yaw)
+      const width = i % 2 ? d : w
+      const p = (u, v, n) => [
+        x + dx * ((i % 2 ? w : d) / 2 + n) + dz * u,
+        y + v,
+        z + dz * ((i % 2 ? w : d) / 2 + n) - dx * u,
+      ]
+      b.wall(...p(0, 1.3, 0.016), width, 2.5, yaw, tint, 'steel', width / 5.2)
+      for (const s of [-1, 1]) {
+        b.box(...p(0, 1.3 + s * 1.21, 0.026), width + 0.08, 0.14, 0.12, tint, yaw)
+        const offset = s * (width > 3 ? width / 2 - 0.07 : 0.62)
+        b.box(...p(offset, 1.3, 0.065), 0.12, 2.5, 0.1, width > 3 ? tint : concrete, yaw)
+        if (width < 3) {
+          b.box(...p(offset, 0.83, 0.145), 0.43, 0.064, 0.076, metal, yaw)
+          for (const j of [0.26, 1.97]) b.box(...p(offset, j, 0.12), 0.18, 0.102, 0.056, ink, yaw)
+        }
+      }
+      if (width > 3) {
+        b.label(...p(0, 1.6, 0.039), 3.49, yaw, style === 3 ? 6 : 0)
+        decal(b, 'seal', ...p(width * 0.5 - 0.59, 1.72, 0.05), 0.59, 1.04, yaw)
+        decal(b, 'danger', ...p(0.59 - width * 0.5, 0.92, 0.05), 0.56, 0.54, yaw)
+      } else {
+        b.box(...p(0, 1.3, 0.056), 0.06, 2.5, 0.08, ink, yaw)
+        b.wall(...p(0, 0.6, 0.098), 1.08, 0.18, yaw, 0xffffef, 'caution', 3)
+      }
+    }
+  }
+}
+
+// Garniture sans volume bloquant, disposée en bordure des surfaces de jeu.
+function street(b, r) {
+  const { box, pipe, beam } = b
+  function ground(name, x, z, w, d, a, y = 0.013) {
+    const p = (u, v) => [x + Math.cos(a) * u + Math.sin(a) * v, y, z + Math.cos(a) * v - Math.sin(a) * u]
+    face(b, [p(-w / 2, d / 2), p(w / 2, d / 2), p(w / 2, -d / 2), p(-w / 2, -d / 2)], name)
+  }
+  for (const s of [-1, 1]) {
+    for (let i = 0; i < 9; i++) {
+      const z = -71 + 17 * i
+      ground('drain', s * 7.14, z, 0.41, 0.83, 0)
+      if (i % 2 !== 0) continue
+      const x = s * 7.98
+      pipe(x, 1.22, z, 0.062, 2.44, metal)
+      decal(b, i % 4 === 0 ? 'crossing' : 'stop', x, 2.2, z + 0.06, 0.84, 0.84, -s * 0.29)
+    }
+    for (let j = 0; j < 90; j++) {
+      const z = r() * 158 - 79
+      const x = s * (7.54 + r() * 0.47)
+      if (Math.abs(z + 3) < 4 || Math.abs(z - 31) < 4 || Math.abs(z - 54) < 4) continue
+      decal(b, 'weeds', x, 0.138, z, 0.53 + r() * 0.36, 0.29 + r() * 0.27, r() * 3.14)
+    }
+  }
+  for (const o of obstacles) {
+    const { x, z, w, d, kind } = o
+    if (kind === 'cargo' || kind === 'hangar' || kind === 'building' || kind === 'palm') {
+      for (let j = 0; j < 9; j++) {
+        const s = j % 2 ? 1 : -1
+        const u = x + (w * 0.5 + 0.27) * s,
+          v = z + (r() - 0.5) * d
+        const h = 0.14 + r() * 0.55
+        decal(b, 'weeds', u, h * 0.46, v, 0.61 + r() * 0.36, h, r() * Math.PI, 0xc3bb99)
+      }
+    }
+    if (kind === 'car') {
+      ground('stains', x + w * 0.49, z + d * 0.29, 1.61, 1.36, r() * 5)
+      for (let i = 0; i < 12; i++) {
+        const u = x + 0.65 * w + r() * 1.34,
+          v = z + (r() - 0.5) * 3
+        box(u, 0.025, v, 0.07 + r() * 0.12, 0.028, 0.08, 0x423e37, r() * 6, 0.14)
+      }
+    }
+  }
+  for (let i = 0; i < 390; i++) {
+    const x = (r() - 0.5) * (i < 160 ? 16 : 150),
+      z = (r() - 0.5) * 141
+    const a = r() * 6.28,
+      size = 0.13 + r() ** 3 * 0.26
+    if (i % 4 === 1) ground('paper', x, z, 0.24, 0.34, a)
+    else if (i % 12 === 0) ground('stains', x, z, size * 6, size * 3, a)
+    else {
+      const color = [0x554737, 0xa69178, 0x746657, 0x4d463d][i % 4]
+      const px = x + Math.sin(a) * size,
+        pz = z + Math.cos(a) * size
+      b.quad(
+        [
+          [x, 0.023, z],
+          [px, 0.034, pz],
+          [px + Math.cos(a) * size * 0.65, 0.017, pz - Math.sin(a) * size * 0.65],
+          [x + Math.cos(a) * size * 0.33, 0.018, z - Math.sin(a) * size * 0.33],
+        ],
+        color,
+        'rough',
+      )
+    }
+  }
+  // Clôture haute des quais et pontons.
+  for (let i = -80; i < 80; i += 5) {
+    for (const s of [-1, 1]) {
+      const x = s * 80.35
+      decal(b, 'mesh', x, 1.85, i + 2.5, 4.99, 2.37, halfPi)
+      pipe(x, 1.76, i, 0.083, 3.52, metal)
+      beam(x, 3.08, i, x, 3.08, i + 5, 0.062, metal)
+      if (i % 15 === 0) decal(b, 'poster', x - s * 0.09, 1.65, i + 1.5, 0.57, 0.78, -s * halfPi)
+    }
+  }
+}
+
+// Les bollards et les défenses restent hors des six mètres de la passerelle.
+function northQuay(b) {
+  const { box, beam, pipe } = b
+  function bollard(x, z) {
+    box(x, 0.065, z, 0.71, 0.13, 0.61, ink)
+    pipe(x, 0.32, z, 0.43, 0.45, 0xaa702c, 'rough')
+    pipe(x, 0.564, z, 0.54, 0.128, gold)
+    pipe(x, 0.64, z, 0.32, 0.039, 0x765832)
+    box(x, 0.49, z, 0.75, 0.115, 0.22, 0xc89033)
+  }
+  // Défenses en caoutchouc suspendues contre la paroi.
+  function fender(x, z) {
+    for (const s of [-1, 1]) beam(x + s * 0.38, 0.12, z + 0.08, x + s * 0.23, -0.68, z - 0.17, 0.048, metal)
+    const p = (angle, r, d) => [x + Math.cos(angle) * r, -1 + Math.sin(angle) * r, z - d]
+    for (let i = 0; i < 14; i++) {
+      const a = (i * Math.PI) / 7,
+        c = ((i + 1) * Math.PI) / 7
+      b.quad([p(a, 0.56, 0), p(a, 0.56, 0.31), p(c, 0.56, 0.31), p(c, 0.56, 0)], ink)
+      b.quad([p(c, 0.56, 0.31), p(a, 0.56, 0.31), p(a, 0.32, 0.31), p(c, 0.32, 0.31)], 0x15191a)
+      b.quad([p(a, 0.32, 0.31), p(a, 0.32, 0), p(c, 0.32, 0), p(c, 0.32, 0.31)], ink)
+    }
+  }
+  box(0, -1.56, -80.67, 162, 3.105, 0.66, 0x6a6b60, 0, 0, 0, 'rough')
+  for (const s of [-1, 1]) {
+    // La rambarde se termine à x = ±3 m. L'accostage reste libre à z = -81 m.
+    box(s * 42, 0.11, -80.69, 78, 0.22, 0.59, 0x9b9589, 0, 0, 0, 'rough')
+    for (const h of [0.72, 1.22]) box(s * 42, h, -80.69, 78, 0.069, 0.073, metal)
+    for (let i = 0; i <= 26; i++) {
+      const x = s * (3.0625 + i * 2.99)
+      pipe(x, 0.742, -80.69, 0.105, 1.11, metal)
+      if (i < 26) {
+        b.wall(x + s * 1.49, 0.18, -80.384, 2.978, 0.081, 0, i % 2 ? 0xa78a58 : 0x574e44, 'rough')
+        b.wall(x + s * 1.49, -1.12, -81.01, 2.99, 2.38, Math.PI, 0x857a66, 'rough')
+      }
+    }
+    const x = s * 3.13
+    pipe(x, 0.82, -80.68, 0.22, 1.58, 0xb37c28)
+    pipe(x, 1.48, -80.68, 0.241, 0.15, ink)
+    pipe(x, 1.62, -80.68, 0.161, 0.132, 0x85e2ff, 'lit')
+    for (const u of [3.95, 8.35, 48, 66, 74]) {
+      bollard(s * u, -80.04)
+      fender(s * u, -81.035)
+    }
+    // Plaque verticale du port et bandes de sécurité au bord du quai.
+    b.wall(s * 4.21, 0.915, -80.59, 1.94, 0.39, 0, 0xc2b383, 'caution', 4)
+    for (let k = 0; k < 8; k++) box(s * (3.28 + k * 0.82), 0.009, -79.43, 0.57, 0.018, 0.104, 0xb09255)
+  }
+  // Deux appontements sur pieux portent les portiques, sans dalle au milieu du bassin.
+  for (const [x, length] of [
+    [-22.5, 23],
+    [35, 18],
+  ]) {
+    box(x, -0.38, -88.78, length, 0.76, 15.56, 0x9e9a89, 0, 0, 0, 'rough')
+    for (const s of [-1, 1]) {
+      box(x + s * 5, 0.047, -88.7, 0.16, 0.09, 15.38, metal)
+      for (const z of [-82, -87, -91, -96]) {
+        pipe(x + s * (length * 0.5 - 0.76), -1.6, z, 0.9, 2.61, 0x5e645e, 'rough')
+      }
+      bollard(x + s * (length * 0.5 - 1.71), -95.97)
+      fender(x + s * (length * 0.5 - 1.71), -96.57)
+    }
+  }
+  // Câbles du navire à l'ouest, avec leur flèche entre bord et bittes d'amarrage.
+  for (const x of [-32.29, -12.71]) {
+    const u = x - 10
+    beam(x, 0.35, -95.97, u, 1.07, -104.24, 0.088, 0x815e3e)
+    beam(u, 1.07, -104.24, u - 4, 4.52, -111.4, 0.088, 0x815e3e)
+  }
 }

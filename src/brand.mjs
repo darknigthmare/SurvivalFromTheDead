@@ -31,6 +31,7 @@ import {
   Map,
   ArrowLeft,
   Eye,
+  Flashlight,
 } from 'lucide'
 const icons = {
   MapPin,
@@ -64,6 +65,7 @@ const icons = {
   Map,
   ArrowLeft,
   Eye,
+  Flashlight,
 }
 export const $ = (sel) => document.querySelector(sel)
 export const icon = (name) =>

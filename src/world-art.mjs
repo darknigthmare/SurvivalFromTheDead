@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { surface } from './port-media.mjs'
 import { bounds, exits, obstacles } from './world-layout.mjs'
 
 export function randomSource(seed = 2027) {
@@ -9,7 +10,7 @@ export function paint(width, height, draw) {
   const canvas = document.createElement('canvas')
   canvas.width = width
   canvas.height = height
-  const ctx = canvas.getContext('2d')
+  const ctx = canvas.getContext('2d', { willReadFrequently: true })
   draw(ctx, width, height)
   const map = new T.CanvasTexture(canvas)
   map.wrapS = map.wrapT = T.RepeatWrapping
@@ -66,7 +67,7 @@ export function groundArt(night, random) {
       [-60, 0, 6, 162],
     ]
     for (const [x, z, rw, rd] of roads) {
-      rect(c, '#686661', x - rw / 2, z - rd / 2, rw, rd)
+      rect(c, '#777674', x - rw / 2, z - rd / 2, rw, rd)
       if (rw < rd)
         for (const s of [-1, 1]) {
           rect(c, '#e1d8be', x + s * (rw / 2 - 0.55), z - rd / 2, 0.12, rd)
@@ -74,12 +75,12 @@ export function groundArt(night, random) {
         }
     }
     for (let z = -79; z < 81; z += 5) {
-      rect(c, '#e7cc7c', -0.18, z, 0.12, 2.4)
-      rect(c, '#e7cc7c', 0.06, z, 0.12, 2.4)
+      rect(c, '#ded5bd', -0.18, z, 0.12, 2.4)
+      rect(c, '#ded5bd', 0.06, z, 0.12, 2.4)
       for (const x of [-14, 34, 60]) rect(c, '#f8eaca', z, x, 2.5, 0.1)
     }
     for (const z of [-25, -6.8, 24, 49]) for (let i = -6.5; i < 7; i++) rect(c, '#d4cbb7', i, z, 0.55, 2.3)
-    for (const { x, z } of exits) {
+    for (const { x, z, kind } of exits) {
       c.save()
       c.translate(x, z)
       c.fillStyle = '#384748'
@@ -89,8 +90,17 @@ export function groundArt(night, random) {
       c.lineWidth = 0.32
       c.strokeStyle = '#ffcb5c'
       c.stroke()
-      for (const s of [-1, 1]) rect(c, '#dceae3', s * 1.1 - 0.35, -2, 0.7, 4)
-      rect(c, '#dceae3', -1, -0.35, 2, 0.7)
+      if (kind === 'boat') {
+        c.strokeStyle = '#7adaff'
+        c.stroke()
+        c.fillStyle = '#cef7ff'
+        c.textAlign = 'center'
+        c.font = '900 5px sans-serif'
+        c.fillText('B', 0, 1.8)
+      } else {
+        for (const s of [-1, 1]) rect(c, '#dceae3', s * 1.1 - 0.35, -2, 0.7, 4)
+        rect(c, '#dceae3', -1, -0.35, 2, 0.7)
+      }
       c.restore()
     }
     for (let i = 0; i < 800; i++) {
@@ -134,33 +144,8 @@ export function groundArt(night, random) {
         0.04 + random() * 0.23,
       )
     }
-    // Une seule projection pour tous les obstacles. Les ombres superposées restent de même densité.
-    c.fillStyle = '#172439'
-    c.beginPath()
-    for (const { x, z, w, d, h, kind } of obstacles) {
-      const a = x - w / 2,
-        b = z - d / 2,
-        u = h * 1.05,
-        v = h * 1.62
-      c.moveTo(a, b)
-      c.lineTo(a + w, b)
-      c.lineTo(a + w + u, b + v)
-      c.lineTo(a + w + u, b + d + v)
-      c.lineTo(a + u, b + d + v)
-      c.lineTo(a, b + d)
-      c.closePath()
-      if (kind === 'palm')
-        for (let i = 0; i < 18; i++) {
-          const angle = i * 2.4
-          c.moveTo(x + u, z + v)
-          c.lineTo(x + u + Math.sin(angle) * 3, z + v + Math.cos(angle) * 3)
-          c.lineTo(x + u + Math.sin(angle - 0.24) * 2, z + v + Math.cos(angle - 0.24) * 2)
-          c.closePath()
-        }
-    }
-    c.globalAlpha = 0.57
-    c.fill()
-    c.globalAlpha = 1
+    // Real directional shadows are applied by the renderer. Only the local
+    // contact darkening around obstacles belongs in the ground albedo.
     for (const { x, z, w, d, kind } of obstacles) {
       for (const r of [0.08, 0.17, 0.31, 0.52, 0.9]) {
         rect(c, '#0c182726', x - w / 2 - r, z - d / 2 - r, w + 2 * r, d + 2 * r)
@@ -176,7 +161,15 @@ export function groundArt(night, random) {
       }
     }
     if (night) {
-      rect(c, '#061929a3', -81, -81, size, size)
+      for (let z = -67; z <= 72; z += 24) {
+        for (const x of [-6, 6]) {
+          const pool = c.createRadialGradient(x, z, 0, x, z, 9)
+          pool.addColorStop(0, '#ffb762c9')
+          pool.addColorStop(0.4, '#ffa6565c')
+          pool.addColorStop(1, '#ff914700')
+          rect(c, pool, x - 9, z - 9, 18, 18)
+        }
+      }
       for (const { x, z } of exits) {
         const grad = c.createRadialGradient(x, z, 0, x, z, 9)
         grad.addColorStop(0, '#2bf1d947')
@@ -190,68 +183,74 @@ export function groundArt(night, random) {
 }
 
 export function textureSet(random, night) {
-  const facade = paint(512, 512, (c) => {
-    rect(c, '#fffae8', 0, 0, 512, 512)
-    for (let floor = 0; floor < 2; floor++) {
-      const y = floor * 256
-      rect(c, '#99897d', 0, y, 512, 12)
-      rect(c, '#b3a498', 0, y + 12, 512, 12)
-      for (let j = 0; j < 2; j++) {
-        const x = 128 + j * 256
-        rect(c, '#ad9c84', x - 57, y + 43, 114, 154)
-        rect(c, '#fffceb', x - 57, y + 39, 114, 148)
-        rect(c, '#383c40', x - 50, y + 44, 100, 147)
-        rect(c, '#111a22', x - 45, y + 47, 90, 135)
-        const light = night && j + floor === 1
-        for (let pane = 0; pane < 3; pane++)
-          for (let col = 0; col < 2; col++) {
-            rect(
-              c,
-              light ? '#ffbf6a' : ['#3e4a4b', '#25363d', '#576262', '#102029'][Math.floor(random() * 4)],
-              x - 43 + col * 44,
-              y + 51 + pane * 43,
-              40,
-              40,
-            )
+  const facade =
+    surface(0, 0) ??
+    paint(512, 512, (c) => {
+      rect(c, '#fffae8', 0, 0, 512, 512)
+      for (let floor = 0; floor < 2; floor++) {
+        const y = floor * 256
+        rect(c, '#99897d', 0, y, 512, 12)
+        rect(c, '#b3a498', 0, y + 12, 512, 12)
+        for (let j = 0; j < 2; j++) {
+          const x = 128 + j * 256
+          rect(c, '#ad9c84', x - 57, y + 43, 114, 154)
+          rect(c, '#fffceb', x - 57, y + 39, 114, 148)
+          rect(c, '#383c40', x - 50, y + 44, 100, 147)
+          rect(c, '#111a22', x - 45, y + 47, 90, 135)
+          const light = night && j + floor === 1
+          for (let pane = 0; pane < 3; pane++)
+            for (let col = 0; col < 2; col++) {
+              rect(
+                c,
+                light ? '#ffbf6a' : ['#3e4a4b', '#25363d', '#576262', '#102029'][Math.floor(random() * 4)],
+                x - 43 + col * 44,
+                y + 51 + pane * 43,
+                40,
+                40,
+              )
+            }
+          for (const s of [-1, 1]) {
+            const sx = x + s * 78 - 22
+            rect(c, '#1c3037', sx, y + 40, 44, 154)
+            for (let m = 0; m < 22; m++) rect(c, '#526962', sx + 3, y + 44 + m * 6, 38, 4)
           }
-        for (const s of [-1, 1]) {
-          const sx = x + s * 78 - 22
-          rect(c, '#1c3037', sx, y + 40, 44, 154)
-          for (let m = 0; m < 22; m++) rect(c, '#526962', sx + 3, y + 44 + m * 6, 38, 4)
+          rect(c, '#766d60', x - 68, y + 196, 136, 18)
+          rect(c, '#fcfff5', x - 68, y + 188, 136, 11)
         }
-        rect(c, '#766d60', x - 68, y + 196, 136, 18)
-        rect(c, '#fcfff5', x - 68, y + 188, 136, 11)
       }
-    }
-    weather(c, random)
-  })
-  const steel = paint(512, 512, (c) => {
-    rect(c, '#999896', 0, 0, 512, 512)
-    for (let i = 0; i < 512; i += 32) {
-      rect(c, '#545659', i, 0, 5, 512)
-      rect(c, '#b8b8b8', i + 6, 0, 9, 512)
-      rect(c, '#fff5ec', i + 14, 0, 3, 512)
-      rect(c, '#e0dbd5', i + 17, 0, 15, 512)
-      for (const y of [15, 490]) rect(c, '#4e4b46', i + 22, y, 5, 6)
-    }
-    weather(c, random)
-  })
-  const rough = paint(512, 512, (c) => {
-    rect(c, '#d2d1ca', 0, 0, 512, 512)
-    for (let j = 0; j < 3; j++)
-      for (let i = 0; i < 4000; i++) {
-        const width = random() * (j + 1) ** 3
-        rect(
-          c,
-          random() < 0.6 ? '#5c544910' : '#ffe6c420',
-          random() * 512,
-          random() * 512,
-          width,
-          width * random(),
-        )
+      weather(c, random)
+    })
+  const steel =
+    surface(0, 1) ??
+    paint(512, 512, (c) => {
+      rect(c, '#999896', 0, 0, 512, 512)
+      for (let i = 0; i < 512; i += 32) {
+        rect(c, '#545659', i, 0, 5, 512)
+        rect(c, '#b8b8b8', i + 6, 0, 9, 512)
+        rect(c, '#fff5ec', i + 14, 0, 3, 512)
+        rect(c, '#e0dbd5', i + 17, 0, 15, 512)
+        for (const y of [15, 490]) rect(c, '#4e4b46', i + 22, y, 5, 6)
       }
-    grain(c, 94, random)
-  })
+      weather(c, random)
+    })
+  const rough =
+    surface(1, 1) ??
+    paint(512, 512, (c) => {
+      rect(c, '#d2d1ca', 0, 0, 512, 512)
+      for (let j = 0; j < 3; j++)
+        for (let i = 0; i < 4000; i++) {
+          const width = random() * (j + 1) ** 3
+          rect(
+            c,
+            random() < 0.6 ? '#5c544910' : '#ffe6c420',
+            random() * 512,
+            random() * 512,
+            width,
+            width * random(),
+          )
+        }
+      grain(c, 94, random)
+    })
   const deck = paint(512, 1024, (c, w, h) => {
     const shade = c.createLinearGradient(0, 0, w, 0)
     shade.addColorStop(0, '#444a4a')
@@ -360,4 +359,46 @@ export function textureSet(random, night) {
     rect(c, grad, 0, 0, 128, 128)
   })
   return { facade, steel, rough, labels, caution, flare, skyline, deck }
+}
+
+// Preserve metre-scale painted markings, mix two scales of aggregate and
+// modulate gloss with damp areas. One ground draw, independent of street count.
+export function roadSurface(night, random) {
+  const map = groundArt(night, random)
+  const aggregate =
+    surface(1, 0) ??
+    paint(64, 64, (c) => {
+      rect(c, '#777777', 0, 0, 64, 64)
+      grain(c, 60, random)
+    })
+  aggregate.repeat.set(40, 40)
+  const mat = new T.MeshStandardMaterial({
+    map,
+    roughness: 0.74,
+    metalness: 0.015,
+    bumpMap: aggregate,
+    bumpScale: 0.055,
+  })
+  mat.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <map_fragment>',
+        `
+      #include <map_fragment>
+      vec3 gravel=texture2D(bumpMap,vBumpMapUv).rgb;
+      float wear=texture2D(bumpMap,mat2(.72,.69,-.69,.72)*vBumpMapUv*.41).r;
+      float damp=smoothstep(.22,.37,1.-texture2D(bumpMap,vBumpMapUv*.28,2.).r-.58);
+      float aggregate=clamp(0.23+gravel.g*2.35+wear*1.1,.33,1.52);
+      diffuseColor.rgb*=aggregate*(1.-damp*.28);
+    `,
+      )
+      .replace(
+        '#include <roughnessmap_fragment>',
+        `
+      #include <roughnessmap_fragment>
+      roughnessFactor=clamp(.68+.24*aggregate-damp*.47,.28,.96);
+    `,
+      )
+  }
+  return mat
 }

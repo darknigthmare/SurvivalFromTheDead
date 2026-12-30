@@ -1,5 +1,7 @@
 import * as T from 'three'
 import { $ } from './brand.mjs'
+import { environmentMap } from './port-media.mjs'
+import { Photograph } from './photography.mjs'
 import { createRefuge, visitStep } from './refuge.mjs'
 import { createWorld } from './world.mjs'
 import { createActor, createWeapon, createCrate } from './models.mjs'
@@ -18,32 +20,58 @@ export class GameClient {
     this.sound = sound
     this.finish = finish
     const canvas = $('#view')
-    this.renderer = new T.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' })
+    this.renderer = new T.WebGLRenderer({
+      canvas,
+      antialias: settings.quality === 'high',
+      powerPreference: 'high-performance',
+    })
     this.renderer.autoClear = false
     const gl = this.renderer.getContext(),
       info = gl.getExtension('WEBGL_debug_renderer_info')
     const software = info && /swiftshader|llvmpipe/i.test(gl.getParameter(info.UNMASKED_RENDERER_WEBGL))
-    this.scale = software ? 0.55 : 1
+    this.software = !!software
+    this.scale = software ? 0.5 : 1
+    this.renderer.shadowMap.enabled = true
+    this.renderer.shadowMap.type = software ? T.BasicShadowMap : T.PCFSoftShadowMap
+    this.photo = new Photograph(this.renderer)
+    if (!software) this.photo.buffer.samples = Math.min(this.renderer.capabilities.maxSamples, 4)
     this.controls = new Controls(canvas, settings, pause)
     this.scene = new T.Scene()
+    this.probe = environmentMap()
+    this.lamp = new T.SpotLight(0xfff5dc, 0, 40, 0.43, 0.83, 1.52)
+    this.lamp.shadow.mapSize.set(512, 512)
+    this.lamp.shadow.camera.near = 0.25
+    this.lamp.shadow.normalBias = 0.018
+    this.flash = new T.PointLight(0xff9842, 0, 6, 2)
+    this.scene.add(this.lamp, this.lamp.target, this.flash)
     this.effects = new Effects(this.scene)
     this.camera = new T.PerspectiveCamera(72, 1, 0.025, 550)
     this.gunScene = new T.Scene()
     this.gunCamera = new T.PerspectiveCamera(72, 1, 0.025, 5)
-    const sun = new T.DirectionalLight(0xffdcb9, 2.4)
-    sun.position.set(-1, 4, 1)
-    this.gunScene.add(new T.HemisphereLight(0xe4eeff, 0xa59486, 1.9), sun)
+    this.keylight = new T.DirectionalLight(0xffcf95, 2.4)
+    this.fill = new T.HemisphereLight(0xe4eeff, 0xa59486, 1.55)
+    this.flare = new T.PointLight(0xff964a, 0, 1.4)
+    this.flare.position.set(0.1, -0.03, -0.74)
+    this.gunScene.add(this.keylight, this.fill, this.flare)
     this.models = new Map()
     this.guns = {}
     this.frame = this.frame.bind(this)
   }
-  start(g) {
+  economyMode() {
+    return this.settings.quality === 'low' || (this.software && this.settings.quality !== 'high')
+  }
+  start(g, torch = g.mode === 'horde') {
     this.stop()
     const night = g.mode === 'horde'
     const visit = g.phase === 'refuge'
-    if (!this.world || this.night !== night || this.visit !== visit) {
+    const economy = this.economyMode()
+    this.controls.torch = torch
+    if (!this.world || this.night !== night || this.visit !== visit || this.economy !== economy) {
       this.world?.dispose()
-      this.world = visit ? createRefuge(this.scene) : createWorld(this.scene, { night })
+      this.economy = economy
+      this.scene.environment = this.gunScene.environment = economy ? null : this.probe
+      this.scene.environmentIntensity = 0.25
+      this.world = visit ? createRefuge(this.scene) : createWorld(this.scene, { night, economy })
       this.visit = visit
       this.night = night
     }
@@ -52,6 +80,19 @@ export class GameClient {
     this.hud = new HUD($('#hud'), this.settings, this.controls.mobile)
     this.gun = this.guns[g.weapon] ??= createWeapon(g.weapon)
     this.gunScene.add(this.gun)
+    if (this.software) {
+      const simplifyMaps = (part) => {
+        const mat = part.material
+        for (const tex of [mat?.map, mat?.bumpMap]) {
+          if (tex?.anisotropy > 1) {
+            tex.anisotropy = 1
+            tex.needsUpdate = true
+          }
+        }
+      }
+      this.scene.traverse(simplifyMaps)
+      this.gun.traverse(simplifyMaps)
+    }
     this.controls.player = g.player
     this.accumulator = 0
     this.smooth = 0
@@ -66,6 +107,14 @@ export class GameClient {
     this.gun?.removeFromParent()
     this.game = null
   }
+  addModel(mesh) {
+    mesh.traverse((part) => {
+      if (!part.isMesh || part.material.transparent || part.material.isMeshBasicMaterial) return
+      part.castShadow = !this.economy
+      part.receiveShadow = true
+    })
+    this.scene.add(mesh)
+  }
   remove(obj) {
     obj.removeFromParent()
     obj.userData.dispose?.()
@@ -75,6 +124,8 @@ export class GameClient {
     this.controls.clear()
   }
   resume() {
+    // Réinitialiser les ombres et les matériaux si le niveau change en pause.
+    if (this.game && this.economy !== this.economyMode()) return this.start(this.game, this.controls.torch)
     this.controls.active = true
     this.controls.lock()
     this.last = performance.now()
@@ -163,7 +214,7 @@ export class GameClient {
     for (const actor of g.actors) {
       if (!this.models.has(actor)) {
         const mesh = createActor(actor.kind, actor.id)
-        scene.add(mesh)
+        this.addModel(mesh)
         this.models.set(actor, mesh)
       }
       update(actor, this.models.get(actor))
@@ -171,7 +222,7 @@ export class GameClient {
     for (const crate of g.crates) {
       if (!this.models.has(crate)) {
         const mesh = createCrate(crate.kind)
-        scene.add(mesh)
+        this.addModel(mesh)
         this.models.set(crate, mesh)
       }
       update(crate, this.models.get(crate))
@@ -179,7 +230,7 @@ export class GameClient {
     if (s.third && !this.visit) {
       if (!this.models.has(p)) {
         const mesh = createActor('player', 0)
-        scene.add(mesh)
+        this.addModel(mesh)
         this.models.set(p, mesh)
       }
       update(p, this.models.get(p), true)
@@ -191,9 +242,28 @@ export class GameClient {
         this.models.delete(body)
       }
     }
-    renderer.clear()
-    renderer.render(scene, camera)
+    const enhanced = !this.economy
+    const cabin = g.phase === 'plane'
+    this.lamp.position.set(p.x, p.y + 1.51, p.z)
+    this.lamp.target.position.set(0, 0, -12).applyEuler(camera.rotation).add(this.lamp.position)
+    this.lamp.intensity = this.controls.torch && g.phase !== 'drop' ? 63 : 0
+    this.lamp.castShadow = enhanced && !this.visit && this.lamp.intensity > 0
+    this.flash.position.set(0.15, -0.12, -0.75).applyEuler(camera.rotation).add(this.lamp.position)
+    const muzzle = s.motion ? p.recoil ** 4 : 0
+    this.flash.intensity = 19 * muzzle
+    if (enhanced) this.photo.expose(renderer, scene, camera, w, h)
+    else {
+      renderer.clear()
+      renderer.render(scene, camera)
+    }
     if (!showSelf && g.phase !== 'drop') {
+      this.keylight.position.set(-32, 51, -167).applyQuaternion(camera.quaternion.clone().invert())
+      this.keylight.color.set(cabin ? 0xff654b : this.night ? 0xa2c8ff : 0xffd7aa)
+      this.keylight.intensity = cabin ? 2.45 : this.night ? 1.25 : 3.3
+      this.fill.intensity = cabin ? 1.24 : this.night ? 1.02 : 1.55
+      this.fill.groundColor.set(cabin ? 0xd33f27 : this.night ? 0x52667a : 0xa59486)
+      this.flare.intensity = muzzle * 1.6
+      this.gunScene.environmentIntensity = this.scene.environmentIntensity
       this.gun.userData.animate({ ...p, time: g.time, aspect, speed: s.motion ? p.speed : 0 })
       renderer.clearDepth()
       renderer.render(this.gunScene, this.gunCamera)

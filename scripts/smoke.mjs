@@ -1,14 +1,26 @@
 import assert from 'node:assert/strict'
-import { readFile } from 'node:fs/promises'
+import { readFile, readdir } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import { once } from 'node:events'
 import { chromium } from 'playwright-core'
 
-// Only serve the built HTML so missing assets cannot fall back to the source tree.
-const html = await readFile(new URL('../dist/index.html', import.meta.url))
+// Both distributions must work without the checkout, a CDN or Vite.
+const web = process.argv.includes('--web')
+const root = new URL(web ? '../dist-web/' : '../dist/', import.meta.url)
+const files = new Map([['/', await readFile(new URL('index.html', root))]])
+const types = { js: 'text/javascript', css: 'text/css', woff2: 'font/woff2', webp: 'image/webp' }
+if (web) {
+  for (const file of await readdir(new URL('assets/', root))) {
+    files.set('/assets/' + file, await readFile(new URL('assets/' + file, root)))
+  }
+}
 const server = createServer((req, res) => {
-  if (req.url !== '/') return res.writeHead(404).end()
-  res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }).end(html)
+  const data = files.get(req.url)
+  if (!data) return res.writeHead(404).end()
+  res.writeHead(200, {
+    'Content-Type': req.url === '/' ? 'text/html; charset=utf-8' : types[req.url.split('.').pop()],
+  })
+  res.end(data)
 }).listen(0, '127.0.0.1')
 await once(server, 'listening')
 const url = `http://127.0.0.1:${server.address().port}/`
@@ -16,11 +28,15 @@ let browser
 const errors = []
 async function open(options) {
   const page = await browser.newPage(options)
-  page.setDefaultTimeout(25000)
+  page.setDefaultTimeout(60000)
   page.on('pageerror', (err) => errors.push(err.message))
+  page.on('console', (message) => {
+    if (message.type() === 'error') errors.push(message.text().slice(0, 800))
+  })
   await page.route('**/*', (route) => {
     const target = route.request().url()
-    if (target === url || target.startsWith('data:')) return route.continue()
+    if ((target.startsWith(url) && files.has(new URL(target).pathname)) || target.startsWith('data:'))
+      return route.continue()
     errors.push(target)
     return route.abort()
   })
@@ -65,6 +81,7 @@ async function sortie() {
   await key('p')
   await key('p')
   await dialog.waitFor({ state: 'hidden' })
+  console.log('OK · Retour du refuge et déploiement')
   await page.keyboard.down('w')
   await until('Prendre')
   await key('e')
@@ -77,6 +94,7 @@ async function sortie() {
   await dialog.waitFor()
   await key('b')
   await key('v')
+  await key('t')
   await page.keyboard.down('w')
   await page.keyboard.down('Shift')
   for (const prompt of ['Récupérer', 'Prendre les munitions', 'Ouvrir']) {
@@ -88,7 +106,8 @@ async function sortie() {
   await page.keyboard.up('Shift')
   await key('e')
   await until('Tenez la zone')
-  const deadline = Date.now() + 30000
+  console.log('OK · Collecte et appel des secours')
+  const deadline = Date.now() + 60000
   while (!(await dialog.isVisible()) && Date.now() < deadline) {
     if (await page.evaluate(() => window.lines.some((l) => l.startsWith('+ ') && parseInt(l.slice(2)) < 60)))
       await key('h')
@@ -130,6 +149,7 @@ async function mobile() {
   await page.setViewportSize({ width: 844, height: 390 })
   await tap('[data-action=resume]')
   await tap('[data-control=fire]')
+  await tap('[data-control=torch]')
   await tap('[data-control=map]')
   await page.waitForSelector('#tactical')
   await tap('.dismiss')

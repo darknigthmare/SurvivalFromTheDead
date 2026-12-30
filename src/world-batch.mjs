@@ -13,14 +13,25 @@ export function batch(parent, textures, split = false) {
   function material(key) {
     if (!materials.has(key)) {
       const basic = key === 'lit' || key === 'labels'
-      const Material = basic ? T.MeshBasicMaterial : T.MeshLambertMaterial
-      materials.set(
-        key,
-        new Material({
-          vertexColors: true,
-          map: textures[key] || null,
-        }),
-      )
+      const options = { vertexColors: true, map: textures[key] || null }
+      const physical = ['steel', 'rough', 'deck', 'facade'].includes(key) && options.map
+      let material
+      if (basic) material = new T.MeshBasicMaterial(options)
+      else if (physical) {
+        const metal = key === 'steel' || key === 'deck'
+        material = new T.MeshStandardMaterial({
+          ...options,
+          roughness: metal ? 0.53 : 0.84,
+          metalness: metal ? 0.37 : 0.01,
+          color: metal ? 0xfefdfa : 0xffffff,
+          bumpMap: options.map,
+          bumpScale: metal ? 0.018 : 0.025,
+        })
+        material.color.multiplyScalar(metal ? 1.54 : 1.22)
+      } else {
+        material = new T.MeshLambertMaterial(options)
+      }
+      materials.set(key, material)
     }
     return materials.get(key)
   }
@@ -100,6 +111,7 @@ export function batch(parent, textures, split = false) {
         mesh.setMatrixAt(i, m)
         mesh.setColorAt(i, t)
       })
+      mesh.castShadow = mesh.receiveShadow = key !== 'lit' && key !== 'skyline'
       parent.add(mesh)
     }
     for (const [key, { positions, colors, uv, indices }] of surfaces) {
@@ -109,7 +121,9 @@ export function batch(parent, textures, split = false) {
       g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
       g.setIndex(indices)
       g.computeVertexNormals()
-      parent.add(new T.Mesh(g, material(key)))
+      const mesh = new T.Mesh(g, material(key))
+      mesh.receiveShadow = key !== 'lit'
+      parent.add(mesh)
     }
     pools.clear()
     surfaces.clear()
