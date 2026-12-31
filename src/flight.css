@@ -1,0 +1,35 @@
+.boarding-choice {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border: 1px solid #ffffff36;
+  background: #13191e;
+}
+.boarding-choice button {
+  padding: 12px 3px;
+  min-height: 43px;
+  font-size: clamp(13px, 3.65vw, 18px);
+  letter-spacing: 0.031em;
+  gap: 5px;
+}
+.boarding-choice button + button {
+  border-left: 1px solid #ffffff36;
+}
+.boarding-choice button[aria-pressed='true'] {
+  background: var(--hot);
+  color: #141413;
+}
+.boarding-choice button:hover {
+  box-shadow: inset 0 0 0 1px var(--hot);
+}
+.boarding-choice svg {
+  width: 15px;
+  height: 15px;
+}
+@media (max-width: 425px) {
+  .boarding-choice {
+    grid-template-columns: 0.8fr 0.98fr 1.22fr;
+  }
+  .boarding-choice button {
+    gap: 1px;
+  }
+}

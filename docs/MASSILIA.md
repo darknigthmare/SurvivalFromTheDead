@@ -1,0 +1,411 @@
+# Massilia 0.8 — validation du solo et de l’Escouade
+
+## Comment reproduire les contrôles
+
+Le client complet est disponible sous la forme d’un HTML autonome et d’un site statique. Le paquet d’hébergement contient la version web et le serveur de jeu. Les fichiers Blender exportés sont chargés par le moteur. Les scènes du dortoir, de l’évacuation et du transport médical sont générées par les scripts Python du répertoire `scripts`. Les modèles de personnages sont produits par le code Three.js.
+
+| Test | Résultat local | Ce que le test établit |
+| --- | --- | --- |
+| `npm test` | 295 contrôles réussis sous Node.js 22.24.0 | Logique de combat, règles, trajets déterministes, sauvegardes, réseau, poses et structures des modèles. |
+| `npm run smoke` et `npm run smoke -- --web` | Deux parcours Chromium terminés | Recrutement, refuge, cargo, saut, collecte, évacuation, sauvegarde, contrat et départ de nuit. Écran tactile émulé. |
+| `npm run smoke:coop -- --hub` | Deux profils de navigateur et le serveur du paquet | Présence au refuge, vote, casier, chargement du cargo et arrivée dans le port. Déplacement au refuge piloté sur les trames reçues. |
+| `npm run smoke:relay` | HTTPS, WSS, refus sans invitation et reprise sur un autre port | Les clients retrouvent leur siège et leur équipement en rejoignant dans l’ordre. Les caisses dans un rayon de 112 m sont transmises. Le nouveau fichier de relais garde aussi les caisses éloignées. |
+| `npm run smoke:standby` | Arrêt forcé puis bascule volontaire sur deux sorties distinctes | Deux processus serveur, deux clients sans moteur graphique. Chaque client garde sa place au refuge après la relève et fournit au secours son propre ticket. |
+| `npm run smoke:voice` et `npm run smoke:audio` | Voix synthétique de proximité, radio et signal stéréo | Émission et réception dans deux navigateurs, distinction gauche/droite et silence au volume nul. La qualité perçue reste à vérifier au casque. |
+| `npm run smoke:scale` | 8, 32, 64 et 100 clients WebSocket | Vingt trames par connexion reçues en 1,63 s, 1,75 s, 1,74 s et 2,30 s sur une exécution locale. Chaque simulation regroupe quatre clients. |
+
+Pour les tests du serveur compilé, utiliser `npm run build:coop` puis préfixer les commandes coop, relay et standby par `COOP_PACKAGE=dist-coop`. Les tests de simulation ne mesurent pas la fluidité réelle du moteur. Un essai de 100 connexions sur la boucle locale ne prédit ni la charge d’un monde partagé à 100, ni celle d’une partie longue avec des migrations et des voix actives. Une relève nécessite un second serveur joignable et une synchronisation préalable. L’écart de temps simulé après reprise ne mesure pas la pause ressentie par les joueurs.
+
+### Parcours et limites
+
+- [Vols](VOL.md) couvre le cargo, ML 218 et Aster 07. Le transport médical permet de secourir les quatre blessés et de larguer les trois colis sur les six configurations vérifiées.
+- [Évacuations](SORTIES.md) explique les contrôles aux points C, K et A. Les deux défenses sont testées avec renforts actifs. Les évacuations se concluent par le bilan.
+- [Hautes-Terres](HAUTEURS.md) mesure le parcours de Bellevue, de l’entrée sud à l’extraction, en 35,63 secondes à deux et 35,82 à quatre sur la graine 113. Les déplacements sont connus d’avance et sans latence.
+- [Escouade](ESCOUADE.md) précise les cas de portage, l’ambulance et les tests de la M2. [Hébergement](HEBERGEMENT.md) précise la portée des comptes et des sauvegardes.
+- [Survie](SURVIE.md) décrit la perception et les réserves de population. [Personnages](PERSONNAGES.md) distingue les détails visibles des volumes réellement touchés.
+- Les sept escortes de `tests/channels.test.mjs` vérifient l’arrivée de chaque témoin par un trajet praticable, sans combat. Une autre épreuve couvre la mise à terre, la réanimation, la mort et la perte du témoignage. La difficulté de ces trajets sous la pression d’une horde demande des essais humains.
+- Les captures WebGL sont produites dans Chromium avec rendu logiciel, parfois à partir d’un état de partie ou d’une caméra préparés. Les essais ne qualifient pas le photoréalisme, les performances sur GPU physique, le comportement sur mobile réel ni les lanceurs sur un bureau Windows ou macOS.
+
+La [bible de jeu](GAME_BIBLE.md) et la [feuille de route](ROADMAP.md) distinguent le contenu livré des objectifs à atteindre. Les vérifications de parcours utilisent [Level Design Master 9152722](https://github.com/darknigthmare/Skills-LevelDesignMaster/tree/9152722b1e9949e9b0beed80fcf79d127e9e0e2e) et les guides audio et sauvegardes accessibles depuis le projet.
+
+## Historique de la 0.7
+
+Les mesures qui suivent décrivent les versions précédentes.
+
+- [Personnages et combat](PERSONNAGES.md) détaille les matériaux, les vêtements, le portage et la pénétration des panneaux.
+- [Escouade](ESCOUADE.md) couvre la défense des accès, les blessés et le métro, avec les mesures à deux et quatre joueurs.
+- [Les Hautes-Terres](HAUTEURS.md) donne les coordonnées des radios, les deux extractions et les trajets mesurés.
+- [Hébergement](HEBERGEMENT.md) décrit le partage d’une invitation et la reprise sur un autre ordinateur.
+
+### Ce que les essais mesurent
+
+| Parcours ou fonction | En 0.6 | Critère de la 0.7 | Résultat et méthode |
+| --- | --- | --- | --- |
+| Réseau M2 | Solo | Arrivée groupée, aucun blessé laissé sur le quai | 49,65 s à deux par WebSocket local. 52,28 s à quatre en simulation. Itinéraire connu, combat inclus. |
+| A7 via Bellevue | Indisponible | Traversée directe en 25 à 45 s | 36,53 s de marche, 27,20 s avec sprint, hors combat et appel final. |
+| A7 via les bois | Indisponible | Détour en 85 à 150 s | 106,10 s de marche, mêmes exclusions. |
+| Lecture du danger | Panoramique stéréo simple | Un tir se localise du bon côté et le verre réduit son niveau | `npm run smoke:audio` compare l’énergie des deux canaux dans Chromium, vitre fermée puis brisée. Le test vérifie aussi la réverbération et le silence. |
+| Reprise de partie | Réservation de 12 s | Conserver la progression sur un autre processus | `npm run smoke:relay` transfère un duo entre deux ports avec certificat éphémère, vérification WSS et refus d’un accès sans clé. |
+| Matériel perdu | Sac détruit | Une seule récupération possible | `tests/identity-audio.test.mjs` recrée le profil, neutralise le double et vérifie que ni sac ni prime ne réapparaissent. |
+
+Guides utilisés pour la conception et la vérification des parcours et de l’économie du poste, dont [Level Design Master 9152722](https://github.com/darknigthmare/Skills-LevelDesignMaster/tree/9152722b1e9949e9b0beed80fcf79d127e9e0e2e), ainsi que les guides audio et sauvegardes du projet. Les mesures de parcours ne donnent pas la durée d’une première découverte à l’aveugle.
+
+### Défense, persistance et reprise
+
+Le boîtier de secours est posé sur la glissière à (7, −39). Deux assauts sont appelés aux secondes 2 et 12, avec un plafond de 3 puis 4 infectés supplémentaires par vague en plus du nombre de joueurs. Les emplacements sont vérifiés avant apparition et le plafond du groupe s’applique. Les attaquants privilégient la radio, gardent la possibilité de répondre à un leurre ou d’attaquer un défenseur au corps à corps. Une frappe à proximité et sans obstacle retire 12 points. Un même infecté doit attendre 1,25 s entre deux frappes.
+
+Le modèle de radio et son antenne se régénèrent avec Blender 4.3 et `blender -t 3 -b --factory-startup --python-exit-code 1 -P scripts/blender_post.py -- --source`. Le fichier GLB de 261 372 octets est livré dans le jeu. Le module de géométrie des accessoires est commun à la rame et au poste. Un nouvel export du train dans un dossier isolé a donné un fichier identique à l’original.
+
+Les données sont isolées par hôte. Un relais de partie inclut l’état des équipements et de la simulation, sans profil personnel, clé ni ticket de connexion. À la restauration, le serveur reconstruit les grilles, le suivi des cibles et les liens entre les joueurs, les sacs et les véhicules. Les tests de `tests/relay.test.mjs` couvrent le vote et le coût de la première construction, l’échec récupérable, les copies de secours, les conflits de progression, le retour en véhicule et la reprise sous terre.
+
+### Audio et accessibilité
+
+Les effets ponctuels utilisent une direction relative à la caméra, une atténuation par distance et un retard de propagation à 343 m/s. La ligne entre les oreilles et la source est testée au déclenchement. Les impacts sont filtrés selon le premier obstacle et les vitres détruites cessent d’atténuer. L’envoi vers la réverbération est plus fort en galerie qu’à ciel ouvert. L’ambiance baisse brièvement pendant les alertes. Le son reste entièrement synthétisé côté client. Les sous-titres ne dépendent pas du volume. Les palettes tactiques ajustent la carte et les principaux indicateurs du HUD.
+
+### Limites des vérifications
+
+Les captures ont été produites en WebGL avec rendu logiciel. Les scènes de contrôle utilisent des poses, des positions et une caméra choisies pour l’inspection. Le test tactile utilise une émulation. Les lanceurs Windows ont été inspectés, sans exécution native. Les résultats réseau sont locaux. Aucun serveur Internet permanent n’est fourni. La dernière version Vercel confirmée est la 0.5 après le refus de publication lié au quota quotidien. Les tests de la 0.7 portent sur les distributions locales.
+
+## Historique de la version 0.6
+
+La conduite et le franchissement des obstacles sont disponibles en solo et en **Escouade**. Le métro M2 relie deux accès du port en solo. Les règles actuelles précèdent l’historique de la 0.5. Les touches indiquées correspondent aux affectations par défaut.
+
+### Personnages et chutes articulées
+
+À courte distance, les infectés ont des paupières en volume, des sourcils et des joues animés. Le clignement, le cri, le sommeil et les réactions aux coups modifient ces traits et la mâchoire. Les mèches suivent le relief du crâne. `models-face.mjs` module la brillance de la peau, des yeux et des cheveux. Les marques de coups suivent la déformation de la zone touchée. Une blessure modifie aussi la posture, la longueur du pas ou la tenue de l’arme selon le membre atteint. Les opérateurs gardent leur équipement facial.
+
+`models-ragdoll.mjs` part de la dernière pose et de la vitesse de déplacement. La direction du coup et le membre atteint déterminent l’impulsion initiale. **19 masses et 53 contraintes** représentent les segments du corps et les limites des articulations. Le calcul applique la gravité et le frottement au sol, puis corrige les contacts avec les murs et les obstacles destructibles voisins. Chaque chute compte 84 pas de 1/72 s. En réseau, le client rattrape les pas manquants à partir de la progression reçue, puis immobilise le corps en fin de chute. Ce calcul visuel local ne modifie ni les volumes de tir ni la navigation.
+
+### Franchissement et escalade
+
+À pied en surface, se placer face à un obstacle et appuyer sur **Espace**. `parkour.mjs` vérifie la portée du rebord, le trajet et la place disponible à l’arrivée. Si le passage est bloqué, le saut ordinaire reste possible.
+
+| Obstacle du décor | Coût en endurance | Mouvement |
+| --- | ---: | --- |
+| Barrière, caisse basse ou voiture assez étroite | 12 | Passage par-dessus et réception de l’autre côté |
+| Grande caisse ou conteneur simple, jusqu’à 2,65 m | 24 | Prise du rebord, traction et appui sur le toit |
+
+Une fois sur le toit, le joueur peut marcher et tirer. Franchir son bord déclenche la descente si le sol est libre. Les mains rejoignent le rebord par cinématique inverse. En vue subjective, le personnage abaisse l’arme et avance la main d’appui. Les blessures au bras ou à la jambe allongent le franchissement. Le serveur transmet la phase, les points d’appui et la progression aux équipiers.
+
+### Moto et flotte partagée
+
+| Véhicule | Places | Vitesse maximale théorique en marche avant |
+| --- | ---: | ---: |
+| Moto Sillage | 1 | 26 m/s |
+| Break Rive | 4 | 21 m/s |
+| Blindé Bastide | 4 | 16 m/s |
+
+La moto s’incline avec le braquage et la vitesse. Le pilote local suit cette inclinaison, les mains au guidon et les pieds sur les repose-pieds. Sur les trois modèles, la pression de chaque pneu modifie le profil de la roue. Les feux de freinage, les étincelles, la fumée et les projections d’eau reflètent l’état du véhicule.
+
+En **Escouade**, **E** attribue la première place libre dans l’ordre pilote, tireur, passager gauche, passager droit. Le tireur utilise son arme depuis la trappe. Les tirs alliés s’arrêtent sur une coque occupée sans blesser l’équipage. À l’arrêt, **Espace** change de siège. Si le véhicule est plein, un autre occupant dispose de quatre secondes pour accepter l’échange. Pour descendre, freiner à 2 m/s ou moins et appuyer sur **E**. Toute l’équipe doit être à pied pour évacuer.
+
+Le serveur gère les sièges et le déplacement. Une déconnexion du pilote entraîne le freinage et réserve son siège pendant le délai de reprise. Si le pilote quitte la session ou tombe à terre, un équipier disponible à bord prend le volant. Sur le client, `vehicle-smoothing.mjs` interpole les positions du break et du blindé en mouvement jusqu’au dernier état confirmé. Le tireur local utilise directement cet état pour maintenir l’alignement de la caméra et du tir.
+
+`vehicle-impact.mjs` compare les empreintes orientées des châssis et distingue les impacts sur la coque, le moteur, le réservoir et chaque roue. Sous 60 % d’intégrité, le réservoir fuit. Un moteur hors service empêche d’accélérer. À l’arrêt, **R** restaure les pneus et ajoute jusqu’à 60 points à la coque, au moteur et au réservoir. **F** ajoute jusqu’à 60 points de carburant. Chaque opération coûte deux pièces, sous réserve des services gratuits de l’atelier en solo standard.
+
+### Métro M2 et extraction ferroviaire
+
+Les ascenseurs **Fort** en (−103, 17) et **Saint-Roch** en (10, 48) desservent un quai de 134 m. Les coordonnées du sous-sol sont locales. `metro.mjs` conserve séparément les acteurs et les caisses de chaque niveau. Le personnage garde ses blessures, son sac, ses munitions et sa progression dans la mission. La première descente place douze infectés et dix caisses. La simulation de la surface reprend à la remontée. Les deux réserves latérales ont deux issues chacune.
+
+1. Descendre à pied avec **E**, hors transmission et hors extraction. En Siège, attendre la fin des trois vagues.
+2. Suivre la galerie abritée ou éviter les deux flaques sous tension intermittente. Au poste central, appuyer sur **E** pour réarmer les pompes, mettre les flaques hors tension et alimenter le quai.
+3. Rejoindre le marquage bleu de Saint-Roch et réserver une rame avec **E**. Rester dans un rayon de 3,32 m pendant l’attente puis les huit secondes d’embarquement. Quitter la zone annule la réservation.
+
+`metro-layout.mjs` synchronise l’horloge, la rame, les portes et l’embarquement. Un train arrive toutes les 30 secondes et reste 13 secondes à quai. Si le départ est prévu dans moins de huit secondes, la réservation passe au train suivant. **Dernier survivant** interdit l’extraction. **Signal perdu** exige la transmission et **Nuit des hordes** les douze éliminations. Le modèle original `src/art/metro.glb` est produit par `scripts/blender_metro.py`. L’option `--source` enregistre aussi `../Massilia-Metro.blend`.
+
+### Météo, crues et incendies
+
+En surface, la pluie suit un cycle de 120 secondes, sauf dans **Signal perdu** où elle reste continue. Au-dessus de 60 % d’intensité, cinq points bas se remplissent. L’eau se retire lorsque la pluie faiblit. La profondeur locale peut réduire la vitesse du joueur à pied de 38 %. La pluie, l’eau et l’état des pneus modifient ensemble l’accélération, le freinage et la dérive en virage. Au niveau d’eau maximal, la vitesse de pointe baisse de 18 % pour le blindé et de 47 % pour le break et la moto.
+
+Un baril qui explose peut enflammer les étals, les bancs et les barricades. `hazards.mjs` suit jusqu’à seize foyers simultanés et vérifie les dégâts toutes les demi-secondes. La pluie et la crue accélèrent l’extinction. Les quatre rideaux métalliques des quartiers s’ouvrent et se referment avec **E**. Un passage occupé empêche la fermeture. Le changement déclenche un bruit et actualise les collisions et la navigation.
+
+### Blessures et antidote NEX-13
+
+| Blessure | Effet sans traitement |
+| --- | --- |
+| Fracture | Sprint impossible et vitesse réduite de 28 % pendant 24 s |
+| Bras touché | Rechargement 55 % plus long pendant 16 s |
+| Hémorragie | Perte de 1 point de vie par seconde pendant 12 s |
+
+Le jeu détermine les blessures d’après les dégâts qui traversent la protection du véhicule et l’armure. Chez un adversaire, un coup à la jambe d’au moins 15 points réduit son allure de 34 % sans cumul.
+
+**H** consomme un soin, traite les blessures et restaure jusqu’à 55 points de vie. **J** ou le sac permet d’injecter un antidote avant la transformation. Une dose trouvée dans une caisse médicale est utilisée en priorité. À défaut, l’injection coûte un soin et deux pièces. Elle ramène l’infection à zéro et protège des nouvelles expositions pendant 45 secondes. En Escouade, la réanimation traite aussi les blessures.
+
+### Recrutement et veille de nuit
+
+Le refuge propose une mission gratuite de recrutement par poste alimenté. Une seule demande peut être active. Aïcha demande une visite à l’hôpital, Yanis un trajet de 100 m au volant et Lina une visite du marché et du commissariat dans la même sortie. Il faut ensuite remporter la partie ou réussir l’extraction en solo standard. Le spécialiste rejoint le refuge et prend la garde. Pendant la visite, **E** permet de parler aux recrues et de changer la personne de garde.
+
+Dans **Veille de nuit**, quinze infectés avancent dans la galerie du stand de tir. La grille démarre avec cent points d’intégrité et en perd dix à chaque attaque au contact. Éliminer tous les intrus avant la rupture débloque le contrat **Le dernier verrou**.
+
+### Occlusion et fréquence des animations
+
+`visibility.mjs` vérifie trois lignes de vue depuis la caméra vers la tête et les épaules des personnages éloignés. Le client écarte le modèle si les trois directions sont obstruées. Ce filtrage épargne les équipiers et les personnages proches. Les caisses ont aussi une distance maximale d’affichage.
+
+| Réglage | Début des tests d’occlusion | Poses à 24 Hz maximum | Poses à 10 Hz maximum | Limite des caisses |
+| --- | ---: | ---: | ---: | ---: |
+| Standard | 31 m | Après 24 m | Après 61 m | 108 m |
+| Économique | 16 m | Après 13 m | Après 34 m | 48 m |
+
+Au retour vers le joueur, le client décale les seuils de 2 m et 4 m pour stabiliser la cadence. Les attaques, les réactions aux coups, les franchissements et les chutes des acteurs visibles gardent une mise à jour par image. Ces choix de rendu ne réduisent pas la fréquence de simulation.
+
+### Serveur local et comptes d’escouade
+
+L’hôte lance `Jouer.cmd` sur Windows ou `sh Jouer.command` dans le dossier décompressé sur macOS ou Linux. Le paquet Windows x64 inclut le binaire Node.js 22.24.0 issu de `node-win-x64` et sa licence. Le paquet multiplateforme requiert Node.js 22.12 ou plus récent sur l’hôte. Choisir le nombre de joueurs crée un code aléatoire et ouvre le jeu sur le poste local. Le terminal affiche une invitation par interface IPv4 privée. L’invitation préremplit la taille et le code du salon. Elle ne contient pas la référence personnelle du joueur.
+
+Depuis les sources, utiliser `npm run build:coop` puis `npm run listen -- 2`. Pour tester sans ouverture du navigateur, utiliser `node scripts/serve.mjs --listen --no-browser 2`. Le serveur écoute sur le port 3000 par défaut. Le paquet utilise HTTP et WebSocket sur un réseau de confiance. Son lancement ne configure aucun accès depuis Internet. Fermer le processus arrête les parties actives.
+
+`scripts/accounts.mjs` conserve un bilan individuel dans `.massilia` sur l’hôte. `MASSILIA_DATA` permet de choisir un répertoire persistant séparé des compilations. Le serveur additionne les éliminations et les crédits d’extraction à partir de sa simulation. Un identifiant de partie empêche un second règlement consécutif. Les clés des comptes sont générées et conservées dans le navigateur, par adresse de serveur. L’écriture du bilan utilise un fichier temporaire, une copie de secours et un renommage. Ce système n’établit pas d’identité vérifiée et ne synchronise pas l’entrepôt solo. Conserver le même navigateur et la même adresse. Ne pas exposer directement le port HTTP du poste à Internet.
+
+### Mesures et contrôles de la 0.6
+
+Le contrôle de parcours a utilisé [Level Design Master 8c5311d](https://github.com/darknigthmare/Skills-LevelDesignMaster/tree/8c5311d5b9e639ccbd4860742c61d0e93df96b1d). Les douze parcours de surface de `npm run routes` restent praticables. La suite `tests/metro.test.mjs` couvre les changements de niveau, l’alimentation, les deux fuites, le train et les restrictions d’évacuation. Le parcours souterrain de contrôle, simulé à 60 Hz sans combat, prend 27,03 s à pied ou 19,75 s en courant. Le détour par les deux locaux porte le trajet à 36,32 s. Le temps de découverte sans connaître la carte reste inconnu.
+
+| Contrôle | Avant | Après | Mesure |
+| --- | --- | --- | --- |
+| Rendu de l’avenue en Performance, 960 × 540 | 197 951 triangles et 121 appels avant filtrage des détails de la 0.6 | 136 939 triangles et 117 appels | Dernière image de `node scripts/measure.mjs 3000 low` |
+| Médianes de rendu logiciel de l’avenue | 225, 198, 220 ms en 0.5 | 185, 164, 166 ms en 0.6 | Trois séries de quinze images après cinq images de chauffe |
+| Accès au métro | Hall seul en 0.5 | Deux stations et une sortie en 0.6 | WebGL et tests de parcours |
+| Persistance des bilans | En mémoire pour la durée de la partie côté serveur | Deux évacuations individuelles et 50 crédits par membre retrouvés après redémarrage | Session locale à deux clients WebSocket |
+
+La sélection des instances éloignées dans `city-visibility.mjs` réduit les petits détails hors champ et rétablit leurs matrices et couleurs au retour de la caméra. Le script annonce 6,73 s jusqu’à la fin de la chauffe, 163 géométries et 30 textures dans cette vue. Ces mesures sous SwiftShader dépendent aussi de la charge du serveur de test. L’environnement ne dispose pas de GPU physique. Activer **Paramètres → Afficher les performances** pour lire le temps d’image sur le poste du joueur.
+
+La compilation du site et le fichier autonome se vérifient avec les commandes du [guide](../README.md). Le mode réseau se teste avec `COOP_PACKAGE=/chemin/du/paquet npm run smoke:coop`. La publication 0.6 a rencontré la limite quotidienne de déploiements Vercel. La dernière version de production confirmée est la 0.5. Les contrôles de la 0.6 portent sur les distributions locales. Le lanceur Windows a été vérifié comme fichier de commandes avec fins de ligne CRLF, sans exécution sur un PC Windows.
+
+## Historique de la version 0.5
+
+Les sections suivantes décrivent la version 0.5, ses essais et ses limites au moment de sa publication.
+
+### Périmètre
+
+La 0.5 propose six modes solo et le mode réseau **Escouade**. La 0.3 a établi le port et son rendu. La 0.4 a introduit l’épave, les relais et le scénario Signal perdu. Cette révision étend les rues, ouvre quatre bâtiments et ajoute le Siège, la conduite, la destruction locale et les installations permanentes du refuge.
+
+La partie commence à bord du cargo. Le refuge est facultatif pour permettre de repartir immédiatement après un échec. La caisse en soute justifie de s’attarder malgré la seconde contamination à 11 secondes. Le largage automatique à 24 secondes protège les joueurs qui n’ont pas repéré la rampe. Au sol, le joueur décide entre récupérer davantage de matériel, tenir une balise bruyante et affronter les derniers rivaux.
+
+Trois balises vertes appellent un hélicoptère et une bleue appelle un bateau à l’Embarcadère, au nord du port. Les deux moyens demandent de tenir huit secondes. Hors Siège, l’appel du bateau tente de faire apparaître trois infectés, celui de l’hélicoptère sept, dans la limite de la population active. En solo, sortir du rayon de 5 m annule le sauvetage et impose un nouvel appel. Le dernier survivant d’un mode compétitif gagne automatiquement. En PvE nocturne, seule l’extraction après douze éliminations d’infectés sécurise le butin.
+
+### Signal perdu
+
+Le mode PvE de jour impose la pluie et une transmission avant le départ. La boîte noire près de l’épave M-217 active un seul des trois relais selon le nombre de bandes déjà rapportées. L’utilisation exige une ligne de vue et une distance de 2,6 m au plus. La défense du relais demande six secondes dans un rayon de 4 m avec une ligne de vue dégagée. Perdre le contact annule la transmission. L’évacuation au sas des douanes demande ensuite huit secondes dans un rayon de 5 m. Le sas et le relais font du bruit.
+
+Les balises, l’ouverture du sas et le règlement de fin de partie respectent les règles du mode. Une mort après transmission ne débloque aucune bande. Les missions des autres modes restent facultatives. En Survie extrême, le lot et les renforts restent au refuge. Le dossier [Bible du jeu](GAME_BIBLE.md) décrit les règles de chaque mode.
+
+### Secteur et navigation
+
+L’aire terrestre passe d’une emprise de 160 × 160 m à **220 × 190 m**, avant déduction des bâtiments et des obstacles. Dans `src/world-layout.mjs`, `bounds = 110` définit le demi-côté de la grille carrée. La bande d’eau au nord, de `z = −110` à `z = −80`, arrête les déplacements sans couper les lignes de vue. L’Embarcadère reste à `(0, −76)`. La rocade suit les axes `x = ±79` et `z = 78`.
+
+| Site | Centre (x, z) en mètres | Surface au sol | Repères et caisse solo |
+| --- | --- | --- | --- |
+| Hôpital Saint-Roch | (−54, 94) | 28 × 20 m | Accueil, salle du scanner, lits et perfusions. Soins. |
+| Commissariat du Port | (41, 94) | 26 × 18 m | Guichets, garde à vue et casiers. Munitions. |
+| Métro du Fort | (−94, 10) | 20 × 28 m | Billetterie, portillons et plan du réseau. Trésor. |
+| Marché des Docks | (94, −30) | 20 × 28 m | Étals, rayonnages et caisse. Provisions. |
+
+Chaque plan de plain-pied ménage quatre ouvertures et deux traversées perpendiculaires. Un accès latéral peut être vitré ou barricadé au début d’une sortie. Les tests de traversée du plan fixe et ceux des obstacles destructibles sont donc distincts. Les étages des façades et les quais souterrains du métro ne sont pas accessibles.
+
+Les murs, les cloisons et les principaux meubles utilisent un même repère local pour le rendu et les volumes de collision. `city-districts.mjs` construit les enveloppes et les luminaires, `city-furniture.mjs` le mobilier et `city-district-art.mjs` les surfaces peintes. Les objets décoratifs fins restent sans collision individuelle. `sim-space.mjs` découpe l’espace en cellules et réemploie le plan de rues entre les parties. La carte et la reconnaissance d’un site lisent les coordonnées de `districts`.
+
+#### Temps de trajet depuis le largage central
+
+Contrôle réalisé avec le guide [Level Design Master, révision 8c5311d](https://github.com/darknigthmare/Skills-LevelDesignMaster/tree/8c5311d5b9e639ccbd4860742c61d0e93df96b1d). La cible consiste à conserver l’évacuation directe et à permettre un détour par chaque quartier sans tirer, détruire un obstacle ou prendre un véhicule. Le jeu reste conçu pour des sorties courtes.
+
+`npm run routes` exécute douze trajets **simulés** en Survie classique, graine 217, au pas de 1/60 s. Les départs se font au centre après atterrissage. Le pilote automatique utilise le navigateur de la horde et les commandes de déplacement du joueur. Les ennemis sont écartés pour isoler les collisions et les temps de déplacement. Le personnage a un rayon de 34 cm, marche à 4,5 m/s et court à 7,4 m/s tant que son endurance le permet. Il fouille au cœur du site facultatif, rejoint le centre de la balise la plus proche à vol d’oiseau et appelle les secours.
+
+| Étape avant la balise | Balise | Distance en courant | Arrivée au site en courant | Appel en courant | Appel en marchant |
+| --- | --- | --- | --- | --- | --- |
+| Direct | Quai Nord | 33,7 m | — | 4,55 s | 7,48 s |
+| Direct | Embarcadère | 75,6 m | — | 11,75 s | 16,80 s |
+| Hôpital Saint-Roch | Place du Fort | 216,2 m | 22,52 s | 35,87 s | 48,05 s |
+| Commissariat du Port | Digue Est | 185,3 m | 20,60 s | 30,82 s | 41,18 s |
+| Métro du Fort | Place du Fort | 156,6 m | 16,75 s | 25,67 s | 34,80 s |
+| Marché des Docks | Digue Est | 221,5 m | 19,65 s | 37,03 s | 49,23 s |
+
+Chaque extraction ajoute huit secondes à l’appel. Avant correction, l’itinéraire automatique vers l’hôpital s’arrêtait à 47,62 m au sud du centre, devant la moto. La carte de navigation tient désormais compte des véhicules stationnés et se recalcule quand le pilote monte ou descend. Les douze parcours aboutissent. Le test de terrain suit également un marcheur qui contourne la moto puis vérifie la voie libérée. Les temps de découverte sans connaître la carte, sous pression réelle et sur réseau distant restent inconnus.
+
+### Siège de Massilia et destruction
+
+Le Siège est un mode solo sans rivaux. Trois vagues de vingt secondes commencent à l’atterrissage. Après une minute, les balises deviennent utilisables. Il faut encore appeler les secours puis tenir huit secondes. L’appel accélère les arrivées du siège au lieu d’ajouter une vague indépendante.
+
+`sim-siege.mjs` répartit les renforts sur six axes par vague. Tous les quarts de seconde, les groupes avancent vers une cible, un bruit ou un leurre. Les **720 infectés** correspondent à la population totale suivie par `horde-aggregate.mjs`. À chaque mise à jour, la somme des réserves, des actifs et des éliminés doit rester constante.
+
+- Les renforts apparaissent à au moins 15 m du joueur, hors du champ avant dégagé. Un infecté intact situé hors de vue à au moins 61 m peut rejoindre la réserve.
+- Les plafonds successifs sont de 30, 50 et 112 personnages, dans la limite du budget de la partie. Le client prévoit 72 acteurs en Siège et 48 sur le chemin économique. Les autres modes utilisent par défaut un budget de 40.
+- Les groupes éloignés orientent les arrivées. Seuls les acteurs matérialisés peuvent attaquer. Aucun cercle de dégâts ne rétrécit la carte.
+
+`sim-cover.mjs` gère les vitrages, les barricades et les barils. Les impacts et les explosions modifient le même état que celui consulté par la navigation et les tirs. `destruction-art.mjs` dessine les débris temporaires. En solo au sol, la commande **X** par défaut ou le sac permet de poser une barricade pour trois pièces, avec quatre constructions actives au maximum. Le jeu refuse notamment les emplacements qui recouvrent une entité ou un objectif. Les barils proches peuvent exploser en chaîne.
+
+### Conduite en solo
+
+Les sorties solo utilisent `vehicles.mjs` pour ajouter jusqu’à six véhicules aux emplacements prévus. La carte les repère par un **V**. Le break Rive, la moto Sillage et le blindé Bastide ont chacun leur encombrement, leur accélération, leur direction et leur protection. Le calcul du déplacement contrôle l’avant, le centre et l’arrière du véhicule. Les collisions peuvent endommager la coque et briser un obstacle. Les voitures incendiées du décor restent statiques.
+
+**Interagir** permet de monter ou de descendre. Reculer freine puis engage la marche arrière. Les commandes de visée et de tir freinent aussi. À l’arrêt, **Recharger** répare la coque et **Frapper** remplit le réservoir. Chaque intervention coûte deux pièces, sauf si l’atelier dispose encore de ce service pour la sortie.
+
+### Menu et refuge évolutif
+
+Depuis **Jouer**, le sélecteur de mode précède **Se déployer**. **Armurerie** définit l’arme de départ. Le menu **Refuge** regroupe la visite 3D, les installations, les archives NEX-13, les renforts consommables et l’entrepôt. On peut démarrer une sortie directement depuis l’accueil ou depuis le poste d’embarquement du refuge. Les commandes du menu et les postes de la visite partagent le même profil.
+
+Dans **Refuge → Développer le refuge**, `base.mjs` vérifie les crédits, l’énergie disponible et les conditions de recrutement. Chaque niveau du groupe électrogène coûte 110 crédits et alimente un poste, jusqu’à trois. Les installations sont permanentes. Le tableau de l’atelier 3D reflète les postes en service et la personne de garde. Ce tableau se met à jour lorsqu’on quitte le panneau de construction.
+
+| Poste | Coût en crédits | Avantage en solo standard | Spécialiste associé |
+| --- | ---: | --- | --- |
+| Laboratoire NEX-13 | 130 | Un soin supplémentaire au départ | Aïcha retire 15 points d’infection supplémentaires par soin. |
+| Atelier mécanique | 90 | Une réparation et un plein offerts par sortie | Yanis augmente de 50 % la distance parcourue à carburant égal. |
+| Armurerie renforcée | 125 | Un chargeur supplémentaire en réserve | Lina apporte quatre pièces au départ, dans la limite du sac. |
+
+Chaque recrutement coûte 85 crédits. Un seul spécialiste peut être de garde. Les renforts achetés pour une sortie et le lot stocké restent au refuge en Survie extrême et en Escouade. Le menu **Contrats** suit notamment les retours du Siège et de l’Escouade, la reconnaissance des quatre sites et la conduite. Visiter un site à pied marque celui-ci sur la carte de la sortie. Il faut survivre pour inscrire cette visite dans la progression permanente.
+
+Les touches par défaut se retrouvent dans **Commandes**. **E** déclenche une interaction, **M** ouvre la carte, **B** le sac et **V** change la vue. Les anciennes affectations sont conservées lors du chargement. Si **X** est déjà attribué à une autre action, consulter la touche retenue pour construire.
+
+### Escouade et serveur de jeu
+
+Le mode **Escouade** réunit deux à quatre personnes. Après **Se déployer**, choisir la même taille d’équipe sur chaque client. Pour rejoindre des amis, saisir le même code de 4 à 10 lettres ou chiffres. Laisser le champ vide pour la recherche automatique. La partie démarre dès que le salon est complet.
+
+Le premier saut lance la descente de toute l’équipe. Le serveur fournit le paquetage et conserve une liste commune de caisses. Chaque caisse ne peut être fouillée qu’une fois. Pour relever un équipier à terre, approcher à moins de 2,5 m, déclencher **Interagir** et rester à portée et en vue pendant deux secondes. L’équipier se relève avec 55 points de vie. Si tous les équipiers tombent ou si l’un d’eux reste à terre 25 secondes, la sortie échoue. Pour évacuer, les membres encore en partie doivent être debout et réunis dans le même rayon pendant huit secondes consécutives. Ouvrir un menu ne suspend pas l’horloge du serveur.
+
+| Composant | Rôle |
+| --- | --- |
+| `src/online.mjs` | Envoie les commandes jusqu’à 30 fois par seconde, conserve l’orientation locale de la caméra et réconcilie les identités des objets à chaque état reçu. |
+| `scripts/squad-server.mjs` | Accepte les connexions WebSocket à `/escouade`, rassemble les joueurs, avance la simulation à 60 Hz et envoie un état individualisé tous les quatre pas, soit 15 Hz. |
+| `src/team.mjs` | Filtre les commandes et calcule positions, combats, interactions, réanimations et issue collective. Les clients ne fixent ni leurs dégâts ni leurs crédits sur le serveur. |
+| `scripts/serve.mjs` | Sert la compilation `dist-web/` et les connexions d’escouade depuis un même processus Node.js. Le serveur de développement et la prévisualisation Vite attachent aussi le gestionnaire WebSocket. |
+
+Après 450 ms sans nouvelle commande, le serveur neutralise les entrées du joueur. Une coupure involontaire en cours de partie réserve sa place 12 secondes. Le client effectue jusqu’à six tentatives de reconnexion avec son ticket en mémoire. Un départ explicite libère la place en attente ou retire le membre de la partie en cours. Le serveur garde au plus 24 salons et 64 connexions. Ces plafonds ne constituent pas une mesure de capacité en charge.
+
+#### Démarrage local
+
+Les essais de cette révision utilisent Node.js 24.22.3 et npm 11.19.1. Pour reproduire la configuration, privilégier Node.js 24. Vite 7.3.8 déclare `^20.19.0 || >=22.12.0` dans ses métadonnées. Utiliser le fichier de verrouillage du dépôt.
+
+```sh
+npm ci
+npm run dev
+```
+
+Ouvrir `http://127.0.0.1:3000/`. Pour tester le serveur sur la compilation web, arrêter Vite puis lancer les commandes suivantes à la racine du dépôt.
+
+```sh
+npm run build:web
+HOST=127.0.0.1 PORT=3000 npm run serve:coop
+```
+
+La commande ci-dessus utilise la syntaxe des shells POSIX. Sans réglage, `scripts/serve.mjs` écoute sur `0.0.0.0` au port 3000. `npm run build` fournit séparément le fichier autonome `dist/index.html`. Il suffit pour les modes solo.
+
+Le navigateur utilise par défaut le même hôte que la page et le chemin `/escouade`, via `ws` en HTTP ou `wss` en HTTPS. Si le client et le serveur sont hébergés séparément, définir `VITE_COOP_URL` avec l’URL WebSocket complète **avant** la compilation web. Sur le serveur, `COOP_ORIGIN` peut autoriser l’origine exacte de la page, avec le protocole et le port éventuel, sans chemin. Un hébergement statique seul ne lance aucun processus WebSocket.
+
+### Architecture
+
+| Responsabilité | Fichiers et comportement |
+| --- | --- |
+| Cycle de jeu | `main.mjs` ouvre les menus, prépare le paquetage et règle le raid. `client.mjs` relie la simulation à Three.js, au HUD, aux commandes et aux sons. |
+| Simulation | `simulation.mjs` gère le vol, la descente, le tir, les vagues et les issues. Le client solo avance à pas fixe de 1/60 s et limite le rattrapage à 0,2 s par image. La graine des parties de test est injectable. |
+| Adversaires | `sim-actors.mjs` gère les huit types d’infectés et les rivaux. `infected.mjs` pilote le réveil, le cri, la charge de nuit et le franchissement des obstacles bas. Ils recherchent des cibles visibles, suivent le bruit et se combattent. Le budget d’acteurs inclut les rivaux et les corps encore animés. |
+| Opération | `mission.mjs` définit les archives, la météo, la progression et les conditions du sas. `mission-art.mjs` et `crash-art.mjs` animent les relais, la porte et l’épave. `map.mjs` et `hud.mjs` lisent le même objectif. |
+| Navigation et rendu | `world-layout.mjs` définit les empreintes communes aux collisions, à la carte et au décor. `sim-space.mjs` résout les déplacements et les lignes de vue. Les fichiers `world*.mjs` de Massilia construisent le secteur, l’avion, la mer et le ciel. |
+| Refuge et personnages | `refuge.mjs` et `refuge-art.mjs` fournissent six postes et trois cibles mobiles. `models*.mjs` construit les acteurs, les armes et les caisses. `effects.mjs` anime les impacts et la diversion. |
+| Progression | `sim-supplies.mjs` réutilise les objets du dépôt, avec les modules `scavenger-raid`, `scavenger-inventory` et `infection`. Le combat et le règlement réutilisent `combat.mjs` et `match.mjs`. `profile.mjs` tient les comptes des contrats et des primes. |
+| Sauvegarde | `storage.mjs` utilise `sftd.profile.v1`, sa copie `.bak` et la réserve existante `sftd-3d-stash-v2`. Le retrait du lot suit le premier rendu réussi. Un onglet qui constate une modification externe refuse d’écraser la sauvegarde. |
+
+Les fichiers `world3d.mjs` et `world-stream.mjs` appartiennent aux prototypes précédents. Le Siège réutilise la comptabilité de population du dépôt. Les autres modes continuent de créer des vagues locales d’acteurs physiques.
+
+### Image et éclairage
+
+La cabine, les quais, les coques des cargos et les rues sont construits en mètres. Les feux utilisent la position des voitures incendiées du plan. Le bateau d’évacuation approche du ponton en fonction du temps passé dans la zone. La touche **T** et la commande tactile de lampe pilotent le projecteur en vue subjective et à la troisième personne. La lampe est active dès le départ de nuit et s’éteint pendant la descente.
+
+- `port-media.mjs` décode le panorama et les matériaux. `world-art.mjs` et `world-batch.mjs` combinent relief, rugosité, couleurs des sommets et marquages. `world-air.mjs` projette le panorama sur le ciel et module sa réflexion sur l’eau.
+- En qualité **Haute**, le soleil projette des ombres dynamiques en 2 048 × 2 048. `photography.mjs` traite la lumière en espace linéaire et utilise la profondeur pour renforcer les ombres de contact. L’arme et le HUD sont dessinés séparément. La cible de rendu emploie la demi-précision si le navigateur la prend en charge.
+- Le mode **Performance** limite la résolution et recalcule les ombres du soleil au changement de scène. Le mode **Automatique** adapte la résolution et privilégie le chemin économique sur SwiftShader et llvmpipe. Les personnages passent à un modèle simplifié à distance.
+- `storm.mjs` dessine les traits de pluie dans l’espace 3D et les impacts sur le sol, désactivés en mode économique. Le ciel, le brouillard, la mer et la lumière varient avec l’orage. Le tonnerre survient 1,5 s après l’éclair. La pluie reste maximale dans Signal perdu et varie de la 45e à la 105e seconde sur un cycle de deux minutes dans les autres modes au sol.
+- Les deux niveaux de détail des personnages utilisent le même squelette. Les poses de cri, réveil, charge et escalade traduisent l’état de la simulation. Les impacts réduisent la protection du blindé. Le matériel porté et les visages se construisent avec `models-body.mjs` et `models-fieldkit.mjs`.
+- Dans les nouveaux sites, les sols carrelés combinent joints, traces de passage, usure et ombres de contact peintes. Deux lumières ponctuelles éclairent le site proche hors mode économique. Des surfaces translucides simulent les faisceaux de poussière aux ouvertures orientées vers le soleil. Ces faisceaux s’atténuent sous la pluie et disparaissent la nuit.
+- La pluie modifie la rugosité et la teinte de l’asphalte. Le programme de rendu de `storm.mjs` masque les précipitations sous les quatre toits à partir des empreintes de `districts`. Les détails intérieurs sont masqués au-delà de 57 m du centre du site.
+- `models-tailoring.mjs` associe des valeurs de rugosité et de métallisation aux zones de l’atlas des personnages. `models-motion.mjs` calcule les articulations des jambes et le mouvement de la main pendant le rechargement. `models-view.mjs` réemploie cette chronologie pour la vue subjective.
+- `fleet-art.mjs` réutilise les coques et les roues du fichier Blender exporté, anime la direction et la rotation des roues et incline la moto en virage. En qualité élevée, les bas de caisse reçoivent des salissures procédurales.
+
+### Vérification reproductible
+
+1. Installer avec `npm ci` puis lancer `npm test`. Les suites incluent les prototypes historiques. `tests/simulation.test.mjs` couvre les combats, la navigation, la collecte, la diversion, l’infection et les issues de Massilia. `tests/progression.test.mjs` vérifie le stand de tir, les retraits, les contrats et la récupération du profil. `tests/models.test.mjs` contrôle les maillages, les poses, les coordonnées de texture et le changement de niveau de détail.
+   Les suites `tests/infected.test.mjs` et `tests/mission.test.mjs` vérifient les comportements, les interruptions, la météo, l’assurance et les conditions d’extraction. Le dernier scénario pilote le regard et les commandes pendant trois sorties avec la graine 217, depuis la soute jusqu’au bunker, avec vagues actives.
+2. Exécuter `npm run build` puis `npm run smoke` avec Chromium. Le script sert uniquement le HTML compilé sur un port local temporaire, refuse les ressources externes et lit les indications affichées dans le HUD. Un profil neuf construit le générateur et l’atelier puis vérifie la dépense et la sauvegarde après rechargement. Un deuxième profil choisit le Vesper 9, achète des plaques et une trousse, visite le refuge, saute, fouille, lance un leurre et tient le Quai Nord, vérifie les crédits après rechargement, retire une prime et redécolle de nuit.
+3. Le même script émule le tactile en 390 × 844 puis 844 × 390 et vérifie la pause, le tir, la lampe, la carte, le sac, l’abandon et le retour à l’accueil.
+4. Exécuter `npm run build:web` puis `npm run smoke -- --web` pour rejouer ces parcours avec les ressources séparées de la distribution Vercel.
+5. Pour une vérification manuelle, rejoindre l’Embarcadère, quitter la zone pendant l’appel et constater la remise à zéro. Rappeler le bateau et tenir huit secondes. Vérifier la prime du contrat *Le dernier passeur*. Lancer un leurre vers une rue dégagée et observer les infectés hors contact. Tester le mode Dernier survivant et vérifier l’absence de balises.
+
+#### Contrôles propres à la 0.5
+
+Les scripts de navigateur utilisent `playwright-core` et un Chromium installé séparément. Si son exécutable ne se trouve pas dans `/usr/bin/chromium`, définir `CHROMIUM_PATH`. Pour isoler les nouvelles suites ou vérifier le réseau sur la compilation courante, exécuter les commandes suivantes.
+
+```sh
+node --test tests/districts.test.mjs tests/destruction.test.mjs tests/field.test.mjs tests/siege.test.mjs tests/coop.test.mjs
+npm run build:web
+npm run smoke:coop
+```
+
+- **Quartiers** — le test vérifie les quatre issues de chaque plan fixe, une route avec une marge de 1,3 m, la limite du quai et les dimensions et couleurs du scanner chargé par Three.js. Vérifier également sur place la traversée après destruction d’une vitre, les reflets sous l’orage et l’absence de pluie à l’intérieur.
+- **Siège et destruction** — contrôler la conservation de la population, la limite d’acteurs, l’ouverture des secours après la troisième vague, les explosions et la réouverture des passages pour les infectés.
+- **Réseau** — les tests Node couvrent les entrées invalides, une fouille simultanée, le relevage, l’extraction groupée et la reconnexion de deux clients WebSocket. Le script navigateur lance son propre serveur sur un port local temporaire, ouvre deux profils Chromium et vérifie le passage du salon privé à la soute puis à la rue.
+- **Refuge et conduite** — `tests/field.test.mjs` couvre les affectations du personnel, la reprise des profils existants, la conduite, la panne sèche, l’entretien et les visites validées après une sortie réussie. En jeu, construire un générateur et un poste, recruter puis affecter un spécialiste, vérifier le panneau de l’atelier et recharger la page. Pour le garage, essayer séparément le premier plein et la première réparation, puis vérifier le coût des interventions suivantes.
+
+#### Serveur transportable et diffusion
+
+`npm run build:coop` construit le client web et regroupe le serveur dans `dist-coop/scripts/serve.mjs` avec Vite en mode serveur. La distribution inclut `ws` et son fichier de licence MIT. Déplacer le dossier hors du dépôt puis lancer `COOP_PACKAGE=/chemin/vers/le/dossier npm run smoke:coop` depuis le dépôt pour tester cette copie avec deux clients Chromium. L’hôte de jeu a seulement besoin de Node.js 22.12 ou ultérieur. Il exécute `node scripts/serve.mjs` dans le dossier décompressé, ou ouvre `Jouer.cmd` sur Windows. Le serveur affiche les adresses IPv4 privées disponibles et écoute sur le réseau local. Le réserver à un réseau de confiance.
+
+La première [publication Vercel](https://survival-from-the-dead.vercel.app) de la 0.5 sert les fichiers statiques de `dist-web`. Les 24 fichiers du client ont été comparés aux empreintes du manifeste reçu de Vercel. Cette mise en ligne précède la correction du contournement des véhicules stationnés. La limite quotidienne du service a empêché la publication de la révision corrigée lors de la validation. Le code de la branche et les archives téléchargeables incluent cette correction. Le contrôle direct de l’URL depuis l’environnement de construction a été bloqué par son proxy. Le test Chromium porte sur la même compilation servie localement. Un serveur WebSocket reste nécessaire pour la coopération.
+
+#### Mesure du rendu
+
+Lancer `npm run dev`, puis `node scripts/measure.mjs 3000 low`. Pour la qualité Haute, remplacer `low` par `high`. Le script effectue cinq rendus de chauffe en 960 × 540 puis trois séries de quinze images en tournant la caméra depuis l’avenue. Il cumule les appels des différentes passes, y compris l’arme. Il mesure le délai de rendu et de présentation depuis JavaScript. Cette vue fixe ne simule ni une horde rapprochée ni un raid entier.
+
+| Révision | Médianes des trois séries en ms | Appels sur la dernière image | Triangles soumis |
+| --- | --- | --- | --- |
+| 0.3, `47ca89b` | 197, 190, 183 | 106 | 153 608 |
+| 0.4, épave chargée | 216, 250, 224 | 129 | 167 591 |
+| 0.5, nouveaux sites et flotte | 225, 198, 220 | 120 | 196 251 |
+
+Sur SwiftShader, le chargement mesuré par le script en 0.5 prend 8,0 s et la dernière image utilise 160 géométries et 29 textures. La scène soumet neuf appels de moins qu’en 0.4 et environ 17 % de triangles supplémentaires. Les temps des deux révisions se recouvrent. Ces relevés ne permettent pas de conclure à une accélération.
+
+Entre la 0.3 et la 0.4, le coût a augmenté dans ce relevé logiciel. Il faudra notamment mesurer le bénéfice d’un modèle d’épave simplifié à distance et de l’élimination des décors cachés par les façades. La comparaison utilise le même cadrage et le même navigateur en mode Performance. L’ancienne révision chargeait uniquement les ressources du port.
+
+Les essais locaux ont utilisé Node.js 24 et Chromium sous Linux avec rendu logiciel. Le rendu 3D peut être lent sans accélération matérielle. La résolution automatique ajuste le tampon 3D sans réduire la netteté du HUD. Le pas de simulation ne garantit pas la cadence d’affichage. Les mesures sur carte graphique dédiée et sur téléphones physiques restent à réaliser.
+
+### Origine des ressources
+
+Les bâtiments, personnages, animations et équipements sont procéduraux. Les trois vignettes d’armes proviennent des modèles du projet. Une illustration originale générée pour Massilia habille le menu. Trois images originales ont été générées avec ImageGen pour la version 0.3 et converties au format WebP. `src/art/port-sky.webp` fournit le panorama de la rade, `port-surfaces.webp` les surfaces du décor et `models-atlas.webp` les textures des personnages et équipements. Aucune ressource graphique des jeux de référence n’est incluse. `sound.mjs` synthétise les bruitages avec Web Audio. Les seules bibliothèques visuelles et typographiques embarquées sont Three.js, Lucide, Anton, Barlow Condensed et IBM Plex Mono. La compilation intègre leurs notices consultables dans les paramètres. Le serveur Node.js utilise en plus `ws` sous licence MIT. Sa notice est fournie dans `node_modules/ws/LICENSE` après installation.
+
+#### Épave originale et source Blender
+
+`src/art/wreck.glb` est un modèle autonome de 10 657 triangles répartis sur neuf primitives de rendu avec atlas embarqué. Le générateur `scripts/blender_wreck.py` emploie Blender 4.3, NumPy, Pillow et la police DejaVu Sans Bold installée dans `/usr/share/fonts/truetype/dejavu/`. Le modèle exporté suffit pour jouer, compiler et tester.
+
+Exécuter depuis la racine pour régénérer le GLB et enregistrer la scène éditable dans le dossier parent du dépôt. La commande remplace ces fichiers.
+
+```sh
+blender -b --factory-startup -P scripts/blender_wreck.py -- --blend
+```
+
+Le paramètre supplémentaire `--render` produit trois vues Cycles dans `../scratch/`. Le boîtier nommé `Recorder` reste indépendant pour disparaître lors de la collecte. Les colliders du fuselage et la position du boîtier figurent dans `world-layout.mjs`.
+
+#### Flotte et scanner sous Blender 4.3
+
+Les fichiers GLB sont fournis dans `src/art/`. Blender est nécessaire pour les régénérer, pas pour jouer. Les dimensions sont exprimées en mètres. Les générateurs emploient les couleurs de sommets et les matériaux PBR de Blender. Les modèles et leur géométrie sont originaux.
+
+| Modèle | Contenu exporté | Chargement |
+| --- | --- | --- |
+| `fleet.glb` | 11 072 triangles, trois coques nommées `car`, `truck` et `bike`, dix roues indépendantes | `prepareFleet()` dans `fleet-art.mjs` |
+| `scanner.glb` | 6 512 triangles, portique, tunnel, table coulissante, commandes et témoins lumineux | `preparePort()` dans `port-media.mjs` |
+
+Depuis la racine, les commandes suivantes remplacent les exports et enregistrent les scènes éditables dans le dossier parent du dépôt.
+
+```sh
+blender -b --factory-startup -P scripts/blender_fleet.py -- --blend
+blender -b --factory-startup -P scripts/blender_scan.py -- --source
+```
+
+La première produit `../Massilia-Vehicules.blend`. Ajouter `--render` après `--blend` pour écrire `../scratch/flotte.jpg`. La seconde produit `../Massilia-Scanner.blend` et `../Massilia-Scanner.jpg`. Les scènes de présentation possèdent leur propre éclairage. Les rendus Cycles servent à inspecter la géométrie et les finitions. La lumière finale en jeu dépend de Three.js et de la météo.
+
+#### Données géographiques
+
+L’audit de [Earth Centralisation](https://github.com/darknigthmare/earth-centralisations/tree/3d16b53d1c20318048a2e5946eac9d268deb7301) a identifié le SDK privé `@darknigthmare/earth-sdk` 0.1.0, ses modules de projection, ses tuiles et ses maillages. Aucune licence générale de réutilisation n’a été identifiée pour cette révision. Aucun code ni jeu de données géographiques de ce dépôt n’est embarqué. La géométrie locale de Massilia est fictive. L’intégration géographique 1:1 demandera une autorisation de réutilisation et une vérification des licences et attributions des données.
+
+### Limites
+
+- En solo, le navigateur reste maître des règles et du stockage. Les écritures du profil et de la réserve sont distinctes. Les progrès dépendent de l’origine et du profil du navigateur. Il n’y a pas de synchronisation entre appareils.
+- En Escouade, le serveur arbitre la partie en mémoire. Le règlement des crédits et la sauvegarde restent locaux. Il n’y a ni comptes distants ni persistance des salons après redémarrage du processus. Le code de salon sert à retrouver une équipe et ne remplace pas une authentification. La conduite et les avantages des installations sont réservés au solo.
+- Les reflets du port utilisent le ciel et ne reproduisent pas tous les objets en mouvement. Les faisceaux de poussière sont des effets de surface. Les personnages, la végétation et certains véhicules laissent voir leur géométrie simplifiée à courte distance.
+- Les quatre sites explorables complètent une seule carte. La destruction porte sur les éléments identifiés dans `sim-cover.mjs`. Les murs porteurs et les bâtiments environnants ne s’effondrent pas. Les autres cartes et la portée géographique de la bible restent à développer.

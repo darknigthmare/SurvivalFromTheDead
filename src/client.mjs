@@ -1,0 +1,404 @@
+import { updatePost } from './outpost-art.mjs'
+import { localCues } from './field-sounds.mjs'
+import { citySelector } from './city-visibility.mjs'
+import * as T from 'three'
+import { $ } from './brand.mjs'
+import { environmentMap } from './port-media.mjs'
+import { Photograph } from './photography.mjs'
+import { fixtures, target, visitStep } from './refuge.mjs'
+import { createShelter } from './refuge-art.mjs'
+import { createWorld } from './world.mjs'
+import { createActor, createWeapon, createCrate } from './models.mjs'
+import { Controls } from './input.mjs'
+import { Effects } from './effects.mjs'
+import { HUD } from './hud.mjs'
+import { renderFleet, chaseCamera } from './fleet-art.mjs'
+import { createHazardArt } from './hazard-art.mjs'
+import { hidden, qualityLevel } from './visibility.mjs'
+import { createDestruction } from './destruction-art.mjs'
+import { step } from './simulation.mjs'
+import { clear, clamp } from './sim-space.mjs'
+
+const tick = 1 / 60
+const stormTint = new T.Color(0xc3d1db)
+
+export class GameClient {
+  constructor(settings, sound, pause, finish, station) {
+    this.station = station
+    this.settings = settings
+    this.sound = sound
+    this.finish = finish
+    const canvas = $('#view')
+    this.renderer = new T.WebGLRenderer({
+      canvas,
+      antialias: settings.quality === 'high',
+      powerPreference: 'high-performance',
+    })
+    this.renderer.autoClear = false
+    const gl = this.renderer.getContext(),
+      info = gl.getExtension('WEBGL_debug_renderer_info')
+    const software = info && /swiftshader|llvmpipe/i.test(gl.getParameter(info.UNMASKED_RENDERER_WEBGL))
+    this.software = !!software
+    this.scale = software ? 0.5 : 1
+    this.renderer.shadowMap.enabled = true
+    this.renderer.shadowMap.type = software ? T.BasicShadowMap : T.PCFSoftShadowMap
+    this.photo = new Photograph(this.renderer)
+    if (!software) this.photo.buffer.samples = Math.min(this.renderer.capabilities.maxSamples, 4)
+    this.controls = new Controls(canvas, settings, pause)
+    this.scene = new T.Scene()
+    this.probe = environmentMap()
+    this.lamp = new T.SpotLight(0xfff5dc, 0, 40, 0.43, 0.83, 1.52)
+    this.lamp.shadow.mapSize.set(512, 512)
+    this.lamp.shadow.camera.near = 0.25
+    this.lamp.shadow.normalBias = 0.018
+    this.flash = new T.PointLight(0xff9842, 0, 6, 2)
+    this.scene.add(this.lamp, this.lamp.target, this.flash)
+    this.effects = new Effects(this.scene)
+    this.camera = new T.PerspectiveCamera(72, 1, 0.025, 550)
+    this.gunScene = new T.Scene()
+    this.gunCamera = new T.PerspectiveCamera(72, 1, 0.025, 5)
+    this.keylight = new T.DirectionalLight(0xffcf95, 2.4)
+    this.fill = new T.HemisphereLight(0xe4eeff, 0xa59486, 1.55)
+    this.flare = new T.PointLight(0xff964a, 0, 1.4)
+    this.flare.position.set(0.1, -0.03, -0.74)
+    this.gunScene.add(this.keylight, this.fill, this.flare)
+    this.destruction = createDestruction(this.scene)
+    this.hazards = createHazardArt(this.scene)
+    this.countFrames = 0
+    this.counter = document.createElement('output')
+    this.counter.className = 'frame-meter'
+    this.counter.hidden = true
+    $('#mission').append(this.counter)
+    this.selectCity = citySelector()
+    this.models = new Map()
+    this.guns = {}
+    this.frame = this.frame.bind(this)
+  }
+  economyMode() {
+    return this.settings.quality === 'low' || (this.software && this.settings.quality !== 'high')
+  }
+  start(g, torch = g.mode === 'horde') {
+    this.stop()
+    const night = g.mode === 'horde'
+    const visit = g.phase === 'refuge'
+    const economy = this.economyMode()
+    this.controls.torch = torch
+    if (!this.world || this.night !== night || this.visit !== visit || this.economy !== economy) {
+      this.world?.dispose()
+      this.selectCity = citySelector()
+      this.economy = economy
+      this.scene.environment = this.gunScene.environment = economy ? null : this.probe
+      this.scene.environmentIntensity = 0.25
+      this.world = visit
+        ? createShelter(this.scene, fixtures, target)
+        : createWorld(this.scene, { night, economy })
+      this.visit = visit
+      this.night = night
+    }
+    this.effects.reset()
+    this.game = g
+    this.nextContact = 0
+    this.docked = false
+    this.hud = new HUD($('#hud'), this.settings, this.controls.mobile)
+    this.gun = this.guns[g.weapon] ??= createWeapon(g.weapon)
+    this.gunScene.add(this.gun)
+    if (this.software) {
+      const simplifyMaps = (part) => {
+        const mat = part.material
+        for (const tex of [mat?.map, mat?.bumpMap]) {
+          if (tex?.anisotropy > 1) {
+            tex.anisotropy = 1
+            tex.needsUpdate = true
+          }
+        }
+      }
+      this.scene.traverse(simplifyMaps)
+      this.gun.traverse(simplifyMaps)
+    }
+    this.controls.player = g.player
+    this.accumulator = 0
+    this.smooth = 0
+    this.sampleWindow = 0
+    this.render()
+    this.resume()
+  }
+  stop() {
+    this.pause()
+    for (const obj of this.models.values()) this.remove(obj)
+    this.models.clear()
+    this.gun?.removeFromParent()
+    this.game = null
+  }
+  addModel(mesh) {
+    mesh.traverse((part) => {
+      if (!part.isMesh || part.material.transparent || part.material.isMeshBasicMaterial) return
+      part.castShadow = !this.economy
+      part.receiveShadow = true
+    })
+    this.scene.add(mesh)
+  }
+  remove(obj) {
+    obj.removeFromParent()
+    obj.userData.dispose?.()
+  }
+  pause() {
+    cancelAnimationFrame(this.handle)
+    this.controls.clear()
+  }
+  resume() {
+    // Réinitialiser les ombres et les matériaux si le niveau change en pause.
+    if (this.game && this.economy !== this.economyMode()) return this.start(this.game, this.controls.torch)
+    this.controls.active = true
+    this.controls.lock()
+    this.last = performance.now()
+    this.handle = requestAnimationFrame(this.frame)
+  }
+  frame(now) {
+    if (!this.controls.active) return
+    const elapsed = clamp((now - this.last) * 0.001, 0, 0.2)
+    this.last = now
+    this.accumulator += elapsed
+    const g = this.game
+    while (this.accumulator >= tick) {
+      const simulate = this.visit ? visitStep : step
+      if (g.net) g.net.sample(this.controls.sample())
+      else simulate(g, this.controls.sample(), tick)
+      this.accumulator -= tick
+      localCues(this, g)
+      for (const e of g.events) {
+        if (e.type === 'station') {
+          g.events.length = 0
+          this.pause()
+          return this.station(e.page)
+        }
+        if (e.type === 'hit') this.effects.hit(e, g.time)
+        this.sound.fx(e.type, e, g)
+        this.hud.event(e, g.time, g)
+      }
+      g.events.length = 0
+      if (g.outcome) return this.finish()
+    }
+    this.sound.update(g)
+    this.adapt(elapsed)
+    this.render()
+    this.handle = requestAnimationFrame(this.frame)
+  }
+  // The HUD is always full resolution. Only the 3D framebuffer scales.
+  adapt(dt) {
+    if (this.settings.quality !== 'auto') return
+    this.smooth += dt
+    if (++this.sampleWindow < 60) return
+    const mean = this.smooth / this.sampleWindow
+    if (mean > 1 / 40) this.scale = Math.max(0.5, this.scale - 0.12)
+    if (mean < 1 / 54) this.scale = Math.min(1, this.scale + 0.08)
+    this.sampleWindow = this.smooth = 0
+  }
+  render() {
+    const { scene, camera, renderer, game: g, settings: s } = this,
+      p = g.player
+    const aspect = innerWidth / innerHeight
+    const scale =
+      s.quality === 'low' ? 0.55 : s.quality === 'high' ? Math.min(devicePixelRatio, 1.6) : this.scale
+    const w = Math.round(scale * innerWidth),
+      h = Math.round(scale * innerHeight)
+    if (renderer.domElement.width !== w || renderer.domElement.height !== h) renderer.setSize(w, h, false)
+    this.world.update(g.time, g.phase, g.extraction, g, s)
+    this.effects.update(g, this.sound)
+    this.destruction.update(g)
+    this.hazards(g, this.economy)
+    updatePost(this, g)
+    camera.aspect = this.gunCamera.aspect = aspect
+    camera.fov = s.fov - p.aim * 22 + (s.motion ? p.sprint * 4 : 0)
+    camera.updateProjectionMatrix()
+    this.gunCamera.updateProjectionMatrix()
+    const bob = s.motion ? Math.sin(g.time * 14) * 0.005 * p.speed * (1 - p.aim) : 0
+    camera.position.set(p.x, p.y + 1.6 + bob, p.z)
+    camera.rotation.set(p.pitch, p.yaw, 0, 'YXZ')
+    if (g.flight && s.motion) {
+      camera.rotation.z = Math.sin(g.time * 2.13) * 0.008 + g.flight.jolt * Math.sin(g.time * 18) * 0.026
+    }
+    if (g.vehicle) chaseCamera(g, camera)
+    let showSelf =
+      !g.vehicle && (s.third || g.turned) && ['ground', 'heights', 'metro'].includes(g.phase) && p.aim < 0.15
+    if (showSelf) {
+      const eye = camera.position.clone()
+      camera.translateZ(2.35)
+      camera.translateX(0.59)
+      camera.translateY(0.39)
+      if (camera.position.y < 0.3 || !clear(eye, camera.position, eye.y, camera.position.y, 0.25, g)) {
+        camera.position.copy(eye)
+        showSelf = false
+      } else camera.lookAt(new T.Vector3(0, 0, -12).applyEuler(camera.rotation).add(eye))
+    }
+    if (!this.visit && g.phase !== 'metro' && g.phase !== 'heights')
+      this.selectCity(scene, camera, this.economy)
+    const active = new Set()
+    renderFleet(this, g, active)
+    const update = (body, model, playable = false) => {
+      active.add(body)
+      model.visible = true
+      model.position.set(body.x, body.y || 0, body.z)
+      model.rotation.set(0, body.yaw || 0, 0)
+      if (!playable && !body.dead && !body.attack && !body.hit && !body.parkour?.busy) {
+        const grade = qualityLevel(Math.hypot(body.x - p.x, body.z - p.z), this.economy, model.userData.grade)
+        model.userData.grade = grade
+        if (grade && model.userData.poseTime > g.time) return
+        model.userData.poseTime = g.time + [0, 1 / 24, 1 / 10][grade]
+      }
+      model.userData.animate({
+        time: g.time,
+        speed: body.speed,
+        attack: playable ? p.recoil : body.attack,
+        flashes: s.flashes,
+        riding: body.ridingBike || (playable && g.vehicle?.kind === 'bike'),
+        world: g,
+        trauma: body.trauma,
+        parkour: body.parkour,
+        impact: body.impact,
+        lost: body.lost,
+        severAt: body.severAt,
+        sever: body.sever,
+        carryPose: body.carryPose,
+        seated: body.seated,
+        litter: body.litter,
+        hp: body.hp,
+        pitch: body.pitch,
+        melee: body.melee,
+        reload:
+          body.reload ??
+          (body.weapon?.reloadUntil && body.weapon.reloadTime
+            ? clamp(1 - (body.weapon.reloadUntil - g.time) / body.weapon.reloadTime, 0, 1)
+            : 0),
+        hit: body.hit,
+        dead: body.dead,
+        sleep: body.sleep,
+        scream: body.scream,
+        climb: body.climb,
+        dash: body.dash,
+        plates: body.plates,
+        y: body.y,
+      })
+    }
+    const extras =
+      g.mates ||
+      g.flight?.passengers ||
+      (g.phase === 'ground' && g.sos && g.sos.phase !== 'saved' ? [g.sos.ally] : null)
+    for (const actor of extras ? [...g.actors, ...extras] : g.actors) {
+      if (
+        !showSelf &&
+        ((actor.carriedBy === p.slot && actor.carriedBy != null) ||
+          (actor.slot === p.carriedBy && p.carriedBy != null))
+      )
+        continue
+      if (actor.vehicleId != null && !actor.ridingBike) continue
+      if (hidden(g, camera.position, actor, this.economy)) {
+        const model = this.models.get(actor)
+        if (model) {
+          model.visible = false
+          active.add(actor)
+        }
+        continue
+      }
+      if (!this.models.has(actor)) {
+        const mesh = createActor(actor.kind, actor.id)
+        this.addModel(mesh)
+        this.models.set(actor, mesh)
+      }
+      update(actor, this.models.get(actor))
+    }
+    for (const crate of g.crates) {
+      if (hidden(g, camera.position, crate, this.economy, true)) {
+        const mesh = this.models.get(crate)
+        if (mesh) {
+          mesh.visible = false
+          active.add(crate)
+        }
+        continue
+      }
+      if (!this.models.has(crate)) {
+        const mesh = createCrate(crate.kind)
+        this.addModel(mesh)
+        this.models.set(crate, mesh)
+      }
+      update(crate, this.models.get(crate))
+    }
+    if ((s.third || g.turned || g.vehicle?.kind === 'bike') && !this.visit) {
+      if (g.turned && this.models.has(p) && !this.models.get(p).userData.turned) {
+        this.remove(this.models.get(p))
+        this.models.delete(p)
+      }
+      if (!this.models.has(p)) {
+        const mesh = createActor(g.turned ? 'runner' : 'player', 0)
+        mesh.userData.turned = !!g.turned
+        this.addModel(mesh)
+        this.models.set(p, mesh)
+      }
+      update(p, this.models.get(p), true)
+      if (g.vehicle?.kind === 'bike' && this.models.has(g.vehicle))
+        this.models.get(p).quaternion.copy(this.models.get(g.vehicle).quaternion)
+      this.models.get(p).visible = showSelf || g.vehicle?.kind === 'bike'
+    }
+    for (const [body, obj] of this.models) {
+      if (!active.has(body)) {
+        this.remove(obj)
+        this.models.delete(body)
+      }
+    }
+    const enhanced = !this.economy
+    const cabin = g.phase === 'plane'
+    this.lamp.position.set(p.x, p.y + 1.51, p.z)
+    this.lamp.target.position.set(0, 0, -12).applyEuler(camera.rotation).add(this.lamp.position)
+    this.lamp.intensity = this.controls.torch && g.phase !== 'drop' ? 63 : 0
+    this.lamp.castShadow = enhanced && !this.visit && this.lamp.intensity > 0
+    this.flash.position.set(0.15, -0.12, -0.75).applyEuler(camera.rotation).add(this.lamp.position)
+    const muzzle = s.flashes ? p.recoil ** 4 : 0
+    this.flash.intensity = 19 * muzzle
+    if (enhanced) this.photo.expose(renderer, scene, camera, w, h)
+    else {
+      renderer.clear()
+      renderer.render(scene, camera)
+    }
+    if (
+      !g.turned &&
+      !showSelf &&
+      (!g.vehicle || p.role === 'gunner') &&
+      !p.down &&
+      !p.carryPose &&
+      g.phase !== 'drop'
+    ) {
+      this.keylight.position.set(-32, 51, -167).applyQuaternion(camera.quaternion.clone().invert())
+      this.keylight.color.set(cabin ? 0xff654b : this.night ? 0xa2c8ff : 0xffd7aa)
+      const rain = cabin ? 0 : g.weather?.rain || 0
+      this.keylight.color.lerp(stormTint, rain)
+      this.keylight.intensity = cabin ? 2.45 : this.night ? 1.25 : 3.3 - rain * 1.45
+      this.fill.intensity = cabin ? 1.24 : this.night ? 1.02 : 1.55
+      this.fill.groundColor.set(cabin ? 0xd33f27 : this.night ? 0x52667a : 0xa59486)
+      this.flare.intensity = muzzle * 1.6
+      this.gunScene.environmentIntensity = this.scene.environmentIntensity
+      this.gun.userData.animate({
+        ...p,
+        flashes: s.flashes,
+        time: g.time,
+        aspect,
+        speed: s.motion ? p.speed : 0,
+        survival: s.motion ? p.survival : null,
+        sightScale: camera.projectionMatrix.elements[5] / this.gunCamera.projectionMatrix.elements[5],
+      })
+      renderer.clearDepth()
+      renderer.render(this.gunScene, this.gunCamera)
+    }
+    this.hud.draw(g, camera, showSelf)
+    this.counter.hidden = !s.diagnostics
+    if (s.diagnostics) {
+      const now = performance.now()
+      this.sampleFrom ??= now
+      this.countFrames++
+      if (now - this.sampleFrom > 850) {
+        const ms = (now - this.sampleFrom) / this.countFrames
+        this.counter.textContent = `${Math.round(1000 / ms)} ips · ${ms.toFixed(1)} ms · ${w} × ${h} · ${this.software ? 'logiciel' : 'WebGL 2'}`
+        this.countFrames = 0
+        this.sampleFrom = now
+      }
+    }
+  }
+}

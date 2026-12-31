@@ -1,0 +1,436 @@
+import { patientSupport, transport } from './models-carry.mjs'
+import { fragments, compensate } from './models-fragments.mjs'
+import { expression, skinResponse } from './models-face.mjs'
+import { createRagdoll } from './models-ragdoll.mjs'
+import { feedCurve, foot, pulse, ramp, mantle, ride, supportHand } from './models-motion.mjs'
+import { finishes } from './models-tailoring.mjs'
+import * as THREE from 'three'
+import { articulate, falloff, shadow } from './models-geometry.mjs'
+import { rig } from './models-body.mjs'
+import { identities } from './models-fieldkit.mjs'
+import { surfaceMap } from './models-surface.mjs'
+
+const flash = new THREE.SpriteMaterial({
+  map: falloff(3.2),
+  color: 0xffb13e,
+  transparent: true,
+  depthWrite: false,
+  blending: THREE.AdditiveBlending,
+})
+const rigs = new Map()
+const sides = [-1, 1]
+
+export function createActor(kind, variant = 0) {
+  // Bot ids can also arrive as strings such as "ia-2".
+  const serial = Number.isFinite(variant) ? variant : parseInt(String(variant).split('-').at(-1), 10) || 0
+  const passenger = kind === 'passenger'
+  const v = serial & (kind === 'walker' || passenger ? 3 : kind === 'rival' ? 1 : 0)
+  const key = kind + v
+  if (!rigs.has(key)) rigs.set(key, rig(kind, v))
+  const farKey = 'far-' + key
+  if (!rigs.has(farKey)) rigs.set(farKey, rig(kind, v, true))
+  const atlas = surfaceMap()
+  const material = new THREE.MeshStandardMaterial({
+    vertexColors: true,
+    map: atlas,
+    bumpMap: finishes,
+    bumpScale: 0.0048,
+    roughnessMap: finishes,
+    metalnessMap: finishes,
+    roughness: 1,
+    metalness: 1,
+  })
+  const distantMaterial = new THREE.MeshPhongMaterial({
+    vertexColors: true,
+    map: atlas,
+    specular: 0x101212,
+    shininess: 12,
+  })
+  const [mesh, b] = articulate(rigs.get(key), material)
+  mesh.castShadow = mesh.receiveShadow = true
+  const actor = new THREE.Group()
+  const human = kind === 'rival' || kind === 'player',
+    fast = kind === 'runner' || kind === 'nocturnal' || kind === 'climber',
+    brute = kind === 'brute'
+  const updateSkin = skinResponse(material, human, passenger)
+  const size = brute ? 1.17 : fast ? 0.968 : 1
+  const shade = shadow(1.37, 1.11)
+  actor.scale.set(identities[kind]?.width ?? (brute ? 1.37 : fast ? 0.91 : 1), size, size)
+  // Distant models share the pose and skeleton texture with their
+  // near counterpart. Only one version is submitted for each visible actor.
+  const far = new THREE.SkinnedMesh(rigs.get(farKey), distantMaterial)
+  far.bind(mesh.skeleton, mesh.bindMatrix)
+  far.boundingSphere = mesh.boundingSphere
+  far.castShadow = far.receiveShadow = true
+  const lod = new THREE.LOD()
+  lod.addLevel(mesh, 0)
+  lod.addLevel(far, 16, 0.14)
+  actor.add(lod, shade)
+  const support = human ? patientSupport(actor) : null
+  const updatePieces = human || passenger ? null : fragments(actor, mesh, far, b, lod)
+  const spark = human ? new THREE.Sprite(flash) : null
+  if (spark) {
+    spark.position.set(0.132, 1.4, -0.906)
+    spark.scale.setScalar(0.54)
+    actor.add(spark)
+  }
+  actor.userData.dispose = () => {
+    mesh.skeleton.dispose()
+    material.dispose()
+    distantMaterial.dispose()
+  }
+  const seed = serial * 1.91
+  const hurt = new THREE.Color(0xc45642)
+  const armored = kind === 'armored'
+  const shambler = kind === 'walker' || kind === 'sleeper'
+  const stalker = kind === 'nocturnal'
+  // Integrate distance for cadence instead of multiplying world time by the
+  // current speed, which causes sudden phase jumps during pursuit or contact.
+  const side = Math.sin(seed) > 0.03 ? 1 : -1
+  const feed = {}
+  let lastX,
+    lastZ,
+    lastHp,
+    peakHp = human ? 100 : 56,
+    impactAt = -Infinity
+  let lateral = 0,
+    forward = 1,
+    body = null,
+    deathTime = 0
+  let previous,
+    travel = 0,
+    shell = 1,
+    cycle = (serial * 0.381966) % 1
+  actor.userData.animate = ({
+    time = 0,
+    speed = 0,
+    attack = 0,
+    flashes = true,
+    riding = false,
+    carryPose,
+    seated = 0,
+    litter,
+    hit = 0,
+    trauma,
+    parkour,
+    impact,
+    lost = 0,
+    severAt,
+    sever,
+    world,
+    hp,
+    pitch = 0,
+    reload = 0,
+    melee = 0,
+    dead = 0,
+    sleep = 0,
+    scream = 0,
+    climb = 0,
+    dash = 0,
+    plates = 1,
+    y = 0,
+  } = {}) => {
+    const carried = human && !dead && carryPose
+    const liftOffset = carried ? 0.016 * Math.sin(time * 8.46) : 0
+    support?.(carried, liftOffset)
+    updatePieces?.(time, lost, sever, severAt, impact, world)
+    if (dead > 0) {
+      if (!body || dead < deathTime) {
+        updateSkin(impact, trauma, 1, 1, lost)
+        body = createRagdoll(mesh, b, actor, { world, impact, side, human, lateral, forward, speed: travel })
+      }
+      deathTime = dead
+      body.pose(dead)
+      if (spark) spark.visible = false
+      material.emissive.set(0)
+      distantMaterial.emissive.set(0)
+      shade.visible = y < 0.065
+      shade.position.set(b.hips.position.x, 0.034, b.hips.position.z)
+      shade.scale.set(1.37 + dead * 0.53, 1.11 + dead * 0.95, 1)
+      return
+    }
+    body = null
+    deathTime = 0
+    shade.position.x = 0
+    if (spark) spark.visible = !carried && !riding && flashes && attack > 0.76 && !dead
+    const hurtSide = impact?.side === 1 ? 1 : impact?.side === -1 ? -1 : side
+    const part = impact?.region
+    const curled = kind === 'sleeper' ? ramp(sleep) : 0
+    const calling = kind === 'screamer' ? ramp(scream) : 0
+    const vault = kind === 'climber' ? ramp(climb) : 0
+    const charge = stalker ? ramp(dash) : 0
+    const elapsed = previous == null || time < previous ? 0 : Math.min(0.16, time - previous)
+    const reset = previous == null || time < previous || time - previous > 0.28
+    const response = reset || !elapsed ? 1 : 1 - Math.exp(-elapsed * 18)
+    previous = time
+    const dx = actor.position.x - lastX,
+      dz = actor.position.z - lastZ
+    const distance = Math.hypot(dx, dz)
+    if (!reset && distance > 0.0001 && distance < 2.5 && speed > 0.1) {
+      // Express displacement in the current body frame; running backwards
+      // or strafing no longer marches the feet forwards.
+      const sy = Math.sin(actor.rotation.y),
+        cy = Math.cos(actor.rotation.y)
+      lateral = mix(lateral, (dx * cy - dz * sy) / distance, response)
+      forward = mix(forward, (-dz * cy - dx * sy) / distance, response)
+    } else if (reset) {
+      lateral = 0
+      forward = 1
+    }
+    lastX = actor.position.x
+    lastZ = actor.position.z
+    if (reset) impactAt = -Infinity
+    if (Number.isFinite(hp)) {
+      if (hp < lastHp && !dead) impactAt = time
+      lastHp = hp
+      peakHp = Math.max(peakHp, hp)
+    }
+    const pain = (Number.isFinite(hp) ? ramp(1 - hp / peakHp, 0.26, 0.92) : 0) * (1 - curled)
+    const legInjury = Math.max(
+      ramp(trauma?.fracture || 0),
+      part === 'leg' && pain > 0 ? Math.max(0.35, pain) : 0,
+    )
+    const armInjury = Math.max(ramp(trauma?.arm || 0), part === 'arm' ? pain : 0)
+    const bleeding = ramp(trauma?.bleed || 0)
+    const kick = Math.max(hit, pulse(time - impactAt, -0.011, 0.036, 0.276))
+    const reloading = feedCurve(Math.max(0, Math.min(1, reload)), feed).ready
+    const shove = Math.sin(Math.PI * melee)
+    speed = travel = mix(travel, Math.max(0, speed), response)
+    const pace = Math.min(1, speed * 0.73) * (1 - curled)
+    const run = ramp((speed - 1.6) / 2)
+    const stance = 0.489 - 0.207 * run
+    const reach = pace * (0.22 + 0.086 * run + 0.031 * ramp(speed, 5.5, 7.4))
+    cycle =
+      (cycle + elapsed * Math.min(3.1, (speed * stance) / Math.max(0.3, 2 * reach)) * (1 - vault * 0.45)) % 1
+    const walk = Math.cos(cycle * 2 * Math.PI) * pace
+    const breath = Math.sin(time * (2.5 + 0.11 * (serial % 5)) + seed)
+    const twitch = Math.sin(time * 8.15 + seed) * Math.max(0, Math.sin(time * 2.7 + seed)) ** 6
+    const lift = pace * sqWalk(cycle)
+    const limp = (pain * 0.54 + legInjury * 0.9) * pace * Math.max(0, hurtSide * walk)
+    const airborne = human && !parkour ? ramp(y, 0.015, 0.47) : 0
+    const punch = ramp(attack)
+    const strain = shambler ? 0.16 : stalker ? 0.35 : fast ? 0.255 : human ? 0.043 : brute ? 0.14 : 0.112
+    const slouch = mix(strain + pace * 0.055 + charge * 0.19 + vault * 0.44, 0.73, curled)
+    const pelvis = mix(0.867 - pace * (0.052 + 0.047 * run) + lift * (0.035 + 0.034 * run), 0.344, curled)
+    b.root.rotation.set(0, 0, 0)
+    b.root.position.set(0, 0, 0)
+    b.hips.position.set(-walk * 0.013, pelvis + breath * 0.003, curled * 0.173)
+    b.hips.position.y -= 0.044 * limp + 0.022 * kick + 0.02 * legInjury
+    b.hips.rotation.set(
+      0,
+      walk * 0.072 * forward,
+      -walk * 0.028 + hurtSide * (0.045 * limp + 0.036 * legInjury),
+    )
+    b.chest.rotation.set(
+      -slouch +
+        calling * 0.33 -
+        punch * (human ? 0 : 0.218) +
+        kick * (part === 'torso' ? 0.253 : 0.124) -
+        bleeding * 0.081 +
+        breath * 0.014 -
+        pain * 0.074 +
+        (human
+          ? Math.min(0.62, Math.max(-0.55, pitch)) * 0.79 + 0.244 * reloading - 0.169 * shove + 0.042 * punch
+          : 0),
+      -walk * forward * (human ? 0.084 : 0.17) +
+        hurtSide * kick * (part === 'arm' ? 0.194 : 0.086) +
+        punch * (human ? 0.018 : 0.146) +
+        (human ? reloading * 0.165 : 0),
+      (human ? 0.016 : 0.044) * walk +
+        Math.sin(seed) * 0.09 * curled +
+        hurtSide * (pain * 0.056 + kick * 0.097 + armInjury * 0.081) +
+        (human ? reloading * 0.297 : 0),
+    )
+    if (kick && impact?.force && Number.isFinite(impact.x) && Number.isFinite(impact.z)) {
+      // Project the server impact into the moving ribcage frame.
+      const sy = Math.sin(actor.rotation.y),
+        cy = Math.cos(actor.rotation.y)
+      const recoil = kick * impact.force
+      b.chest.rotation.x += recoil * 0.14 * (impact.z * cy + impact.x * sy)
+      b.chest.rotation.z -= recoil * 0.24 * (impact.x * cy - impact.z * sy)
+    }
+    b.head.rotation.set(
+      0.68 * slouch -
+        kick * (part === 'head' ? 0.375 : 0.116) +
+        (human ? pitch * 0.195 - reloading * 0.52 : 0) +
+        breath * (human ? 0.017 : 0.043) +
+        calling * 0.334 +
+        punch * 0.112 -
+        curled * 1.144 +
+        vault * 0.13,
+      human ? 0 : Math.sin(time * 1.3 + seed) * 0.117 + twitch * 0.076,
+      human
+        ? walk * 0.019
+        : (shambler ? 0.172 : 0.057) * Math.sin(seed) +
+            breath * 0.035 +
+            hurtSide * kick * (part === 'head' ? 0.434 : 0.136),
+    )
+    b.jaw.rotation.x = human ? 0 : -0.009 - 0.018 * breath - 0.147 * punch - 0.348 * calling - 0.057 * charge
+    if (!human) expression(b, time, seed, punch + charge * 0.61 + pace * 0.165, kick, calling, breath, curled)
+    updateSkin(impact, trauma, pain, kick, lost, time + seed, human ? 0 : (b.lid1.scale.y - 1) / 0.833)
+    if (armored) {
+      shell = mix(shell, plates, response)
+      const broken = 1 - ramp(shell)
+      b.plates.rotation.set(0.16 * broken + 0.026 * hit, broken * 0.41, broken * (-0.97 + 0.052 * walk))
+    }
+    for (const s of sides) {
+      const stride = s * walk * forward
+      // An ankle is stationary against the floor through the loaded phase
+      // of the stride and lifts on its return. Both knees bend towards -Z.
+      const t = (cycle + (s === 1 ? 0.5 : 0)) % 1
+      const swing = Math.max(0, (t - stance) / (1 - stance))
+      const rising = Math.sin(swing * Math.PI) ** 2
+      const leading =
+        reach *
+        (s === hurtSide ? 1 - 0.248 * legInjury : 1) *
+        (t < stance ? (t * 2) / stance - 1 : Math.cos(swing * Math.PI))
+      const heelStrike = pace * pulse(t, 0, 0.048, 0.161)
+      const toeOff = pace * pulse(t, stance * 0.697, stance + 0.067, stance + 0.238)
+      const roll =
+        0.132 * heelStrike - 0.346 * toeOff - (0.208 + 0.737 * run) * rising * pace - 0.254 * airborne
+      const liftToContact = 0.078 * heelStrike * 0.13 + 0.194 * toeOff * 0.273
+      const footZ =
+        mix(leading * forward + 0.006, -0.321 + s * 0.053, curled) -
+        vault * (s === 1 ? 0.35 : 0.18) -
+        s * 0.125 * airborne
+      const footY =
+        0.117 +
+        pace * rising * (0.119 + run * 0.173) +
+        vault * (s === 1 ? 0.339 : 0.154) +
+        liftToContact +
+        airborne * (s === 1 ? 0.183 : 0.073)
+      // Account for hip roll and yaw before locking each foot to the ground.
+      const dy = b.hips.position.y - 0.001 - footY + s * 0.091 * Math.sin(b.hips.rotation.z)
+      const footX = s * (0.023 + 0.085 * curled + 0.035 * vault) - leading * lateral - b.hips.position.x
+      foot(
+        b,
+        s,
+        footX,
+        dy,
+        footZ + s * 0.091 * Math.sin(b.hips.rotation.y),
+        roll,
+        -s * (0.057 + 0.117 * curled),
+        s * (0.052 + 0.305 * curled),
+      )
+      const arm = b['arm' + s],
+        forearm = b['elbow' + s],
+        hand = b['hand' + s]
+      if (human) {
+        arm.rotation.set(punch * 0.062 + breath * 0.01 + shove * 0.086, 0, 0)
+        forearm.rotation.set(-punch * 0.092, 0, 0)
+        hand.rotation.set(punch * 0.026, 0, 0)
+      } else {
+        const base = armored
+          ? 0.41
+          : stalker
+            ? 0.774
+            : fast
+              ? 0.48
+              : brute
+                ? 0.61
+                : 0.757 + 0.211 * Math.sin(seed + s)
+        const swingArm =
+          (fast ? 0.839 : brute ? 0.221 : 0.34) * stride +
+          s * 0.154 * kick -
+          (s === side ? 0.251 : 0.052) * pain
+        const reach = mix(base + breath * 0.091 + swingArm + punch * (s === 1 ? 1.09 : 0.72), 1.25, curled)
+        const overhead = kind === 'screamer' ? 1.75 : s === 1 ? 2.45 : 1.75
+        arm.rotation.x = mix(reach + charge * 0.19, overhead, Math.max(calling, vault))
+        arm.rotation.z =
+          s *
+          (0.056 +
+            breath * 0.051 +
+            punch * 0.108 +
+            kick * 0.215 +
+            calling * 1.04 +
+            vault * 0.13 +
+            charge * 0.17)
+        arm.rotation.y = s * (punch * 0.14 + curled * 0.32)
+        forearm.rotation.x =
+          0.139 +
+          0.096 * s +
+          (fast ? 0.57 : 0.081) +
+          punch * 0.11 +
+          vault * 0.32 +
+          calling * 0.58 -
+          curled * 0.145
+        forearm.rotation.z = 0
+        forearm.rotation.y = s * (0.099 + curled * 0.42)
+        forearm.rotation.x += pain * (s === side ? 0.495 : 0.093) + kick * 0.193
+        hand.rotation.y = 0
+        hand.rotation.x =
+          -0.233 + 0.078 * breath + 0.21 * punch - 0.334 * vault + 0.365 * calling - 0.31 * curled
+        hand.rotation.z = s * (-0.047 + 0.132 * stride + curled * 0.122)
+      }
+      if (s === hurtSide) {
+        const flinch = armInjury * 0.35 + (part === 'arm' ? kick * 0.61 : 0)
+        arm.rotation.x -= flinch * (human ? 0.24 : 0.77)
+        arm.rotation.z += s * flinch * 0.41
+        forearm.rotation.x += flinch * (human ? 0.23 : 0.87)
+        hand.rotation.z -= s * flinch * 0.133
+      }
+    }
+    if (lost && !human) compensate(b, lost, time, pace)
+    if (passenger) {
+      const tuck = ramp(seated)
+      b.hips.position.y = mix(b.hips.position.y, 0.575, tuck)
+      b.chest.rotation.set(-0.174 - 0.136 * tuck + 0.023 * breath, 0.08 * walk, 0.022 * breath)
+      b.head.rotation.set(0.13 + 0.101 * breath, 0.774 * tuck * Math.sign(actor.position.x), 0.089 * breath)
+      b.jaw.rotation.x = -0.032 - breath * 0.022
+      if (litter) {
+        // Curl at the spine first, lower the feet beside the stretcher,
+        // then stand. Stabilise the hips on the cushion during the turn.
+        const sitUp = pulse(seated, 0.12, 0.58, 1)
+        b.hips.position.y = mix(pelvis, 0.936, tuck) - sitUp * 0.023
+        b.hips.rotation.x = 1.56 * ramp(seated, 0.047, 0.861)
+        b.head.rotation.x -= 0.081 * tuck + 0.167 * sitUp
+        b.head.rotation.y += 0.21 * tuck * Math.sin(seed + time * 0.92)
+        b.chest.rotation.x += 0.254 * tuck - 0.296 * sitUp
+      }
+      for (const s of sides) {
+        const arm = b['arm' + s]
+        arm.rotation.set(0.173 + 0.74 * walk * s + 0.514 * tuck, 0, s * 0.147)
+        b['elbow' + s].rotation.set(0.837 + 0.895 * tuck, -s * 0.12, -s * 0.274)
+        b['hand' + s].rotation.set(0.047, s * 0.203, 0)
+        if (tuck && litter) {
+          const flex = pulse(seated, 0.01, 0.448, 0.966)
+          b['leg' + s].rotation.set(0.106 * tuck + 0.409 * flex, 0, s * 0.029 * tuck)
+          b['knee' + s].rotation.set(-0.159 * tuck - 0.873 * flex, 0, 0)
+          b['ankle' + s].rotation.set(-0.226 * tuck + 0.121 * flex, s * 0.224 * tuck, 0)
+          arm.rotation.x = mix(arm.rotation.x, 0.179 + 0.071 * s, tuck)
+          arm.rotation.z = mix(arm.rotation.z, s * 0.095, tuck)
+          b['elbow' + s].rotation.set(mix(0.837, 0.652 + 0.085 * s, tuck), 0, -s * mix(0.274, 0.568, tuck))
+        } else if (tuck)
+          foot(b, s, s * 0.023, b.hips.position.y - 0.118, -0.403 * tuck, 0, -s * 0.033, s * 0.102)
+      }
+    }
+    if (human) {
+      b.receiver.rotation.set(0, 0, 0)
+      b.receiver.scale.setScalar(1)
+      b.pack.scale.setScalar(1)
+      b.pack.position.set(0, 0.331, 0.154)
+      b.pack.rotation.set(0, 0, 0)
+      if (carried) transport(b, carried, time, breath, liftOffset)
+      else if (riding && !dead) ride(b, breath, speed, pitch)
+      else if (parkour?.busy) mantle(b, actor, parkour)
+      else supportHand(b, feed)
+    }
+    if (spark?.visible) {
+      // Barrel tip relative to the chest bone in bind pose.
+      spark.position.set(0.132, 0.351, -0.892)
+      for (const bone of [b.chest, b.hips, b.root]) {
+        spark.position.applyQuaternion(bone.quaternion).add(bone.position)
+      }
+    }
+    material.emissive.copy(hurt).multiplyScalar(kick * 0.092)
+    distantMaterial.emissive.copy(material.emissive)
+    shade.visible = !riding && carried !== 'shouldered' && (y < 0.065 || parkour?.kind === 'roof')
+    shade.scale.set(1.37 + curled * 0.16, 1.11 + curled * 0.38, 1)
+    shade.position.z = 0
+  }
+  actor.userData.animate()
+  return actor
+}
+
+const mix = (a, b, t) => a + (b - a) * t
+const sqWalk = (cycle) => Math.sin(2 * Math.PI * cycle) ** 2

@@ -1,0 +1,336 @@
+import { channels } from './channels.mjs'
+import { lastBag, readIdentity, tracksIdentity } from './identity.mjs'
+import { readBase } from './base.mjs'
+import { reports } from './mission.mjs'
+export const modes = {
+  classic: [
+    'Survie classique',
+    'Solo  ·  PvPvE',
+    'Affrontez sept rivaux IA et les infectés. Partez avec le butin ou restez le dernier en vie.',
+  ],
+  signal: [
+    'Signal perdu',
+    'Opération  ·  PvE',
+    'Sous l’orage, retrouvez la boîte noire de l’épave au nord-ouest. Transmettez son contenu au relais puis évacuez. Trois archives à rapporter.',
+  ],
+  factions: [
+    'Guerre de factions',
+    'Solo · 4 contre 4 avec IA',
+    'Combattez avec les Remnants. Contrôlez le poste central pendant 25 secondes ou éliminez toute la patrouille de Black Meridian.',
+  ],
+  infected: [
+    'Infecté',
+    'Solo · Mutant',
+    'À l’atterrissage, devenez un coureur. Blessez au moins un rival puis éliminez les sept avec la horde en 150 secondes.',
+  ],
+  zero: [
+    'Ground Zero',
+    'Solo · Sans équipement',
+    'Aucune munition, trousse ou protection de départ. Utilisez le corps à corps et fouillez le port pour vous équiper.',
+  ],
+  rescue: [
+    'Sauvetage',
+    'Solo · Escorte',
+    'Choisissez un contact du réseau d’urgence. Escortez-le au point SOS, tenez cinq secondes et évacuez.',
+  ],
+  endless: [
+    'Sans répit',
+    'Solo · Survie sans fin',
+    'Des vagues de plus en plus rapides. Partez à partir de la vague 4 ou risquez tout pour un nouveau record.',
+  ],
+  siege: [
+    'Siège de Massilia',
+    'Solo  ·  Mégahorde',
+    'Survivez à trois vagues pendant une minute. Construisez des barricades avec trois pièces puis évacuez.',
+  ],
+  coop: [
+    'Escouade',
+    'Réseau  ·  2 à 4 joueurs',
+    'Saut groupé, munitions partagées sur le terrain, réanimation et extraction en équipe. Serveur de jeu requis.',
+  ],
+  royale: [
+    'Dernier survivant',
+    'Solo  ·  Battle royale',
+    'Aucune évacuation anticipée. Survivez aux sept rivaux IA et à la horde pour conserver votre butin.',
+  ],
+  horde: [
+    'Nuit des hordes',
+    'Solo  ·  PvE',
+    'Sans adversaire humain. Éliminez douze infectés pour débloquer les points d’extraction.',
+  ],
+  hardcore: [
+    'Survie extrême',
+    'Solo  ·  Hardcore',
+    'Un chargeur de réserve, un soin, aucune plaque au départ. Sans radar ni viseur central. Les renforts et le lot restent au refuge.',
+  ],
+}
+export const contracts = [
+  ['Baptême du feu', 'Éliminer 5 infectés', 'infected', 5, 120],
+  ['Retour au bercail', 'Réussir une extraction', 'evacs', 1, 150],
+  ['Marchand de fortune', 'Rapporter 300 crédits de butin', 'loot', 300, 240],
+  ['Mercenaire', 'Éliminer 3 rivaux', 'rivals', 3, 300],
+  ['Seul au monde', 'Remporter une victoire en dernier survivant', 'wins', 1, 500],
+  ['Nettoyage de nuit', 'S’extraire en mode Nuit des hordes', 'night', 1, 400],
+  ['Le dernier passeur', 'S’extraire en bateau depuis l’embarcadère', 'boats', 1, 220],
+  ['Fréquence de secours', 'Transmettre puis rapporter une archive', 'archives', 1, 180],
+  ['Écoute clandestine', 'Rapporter les trois archives de Massilia', 'archives', 3, 480],
+  ['Sous douane', 'Sortir par le bunker des douanes', 'bunkers', 1, 300],
+  ['Au strict minimum', 'Survivre en mode extrême', 'hardcore', 1, 420],
+  ['Dernier rempart', 'S’extraire après le siège', 'sieges', 1, 460],
+  ['Tous à bord', 'Réussir une extraction en escouade', 'teamWins', 1, 240],
+  [
+    'Reconnaissance',
+    'Visiter quatre nouveaux sites puis revenir en vie, en une ou plusieurs sorties',
+    'explored',
+    4,
+    320,
+  ],
+  ['Carburant précieux', 'Parcourir 150 m au volant en une ou plusieurs sorties', 'mileage', 150, 240],
+  ['Dernière rame', 'Quitter la ville en métro', 'trains', 1, 330],
+  ['Le dernier verrou', 'Repousser l’attaque du refuge', 'watches', 1, 220],
+  ['Une seconde chance', 'Extraire après une injection d’antidote', 'cured', 1, 160],
+  ['Radio libre', 'Sécuriser le Poste Nord en équipe et évacuer', 'defenses', 1, 320],
+  ['Correspondance', 'Quitter Saint-Roch en escouade', 'departures', 1, 380],
+  ['Frères d’armes', 'Réussir une extraction après un sauvetage en équipe', 'saves', 1, 250],
+  ['Dead Identity', 'Récupérer son ancien sac et revenir en vie', 'identities', 1, 390],
+  ['Ligne ouverte', 'Ramener le témoignage d’un contact', 'reports', 1, 240],
+  ['Radio mondiale', 'Réunir sept témoignages des factions', 'reports', 7, 950],
+  ['Tenir la digue', 'Atteindre la vague 8 dans Sans répit', 'bestWave', 8, 350],
+  ['Les Hautes-Terres', 'Évacuer depuis le fort ou Bellevue', 'uplands', 1, 310],
+  ['Passagers clandestins', 'Sauver quatre passagers lors des vols et revenir en vie', 'rescued', 4, 360],
+  ['Mécano du ciel', 'Réussir une extraction par hydravion', 'flyouts', 1, 290],
+  ['Voie libre', 'Évacuer en convoi', 'convoys', 1, 260],
+  ['Les gyrophares', 'Secourir une personne dans une ambulance et évacuer', 'medevacs', 1, 310],
+]
+export const upgrades = {
+  vest: ['Plaques balistiques', '+25 d’armure au prochain départ', 80],
+  kit: ['Trousse de terrain', '+2 soins au prochain départ', 60],
+  insurance: [
+    'Assurance',
+    'En cas de mort, récupérez les plaques achetées ou, à défaut, la trousse. Nécessite un renfort.',
+    45,
+  ],
+}
+export const initialBindings = {
+  forward: 'KeyW',
+  left: 'KeyA',
+  back: 'KeyS',
+  right: 'KeyD',
+  jump: 'Space',
+  sprint: 'ShiftLeft',
+  use: 'KeyE',
+  heal: 'KeyH',
+  reload: 'KeyR',
+  melee: 'KeyF',
+  map: 'KeyM',
+  view: 'KeyV',
+  ration: 'KeyC',
+  bag: 'KeyB',
+  decoy: 'KeyG',
+  torch: 'KeyT',
+  build: 'KeyX',
+  antidote: 'KeyJ',
+  carry: 'KeyK',
+  speak: 'KeyY',
+  radio: 'KeyU',
+}
+const count = (n) => (Number.isSafeInteger(n) && n >= 0 ? n : 0)
+export function profile(data = {}) {
+  const p = {
+    credits: 250,
+    identities: 0,
+    intel: [],
+    reports: 0,
+    channel: 0,
+    bestWave: 0,
+    uplands: 0,
+    rescued: 0,
+    flyouts: 0,
+    convoys: 0,
+    medevacs: 0,
+    memory: readIdentity(data?.memory),
+    sieges: 0,
+    trains: 0,
+    watches: 0,
+    cured: 0,
+    teamWins: 0,
+    defenses: 0,
+    departures: 0,
+    saves: 0,
+    explored: 0,
+    mileage: 0,
+    districts: [],
+    base: readBase(data?.base),
+    games: 0,
+    wins: 0,
+    evacs: 0,
+    infected: 0,
+    rivals: 0,
+    loot: 0,
+    night: 0,
+    boats: 0,
+    archives: 0,
+    bunkers: 0,
+    hardcore: 0,
+    insurance: false,
+    flight: 'cargo',
+    mode: 'classic',
+    weapon: 'rifle',
+    vest: false,
+    kit: false,
+    claimed: [],
+    settings: {
+      volume: 65,
+      ambience: 78,
+      effects: 90,
+      speech: 85,
+      spatial: true,
+      captions: false,
+      palette: 'default',
+      muted: false,
+      sensitivity: 50,
+      fov: 72,
+      quality: 'auto',
+      motion: true,
+      flashes: true,
+      radar: true,
+      help: true,
+      contrast: false,
+      third: false,
+      diagnostics: false,
+      keys: { ...initialBindings },
+    },
+  }
+  if (!data || typeof data !== 'object') return p
+  for (const k in p) {
+    if (typeof p[k] === 'number' && k in data) p[k] = count(data[k])
+    if (typeof p[k] === 'boolean') p[k] = data[k] === true
+  }
+  p.intel = channels.map((c) => c.index).filter((i) => Array.isArray(data.intel) && data.intel.includes(i))
+  p.reports = p.intel.length
+  if (!channels[p.channel]) p.channel = 0
+  p.districts = ['hospital', 'police', 'market', 'metro'].filter(
+    (id) => Array.isArray(data.districts) && data.districts.includes(id),
+  )
+  p.explored = p.districts.length
+  if (Object.hasOwn(modes, data.mode)) p.mode = data.mode
+  if (['civil', 'aid'].includes(data.flight)) p.flight = data.flight
+  if (['smg', 'shotgun', 'rifle'].includes(data.weapon)) p.weapon = data.weapon
+  if (Array.isArray(data.claimed)) p.claimed = data.claimed.filter(Number.isInteger)
+  const s = data.settings && typeof data.settings === 'object' ? data.settings : {}
+  for (const k in p.settings) {
+    if (typeof p.settings[k] === 'boolean' && typeof s[k] === 'boolean') p.settings[k] = s[k]
+    if (typeof p.settings[k] === 'number' && k in s) p.settings[k] = Math.min(100, count(s[k]))
+  }
+  if (['protan', 'deutan', 'tritan'].includes(s.palette)) p.settings.palette = s.palette
+  if (['auto', 'low', 'high'].includes(s.quality)) p.settings.quality = s.quality
+  p.settings.fov = Math.max(55, p.settings.fov)
+  const keys = Object.keys(initialBindings).map((k) => s.keys?.[k] ?? initialBindings[k])
+  // Réserver d’abord les affectations existantes, puis choisir une touche libre pour chaque nouvelle action.
+  for (const action of ['torch', 'build', 'antidote', 'carry', 'speak', 'radio']) {
+    const i = Object.keys(initialBindings).indexOf(action)
+    if (!s.keys?.[action] && keys.some((v, j) => v === keys[i] && j !== i))
+      keys[i] = Array.from('LJKNUIOXQWERTYASDFGHZCVB', (letter) => 'Key' + letter).find(
+        (code) => !keys.includes(code),
+      )
+  }
+  if (
+    new Set(keys).size === keys.length &&
+    keys.every((k) => /^(Key[A-OQ-Z]|Digit[0-9]|Space|ShiftLeft|ShiftRight)$/.test(k))
+  )
+    Object.keys(initialBindings).forEach((k, i) => (p.settings.keys[k] = keys[i]))
+  return p
+}
+export function claim(p, index) {
+  const c = contracts[index]
+  if (!c || p.claimed.includes(index) || p[c[2]] < c[3]) return
+  p.credits += c[4]
+  p.claimed.push(index)
+}
+export function buy(p, item) {
+  const cost = upgrades[item]?.[2]
+  if (item === 'insurance' && !p.vest && !p.kit) return
+  if (!cost || p[item] || p.credits < cost) return
+  p[item] = true
+  p.credits -= cost
+}
+export function loadout(p) {
+  const hard = ['hardcore', 'infected', 'zero'].includes(p.mode),
+    coop = p.mode === 'coop'
+  return {
+    weapon: p.weapon,
+    mode: p.mode,
+    flight: coop ? 'cargo' : p.flight,
+    archive: p.archives,
+    channel: p.channel,
+    memory: tracksIdentity(p.mode) ? p.memory : null,
+    armor: hard ? 0 : !coop && p.vest ? 50 : 25,
+    medkits: p.mode === 'zero' ? 0 : hard ? 1 : coop ? 2 : (p.kit ? 4 : 2) + Number(p.base.lab),
+  }
+}
+export function commitEquipment(p, g) {
+  if (g.memory) p.memory = null
+  if (!['hardcore', 'infected', 'zero', 'coop'].includes(g.mode)) {
+    if (p.insurance) g.insured = p.vest ? 'vest' : p.kit ? 'kit' : null
+    p.insurance = p.vest = p.kit = false
+  }
+  p.games++
+}
+export function record(p, g) {
+  if (!g.outcome || g.recorded) return
+  g.recorded = true
+  const won = g.outcome === 'victory',
+    evac = g.outcome === 'extracted'
+  let recovered, archive
+  if (g.mode === 'endless') p.bestWave = Math.max(p.bestWave, g.portWave ?? 0)
+  if (evac && g.sos?.phase === 'saved' && channels[g.sos.index]) {
+    if (!p.intel.includes(g.sos.index)) p.intel.push(g.sos.index)
+    p.channel = channels.find((c) => !p.intel.includes(c.index))?.index ?? g.sos.index
+    p.reports = p.intel.length
+  }
+  if (won || evac) p.rescued += count(g.flightReport?.saved)
+  if (evac) {
+    const exit = g.extraction?.exit
+    if (['Toit de Bellevue', 'Piste du fort'].includes(exit?.name)) ++p.uplands
+    if (exit?.kind === 'convoy') ++p.convoys
+    if (exit?.kind === 'floatplane') ++p.flyouts
+    if (g.medevac) ++p.medevacs
+  }
+  if (g.recoveredIdentity && (won || evac)) ++p.identities
+  if (['ground', 'metro', 'heights'].includes(g.deathSite) && tracksIdentity(g.mode)) p.memory = lastBag(g)
+  if (g.outcome === 'dead' && ['vest', 'kit'].includes(g.insured)) {
+    p[g.insured] = true
+    recovered = upgrades[g.insured][0]
+  }
+  p.mileage += Math.floor(g.driven || 0)
+  if (evac && g.mode === 'coop') {
+    ++p.teamWins
+    if (g.post?.status === 'safe') p.defenses++
+    if (g.extraction?.exit.kind === 'train') p.departures++
+    if (g.rescues > 0) p.saves++
+  }
+  if (evac && g.mode === 'siege') ++p.sieges
+  if (evac && g.extraction?.exit.kind === 'train') ++p.trains
+  if (evac && g.player.trauma?.treated) ++p.cured
+  if (won || evac) {
+    for (const id of g.visited || []) if (!p.districts.includes(id)) p.districts.push(id)
+    p.explored = p.districts.length
+  }
+  if ((won || evac) && g.mode !== 'coop' && g.mission?.transmitted) {
+    archive = reports[g.mission.chapter]
+    if (archive && p.archives < Number.MAX_SAFE_INTEGER) ++p.archives
+  }
+  if ((won || evac) && g.mode === 'hardcore') ++p.hardcore
+  if (evac && g.extraction?.exit.kind === 'bunker') ++p.bunkers
+  if (won) ++p.wins
+  if (evac) ++p.evacs
+  if (evac && g.extraction?.exit.kind === 'boat') ++p.boats
+  if (evac && g.mode === 'horde') ++p.night
+  p.infected += g.player.infectedKills
+  p.rivals += g.player.rivalKills
+  const secured = won || evac ? g.player.loot : 0
+  p.loot += secured
+  const bonus = won ? 200 : evac ? 50 : 0
+  p.credits += secured + bonus
+  return { secured, bonus, recovered, archive }
+}

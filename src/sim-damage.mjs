@@ -1,0 +1,90 @@
+import { dropIdentity } from './identity.mjs'
+import { hitLimb } from './combat-limbs.mjs'
+import { impactWound } from './medical.mjs'
+import { settle } from './match.mjs'
+import { clear } from './sim-space.mjs'
+import { dropPack, equip, infect } from './sim-supplies.mjs'
+import { infected } from './infected.mjs'
+import { eliminate } from './horde-aggregate.mjs'
+
+export function aimAt(source, target) {
+  return Math.atan2(source.x - target.x, source.z - target.z)
+}
+
+export function wound(g, source, target, amount, headshot = false, impact) {
+  const p = g.player
+  if (target.hp <= 0) return
+  if (g.war && source?.side && source.side === target.side) return
+  if (target !== p && g.squad?.includes(target))
+    return wound({ ...g, player: target, raid: target.raid }, source, target, amount, headshot, impact)
+  const vehicle = g.squad ? g.vehicles?.find((v) => v.id === p.vehicleId) : g.vehicle
+  const protection = target === p && vehicle?.hp > 0 ? vehicle.protection : 0
+  if (protection) {
+    const absorbed = Math.floor(amount * protection)
+    if (g.hooks?.impact) g.hooks.impact(g, vehicle, source, absorbed)
+    else vehicle.hp = Math.max(0, vehicle.hp - absorbed)
+    amount -= absorbed
+  }
+  const plated = !headshot && target.plates > 0
+  if (plated) {
+    const remaining = Math.round(target.plates * 100)
+    const absorbed = Math.min(remaining, Math.round(amount * 0.86))
+    target.plates = (remaining - absorbed) / 100
+    amount -= absorbed
+    if (source === p && !target.plates) g.events.push({ type: 'message', text: 'Blindage détruit' })
+    else if (source === p && remaining === 100)
+      g.events.push({ type: 'message', text: 'Infecté blindé · Visez la tête' })
+  }
+  if (target.armor) {
+    const absorbed = Math.min(target.armor, Math.ceil(amount * 0.75))
+    target.armor -= absorbed
+    amount -= absorbed
+    equip(target, target === p ? g.raid.bag : target.bag)
+  }
+  if (target === p) {
+    if (protection <= 0.5 && infected[source.kind]) infect(g, { exposure: source.kind === 'brute' ? 10 : 4 })
+    g.events.push({ type: 'damage', angle: aimAt(p, source), slot: p.slot })
+  } else {
+    target.hit = 1
+    if (source === p)
+      g.events.push({
+        type: 'hit',
+        kind: target.kind,
+        headshot,
+        plated,
+        x: impact?.x ?? target.x,
+        y: impact?.y ?? target.y + target.height * 0.6,
+        z: impact?.z ?? target.z,
+      })
+  }
+  impactWound(g, source, target, amount, headshot, impact)
+  if (source === p && impact && amount > 0 && infected[target.kind]) hitLimb(g, target, impact, amount)
+  target.hp = Math.max(0, target.hp - amount)
+  if (target.hp > 0 || target === p) return
+
+  if (target.memory) dropIdentity(g, target)
+  target.dead = 0.01
+  target.speed = 0
+  target.dash = target.scream = target.climb = 0
+  if (target.vault) {
+    // A fallen climber stays on the roof or drops back to the pavement.
+    target.landing = clear(target, target, 0, 0, 0, g) ? 0 : target.vault.top
+    target.vault = null
+  }
+  const rival = target.kind === 'rival'
+  if (rival) {
+    --g.rivals
+    settle(g.match, target.id, 'dead')
+    dropPack(g, target)
+  } else {
+    --g.horde
+    if (g.siege && target.enlisted) eliminate(g.siege, 1)
+    if (target.sector && g.front) eliminate(g.front, 1)
+  }
+  if (source === p) {
+    ++p.kills
+    if (rival) ++p.rivalKills
+    else ++p.infectedKills
+    g.events.push({ type: 'kill', kind: target.kind, headshot })
+  }
+}

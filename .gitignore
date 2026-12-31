@@ -1,0 +1,14 @@
+node_modules/
+__pycache__/
+dist/
+dist-web/
+dist-coop/
+.massilia/
+*.massilia
+*.massilia.*.tmp
+.vercel/
+.env
+.env.*
+*.log
+.DS_Store
+.vite/

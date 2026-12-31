@@ -1,0 +1,233 @@
+import { clear, distance, move, navigator, street, walkingSpace } from './sim-space.mjs'
+import { exits } from './world-layout.mjs'
+import { spawnPack } from './sim-actors.mjs'
+
+// Les régions distantes sont jointes par radio. Toutes les escortes ont lieu à Massilia.
+export const channels = [
+  [
+    'Last Horizon',
+    'Paris',
+    'La voix de Jules',
+    'Jules',
+    -18,
+    -5,
+    0,
+    'Le pilote connaît la fréquence des secours. Ramenez-le au Quai Nord.',
+    'À Paris, ils ont noté deux décollages à trois minutes d’intervalle. Nous n’avions pourtant qu’une seule piste.',
+  ],
+  [
+    'Les Remnants',
+    'Alpes',
+    'La chambre froide',
+    'Noor',
+    -54,
+    91,
+    2,
+    'Une infirmière du service de nuit attend à Saint-Roch. Gagnez la place du Fort.',
+    'La dernière caisse de l’hôpital contenait des bracelets marqués à nos noms. La date était celle de demain.',
+  ],
+  [
+    'Continuity',
+    'New York',
+    'Un ordre oral',
+    'Rose',
+    42,
+    90,
+    1,
+    'L’officière de permanence veut témoigner. Escortez-la du commissariat à la Digue Est.',
+    'Le gouvernement a ordonné le silence à 05 h 38. La boîte noire émet depuis 05 h 42. Quatre minutes nous séparent de la vérité.',
+  ],
+  [
+    'Black Meridian',
+    'Las Vegas',
+    'Les hommes du quai',
+    'Ilan',
+    12,
+    -31,
+    3,
+    'Un vigile a déserté le quai. Convoyez-le jusqu’à l’embarcadère avant la relève.',
+    'Notre contrat parlait de protéger le fret. Les bracelets se sont mis à sonner chaque fois que nous approchions du cargo.',
+  ],
+  [
+    'Genesis',
+    'Exclusion',
+    'Unité treize',
+    'June',
+    -87,
+    11,
+    2,
+    'Une chercheuse attend à la billetterie du Fort. Amenez-la sur la place.',
+    'Le premier cri enregistré n’est pas celui d’un passager. Il vient du système de haut-parleurs de la cabine.',
+  ],
+  [
+    'Hollow',
+    'Tokyo',
+    'La chambre d’écho',
+    'Tao',
+    95,
+    -24,
+    1,
+    'Retrouvez le technicien du marché et rejoignez la Digue Est. Son émetteur attire une horde.',
+    'Nous pensions entendre une prière. C’était une boucle de huit secondes. Les infectés tournaient la tête au même instant.',
+  ],
+  [
+    'Free Runners',
+    'Paradise Lost',
+    'Dernier courrier',
+    'Ana',
+    -32,
+    -60,
+    3,
+    'Une coursière traverse le fret ouest. Conduisez-la à l’embarcadère avec son pli.',
+    'Les sept enregistrements ont le même bruit de fond. Quelqu’un utilise notre propre réseau pour guider les hordes. Coupez le huitième canal.',
+  ],
+].map(([faction, region, title, name, x, z, exit, brief, report], index) => ({
+  index,
+  faction,
+  region,
+  title,
+  name,
+  x,
+  z,
+  exit,
+  brief,
+  report,
+}))
+
+export function openChannel(g, index) {
+  const channel = channels[index] ?? channels[0]
+  const where = street(channel.x, channel.z, walkingSpace(g))
+  const ally = {
+    id: 951 + channel.index,
+    kind: 'player',
+    ...where,
+    hp: 100,
+    y: 0,
+    yaw: 0,
+    speed: 0,
+    radius: 0.31,
+  }
+  g.sos = { index: channel.index, ally, phase: 'search', time: 0, nextHit: 0 }
+  g.events.push({ type: 'radio', text: channel.name + ' · ' + channel.faction + ' · SOS sur la carte' })
+}
+export function rescuePoint(g) {
+  const s = g.sos
+  if (!s || g.phase !== 'ground' || s.phase === 'saved') return
+  return s.phase === 'search' || s.ally.hp <= 0 ? s.ally : exits[channels[s.index].exit]
+}
+export function rescueGoal(g) {
+  const s = g.sos,
+    dest = rescuePoint(g)
+  if (!dest) return ''
+  const { name } = channels[s.index]
+  const meters = Math.ceil(distance(g.player, dest)) + ' m'
+  if (s.phase === 'search') return 'SOS · Retrouvez ' + name + ' · ' + meters
+  if (!s.ally.hp) return 'Relevez ' + name + ' · ' + meters
+  if (s.time > 0) return 'Défendez ' + name + ' · ' + Math.ceil(5 - s.time) + ' s'
+  if (distance(s.ally, g.player) > 12)
+    return name + ' derrière vous · ' + Math.ceil(distance(s.ally, g.player)) + ' m'
+  return name + ' · ' + s.ally.hp + ' PV · ' + dest.name + ' · ' + meters
+}
+const note = (g, text) => g.events.push({ type: 'radio', text })
+export function helpContact(g, input) {
+  const s = g.sos
+  if (
+    !s ||
+    s.phase === 'saved' ||
+    g.vehicle ||
+    distance(g.player, s.ally) > 2.45 ||
+    !clear(g.player, s.ally, 1.5, 1, 0, g)
+  )
+    return false
+  const a = s.ally,
+    { name } = channels[s.index]
+  if (s.phase === 'search') {
+    if (!input.use) g.prompt = { action: 'use', text: 'Escorter ' + name }
+    else {
+      s.phase = 'escort'
+      note(g, name + ' vous suit · Rejoignez ' + rescuePoint(g).name)
+      s.nav = navigator(g)
+      spawnPack(g, 3 + s.index, a, 15)
+      g.noise = { x: a.x, z: a.z, until: g.time + 6 }
+      if (s.index === 5) g.events.push({ type: 'scream', x: a.x, z: a.z })
+    }
+    return true
+  }
+  if (a.hp > 0) return false
+  if (!input.use) g.prompt = { action: 'use', text: 'Relever ' + name }
+  else {
+    a.hp = 55
+    a.down = 0
+    a.dead = 0
+    s.nextHit = g.time + 3
+    note(g, 'Debout · Couvrez le repli')
+  }
+  return true
+}
+export function followContact(g, dt) {
+  const s = g.sos
+  if (!s || s.phase === 'saved') return
+  const a = s.ally,
+    p = g.player
+  const range = distance(a, p)
+  a.speed = 0
+  if (s.phase === 'search') {
+    a.yaw = Math.atan2(a.x - p.x, a.z - p.z)
+    return
+  }
+  if (!a.hp) return
+  if (range > 1.66) {
+    const to = s.nav(a, p, g.time)
+    if (to) {
+      a.yaw = Math.atan2(a.x - to.x, a.z - to.z)
+      a.speed = Math.min(range > 7 ? 6.8 : 4.75, distance(a, to) / dt)
+      move(a, -Math.sin(a.yaw) * dt * a.speed, -Math.cos(a.yaw) * dt * a.speed, false, walkingSpace(g))
+    }
+  }
+  if (
+    g.time >= s.nextHit &&
+    g.actors.some((e) => e.hp && !e.sleep && distance(e, a) < 1.42 && clear(e, a, 1.2, 1, 0, g))
+  ) {
+    s.nextHit = g.time + 1.1
+    a.hp = Math.max(0, a.hp - 20)
+    a.hit = 0.25
+    if (!a.hp) {
+      a.down = 1
+      a.dead = 0.92
+      s.time = 0
+      note(g, channels[s.index].name + ' à terre · Revenez lui prêter main-forte')
+      return
+    }
+  }
+  a.hit = Math.max(0, (a.hit || 0) - dt)
+  const end = rescuePoint(g)
+  if (distance(p, end) > 5 || distance(a, end) > 5 || g.vehicle) {
+    s.time = 0
+    return
+  }
+  if (!s.time) {
+    note(g, 'Contact radio · Couvrez le départ')
+    g.noise = { x: end.x, z: end.z, until: g.time + 6 }
+    spawnPack(g, 5, end, 14)
+  }
+  s.time += dt
+  if (s.time >= 5 - 1e-7) {
+    s.phase = 'saved'
+    note(g, 'Contact évacué · Rapport à sécuriser par votre extraction')
+  }
+}
+export function channelPanel(p, button) {
+  return (
+    '<p>Retrouvez le contact au repère SOS. Escortez-le à pied et protégez sa zone pendant cinq secondes. Évacuez ensuite pour conserver sa transmission.</p>' +
+    channels
+      .map(
+        (
+          c,
+        ) => `<article class="recording"><small>${c.faction} · ${c.region} ${p.intel.includes(c.index) ? ' / REÇU' : ''}</small><h3>${c.title}</h3>
+    <p>${c.brief}</p>${p.intel.includes(c.index) ? '<blockquote>« ' + c.report + ' »</blockquote>' : ''}
+    ${button('channel-' + c.index, c.index === p.channel && p.mode === 'rescue' ? 'Opération sélectionnée' : 'Choisir ce sauvetage', c.index === p.channel ? 'primary' : 'secondary')}</article>`,
+      )
+      .join('') +
+    button('base', 'Retour au refuge')
+  )
+}

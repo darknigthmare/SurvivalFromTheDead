@@ -1,4 +1,59 @@
-# Roadmap et critères de validation
+# Feuille de route et critères de validation
+
+## Bilan et dix priorités après la 0.8
+
+Les [mesures](MASSILIA.md) décrivent les essais effectués. La [bible](GAME_BIBLE.md) distingue les modes jouables des effectifs envisagés.
+
+| Axe | En 0.8 | Prochaine validation |
+| --- | --- | --- |
+| 1. Personnages | Peau, iris, textiles, doigts et poses de secours | Capturer les changements de chargeur, la course blessée et le portage. Contrôler les contacts de main à deux distances. |
+| 2. Ligne M2 | Deux voitures reliées, Joliette-Basse et générateur de secours | Ouvrir le tunnel de sortie pendant le mouvement de la rame et vérifier les chocs au freinage. |
+| 3. Hébergement | Hôte joueur, relève jumelée et casier de serveur | Comparer les coupures de 1, 5 et 15 secondes sur deux réseaux. Rapprocher les reçus sans double dépôt. |
+| 4. Bâtiments | Escaliers et franchissement de certaines fenêtres par les infectés | Rendre le bunker des douanes explorable et tester deux voies de repli simultanées. |
+| 5. Combat | Guerre de factions contre l’IA, griffes et cri de l’Infecté | Organiser une première opposition réseau à deux équipes de quatre dans la même simulation. |
+| 6. Secours | Deux ambulances et réanimation en route | Permettre le transfert du patient de l’ambulance à l’hôpital et mesurer la réussite sans explication orale. |
+| 7. Hordes | Migrations, odorat, fatigue, camouflage et météo | Faire suivre les colonnes entre le port et l’A7 pendant une sortie de 30 minutes, avec comptage des pertes. |
+| 8. Son | Proximité, murs, radio, indicateurs et mixage | Vérifier les annonces et les voix au casque, sur haut-parleurs et avec une connexion dégradée. |
+| 9. Refuge et vol | Hangar coopératif, choix des lots, vols ML 218 et Aster 07 en solo | Synchroniser passagers et largages à quatre et tester deux groupes choisissant des issues différentes. |
+| 10. Territoires | A7 collective en véhicule et sept liaisons radio | Construire un secteur alpin pour Noor et mesurer le chargement, la mémoire et le temps d’image sur GPU physique. |
+
+## Historique des dix chantiers de Massilia 0.7
+
+Les priorités de validation concernent la partie en groupe sur des machines distinctes, la découverte des parcours et la fluidité sur GPU physiques. Les mesures de simulation sont dans [le rapport](MASSILIA.md).
+
+| Axe | Version 0.7 | Suite à tester |
+| --- | --- | --- |
+| Personnages | Doigts articulés, couches de tissus et matériaux PBR | Chevelures, regards, mains et continuité entre les niveaux de détail |
+| Métro | Embarquement groupé et première voiture jouable | Deuxième voiture et circulation entre les compartiments |
+| Hébergement | WSS, clé d’invitation, relais de session manuel | Hôtes sur réseaux différents et reprise sans interruption |
+| Bâtiments | Quatre intérieurs, douze volées et toits | Pathfinding des infectés sur les escaliers |
+| Combat | Traversée des surfaces légères, réactions localisées et perte de membres des infectés | Vérification des volumes en mouvement et des tirs depuis les étages |
+| Secours | Épaule, brancard, portage et réanimation | Embarquer un blessé dans un véhicule |
+| Hordes | Points de frappe distribués et brèches | Vérifier les détours sous de fortes latences |
+| Son | Position 3D, filtrage, réverbération, sous-titres et niveaux par groupe | Tests au casque et comparaisons d’accessibilité |
+| Poste Nord | Vote, atelier, infirmerie, fortifications et défense | Visite coopérative du refuge principal |
+| Hautes-Terres | Routes, bois, ferme et fort en solo | Traversée collective de l’A7 et conduite hors du port |
+
+Dans la bible, le premier cycle de **Dead Identity**, les contrats de sauvetage et de défense, la construction d’équipe et les couleurs tactiques ont rejoint la version jouable. L’inventaire partagé entre machines, les vols civils et le format à 100 joueurs restent à étudier.
+
+## Historique des dix chantiers de Massilia 0.6
+
+Le [guide de validation](MASSILIA.md) précise les scénarios reproductibles et les limites observées.
+
+| Chantier | Disponible pour essai en 0.6 | Prochaine preuve attendue |
+| --- | --- | --- |
+| Personnages | Peau, regard, expressions, cheveux et réactions aux blessures | Comparer les visages de jour et de nuit à 1 m et à 5 m, améliorer les mains et les vêtements. |
+| Animation | Chutes articulées et franchissement des obstacles | Jouer les transitions sur des escaliers et corriger le glissement des appuis. |
+| Métro | Deux stations, deux itinéraires et une évacuation ferroviaire en solo | Permettre à une escouade de se séparer entre la rue et les quais, puis de se retrouver. |
+| Véhicules | Pilotage en groupe, poste de tir, pneus et groupes mécaniques endommageables | Garder les tirs et les sièges cohérents avec 150 ms de latence. |
+| Santé | Hémorragies, fractures, bras atteint et antidote | Permettre de transporter et soigner un équipier à couvert. |
+| Destruction | Rideaux, bancs, auvents et feux propagés | Relier la destruction aux couverts acoustiques. |
+| Météo | Cinq zones inondables, freinage, dérive et extinction des feux | Mettre en service des pompes de surface et vérifier les détours sous la pluie. |
+| Refuge | Recrutement par mission, dialogues et veille de nuit | Faire intervenir les spécialistes dans la défense des différents accès. |
+| Escouade | Hébergement sur le poste d’un joueur et sauvegarde des bilans | Vérifier une session distante via HTTPS et WSS, puis tester la reprise sur un hébergement permanent. |
+| Performances | Filtrage des détails, occlusion, cadence des poses et compteur d’images | Mesurer le 95e centile du temps d’image sur ordinateur et téléphone physiques. |
+
+## Grandes étapes
 - P0: prototype déterministe de boucle avion/saut/horde/extraction, tests de transitions.
 - P1: vertical slice FPS, collisions, armes, inventaire, 1 secteur fictif, IA locale, extraction physique, refuge.
 - P2: hordes hiérarchiques, navigation dynamique, densité par cellule, simulation hors écran, GPU instancing, budgets mesurés.
