@@ -20,6 +20,7 @@ const near = (g, p, r = 2.53) =>
   distance(g.player, p) < r &&
   lineOfSight(g.player, p, g.player.y + 1.5, p.floor * rise + 0.81)
 function lock(g) {
+  if (g.mode === 'bunker') return 'Douanes · Rejoignez le port par l’A7'
   if (g.mode === 'rescue' && !canExtract(g)) return 'Secourez le contact au port'
   if (g.mode === 'endless' && !canExtract(g)) return 'Tenez jusqu’à la vague 4 au port'
   if (g.mode === 'signal' && !g.mission.transmitted) return 'Transmettez le signal au port'

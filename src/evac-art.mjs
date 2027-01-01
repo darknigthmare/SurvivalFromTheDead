@@ -2,7 +2,7 @@ import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { batch } from './world-batch.mjs'
 import { paint } from './cabin-finish.mjs'
-import { convoy, floatplane, tools, hasRoutes } from './evac-layout.mjs'
+import { stranded, convoy, floatplane, tools, hasRoutes } from './evac-layout.mjs'
 import { service } from './evac-routes.mjs'
 
 const source = new URL('./art/evac.glb', import.meta.url).href
@@ -266,16 +266,52 @@ export function routeScenery(city, textures, economy) {
     prop = parts('Helice')
   plane.add(prop)
   yard.add(plane)
+  const wrecks = new T.Group()
+  yard.add(wrecks)
+  const door = parts('Porte')
+  for (const [z, yaw, roll] of [
+    [stranded.z, Math.PI / 2, 0.055],
+    [stranded.z + 11, 1.33, -0.124],
+  ]) {
+    const van = parts('Calanques')
+    van.position.set(z === stranded.z ? -111.68 : -112.6, -0.171, z)
+    van.rotation.set(roll, yaw, 0.026, 'YXZ')
+    van.traverse((object) => {
+      if (!object.isMesh) return
+      object.material.color.multiplyScalar(0.45)
+    })
+    for (const side of [-1, 1])
+      for (const x of [-2.96, -1.47, 2.69]) {
+        if (x > 0 && side === 1) continue
+        const wheel = parts('Pneu')
+        wheel.position.set(x, 0.589, side * 1.045)
+        van.add(wheel)
+      }
+    van.add(z === stranded.z ? door : parts('Porte'))
+    wrecks.add(van)
+  }
+  const register = board(wrecks, -110.04, 3.16, stranded.z, Math.PI / 2, 4.76, 0.92, 'F')
   const motor = kit(yard, textures)
   const announce = road(yard, textures)
   const repair = dock(yard, textures)
   const drive = trucks(yard, economy, parts)
   return (game, settings) => {
     if (game.phase === 'end') return
-    yard.visible = hasRoutes(game.mode)
+    yard.visible = !game.duel && hasRoutes(game.mode)
     if (!yard.visible) return
     const { time, phaseTime, transport } = game
     const { elapsed, wait, left, open, canBoard } = service(phaseTime)
+    const forcing = transport?.searcher != null
+    door.position.x = transport?.salvaged ? 1.14 : 0
+    register(
+      'SECOURS   /   13',
+      transport?.salvaged
+        ? 'FOURGON OUVERT'
+        : forcing
+          ? 'ALARME   ' + Math.ceil(5 - transport.search) + ' s'
+          : 'PORTE BLOQUÉE',
+      !!transport?.salvaged,
+    )
     motor.visible = !transport?.kit
     announce(
       'CONVOI EST',

@@ -1,3 +1,4 @@
+import { restoreCabin } from './flight.mjs'
 import { routes } from './evac-routes.mjs'
 import { restoreHeights } from './heights-space.mjs'
 import { landings } from './heights-layout.mjs'
@@ -22,12 +23,17 @@ export function applyFrame(game, state) {
     game.metro?.aboard === world.metro?.aboard &&
     !['rear', 'shouldered', 'stretcher'].includes(player.carryPose) &&
     game.player &&
+    game.player.arrived === player.arrived &&
     game.player.vehicleId === player.vehicleId &&
     game.player.role === player.role &&
     player.role !== 'driver'
   ) {
     player.yaw = game.player.yaw
     player.pitch = game.player.pitch
+  }
+  if (world.flight) {
+    restoreCabin(world.flight)
+    world.flight.passengers = mergeById(game.flight?.passengers, world.flight.passengers)
   }
   if (world.metro) restoreMetroSpace(world.metro)
   if (world.heights) restoreHeights(world.heights, player)

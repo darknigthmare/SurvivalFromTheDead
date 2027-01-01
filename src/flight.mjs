@@ -65,8 +65,7 @@ export function boarding(g, kind) {
     jolt: 0,
     passengers: [],
   })
-  const space = aid ? (aidSpace ??= createSpace(clinic, 0, 0)) : (cabinSpace ??= createSpace(deck, 0, 0))
-  Object.defineProperty(f, 'space', { value: space })
+  restoreCabin(f)
   g.player.z = 9.79
   if (aid) boardPatients(g)
   else
@@ -99,6 +98,11 @@ export function boarding(g, kind) {
   placeCrate(g, 'medical', { x: -side * 1.56, z: -9.03 })
 }
 
+export function restoreCabin(f) {
+  if (!f || f.space) return
+  const space = f.aid ? (aidSpace ??= createSpace(clinic, 0, 0)) : (cabinSpace ??= createSpace(deck, 0, 0))
+  Object.defineProperty(f, 'space', { value: space })
+}
 function escort(g, dt) {
   const f = g.flight
   for (let i = f.passengers.length - 1; i >= 0; i--) {
@@ -122,12 +126,14 @@ function escort(g, dt) {
     if (distance(a, door) < 0.29) {
       f.passengers.splice(i, 1)
       ++f.saved
+      for (const p of g.squad ?? [g.player])
+        if (!p.left) {
+          p.loot += f.aid ? 20 : 35
+          if (f.aid && f.saved % 2 === 0) p.medkits++
+        }
       if (f.aid) {
-        g.player.loot += 20
-        if (f.saved % 2 === 0) g.player.medkits++
         message(g, 'Blessé évacué · 20 CR' + (f.saved % 2 === 0 ? ' + 1 soin' : ''), 'loot')
       } else {
-        g.player.loot += 35
         message(g, 'Passager évacué · 35 CR dans le sac', 'loot')
       }
     }
@@ -151,12 +157,12 @@ function conditions(g, dt) {
     f.pressure = 1 - 0.78 * ramp((t - 8) / 9)
     const leak = outlet(f)
     const wind = ramp((t - 8) * 3) * ramp((20 - t) / 6)
-    for (const a of [p, ...g.actors]) {
+    for (const a of [...(g.squad ?? [p]), ...g.actors]) {
       if (!a.hp) continue
       const d = distance(a, leak)
       // The galley bulkheads shield the ends of the cabin. Grasping a
       // rail, restraint or door handle allows a short action under pressure.
-      const braced = a === p && (f.task || (!f.opened && f.crank > 0))
+      const braced = g.squad ? !!(a.cabinTask || a.handle) : a === p && (f.task || (!f.opened && f.crank > 0))
       const force = (wind * dt * 3.46 * ramp((6.4 - d) / 4) * (braced ? 0.139 : 1)) / (0.64 + d * d * 0.58)
       move(a, (leak.x - a.x) * force, (leak.z - a.z) * force, true, g)
     }
@@ -169,10 +175,13 @@ function conditions(g, dt) {
   if (f.ignition) {
     f.blaze = ramp(f.blaze + (f.extinguished ? -2.4 : 0.49) * dt)
     const source = burner(f)
-    if (f.blaze > 0.39 && distance(p, source) < 1.55 && g.time >= f.scorch) {
-      wound(g, { ...source, kind: 'fire' }, p, 5)
-      f.scorch = g.time + 0.64
-    }
+    if (f.blaze > 0.39)
+      for (const who of g.squad ?? [p]) {
+        if (!who.hp || who.left || distance(who, source) >= 1.55 || g.time < (who.burnAt ?? 0)) continue
+        wound(g, { ...source, kind: 'fire' }, who, 5)
+        who.burnAt = g.time + 0.64
+        f.scorch = who.burnAt
+      }
   }
   if (!f.warned && t >= f.duration - 6) {
     f.warned = true
@@ -247,11 +256,11 @@ function control(g, input, dt) {
   }
 }
 
-export function stepFlight(g, input, dt) {
+export function flightClock(g, dt) {
   const f = g.flight
   f.consumed = false
   conditions(g, dt)
-  if (!g.player.hp) return false
+  if (!g.squad && !g.player.hp) return false
   escort(g, dt)
   // Reuse the section spread clock. Only when a 15 s boundary is crossed
   // does a new set of affected compartments need to be allocated.
@@ -265,7 +274,29 @@ export function stepFlight(g, input, dt) {
     f.exit = 'secours'
     return true
   }
-  return control(g, input, dt)
+  return false
+}
+export function stepFlight(g, input, dt) {
+  return flightClock(g, dt) || (!!g.player.hp && control(g, input, dt))
+}
+// Le moteur du serveur n'avance qu'une fois par pas. Chaque soignant garde
+// une action personnelle. Deux équipiers ne peuvent pas doubler un colis.
+export function cabinUse(g, input, dt) {
+  const f = g.flight,
+    p = g.player
+  f.consumed = false
+  f.crank = p.handle ?? 0
+  const targets = [...f.passengers, ...(f.pallets ?? [])]
+  const target = targets.find(
+    (a) => !a.rescued && !a.launched && p.cabinTask?.key === (a.litter ? 'bed' + a.litter : a.kind),
+  )
+  f.task = target ? { target, progress: p.cabinTask.progress } : null
+  const jump = control(g, input, dt)
+  p.handle = f.opened ? 0 : f.crank
+  const a = f.task?.target
+  p.cabinTask = a ? { key: a.litter ? 'bed' + a.litter : a.kind, progress: f.task.progress } : null
+  f.task = null
+  return jump
 }
 
 export function flightStatus(g) {
@@ -299,7 +330,7 @@ export function flightStatus(g) {
 
 export function recordFlight(g, failed = false) {
   const f = g.flight
-  if (g.flightReport || g.squad) return
+  if (g.flightReport || (g.squad && !g.flight)) return
   g.flightReport = {
     kind: f?.kind ?? 'cargo',
     time: g.phaseTime,

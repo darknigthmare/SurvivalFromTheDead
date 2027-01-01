@@ -18,3 +18,6 @@ jobs:
       - run: npm run smoke:standby
         env:
           COOP_PACKAGE: dist-coop
+      - run: npm run smoke:operations
+        env:
+          COOP_PACKAGE: dist-coop

@@ -239,6 +239,7 @@ function casualty(g, p, healing = false) {
   for (const q of g.squad) {
     if (
       q === p ||
+      (g.duel && q.side !== p.side) ||
       q.left ||
       q.hp ||
       q.vehicleId != null ||

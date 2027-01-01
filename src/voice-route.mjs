@@ -27,6 +27,7 @@ export function routeVoice({ room, seat }, data, now) {
       continue
     const ally = room.g.squad[other.slot]
     if (!ally || ally.disconnected || ally.left) continue
+    if (room.g.assault && actor.side !== ally.side) continue
     if (!data[0] && Math.hypot(actor.x - ally.x, actor.y - ally.y, actor.z - ally.z) > voiceRange) continue
     other.peer.send(data, { binary: true })
   }

@@ -14,6 +14,7 @@ const names = {
   steps: 'Pas rapides',
   trainBrake: 'Freins de la rame',
   thunder: 'Tonnerre',
+  siren: 'Sirène',
 }
 const directions = [
   'Devant',
@@ -67,9 +68,14 @@ export function caption(g, e) {
 export function reverbSend(game) {
   if (game?.metro?.aboard) return 0.28
   return (
-    { metro: 0.48, plane: 0.23, refuge: 0.2, heights: game?.heights?.floor ? 0.25 : 0.045, ground: 0.09 }[
-      game?.phase
-    ] ?? 0
+    {
+      bunker: 0.4,
+      metro: 0.48,
+      plane: 0.23,
+      refuge: 0.2,
+      heights: game?.heights?.floor ? 0.25 : 0.045,
+      ground: 0.09,
+    }[game?.phase] ?? 0
   )
 }
 

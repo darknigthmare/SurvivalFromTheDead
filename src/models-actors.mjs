@@ -2,6 +2,8 @@ import { patientSupport, transport } from './models-carry.mjs'
 import { fragments, compensate } from './models-fragments.mjs'
 import { expression, skinResponse } from './models-face.mjs'
 import { createRagdoll } from './models-ragdoll.mjs'
+import { walkCapture, jumpCapture } from './models-capture.mjs'
+import { equipModel } from './models-weapons.mjs'
 import { feedCurve, foot, pulse, ramp, mantle, ride, supportHand } from './models-motion.mjs'
 import { finishes } from './models-tailoring.mjs'
 import * as THREE from 'three'
@@ -20,14 +22,15 @@ const flash = new THREE.SpriteMaterial({
 const rigs = new Map()
 const sides = [-1, 1]
 
-export function createActor(kind, variant = 0) {
+export function createActor(kind, variant = 0, weapon) {
   // Bot ids can also arrive as strings such as "ia-2".
   const serial = Number.isFinite(variant) ? variant : parseInt(String(variant).split('-').at(-1), 10) || 0
   const passenger = kind === 'passenger'
   const v = serial & (kind === 'walker' || passenger ? 3 : kind === 'rival' ? 1 : 0)
-  const key = kind + v
-  if (!rigs.has(key)) rigs.set(key, rig(kind, v))
-  const farKey = 'far-' + key
+  const equipped = weapon && (kind === 'player' || kind === 'rival')
+  const key = kind + v + (equipped ? '-socket' : '')
+  if (!rigs.has(key)) rigs.set(key, rig(kind, v, false, equipped))
+  const farKey = 'far-' + kind + v
   if (!rigs.has(farKey)) rigs.set(farKey, rig(kind, v, true))
   const atlas = surfaceMap()
   const material = new THREE.MeshStandardMaterial({
@@ -74,7 +77,9 @@ export function createActor(kind, variant = 0) {
     spark.scale.setScalar(0.54)
     actor.add(spark)
   }
+  const kit = equipped ? equipModel(b, weapon) : null
   actor.userData.dispose = () => {
+    kit?.dispose()
     mesh.skeleton.dispose()
     material.dispose()
     distantMaterial.dispose()
@@ -88,6 +93,7 @@ export function createActor(kind, variant = 0) {
   // current speed, which causes sudden phase jumps during pursuit or contact.
   const side = Math.sin(seed) > 0.03 ? 1 : -1
   const feed = {}
+  const trace = new Float32Array(10)
   let lastX,
     lastZ,
     lastHp,
@@ -100,7 +106,7 @@ export function createActor(kind, variant = 0) {
   let previous,
     travel = 0,
     shell = 1,
-    cycle = (serial * 0.381966) % 1
+    strides = (serial * 0.381966) % 4
   actor.userData.animate = ({
     time = 0,
     speed = 0,
@@ -129,6 +135,8 @@ export function createActor(kind, variant = 0) {
     dash = 0,
     plates = 1,
     y = 0,
+    vy,
+    jumpHeight = y,
   } = {}) => {
     const carried = human && !dead && carryPose
     const liftOffset = carried ? 0.016 * Math.sin(time * 8.46) : 0
@@ -153,6 +161,7 @@ export function createActor(kind, variant = 0) {
     deathTime = 0
     shade.position.x = 0
     if (spark) spark.visible = !carried && !riding && flashes && attack > 0.76 && !dead
+    kit?.animate(attack)
     const hurtSide = impact?.side === 1 ? 1 : impact?.side === -1 ? -1 : side
     const part = impact?.region
     const curled = kind === 'sleeper' ? ramp(sleep) : 0
@@ -200,14 +209,16 @@ export function createActor(kind, variant = 0) {
     const run = ramp((speed - 1.6) / 2)
     const stance = 0.489 - 0.207 * run
     const reach = pace * (0.22 + 0.086 * run + 0.031 * ramp(speed, 5.5, 7.4))
-    cycle =
-      (cycle + elapsed * Math.min(3.1, (speed * stance) / Math.max(0.3, 2 * reach)) * (1 - vault * 0.45)) % 1
+    strides =
+      (strides + elapsed * Math.min(3.1, (speed * stance) / Math.max(0.3, 2 * reach)) * (1 - vault * 0.45)) %
+      4
+    const cycle = (strides + 4) % 1
     const walk = Math.cos(cycle * 2 * Math.PI) * pace
     const breath = Math.sin(time * (2.5 + 0.11 * (serial % 5)) + seed)
     const twitch = Math.sin(time * 8.15 + seed) * Math.max(0, Math.sin(time * 2.7 + seed)) ** 6
     const lift = pace * sqWalk(cycle)
     const limp = (pain * 0.54 + legInjury * 0.9) * pace * Math.max(0, hurtSide * walk)
-    const airborne = human && !parkour ? ramp(y, 0.015, 0.47) : 0
+    const airborne = human && !parkour && !carried && !riding ? ramp(jumpHeight, 0.015, 0.47) : 0
     const punch = ramp(attack)
     const strain = shambler ? 0.16 : stalker ? 0.35 : fast ? 0.255 : human ? 0.043 : brute ? 0.14 : 0.112
     const slouch = mix(strain + pace * 0.055 + charge * 0.19 + vault * 0.44, 0.73, curled)
@@ -265,6 +276,21 @@ export function createActor(kind, variant = 0) {
             breath * 0.035 +
             hurtSide * kick * (part === 'head' ? 0.434 : 0.136),
     )
+    // Blend out into the attack and impact poses to keep hands on target.
+    const sway =
+      shambler || brute || armored || kind === 'screamer'
+        ? pace * (shambler ? 0.81 : brute ? 0.48 : 0.35) * (1 - Math.max(punch, calling, curled, kick))
+        : 0
+    const jump = airborne && Number.isFinite(vy) ? airborne : 0
+    if (sway || jump) {
+      if (jump) jumpCapture(vy, trace)
+      else walkCapture(strides, trace)
+      const weight = sway || 0.24 * jump
+      b.chest.rotation.x += weight * trace[0]
+      b.chest.rotation.y += weight * trace[1]
+      b.chest.rotation.z += weight * trace[2]
+      b.head.rotation.x += weight * trace[3]
+    }
     b.jaw.rotation.x = human ? 0 : -0.009 - 0.018 * breath - 0.147 * punch - 0.348 * calling - 0.057 * charge
     if (!human) expression(b, time, seed, punch + charge * 0.61 + pace * 0.165, kick, calling, breath, curled)
     updateSkin(impact, trauma, pain, kick, lost, time + seed, human ? 0 : (b.lid1.scale.y - 1) / 0.833)
@@ -275,6 +301,7 @@ export function createActor(kind, variant = 0) {
     }
     for (const s of sides) {
       const stride = s * walk * forward
+      const joint = s === -1 ? 4 : 7
       // An ankle is stationary against the floor through the loaded phase
       // of the stride and lifts on its return. Both knees bend towards -Z.
       const t = (cycle + (s === 1 ? 0.5 : 0)) % 1
@@ -306,9 +333,9 @@ export function createActor(kind, variant = 0) {
         b,
         s,
         footX,
-        dy,
-        footZ + s * 0.091 * Math.sin(b.hips.rotation.y),
-        roll,
+        mix(dy, -trace[joint], jump),
+        mix(footZ, trace[joint + 1], jump) + s * 0.091 * Math.sin(b.hips.rotation.y),
+        mix(roll, trace[joint + 2] * 0.49, jump),
         -s * (0.057 + 0.117 * curled),
         s * (0.052 + 0.305 * curled),
       )
@@ -361,6 +388,14 @@ export function createActor(kind, variant = 0) {
         hand.rotation.x =
           -0.233 + 0.078 * breath + 0.21 * punch - 0.334 * vault + 0.365 * calling - 0.31 * curled
         hand.rotation.z = s * (-0.047 + 0.132 * stride + curled * 0.122)
+        if (sway) {
+          // Account for limb angles in the bind pose and keep the elbows
+          // clear of the vest. The injured arm keeps its local flinch.
+          const weight = sway * (1 - 0.5 * pain)
+          arm.rotation.x = mix(arm.rotation.x, trace[joint] + 0.083, weight)
+          arm.rotation.z = mix(arm.rotation.z, trace[joint + 1] - 0.11 * s, weight)
+          forearm.rotation.x = mix(forearm.rotation.x, trace[joint + 2] - 0.53, weight)
+        }
       }
       if (s === hurtSide) {
         const flinch = armInjury * 0.35 + (part === 'arm' ? kick * 0.61 : 0)
@@ -417,7 +452,8 @@ export function createActor(kind, variant = 0) {
     }
     if (spark?.visible) {
       // Barrel tip relative to the chest bone in bind pose.
-      spark.position.set(0.132, 0.351, -0.892)
+      spark.position.set(0.132, 0.351, kit?.tip ?? -0.892)
+      spark.material = kit?.glow ?? flash
       for (const bone of [b.chest, b.hips, b.root]) {
         spark.position.applyQuaternion(bone.quaternion).add(bone.position)
       }

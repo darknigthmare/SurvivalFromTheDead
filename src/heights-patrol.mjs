@@ -101,7 +101,7 @@ function pursuit(g, a, people) {
       p.stairs ||
       a.trail > g.time ||
       a.target === p ||
-      (g.noise?.until > g.time && distance(g.noise, a) < 35) ||
+      (g.noise?.until > g.time && distance(g.noise, a) < 35 * (g.noise.radius ?? 1)) ||
       (p.speed > 1 && d < (p.speed > 5 ? 21 : 13))
     if (disturbed) {
       range = d

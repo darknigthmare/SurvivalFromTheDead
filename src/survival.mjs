@@ -1,8 +1,9 @@
 import { clamp, clear, walkingSpace } from './sim-space.mjs'
 import { weight } from './scavenger-inventory.mjs'
+import { tuned } from './armory.mjs'
 
 const unit = (value) => clamp(value, 0, 1)
-const outside = (g) => g.phase === 'ground' || g.phase === 'heights'
+const outside = (g) => g.phase === 'alps' || g.phase === 'ground' || g.phase === 'heights'
 const weather = (g) => (outside(g) ? unit(g.rain ?? g.weather?.rain ?? 0) : 0)
 const environment = (g) => (g.phase === 'metro' && g.metro?.aboard ? 'train' : g.phase)
 const lightning = (g) => outside(g) && g.weather?.flash > 0.66
@@ -79,7 +80,7 @@ export function advanceCondition(g, p, dt) {
   const bag = p.raid?.bag ?? g.raid?.bag
   const effort = running || carrying
   const load = effort && bag ? unit(weight(bag) / bag.capacity) : 0
-  const cost = running ? 0.062 : carrying ? 0.046 : 0
+  const cost = running ? 0.062 * tuned(p.gun ?? g.weapon, p.mods).fatigue : carrying ? 0.046 : 0
   const rest = riding ? 0.14 : p.speed < 0.5 ? 0.083 : 0.018
   s.fatigue = unit(s.fatigue + dt * (effort ? cost * (1 + 0.69 * load) : -rest))
   const rain = weather(g)

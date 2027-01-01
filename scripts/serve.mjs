@@ -1,4 +1,5 @@
-import { randomBytes } from 'node:crypto'
+import { existsSync } from 'node:fs'
+import { commerce, credentials } from './service.mjs'
 import { hostFiles } from './relay.mjs'
 import { createServer as httpsServer } from 'node:https'
 import { spawn } from 'node:child_process'
@@ -18,11 +19,15 @@ if (backup) {
   reader.close()
 }
 const resume = process.argv.includes('--resume')
-const listen = backup || resume || process.argv.includes('--listen')
+const permanent = process.argv.includes('--service')
+const listen = permanent || backup || resume || process.argv.includes('--listen')
 const dir = resolve(process.env.MASSILIA_DATA || '.massilia')
-const files = listen ? hostFiles(dir, resolve(process.env.MASSILIA_RELAY || 'Relais.massilia')) : null
+const relayPath = resolve(
+  process.env.MASSILIA_RELAY || (permanent ? resolve(dir, 'Relais.massilia') : 'Relais.massilia'),
+)
+const files = listen ? hostFiles(dir, relayPath) : null
 let saved
-if (resume) {
+if (resume || (permanent && existsSync(relayPath))) {
   try {
     saved = files.resume()
     if (saved.g.squad.filter((p) => !p.left).length < 2) throw Error('Il faut deux joueurs pour reprendre.')
@@ -32,10 +37,9 @@ if (resume) {
   }
 }
 const size =
-  saved?.g.squad.filter((p) => !p.left).length ??
-  Number(['2', '3', '4'].find((n) => process.argv.includes(n)) || 2)
-const code = randomBytes(3).toString('hex').toUpperCase()
-const key = randomBytes(24).toString('hex')
+  (permanent ? saved?.g.squad.length : saved?.g.squad.filter((p) => !p.left).length) ??
+  Number(['2', '3', '4', '6', '8'].find((n) => process.argv.includes(n)) || 2)
+const { key, code } = credentials(dir, permanent)
 const invitation = listen ? '?salon=' + code + size + '#cle=' + key : ''
 const origin = process.env.MASSILIA_ORIGIN
 const tls = !!(process.env.MASSILIA_CERT || process.env.MASSILIA_KEY)
@@ -44,7 +48,7 @@ if (
   (!listen || !origin || new URL(origin).origin !== origin || !origin.startsWith('https://'))
 )
   throw Error('Définir MASSILIA_ORIGIN au format https://domaine sans barre finale, puis utiliser --listen.')
-const config = listen ? { origin, code, key, size, files, saved, backup } : null
+const config = listen ? { origin, code, key, size, files, saved, backup, permanent } : null
 const root = new URL('../dist-web/', import.meta.url)
 const types = {
   js: 'text/javascript',
@@ -57,12 +61,18 @@ const types = {
 const index = await readFile(new URL('index.html', root))
 const serve = async (req, res) => {
   const path = req.url.split('?')[0]
+  if (path === '/sante' && req.method === 'GET') {
+    res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' })
+    return res.end(JSON.stringify({ version: '0.9', ready: true }))
+  }
+  if (path === '/marche' && listen) return market(req, res)
   if (path === '/poste' && listen && req.method === 'GET') {
     if (req.headers.authorization !== 'Bearer ' + key) return res.writeHead(403).end()
     try {
       const data = {
         base: config.saved?.g.post.base ?? files.base(),
         resume: !!config.saved,
+        assault: config.saved?.g.assault,
         restored: files.restored,
         items: accounts.open(req.headers['x-massilia-profile'])?.summary().items,
       }
@@ -94,6 +104,7 @@ const serve = async (req, res) => {
   }
 }
 const accounts = accountsAt(dir)
+const market = listen ? commerce(accounts, config) : null
 const server = tls
   ? httpsServer(
       {
@@ -175,7 +186,7 @@ server.listen(Number(process.env.PORT || 3000), host, () => {
     console.log('Sur ce poste, ouvrez ' + url)
     if (listen) {
       console.log('Partie à ' + size + ' · Invitez les autres joueurs avec le lien du réseau local.')
-      if (!process.argv.includes('--no-browser')) {
+      if (!permanent && !process.argv.includes('--no-browser')) {
         const opener =
           process.platform === 'win32' ? 'explorer.exe' : process.platform === 'darwin' ? 'open' : 'xdg-open'
         const browser = spawn(opener, [url], { stdio: 'ignore', detached: true })

@@ -1,0 +1,10 @@
+**
+!scripts/
+!scripts/serve.mjs
+!dist-web/
+!dist-web/index.html
+!dist-web/assets/
+!dist-web/assets/**
+!node_modules/
+!node_modules/ws/
+!node_modules/ws/**

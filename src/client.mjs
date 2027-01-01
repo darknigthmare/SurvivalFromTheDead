@@ -1,3 +1,5 @@
+import { kitNoor } from './alps-noor.mjs'
+import { grade as alpineGround } from './alps-layout.mjs'
 import { updatePost } from './outpost-art.mjs'
 import { localCues } from './field-sounds.mjs'
 import { citySelector } from './city-visibility.mjs'
@@ -9,6 +11,7 @@ import { fixtures, target, visitStep } from './refuge.mjs'
 import { createShelter } from './refuge-art.mjs'
 import { createWorld } from './world.mjs'
 import { createActor, createWeapon, createCrate } from './models.mjs'
+import { tuned, zoomFov } from './armory.mjs'
 import { Controls } from './input.mjs'
 import { Effects } from './effects.mjs'
 import { HUD } from './hud.mjs'
@@ -100,7 +103,13 @@ export class GameClient {
     this.nextContact = 0
     this.docked = false
     this.hud = new HUD($('#hud'), this.settings, this.controls.mobile)
-    this.gun = this.guns[g.weapon] ??= createWeapon(g.weapon)
+    const spec = tuned(g.weapon, visit ? null : g.player.mods)
+    const previous = this.guns[g.weapon]
+    if (previous && previous.userData.spec !== spec) {
+      previous.userData.dispose()
+      delete this.guns[g.weapon]
+    }
+    this.gun = this.guns[g.weapon] ??= createWeapon(g.weapon, spec)
     this.gunScene.add(this.gun)
     if (this.software) {
       const simplifyMaps = (part) => {
@@ -208,7 +217,8 @@ export class GameClient {
     this.hazards(g, this.economy)
     updatePost(this, g)
     camera.aspect = this.gunCamera.aspect = aspect
-    camera.fov = s.fov - p.aim * 22 + (s.motion ? p.sprint * 4 : 0)
+    const gunSpec = this.gun.userData.spec
+    camera.fov = zoomFov(s.fov, p.aim, s.motion ? p.sprint : 0, gunSpec)
     camera.updateProjectionMatrix()
     this.gunCamera.updateProjectionMatrix()
     const bob = s.motion ? Math.sin(g.time * 14) * 0.005 * p.speed * (1 - p.aim) : 0
@@ -219,18 +229,25 @@ export class GameClient {
     }
     if (g.vehicle) chaseCamera(g, camera)
     let showSelf =
-      !g.vehicle && (s.third || g.turned) && ['ground', 'heights', 'metro'].includes(g.phase) && p.aim < 0.15
+      !g.vehicle &&
+      (s.third || g.turned) &&
+      ['alps', 'ground', 'heights', 'metro', 'bunker'].includes(g.phase) &&
+      p.aim < 0.15
     if (showSelf) {
       const eye = camera.position.clone()
       camera.translateZ(2.35)
       camera.translateX(0.59)
       camera.translateY(0.39)
-      if (camera.position.y < 0.3 || !clear(eye, camera.position, eye.y, camera.position.y, 0.25, g)) {
+      const ground = g.alps ? alpineGround(camera.position.z) : 0
+      if (
+        camera.position.y < ground + 0.3 ||
+        !clear(eye, camera.position, eye.y, camera.position.y, 0.25, g)
+      ) {
         camera.position.copy(eye)
         showSelf = false
       } else camera.lookAt(new T.Vector3(0, 0, -12).applyEuler(camera.rotation).add(eye))
     }
-    if (!this.visit && g.phase !== 'metro' && g.phase !== 'heights')
+    if (!this.visit && !g.alps && !g.vault && g.phase !== 'metro' && g.phase !== 'heights')
       this.selectCity(scene, camera, this.economy)
     const active = new Set()
     renderFleet(this, g, active)
@@ -277,11 +294,14 @@ export class GameClient {
         dash: body.dash,
         plates: body.plates,
         y: body.y,
+        vy: body.vy,
+        jumpHeight:
+          g.phase === 'heights' ? (body.jumpHeight ?? 0) : g.phase === 'alps' ? (g.alps?.lift ?? 0) : body.y,
       })
     }
     const extras =
-      g.mates ||
-      g.flight?.passengers ||
+      (g.alps?.noor ? [g.alps.noor] : null) ||
+      (g.flight?.passengers ? [...(g.mates ?? []), ...g.flight.passengers] : g.mates) ||
       (g.phase === 'ground' && g.sos && g.sos.phase !== 'saved' ? [g.sos.ally] : null)
     for (const actor of extras ? [...g.actors, ...extras] : g.actors) {
       if (
@@ -300,7 +320,13 @@ export class GameClient {
         continue
       }
       if (!this.models.has(actor)) {
-        const mesh = createActor(actor.kind, actor.id)
+        const noor = actor === g.alps?.noor
+        const mesh = createActor(
+          actor.kind,
+          noor ? 2 : actor.id,
+          actor.gun && !this.visit ? tuned(actor.gun, actor.mods) : undefined,
+        )
+        if (noor) kitNoor(mesh)
         this.addModel(mesh)
         this.models.set(actor, mesh)
       }
@@ -328,7 +354,7 @@ export class GameClient {
         this.models.delete(p)
       }
       if (!this.models.has(p)) {
-        const mesh = createActor(g.turned ? 'runner' : 'player', 0)
+        const mesh = createActor(g.turned ? 'runner' : 'player', 0, gunSpec)
         mesh.userData.turned = !!g.turned
         this.addModel(mesh)
         this.models.set(p, mesh)
@@ -351,7 +377,7 @@ export class GameClient {
     this.lamp.intensity = this.controls.torch && g.phase !== 'drop' ? 63 : 0
     this.lamp.castShadow = enhanced && !this.visit && this.lamp.intensity > 0
     this.flash.position.set(0.15, -0.12, -0.75).applyEuler(camera.rotation).add(this.lamp.position)
-    const muzzle = s.flashes ? p.recoil ** 4 : 0
+    const muzzle = s.flashes ? p.recoil ** 4 * gunSpec.flash : 0
     this.flash.intensity = 19 * muzzle
     if (enhanced) this.photo.expose(renderer, scene, camera, w, h)
     else {
@@ -367,11 +393,11 @@ export class GameClient {
       g.phase !== 'drop'
     ) {
       this.keylight.position.set(-32, 51, -167).applyQuaternion(camera.quaternion.clone().invert())
-      this.keylight.color.set(cabin ? 0xff654b : this.night ? 0xa2c8ff : 0xffd7aa)
+      this.keylight.color.set(g.vault ? 0xafdeea : cabin ? 0xff654b : this.night ? 0xa2c8ff : 0xffd7aa)
       const rain = cabin ? 0 : g.weather?.rain || 0
       this.keylight.color.lerp(stormTint, rain)
-      this.keylight.intensity = cabin ? 2.45 : this.night ? 1.25 : 3.3 - rain * 1.45
-      this.fill.intensity = cabin ? 1.24 : this.night ? 1.02 : 1.55
+      this.keylight.intensity = g.vault ? 1.2 : cabin ? 2.45 : this.night ? 1.25 : 3.3 - rain * 1.45
+      this.fill.intensity = g.vault ? 0.86 : cabin ? 1.24 : this.night ? 1.02 : 1.55
       this.fill.groundColor.set(cabin ? 0xd33f27 : this.night ? 0x52667a : 0xa59486)
       this.flare.intensity = muzzle * 1.6
       this.gunScene.environmentIntensity = this.scene.environmentIntensity

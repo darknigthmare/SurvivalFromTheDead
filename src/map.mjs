@@ -1,10 +1,12 @@
-import { routes, tools, service } from './evac-routes.mjs'
+import { routes, tools, service, stranded } from './evac-routes.mjs'
 import { rescuePoint } from './channels.mjs'
+import { drawAlps } from './alps-map.mjs'
 import { drawHeights, showGates } from './heights-map.mjs'
 import { tactical } from './tactical.mjs'
 import { drawFlight } from './flight-map.mjs'
 import { radio } from './outpost.mjs'
 import { tracker } from './identity.mjs'
+import { drawBunker } from './bunker-map.mjs'
 import { drawMetro } from './metro-map.mjs'
 import { metroStops } from './metro-layout.mjs'
 import { basins } from './hazards.mjs'
@@ -15,7 +17,9 @@ import { distance } from './sim-space.mjs'
 export function drawMap(ctx, game, mode, size = ctx.canvas.width, mini = false, palette = 'default') {
   const colors = tactical(palette)
   if (game?.flight) return drawFlight(ctx, game, size, colors)
+  if (mode === 'alps') return drawAlps(ctx, game, size, mini, colors)
   if (game?.phase === 'heights') return drawHeights(ctx, game, size, mini, palette)
+  if (game?.vault) return drawBunker(ctx, game, size, mini, colors)
   if (game?.phase === 'metro') return drawMetro(ctx, game, size, mini, palette)
   const scale = size / (2 * bounds)
   const p = game && game.phase !== 'plane' && game.player
@@ -95,7 +99,7 @@ export function drawMap(ctx, game, mode, size = ctx.canvas.width, mini = false, 
       ctx.arc(f.x, f.z, f.radius + 0.6, 0, Math.PI * 2)
       ctx.fill()
     }
-  const portOnly = mode === 'infected' || mode === 'factions'
+  const portOnly = game?.duel || mode === 'infected' || mode === 'factions'
   if (!mini && !portOnly)
     for (const e of metroStops) {
       ctx.fillStyle = '#8de2ef'
@@ -106,7 +110,7 @@ export function drawMap(ctx, game, mode, size = ctx.canvas.width, mini = false, 
       ctx.fillText('M', e.x, e.z + 2)
     }
   if (!portOnly) showGates(ctx, mini, palette)
-  if (game?.post) {
+  if (!game?.duel && game?.post) {
     ctx.fillStyle = game.post.status === 'lost' ? colors.danger : colors.ally
     ctx.fillRect(radio.x - 3.5, radio.z - 3.5, 7, 7)
     if (!mini) {
@@ -164,8 +168,17 @@ export function drawMap(ctx, game, mode, size = ctx.canvas.width, mini = false, 
       ctx.fillText(label, target.x, target.z + 11)
     }
   }
-  if (!portOnly && mode !== 'royale' && (mode !== 'signal' || game?.mission?.transmitted))
-    for (const e of game?.mission?.transmitted && canExtract(game, bunker) ? [...exits, bunker] : exits) {
+  if (game?.slabs)
+    for (const s of game.slabs) {
+      ctx.fillStyle = s.fallen ? '#030608' : s.start != null ? colors.danger : '#ffb95d66'
+      ctx.fillRect(s.x - s.w / 2, s.z - s.d / 2, s.w, s.d)
+    }
+  if (!portOnly && mode !== 'royale' && (!['signal', 'bunker'].includes(mode) || game?.mission?.transmitted))
+    for (const e of mode === 'bunker'
+      ? [bunker]
+      : game?.mission?.transmitted && canExtract(game, bunker)
+        ? [...exits, bunker]
+        : exits) {
       ctx.beginPath()
       ctx.arc(e.x, e.z, 5, 0, Math.PI * 2)
       const boat = e.kind === 'boat'
@@ -181,23 +194,24 @@ export function drawMap(ctx, game, mode, size = ctx.canvas.width, mini = false, 
         ctx.fillText(e.name, e.x, e.z + (boat ? 11 : -7))
       }
     }
-  if (!portOnly && mode !== 'royale') {
+  if (!portOnly && mode !== 'royale' && mode !== 'bunker') {
     const trip = game?.transport
     const clock = service(game?.phaseTime ?? 0)
-    const stops = trip?.kit ? routes : [...routes, tools]
+    const stops = [...routes, ...(trip?.kit ? [] : [tools]), ...(trip?.salvaged ? [] : [stranded])]
     for (const stop of stops) {
       const car = stop.kind === 'convoy',
-        tool = stop === tools
+        tool = stop === tools,
+        van = stop === stranded
       const ready = game?.mission && canExtract(game) && (car ? clock.canBoard : !tool && trip?.repaired)
-      const tone = tool ? colors.ally : ready ? colors.mint : '#f8bc6b'
-      const x = car ? 102 : stop.x
+      const tone = tool || van ? colors.ally : ready ? colors.mint : '#f8bc6b'
+      const x = car ? 102 : van ? -103 : stop.x
       ctx.fillStyle = tone
       ctx.beginPath()
       ctx.arc(x, stop.z, mini ? 5.8 : 4.85, 0, Math.PI * 2)
       ctx.fill()
       ctx.fillStyle = '#12201f'
       ctx.font = 'bold ' + (mini ? 8 : 6) + 'px "Barlow Condensed"'
-      ctx.fillText(car ? 'C' : tool ? 'K' : 'A', x, stop.z + (mini ? 2.8 : 2))
+      ctx.fillText(car ? 'C' : tool ? 'K' : van ? 'F' : 'A', x, stop.z + (mini ? 2.8 : 2))
       if (!mini) {
         const label = car
           ? clock.open
@@ -207,7 +221,7 @@ export function drawMap(ctx, game, mode, size = ctx.canvas.width, mini = false, 
         ctx.font = 'bold 4.93px "Barlow Condensed"'
         ctx.strokeStyle = '#10181d'
         ctx.lineWidth = 1.28
-        const titleX = car ? 83 : stop.x,
+        const titleX = car ? 83 : van ? -85 : stop.x,
           titleZ = car ? stop.z - 6 : stop.z - 6.5
         ctx.strokeText(label, titleX, titleZ, 43)
         ctx.fillStyle = '#fff7e2'

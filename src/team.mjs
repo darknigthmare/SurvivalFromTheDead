@@ -1,3 +1,6 @@
+import { roadPulse, pursuitView } from './pursuit.mjs'
+import { startVersus, versusStep, duelView } from './versus.mjs'
+import { boarding, flightClock, cabinUse, recordFlight } from './flight.mjs'
 import { advanceFront, callFront, frontSnapshot } from './sim-front.mjs'
 import { portAction, stepRoutes } from './evac-routes.mjs'
 import { heightsActions, heightsExit, heightsDecoy, heightsTraffic } from './heights.mjs'
@@ -54,9 +57,10 @@ export function readCommand(input, prev = {}) {
   for (const key of taps) clean[key] = prev?.[key] === true || input[key] === true
   return clean
 }
-export function createTeam(weapons, seed = Date.now()) {
+export function createTeam(weapons, seed = Date.now(), flight = 'cargo', assault = false) {
   // Le paquetage du réseau est fourni à tous. Aucun inventaire client n'entre sur le serveur.
   const g = createGame({ mode: 'coop', weapon: weapons[0], seed, hooks: fieldHooks() })
+  g.assault = !!assault
   g.rescues = 0
   g.squad = weapons.map((gun, i) => {
     const { player, raid } = i === 0 ? g : createGame({ mode: 'coop', weapon: gun, seed })
@@ -69,12 +73,22 @@ export function createTeam(weapons, seed = Date.now()) {
       raid,
       slot: i,
       gun,
-      x: (i - (weapons.length - 1) / 2) * 1.12,
+      ...(assault ? { side: 1 + (i % 2) } : {}),
+      x: weapons.length > 4 ? ((i % 4) - 1.5) * 1.12 : (i - (weapons.length - 1) / 2) * 1.12,
+      z: player.z - (weapons.length > 4 ? Math.floor(i / 4) * 1.1 : 0),
       down: 0,
       reviving: 0,
     })
   })
   g.player = g.squad[0]
+  if (['aid', 'civil'].includes(flight)) {
+    g.actors = []
+    g.horde = 0
+    g.crates = []
+    boarding(g, flight)
+    for (const p of g.squad)
+      Object.assign(p, { x: ((p.slot % 2) - 0.5) * 0.81, z: 9.89 - Math.floor(p.slot / 2) * 0.74 })
+  }
   return g
 }
 function select(g, p) {
@@ -108,7 +122,10 @@ function onFoot(g, p, input, previousYaw) {
     else if (input.decoy && phase !== 'plane') distraction(g)
     if (g.metro?.aboard) input.jump = false
     movement(g, input, dt)
-    if (phase === 'plane' && ((input.jump && p.z <= -4) || g.phaseTime >= PLANE_TIME)) {
+    if (
+      phase === 'plane' &&
+      (g.flight ? cabinUse(g, input, dt) : (input.jump && p.z <= -4) || g.phaseTime >= PLANE_TIME)
+    ) {
       launch(g)
       return
     }
@@ -148,11 +165,13 @@ function onFoot(g, p, input, previousYaw) {
 }
 function launch(g) {
   // Le membre qui atteint la rampe dirige le largage même si J1 a quitté.
+  const cabin = !!g.flight
   deploy(g)
   for (const p of g.squad) {
     if (p.left) continue
     Object.assign(p, {
       x: (p.slot - (g.squad.length - 1) / 2) * 1.3,
+      ...(cabin ? { yaw: 0, cabinTask: null, handle: 0 } : {}),
       y: 60,
       z: 0,
       pitch: -0.67,
@@ -189,6 +208,7 @@ function descend(g, inputs, team) {
     if (g.phase === 'ground') Object.assign(p, { y: 0, pitch: 0, stamina: 100 })
   }
   select(g, leader)
+  if (g.assault && g.phase === 'ground') startVersus(g)
 }
 function rescue(g) {
   const active = g.squad.filter((p) => !p.left)
@@ -250,12 +270,23 @@ export function teamStep(g, commands = []) {
   g.time += dt
   g.phaseTime += dt
   const team = g.squad.filter(alive)
+  roadPulse(g)
+  if (g.duel)
+    return versusStep(
+      g,
+      g.squad.map((p) => readCommand(p.disconnected ? null : commands?.[p.slot])),
+      select,
+    )
   if (!team.length || g.time >= 1200) {
     g.outcome = 'dead'
     return
   }
   const inputs = g.squad.map((p) => readCommand(p.disconnected ? null : commands?.[p.slot]))
   if (g.phase === 'refuge') return prepareStep(g, inputs, dt)
+  if (g.phase === 'plane' && g.flight) {
+    select(g, team[0])
+    if (flightClock(g, dt)) return launch(g)
+  }
   if (g.phase === 'drop') {
     // movement() initialise la ville dès que le premier atteint le sol.
     team.sort((a, b) => Number(!!a.disconnected) - Number(!!b.disconnected))
@@ -379,7 +410,7 @@ export function snapshot(g, slot) {
     coverVersion,
   } = g
   const mates = g.squad
-    .filter((a) => a !== p && !a.left)
+    .filter((a) => a !== p && !a.left && (!g.duel || p.side === a.side))
     .map((a) => ({
       ...actorState(a),
       id: -1 - a.slot,
@@ -388,6 +419,10 @@ export function snapshot(g, slot) {
       role: a.role,
       seat: a.seat,
       ridingBike: a.ridingBike,
+      vy: a.vy,
+      jumpHeight: a.jumpHeight,
+      gun: a.gun,
+      mods: a.mods,
       parkour: a.parkour ?? null,
       trauma: a.trauma,
       disconnected: a.disconnected,
@@ -416,11 +451,14 @@ export function snapshot(g, slot) {
     destructibles,
     coverVersion,
     mates,
+    flight: g.phase === 'plane' && g.flight ? { ...g.flight, crank: p.handle ?? 0 } : null,
+    flightReport: g.flightReport,
     transport: g.transport,
     metro: metroSnapshot(g.metro),
     front: frontSnapshot(g),
     heights: heightsSnapshot(g, p),
     rescues: g.rescues,
+    pursuit: pursuitView(g),
     medevac: !!g.medevac,
     vehicles: g.vehicles,
     parkingVersion: g.parkingVersion,
@@ -430,10 +468,40 @@ export function snapshot(g, slot) {
     flood: g.flood ?? 0,
     fires: g.fires ?? [],
     // La portée du fusil le plus long est de 95 m. Conserver une marge pour le déplacement.
-    actors: g.actors.filter((a) => distance(a, p) <= 112).map(actorState),
+    ...duelView(g, p),
+    actors: g.actors
+      .filter((a) => distance(a, p) <= 112)
+      .map(actorState)
+      .concat(
+        g.duel
+          ? g.squad
+              .filter((q) => q.side !== p.side && !q.left && q.hp && distance(q, p) <= 112)
+              .map((q) => ({
+                ...actorState(q),
+                gun: q.gun,
+                mods: q.mods,
+                vy: q.vy,
+                jumpHeight: q.jumpHeight,
+                kind: 'rival',
+                id: 49000 + q.slot,
+                attack: q.recoil,
+                reload: q.reload,
+                pitch: q.pitch,
+                melee: q.melee,
+              }))
+          : [],
+      ),
     crates: g.crates
       .filter((c) => distance(c, p) <= 112)
-      .map(({ id, kind, x, y, z, floor }) => ({ id, kind, x, y, z, floor })),
+      .map(({ id, kind, x, y, z, floor, flight }) => ({
+        id,
+        kind,
+        x,
+        y,
+        z,
+        floor,
+        ...(flight ? { flight } : {}),
+      })),
     player: {
       ...p,
       y: p.role === 'gunner' ? vehicleFor(g, p).gunHeight - 1.6 : p.y,

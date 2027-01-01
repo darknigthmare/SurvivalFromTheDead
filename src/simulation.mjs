@@ -1,10 +1,14 @@
 import { rendezvous } from './evac-layout.mjs'
+import { setStructures, structureStep } from './bunker-structure.mjs'
+import { enterBunker, stepBunker } from './bunker.mjs'
 import { formPatrols, controlRelay } from './factions.mjs'
 import { transform, hunt } from './turn.mjs'
+import { roadPulse } from './pursuit.mjs'
 import { advanceFront, callFront } from './sim-front.mjs'
 import { reveal, staminaRecovery } from './survival.mjs'
 import { initialRoutes, portAction, stepRoutes } from './evac-routes.mjs'
 import { openChannel, followContact, helpContact } from './channels.mjs'
+import { flyAlps, landAlps, stepAlps, alpineSight } from './alps.mjs'
 import { stepHeights } from './heights.mjs'
 import { roadGate, roadControl } from './heights-transit.mjs'
 import { projectile, traceSurface } from './combat-ballistics.mjs'
@@ -33,11 +37,8 @@ export const PLANE_TIME = cargoDuration
 export const DROP_TIME = 6
 export const EXTRACTION_TIME = 8
 export const EXTRACTION_RADIUS = 5
-export const weapons = {
-  rifle: { name: 'FA-47', damage: 37, mag: 30, rate: 10, rpm: 600, range: 95, reload: 1.8, pellets: 1 },
-  smg: { name: 'Vesper 9', damage: 25, mag: 40, rate: 15, rpm: 900, range: 54, reload: 1.45, pellets: 1 },
-  shotgun: { name: 'Bastion 12', damage: 22, mag: 8, rate: 1.5, rpm: 90, range: 33, reload: 2.3, pellets: 8 },
-}
+import { weapons, fitMods, tuned } from './armory.mjs'
+export { weapons }
 
 const SELF = 'local'
 const DIVE_HEIGHT = 60
@@ -52,6 +53,7 @@ export function createGame({
   mode = 'classic',
   flight,
   weapon = 'rifle',
+  mods,
   seed = Date.now(),
   armor = 25,
   medkits = 2,
@@ -84,7 +86,9 @@ export function createGame({
     actors: [],
     crates: [],
     nextId: 0,
-    rivals: ['horde', 'signal', 'siege', 'coop', 'rescue', 'endless'].includes(mode) ? 0 : 7,
+    rivals: ['alps', 'horde', 'signal', 'bunker', 'siege', 'coop', 'rescue', 'endless'].includes(mode)
+      ? 0
+      : 7,
     horde: 0,
     wave: 0,
     quota: 12,
@@ -118,6 +122,7 @@ export function createGame({
     },
   }
   initCover(g)
+  if (mode === 'bunker') setStructures(g, true)
   g.navigate = navigator(g)
   board(g.match, SELF)
   equip(g.player, g.raid.bag)
@@ -129,6 +134,7 @@ export function createGame({
     placeCrate(g, 'supply', { x: -1.35, z: 2.65 })
   }
   initMission(g, archive)
+  if (mods) fitMods(g.player, weapon, mods)
   if (g.mode === 'zero') {
     g.raid.bag.items = {}
     Object.assign(g.player, { armor: 0, medkits: 0, ammo: 0, reserve: 0 })
@@ -166,6 +172,7 @@ function deploy(g) {
     recoil: 0,
     cooldown: 0,
   })
+  if (g.mode === 'alps') flyAlps(g)
   emit(g, 'drop')
 }
 
@@ -180,6 +187,11 @@ function land(g) {
   g.wave = 1
   g.nextPack = 10
   emit(g, 'land')
+  if (g.alps) {
+    landAlps(g)
+    approach(g)
+    return
+  }
 
   const rivalStarts = [
     [-46, -35],
@@ -273,7 +285,8 @@ function finish(g, outcome) {
   const p = g.player
   if (g.phase === 'plane') recordFlight(g, true)
   // A death in the cabin occurs before the match's ground settlement phase.
-  if (g.phase === 'ground') settle(g.match, SELF, outcome === 'dead' ? 'dead' : 'extracted')
+  if (g.phase === 'ground' || g.phase === 'alps')
+    settle(g.match, SELF, outcome === 'dead' ? 'dead' : 'extracted')
   if (outcome === 'dead') g.deathSite = g.phase
   g.outcome = outcome
   g.phase = 'end'
@@ -326,12 +339,14 @@ function movement(g, input, dt) {
   move(p, dx, dz, g.phase === 'plane', g)
   p.speed = Math.hypot(p.x - x, p.z - z) / dt
   p.sprint += (Number(Boolean(sprint)) - p.sprint) * Math.min(dt * 9, 1)
-  p.aim += (Number(Boolean(input.aim && !p.reload && !p.melee)) - p.aim) * Math.min(dt * 15, 1)
+  p.aim +=
+    (Number(Boolean(input.aim && !p.reload && !p.melee)) - p.aim) *
+    Math.min(dt * tuned(g.weapon, p.mods).ads, 1)
   const regeneration = (p.infection >= 75 ? 6 : p.infection >= 45 ? 9 : 12) * staminaRecovery(p)
   p.stamina = clamp(p.stamina + (sprint && p.speed > 0 ? -16 : regeneration) * dt, 0, 100)
   if (!p.stamina) p.exhausted = true
   if (p.stamina > 25) p.exhausted = false
-  if (g.phase === 'ground' || g.phase === 'metro') {
+  if (g.phase === 'ground' || g.phase === 'metro' || g.phase === 'bunker') {
     if (input.jump && !p.y && p.stamina >= 10) {
       p.vy = 5.2
       p.stamina -= 10
@@ -350,7 +365,7 @@ export function traceShot(g, yaw, pitch, gun, excluded) {
     cz = Math.cos(yaw)
   const slope = Math.tan(pitch)
   let hit, headshot, impact
-  let nearest = gun.range
+  let nearest = gun === weapons[g.weapon] ? tuned(g.weapon, p.mods).range : gun.range
   for (const a of g.actors) {
     if (!a.hp) continue
     const x = p.x - a.x,
@@ -365,9 +380,10 @@ export function traceShot(g, yaw, pitch, gun, excluded) {
     if (Math.abs(x * cz - z * sx) > radius) continue
     const point = { x: p.x - sx * depth, y, z: p.z - cz * depth }
     if (a.lost && missingAt(a, point)) continue
+    if (g.alps && !alpineSight(g, p, point, eye, y)) continue
     if (g.flight && !clear(p, point, eye, y, 0, g)) continue
     if (
-      (g.phase === 'ground' || g.phase === 'metro' || g.phase === 'heights') &&
+      (g.phase === 'ground' || g.phase === 'metro' || g.phase === 'heights' || g.phase === 'bunker') &&
       !clear(p, point, eye, y, 0, g.phase === 'ground' ? undefined : g)
     )
       continue
@@ -376,7 +392,7 @@ export function traceShot(g, yaw, pitch, gun, excluded) {
     impact = point
     headshot = head
   }
-  if (g.phase === 'ground' || g.phase === 'heights') {
+  if (g.phase === 'ground' || g.phase === 'heights' || g.phase === 'bunker') {
     const end = { x: p.x - sx * nearest, z: p.z - cz * nearest }
     const surface = traceSurface(g, p, end, eye, eye + slope * nearest, excluded)
     if (surface) return surface
@@ -386,7 +402,7 @@ export function traceShot(g, yaw, pitch, gun, excluded) {
 
 function combat(g, input, dt) {
   const p = g.player,
-    gun = weapons[g.weapon]
+    gun = tuned(g.weapon, p.mods)
   p.cooldown = Math.max(0, p.cooldown - dt)
   p.recoil = Math.max(0, p.recoil - dt * 13)
   if (p.melee) {
@@ -405,14 +421,16 @@ function combat(g, input, dt) {
       const d = distance(p, a)
       if (!a.hp || d >= reach || a.y > p.y + 0.8) continue
       const facing = (p.x - a.x) * Math.sin(p.yaw) + (p.z - a.z) * Math.cos(p.yaw)
+      if (g.alps && !alpineSight(g, p, a, p.y + 1, a.y + 1)) continue
       if (g.flight && !clear(p, a, 1, 1, 0, g)) continue
       if (g.phase === 'heights' && (Math.abs(a.y - p.y) > 0.88 || !clear(p, a, p.y + 1, a.y + 1, 0, g)))
         continue
-      if (facing < d * 0.4 || (g.phase === 'ground' && !clear(p, a, 1, 1, 0, g))) continue
+      if (facing < d * 0.4 || ((g.phase === 'ground' || g.phase === 'bunker') && !clear(p, a, 1, 1, 0, g)))
+        continue
       closest = a
       reach = d
     }
-    if (g.phase === 'ground') {
+    if (g.phase === 'ground' || g.phase === 'bunker') {
       const end = { x: p.x - Math.sin(p.yaw) * reach, z: p.z - Math.cos(p.yaw) * reach }
       const blocked = traceCover(g, p, end, 1, 1, 0.08)
       if (blocked) {
@@ -453,11 +471,11 @@ function combat(g, input, dt) {
   --p.ammo
   p.cooldown = 1 / gun.rate
   p.recoil = 1
-  g.noise = { x: p.x, z: p.z, until: g.time + 6 }
+  g.noise = { x: p.x, z: p.z, until: g.time + gun.noise, radius: gun.radius }
   emit(g, 'shot')
   for (let i = 0; i < gun.pellets; ++i) {
     const angle = i ? random(g) * Math.PI * 2 : 0
-    const radius = i ? Math.sqrt(random(g)) * (input.aim ? 0.044 : 0.068) : 0
+    const radius = i ? Math.sqrt(random(g)) * (input.aim ? 0.044 : 0.068) * gun.spread : 0
     projectile(
       g,
       traceShot,
@@ -479,7 +497,8 @@ function pickup(g, crate) {
       rewards.push('1 antidote')
     }
     p.loot += cash
-    if (g.phase === 'ground' || g.phase === 'heights') loot(g.match, SELF, cash)
+    if (g.phase === 'ground' || g.phase === 'heights' || g.phase === 'bunker' || g.phase === 'alps')
+      loot(g.match, SELF, cash)
     rewards.push('+' + cash + ' CR')
   }
   if (Object.keys(items).length) rewards.push(describe({ items }))
@@ -508,16 +527,16 @@ function interact(g, input) {
     return
   }
   if (g.phase === 'ground' && helpContact(g, input)) return
-  if (roadGate(g)) return
+  if (!g.duel && roadGate(g)) return
   if (g.phase === 'ground' && ((!g.squad && metroPrompt(g)) || doorAction(g, input))) return
   if (g.phase === 'plane' && !g.flight && p.z <= -4) {
     g.prompt = { action: 'jump', text: 'Sauter en parachute' }
     return
   }
-  if (g.phase === 'ground' && !g.war && !g.extraction && missionInteract(g, input)) return
-  if (portAction(g, input)) return
-  if (g.phase === 'ground' && !g.extraction && g.hooks.interact?.(g, input)) return
-  if (g.phase === 'ground' && !g.extraction && canExtract(g)) {
+  if (g.phase === 'ground' && !g.war && !g.duel && !g.extraction && missionInteract(g, input)) return
+  if (!g.duel && portAction(g, input)) return
+  if (!g.duel && g.phase === 'ground' && !g.extraction && g.hooks.interact?.(g, input)) return
+  if (!g.duel && g.phase === 'ground' && !g.extraction && canExtract(g)) {
     const exit = exits.find((e) => canExtract(g, e) && distance(e, p) <= EXTRACTION_RADIUS)
     if (exit) {
       if (input.use) {
@@ -560,7 +579,7 @@ function groundRules(g, dt) {
     const result = controlRelay(g, dt)
     if (result) return finish(g, result)
   }
-  if (!['horde', 'signal', 'siege', 'coop', 'rescue', 'endless'].includes(g.mode) && !g.rivals)
+  if (!['horde', 'signal', 'bunker', 'siege', 'coop', 'rescue', 'endless'].includes(g.mode) && !g.rivals)
     return finish(g, 'victory')
   const service = stepRoutes(g, dt)
   if (service === 'departed') return finish(g, 'extracted')
@@ -570,7 +589,10 @@ function groundRules(g, dt) {
       emit(g, 'message', 'Extraction annulée · Zone quittée')
     } else {
       g.extraction.progress += dt / EXTRACTION_TIME
-      if (g.extraction.progress >= 1 - 1e-8) return finish(g, 'extracted')
+      if (g.extraction.progress >= 1 - 1e-8) {
+        if (g.mode === 'bunker' && g.extraction.exit.kind === 'bunker') return enterBunker(g)
+        return finish(g, 'extracted')
+      }
     }
   }
   if (g.siege) return stepSiege(g)
@@ -642,12 +664,14 @@ export function step(g, input, dt) {
     if (g.rivals <= 0) return finish(g, g.hunt > 0 ? 'victory' : 'dead')
     return
   }
+  roadPulse(g)
   if (stepHeights(g, input, dt)) return
   if (stepMetro(g, input, dt)) return
+  if (g.phase === 'bunker') return stepBunker(g, input, dt)
   const p = g.player
   g.time += dt
   g.phaseTime += dt
-  if (g.phase === 'ground') advanceTrauma(g, p, dt)
+  if (g.phase === 'ground' || g.phase === 'alps') advanceTrauma(g, p, dt)
   if (p.infection) infect(g, { seconds: dt })
   if (!p.hp) return finish(g, 'dead')
   if (input.antidote) antidote(g, p)
@@ -658,6 +682,13 @@ export function step(g, input, dt) {
   const riding = g.phase === 'ground' && roadControl(g, input, dt)
   if (g.phase === 'heights') return
   if (!riding) movement(g, input, dt)
+  if (g.phase === 'alps') {
+    const outcome = stepAlps(g, input, dt, pickup, distraction)
+    combat(g, input, dt)
+    updateActors(g, dt)
+    if (!p.hp || outcome) finish(g, p.hp ? outcome : 'dead')
+    return
+  }
   if (g.flight) {
     if (stepFlight(g, input, dt)) return deploy(g)
     if (!p.hp) return finish(g, 'dead')
@@ -680,7 +711,10 @@ export function step(g, input, dt) {
     interact(g, input)
     if (!g.vehicle) combat(g, input, dt)
   }
-  if (g.phase === 'ground') g.hooks.simulate?.(g, input, dt)
+  if (g.phase === 'ground') {
+    g.hooks.simulate?.(g, input, dt)
+    if (g.slabs) structureStep(g)
+  }
   updateActors(g, dt)
   if (!p.hp) return finish(g, 'dead')
   if (g.phase === 'ground') groundRules(g, dt)

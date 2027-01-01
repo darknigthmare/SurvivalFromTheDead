@@ -19,9 +19,11 @@ for (const path of ['dist-web', 'node_modules/ws']) {
 const windows = [
   '@echo off',
   'cd /d "%~dp0"',
-  'echo MASSILIA 0.8 - HEBERGER ET JOUER',
-  'choice /c 234 /n /m "Nombre de joueurs [2,3,4] : "',
+  'echo MASSILIA 0.9 - HEBERGER ET JOUER',
+  'choice /c 23468 /n /m "Nombre de joueurs [2,3,4 ou 6,8 en PvP] : "',
   'set /a N=%errorlevel%+1',
+  'if "%N%"=="6" set N=8',
+  'if "%N%"=="5" set N=6',
   'if exist "runtime\\node.exe" (',
   '  "runtime\\node.exe" scripts\\serve.mjs --listen %N%',
   ') else (',
@@ -34,8 +36,8 @@ await writeFile(folder + '/Jouer.cmd', windows.join('\r\n'))
 const resumeWindows = [
   windows[0],
   windows[1],
-  'echo MASSILIA 0.8 - REPRISE',
-  ...windows.slice(5).map((line) => line.replace('--listen %N%', '--resume')),
+  'echo MASSILIA 0.9 - REPRISE',
+  ...windows.slice(7).map((line) => line.replace('--listen %N%', '--resume')),
 ]
 await writeFile(folder + '/Reprendre.cmd', resumeWindows.join('\r\n'))
 await writeFile(
@@ -54,15 +56,15 @@ await writeFile(
 )
 const unix = `#!/bin/sh
 cd "$(dirname "$0")" || exit 1
-printf 'Nombre de joueurs [2, 3 ou 4] '
+printf 'Nombre de joueurs [2, 3, 4 ou 6, 8 en PvP] '
 read -r size
-case "$size" in 3|4) ;; *) size=2 ;; esac
+case "$size" in 3|4|6|8) ;; *) size=2 ;; esac
 exec node scripts/serve.mjs --listen "$size"
 `
 await writeFile(folder + '/Jouer.command', unix, { mode: 0o755 })
 await writeFile(
   folder + '/LIRE-MOI.txt',
-  `SURVIVAL FROM THE DEAD    /    MASSILIA 0.8    /    HÉBERGER ET JOUER
+  `SURVIVAL FROM THE DEAD    /    MASSILIA 0.9    /    HÉBERGER ET JOUER
 
 Un seul ordinateur héberge la partie et peut aussi jouer. Les autres rejoignent
 le salon avec un navigateur compatible WebGL 2 sur le même réseau de confiance.
@@ -70,7 +72,8 @@ le salon avec un navigateur compatible WebGL 2 sur le même réseau de confiance
 1. Décompressez l’archive. La distribution Windows x64 inclut son propre Node.js.
    Pour l’archive multiplateforme, installez Node.js 22.12 ou ultérieur sur l’hôte.
 2. Sous Windows, lancez Jouer.cmd. Sur macOS ou Linux, ouvrez le terminal dans
-   ce dossier et lancez sh Jouer.command. Choisissez 2, 3 ou 4 joueurs.
+   ce dossier et lancez sh Jouer.command. Choisissez 2, 3 ou 4 joueurs pour une expédition,
+   ou 2, 4, 6 ou 8 pour le Carrefour.
 3. Le navigateur de l’hôte s’ouvre. Si nécessaire, utilisez le lien « Sur ce poste ».
    Gardez le terminal ouvert. Communiquez le lien du réseau local aux invités.
    Si plusieurs adresses apparaissent, prenez celle du réseau partagé.
@@ -99,6 +102,21 @@ le salon avec un navigateur compatible WebGL 2 sur le même réseau de confiance
     sur E. K permet de charger un blessé à l’arrière d’une ambulance à l’arrêt.
     Le convoi s’arrête au point C. Le kit K permet de réparer l’hydravion en A.
 
+EXPÉDITION ET CARREFOUR
+Dans le salon, tous les membres choisissent le même format. En expédition,
+votez pour le cargo, le vol civil ou le vol humanitaire. Le premier saut
+entraîne le groupe. Au Carrefour, l’ordre d’arrivée alterne les deux camps.
+Après le cargo, marquez 35 points. Tenez le poste sans adversaire dans le
+cercle pour gagner 1 point par seconde. Chaque adversaire abattu vaut 3 points.
+La réanimation reste possible pendant les 8 secondes avant le retour automatique.
+
+MARCHÉ ET COMPTE
+Sur invitation, rapportez du butin dans le casier de cet hôte. Marché et compte
+permet de vendre un lot ou d’acheter avec les crédits gagnés sur le serveur.
+Pour associer un autre appareil, ouvrez la même invitation et entrez le code
+privé de douze caractères généré par le premier. Le code expire en 2 minutes.
+Ne l’envoyez à personne. La progression solo reste sur le navigateur.
+
 Le menu ne met pas la simulation réseau en pause. Ctrl+C dans le terminal ferme
 le serveur. Une coupure courte réserve votre place pendant 12 s. Les bilans sont
 enregistrés dans .massilia sur l’hôte et associés au navigateur de chaque joueur.
@@ -108,7 +126,7 @@ L’équipement solo reste dans le navigateur.
 CHANGER DE PC HÔTE OU REPRENDRE
 Pendant la partie sur invitation, dans la fenêtre du serveur, tapez S puis Entrée.
 Le serveur s’arrête. Conservez le fichier Relais.massilia ou copiez-le à côté du
-lanceur sur le nouveau PC, dans une nouvelle extraction du paquet 0.8. Lancez
+lanceur sur le nouveau PC, dans une nouvelle extraction du paquet 0.9. Lancez
 Reprendre.cmd ou sh Reprendre.command et partagez la nouvelle invitation.
 Rejoignez dans le même ordre pour retrouver vos places. Il faut au moins deux
 joueurs. Le dernier point automatique date normalement de moins de 5 s de jeu.

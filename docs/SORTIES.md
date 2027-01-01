@@ -1,9 +1,10 @@
 # Évacuations du port de Massilia
 
-Dans la version 0.8, **C** et **A** offrent deux sorties supplémentaires en solo et en escouade de deux à quatre personnes. La carte et la minicarte indiquent les points de rendez-vous. La balise devient verte si les conditions de la mission et celles du transport sont réunies. La touche **Interagir** est **E** par défaut.
+Dans la version 0.9, **C** et **A** offrent deux sorties supplémentaires en solo et en escouade de deux à quatre personnes. La carte et la minicarte indiquent les points de rendez-vous. La balise devient verte si les conditions de la mission et celles du transport sont réunies. La touche **Interagir** est **E** par défaut.
 
 | Repère | Position dans le port (x, z) | Accès |
 | --- | --- | --- |
+| **F** · Fourgon ouest | −108, 66 | Piller le convoi abandonné. Cinq secondes sous alarme à moins de 3,2 m. Une interruption force à recommencer. Soins et valeurs sont à partager. |
 | **C** · Convoi Est | 106, 78 | Longer la rocade sud vers l’est, jusqu’au grand portique. |
 | **K** · Kit moteur | 42, −58 | Chercher la mallette orange sur le quai des conteneurs, près du bidon explosif. |
 | **A** · Hydravion Cigale | 58, −76 | Depuis K, progresser de 24 m vers le nord-est, entre les piles de conteneurs. |

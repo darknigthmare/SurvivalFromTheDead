@@ -1,7 +1,10 @@
+import { createAlps } from './alps-art.mjs'
 import { routeScenery } from './evac-art.mjs'
 import * as T from 'three'
 import { randomSource, textureSet } from './world-art.mjs'
 import { createHeights, heightsEntrances } from './heights-art.mjs'
+import { createVault, createFailure } from './bunker-art.mjs'
+import { awnings } from './bunker-layout.mjs'
 import { accesses, createMetro } from './metro-art.mjs'
 import { port } from './world-city.mjs'
 import { airdrop, rescue } from './world-aircraft.mjs'
@@ -34,6 +37,16 @@ export function createWorld(scene, { night = false, economy = false } = {}) {
   const uplands = new T.Group()
   root.add(uplands)
   let heights
+  const vaultRoot = new T.Group(),
+    shoring = new T.Group()
+  const bunkerFog = new T.FogExp2(0x162732, 0.028)
+  scene.add(vaultRoot)
+  city.add(shoring)
+  let vault, streets
+  const summits = new T.Group()
+  const snowFog = new T.Fog(0xd5e1ed, 12, 446)
+  scene.add(summits)
+  let alpine
   const lower = new T.Group()
   const metroFog = new T.FogExp2(0x132632, 0.035)
   let subway
@@ -68,6 +81,28 @@ export function createWorld(scene, { night = false, economy = false } = {}) {
   root.add(airliner)
   let lastPlane, civil
   function update(time, phase, extraction, game, settings) {
+    summits.visible = !!game?.alps
+    vaultRoot.visible = !!game?.vault
+    if (vaultRoot.visible) {
+      root.visible = lower.visible = false
+      vault ??= createVault(vaultRoot, textures, economy)
+      scene.fog = bunkerFog
+      scene.background = bunkerFog.color
+      scene.environmentIntensity = 0.14
+      vault(game, settings)
+      lastPlane = undefined
+      return
+    }
+    if (summits.visible) {
+      root.visible = lower.visible = false
+      lastPlane = undefined
+      scene.fog = snowFog
+      scene.background = snowFog.color
+      scene.environmentIntensity = 0.41
+      alpine ??= createAlps(summits, textures, economy, snowFog)
+      alpine(game, settings)
+      return
+    }
     const underground = phase === 'metro' || (phase === 'end' && !!game?.metro)
     root.visible = !underground
     lower.visible = underground
@@ -156,6 +191,11 @@ export function createWorld(scene, { night = false, economy = false } = {}) {
       helicopter(time, extraction?.exit.kind ? null : extraction)
       wreck(time, game?.mission?.recovered)
       if (game) mission(game)
+      shoring.visible = game?.mode === 'bunker' && !!game.slabs
+      if (shoring.visible) {
+        streets ??= createFailure(shoring, textures, awnings)
+        streets(game, settings)
+      }
       district?.(time, rain, game?.player)
       shower(time, rain, night, flash)
       boat(time, extraction)
@@ -166,11 +206,23 @@ export function createWorld(scene, { night = false, economy = false } = {}) {
   }
   update(0, 'plane')
   function dispose() {
+    scene.remove(summits)
+    root.add(summits)
+    alpine?.dispose()
+    if (scene.fog === snowFog) scene.fog = oldFog
+    if (scene.background === snowFog.color) scene.background = oldBackground
+    scene.remove(vaultRoot)
+    root.add(vaultRoot)
     scene.remove(root, lower)
     root.add(lower)
     sun.shadow.dispose()
-    if (scene.fog === metroFog || scene.fog === haze || scene.fog === cabinHaze) scene.fog = oldFog
-    if (scene.background === haze.color || scene.background === metroFog.color)
+    if (scene.fog === bunkerFog || scene.fog === metroFog || scene.fog === haze || scene.fog === cabinHaze)
+      scene.fog = oldFog
+    if (
+      scene.background === bunkerFog.color ||
+      scene.background === haze.color ||
+      scene.background === metroFog.color
+    )
       scene.background = oldBackground
     const resources = new Set(Object.values(textures))
     root.traverse((obj) => {

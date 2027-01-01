@@ -58,7 +58,7 @@ function disturbed(g, a) {
   return (
     a.hit ||
     a.rally?.until > g.time ||
-    (g.noise?.until > g.time && distance(a, g.noise) < audible(g, 30)) ||
+    (g.noise?.until > g.time && distance(a, g.noise) < audible(g, 30 * (g.noise.radius ?? 1))) ||
     (g.decoy && g.time >= g.decoy.start + 0.6 && distance(a, g.decoy) < 32) ||
     (g.extraction && distance(a, g.extraction.exit) < 24) ||
     nearbySurvivor(g, a) ||

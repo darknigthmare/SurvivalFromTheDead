@@ -75,7 +75,7 @@ function retire(g) {
 
 function march(g, b) {
   const decoy = g.decoy && g.time - g.decoy.start > 0.6 && distance(b, g.decoy) < 38
-  const noise = g.noise?.until > g.time && distance(b, g.noise) < 55
+  const noise = g.noise?.until > g.time && distance(b, g.noise) < 55 * (g.noise.radius ?? 1)
   const focus = decoy ? g.decoy : noise ? g.noise : g.player
   if (distance(b, focus) < 20) return
   const waypoint = (decoy ? g.decoy.navigate : g.navigate)(b, focus, g.time)

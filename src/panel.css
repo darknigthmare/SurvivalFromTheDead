@@ -537,3 +537,25 @@ kbd {
   margin: 10px 0 0;
   line-height: 1.38;
 }
+
+#market .row button { width: auto; min-width: 6rem; padding: 8px 14px; }
+#market .row small { display:block; margin: 3px 0; }
+#market .row input { max-width: 48%; }
+#market [role=status]:not(:empty) { color: #eabe7b; margin-bottom: .8rem; }
+#market button:not(.primary) {
+  display:block;
+  min-height:42px;
+  padding:10px 14px;
+  border:1px solid #53605e;
+  background:#243033;
+  text-align:center;
+  width:100%;
+  margin:8px 0;
+}
+#market .row button:not(.primary) {width:auto; color:#f4c18c}
+#market button:not(.primary):hover {border-color:#eabe7b; background:#344247;}
+#market [hidden] {display:none!important;}
+#market input {padding:6px; border:1px solid #686d6b; background:#141f23; color:#fff;}
+#market #unlink {color:#ebc0a3; background:transparent;}
+#market .counter h3 { margin-top:1.6rem; }
+#market .counter p {margin:8px 0;}

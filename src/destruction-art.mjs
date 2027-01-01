@@ -293,6 +293,7 @@ export function createDestruction(scene) {
       previous = g.destructibles.map(({ hp, x, z, w, open }) => ({ hp, x, z, w, open }))
       for (const m of staticPools) m.count = 0
       for (c of g.destructibles) {
+        if (c.kind === 'rubble' || c.kind === 'pillar') continue
         if (!c.hp && c.kind !== 'stall') continue
         turn = c.d > c.w
         if (['bench', 'shutter', 'stall'].includes(c.kind)) furniture(g)

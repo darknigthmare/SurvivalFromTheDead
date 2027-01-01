@@ -2,10 +2,14 @@ import { scent } from './turn.mjs'
 import { conditionText, concealment } from './survival.mjs'
 import { routeGoal } from './evac-routes.mjs'
 import { rescueGoal } from './channels.mjs'
+import { altitudeHUD } from './alps-map.mjs'
+import { alpineGoal } from './alps.mjs'
 import { heightsGoal } from './heights.mjs'
 import { flightStatus } from './flight.mjs'
 import { weight } from './scavenger-inventory.mjs'
 import { Vector3 } from 'three'
+import { bunkerGoal, bunkerTarget } from './bunker.mjs'
+import { warningText } from './bunker-structure.mjs'
 import { metroGoal } from './metro.mjs'
 import { floodAt } from './hazards.mjs'
 import { bunker, canExtract, signalMode, objective, sendTime } from './mission.mjs'
@@ -281,7 +285,14 @@ export class HUD {
       if (!g.prompt) label('Rejoignez la rampe', x, h * 0.235, size + 2, white, 'center', true)
     } else {
       const m = g.mission,
-        target = g.phase === 'metro' || g.phase === 'heights' ? null : objective(g)
+        target =
+          g.alps || g.phase === 'metro' || g.phase === 'heights'
+            ? null
+            : g.mode === 'bunker' && m.transmitted
+              ? g.vault
+                ? bunkerTarget(g)
+                : bunker
+              : objective(g)
       if (this.settings.radar && g.mode !== 'hardcore' && !(compact && signalMode(g))) {
         const dim = small ? 83 : 142
         c.save()
@@ -297,11 +308,28 @@ export class HUD {
         const c = g.vehicle.clinic
         goal = 'Réanimation J' + (c.patient + 1) + ' · ' + Math.floor(c.progress * 100) + ' %'
       } else if (g.phase === 'heights') goal = heightsGoal(g)
+      else if (g.phase === 'alps') goal = alpineGoal(g)
+      else if (g.phase === 'bunker') goal = bunkerGoal(g)
       else if (g.phase === 'metro') goal = metroGoal(g)
       else if (drop) goal = 'Parachute  ·  ' + Math.ceil(p.y) + ' m'
       else if (g.extraction && g.mates && [p, ...g.mates].some((a) => a.vehicleId != null))
         goal = 'Descendez pour évacuer'
-      else if (p.down) goal = 'À terre · ' + Math.ceil(p.down) + ' s pour vous relever'
+      else if (g.duel) {
+        const d = g.duel
+        goal = p.down
+          ? 'Retour dans ' + Math.ceil(p.down) + ' s · Réanimation possible'
+          : d.team +
+            ' · ' +
+            Math.floor(d.blue) +
+            ' / ' +
+            Math.floor(d.red) +
+            ' · ' +
+            d.status +
+            ' à ' +
+            Math.ceil(distance(p, d.position)) +
+            ' m · ' +
+            (d.remaining ? Math.ceil(d.remaining) + ' s' : 'Prolongation')
+      } else if (p.down) goal = 'À terre · ' + Math.ceil(p.down) + ' s pour vous relever'
       else if (
         g.extraction &&
         g.mates &&
@@ -328,7 +356,11 @@ export class HUD {
       else if (g.siege?.remaining > 0) goal = 'Résistez · ' + Math.ceil(g.siege.remaining) + ' s'
       else if ((signalMode(g) || m.recovered) && target)
         goal =
-          (m.recovered ? 'Rejoignez le relais' : 'Trouvez l’épave') +
+          (target === bunker
+            ? 'S · Descendez aux douanes'
+            : m.recovered
+              ? 'Rejoignez le relais'
+              : 'Trouvez l’épave') +
           ' · ' +
           Math.round(distance(p, target)) +
           ' m'
@@ -338,7 +370,8 @@ export class HUD {
       else if (m.transmitted) goal = 'Évacuez par le sas ou une balise'
       else goal = 'Rejoignez une balise'
       if (!p.down && g.vehicle?.clinic?.patient == null) goal = routeGoal(g) ?? goal
-      label(goal, x, top + 4, size, white, 'center', true)
+      const warning = warningText(g)
+      label(warning ?? goal, x, top + 4, size, warning ? '#ff996a' : white, 'center', true)
       if (g.phase === 'ground' && g.transport?.technician != null)
         rect(x - 90, top + 23, 180 * g.transport.repair, 4, mint)
       if (m.transmitting) rect(x - 90, top + 23, 180 * m.progress, 4, '#ffbb60')
@@ -367,7 +400,7 @@ export class HUD {
         const px = x - Math.max(-1, Math.min(1, delta / 0.55)) * Math.min(x - 64, 250)
         const marker = Math.abs(delta) > 0.55 ? (delta > 0 ? '◀ ' : '▶ ') : '◆ '
         label(
-          marker + (m.recovered ? 'Relais' : 'Épave'),
+          marker + (g.vault ? target.code : target === bunker ? 'Sas S' : m.recovered ? 'Relais' : 'Épave'),
           px,
           top + (compact ? 34 : 67),
           size - 2,
@@ -377,6 +410,7 @@ export class HUD {
         )
       }
       if (
+        !g.alps &&
         g.phase !== 'heights' &&
         g.phase !== 'metro' &&
         !g.extraction &&
@@ -442,7 +476,7 @@ export class HUD {
           )
       }
     }
-    if (g.phase === 'ground' && g.post && (g.post.status === 'alarm' || distance(p, radio) < 20)) {
+    if (!g.duel && g.phase === 'ground' && g.post && (g.post.status === 'alarm' || distance(p, radio) < 20)) {
       const post = g.post,
         left = Math.max(0, Math.ceil(duration - post.timer))
       const info = {
@@ -461,6 +495,14 @@ export class HUD {
         true,
       )
     }
+    if (g.pursuit && ['heights', 'ground'].includes(g.phase)) {
+      const q = g.pursuit.queue?.filter((a) => a.zone === g.phase)
+      const n = q?.length ?? g.pursuit.count
+      if (n) {
+        const eta = Math.max(0, Math.ceil((q?.[0]?.eta ?? g.pursuit.eta) - g.time))
+        label('A7  /  ' + n + ' EN APPROCHE  ·  ' + eta + ' s', edge, h * 0.65, size - 1, orange)
+      }
+    }
     if (g.war) {
       for (const a of [...g.actors, g.war.position]) {
         if (a !== g.war.position && (a.side !== 1 || !a.hp)) continue
@@ -477,9 +519,10 @@ export class HUD {
           )
       }
     }
+    if (g.alps) altitudeHUD(g, label, rect, { x, right, top, size, compact, white, orange, mint, ally })
     const counters = g.war
       ? g.war.blueCount + ' vs ' + g.war.redCount
-      : ['rescue', 'endless', 'horde'].includes(g.mode) || g.mates || g.siege || signalMode(g)
+      : ['alps', 'rescue', 'endless', 'horde'].includes(g.mode) || g.mates || g.siege || signalMode(g)
         ? 'VAGUE ' + g.wave
         : `${g.rivals + 1} EN VIE`
     label(counters, right, compact ? top + 39 : top, size, white, 'right')
@@ -607,7 +650,12 @@ export class HUD {
         true,
       )
     }
-    if (g.phase === 'ground' && !compact && !g.vehicle && (g.decoy || g.raid.bag.items.parts >= 2)) {
+    if (
+      (g.phase === 'ground' || g.phase === 'alps') &&
+      !compact &&
+      !g.vehicle &&
+      (g.decoy || g.raid.bag.items.parts >= 2)
+    ) {
       const message = g.decoy
         ? 'LEURRE   ' + Math.ceil(g.decoy.until - t) + ' s'
         : (this.mobile ? 'SAC' : '[' + key('decoy') + ']') + '   LEURRE'

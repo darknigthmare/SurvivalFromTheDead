@@ -1,8 +1,8 @@
-# Massilia 0.8 — trois départs en avion
+# Massilia 0.9 — trois départs en avion
 
 ## Choisir un départ
 
-Dans **Mode de jeu**, choisissez un départ en haut du panneau puis un mode solo. Le menu principal affiche les deux choix. Le départ est mémorisé localement. Un profil plus ancien ou une valeur inconnue revient au cargo. En escouade, tous les joueurs prennent le cargo et le choix solo reste enregistré.
+Dans **Mode de jeu**, choisissez un départ en haut du panneau puis un mode solo. Le menu principal affiche les deux choix. Le départ est mémorisé localement. Un profil plus ancien ou une valeur inconnue revient au cargo. En expédition, deux à quatre joueurs votent pour un vol. À égalité, le premier vote concerné l’emporte. Le format PvP conserve le cargo. Dans tous les vols en groupe, le premier saut entraîne les autres. L’horloge, les passagers, l’ouverture des portes et les colis sont partagés. Chaque membre peut intervenir ailleurs dans la cabine pendant qu’un autre libère un blessé. Finir en premier la même action évite un doublon.
 
 | Départ | Temps avant largage automatique | Objectifs facultatifs |
 | --- | ---: | --- |

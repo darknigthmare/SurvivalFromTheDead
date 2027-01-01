@@ -36,6 +36,17 @@ if(hairIsland){
      sin(angle*6.3-lock.y*22.)*5.2;
    float fade=1.-smoothstep(.77,3.54,fwidth(growth));
    float strand=(.45*cos(growth*2.14)+.55*sin(growth))*fade;
+   // The scalp is opaque. On the outer ribbons, cut a different length
+   // along each fibre. Fade to a smooth silhouette at subpixel scale.
+   float u=(vMapUv.x*3.-1.08435)/.03373;
+   float t=((1.-vMapUv.y)*3.-.0278)/.28966;
+   float fine=u*83.3+t*4.1+sin(t*5.2+u*8.)*.61;
+   float strands=1.-smoothstep(.76,3.8,fwidth(fine));
+   if(u>=0.&&u<1.002){
+     float density=.14*sin(fine)+.054*cos(2.347*fine+growth*.051)+.075*sin(fine*.31);
+     if(t>.916+strands*density-.085*pow(abs(u*2.-1.),3.))discard;
+     strand+=strands*(sin(fine*1.77)*.42+sin(fine*.51)*.35);
+   }
    float clump=sin(angle*11.-lock.y*31.+.85*cos(angle*8.+lock.y*54.));
    diffuseColor.rgb*=vec3(1.37,1.31,1.26)*(1.+strand*.43+clump*.19+thread*.54);
    roughnessFactor=clamp(.696+.093*strand-.071*clump,.51,.86);
@@ -53,6 +64,9 @@ if(portrait&&faceZone>.01){
       float a=max(.46,fwidth(local.y)*.64);
       float lower=-4.55*arch;
       float upper=(4.16-gaze.z*9.41)*arch;
+      float lash=1.-smoothstep(.28,.65+a,abs(uv.y-upper+.36*sin(uv.x*2.7)));
+      float duct=1.-smoothstep(.11,.57+a,abs(uv.y-lower+.13));
+      diffuseColor.rgb*=1.-arch*(.67*lash+.23*duct);
       float exposed=smoothstep(lower-a,lower+a,uv.y)*(1.-smoothstep(upper-a,upper+a,uv.y))*arch;
       vec2 radial=uv-gaze.xy;
       float r=length(radial);

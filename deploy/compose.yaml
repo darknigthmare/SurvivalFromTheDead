@@ -1,0 +1,23 @@
+services:
+  massilia:
+    build:
+      context: ../dist-coop
+      dockerfile: ../deploy/Dockerfile
+    command: ["${JOUEURS:-4}"]
+    environment:
+      MASSILIA_ORIGIN: "${MASSILIA_ORIGIN:-}"
+    init: true
+    ports:
+      - "127.0.0.1:${PORT_MASSILIA:-3000}:3000"
+    volumes:
+      - registre:/var/lib/massilia
+    read_only: true
+    restart: unless-stopped
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    logging:
+      options:
+        max-size: "2m"
+        max-file: "2"
+volumes:
+  registre:

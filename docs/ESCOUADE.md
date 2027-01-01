@@ -1,4 +1,14 @@
-# Massilia 0.8 · Sortir ensemble
+# Massilia 0.9 · Sortir ensemble
+
+Le salon propose une **expédition** de deux à quatre joueurs ou **Carrefour** en 1 contre 1, 2 contre 2, 3 contre 3 ou 4 contre 4. En expédition, [choisissez le vol](VOL.md) et répartissez les opérations en cabine. Pour les deux formats, le [guide d’hébergement](HEBERGEMENT.md) couvre la connexion, la reprise, le marché et la liaison de compte.
+
+## Carrefour
+
+Les places impaires vont aux Remnants et les places paires à Meridian. Montez à bord dans l’ordre alterné de votre choix. Après le saut, la simulation dépose chaque camp séparément dans le port. Le disque du poste se trouve en (0, −5). Faites le dernier trajet à pied. La carte et l’indicateur de distance désignent le poste. Si des membres des deux camps occupent la zone, le contrôle se bloque.
+
+Le serveur calcule les tirs sans dommages entre alliés. Le poste vaut un point par seconde pour un camp seul dans le rayon de six mètres. Mettre un adversaire à terre vaut trois points. **E** permet à un allié proche de le relever en deux secondes. Après huit secondes à terre, il réapparaît avec une protection de 2,5 secondes qui cesse à l’attaque. Premier à 35, meilleur score entier à 150 secondes ou départage sur 30 secondes au maximum. Le départ définitif d’un camp termine la partie. Les armes personnalisées restent disponibles. Les véhicules, le casier de départ et les sorties ordinaires sont désactivés pour la manche.
+
+## Expédition
 
 Une escouade de deux à quatre personnes partage les caisses, les portes et les décisions de trajet. Le premier saut entraîne tout le groupe. Chaque joueur garde ses propres munitions, soins, blessures et objets. Les touches ci-dessous sont celles de la configuration initiale.
 

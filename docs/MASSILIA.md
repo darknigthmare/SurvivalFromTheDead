@@ -1,4 +1,60 @@
-# Massilia 0.8 — validation du solo et de l’Escouade
+# Massilia 0.9 — validation du solo, du Carrefour et des expéditions
+
+## Méthode et résultats
+
+La révision [GameFactory-3A b185ac5](https://github.com/OpenDCAI/GameFactory-3A/tree/b185ac5bc627fb5ebd0d4588a3d39b9c056bd8c5) guide la revue Three.js, navigateur et scènes. Le jeu reste sur son moteur Three.js. Le travail sur les accès et les détours suit le guide [Level Design Master au 3dd62ef](https://github.com/darknigthmare/Skills-LevelDesignMaster/tree/3dd62ef67d2631e0c77e8bcb7e85ab1f562ee5be/.agents/skills/level-design-master) et le guide de niveau référencé au c6ca6c4. Les essais de trajet exécutent les commandes du jeu à 60 Hz. Les temps sont ceux de la simulation. Les captures WebGL viennent de Chromium avec rendu logiciel. L’équilibre de parties humaines à l’aveugle et les fréquences d’images sur GPU physique restent inconnus.
+
+| Cible | Avant | Après | Mesure |
+| --- | --- | --- | --- |
+| Deux trajets alpins complets | Aucun secteur alpin | T via F en 440,9 m et 91,50 s, H en 497,8 m et 101,80 s. 22 et 23 infectés tués | [Simulation Alpes](ALPES.md), graine 113 |
+| Deux replis sous les douanes | S terminait toute mission | Neuf salles, douze liaisons. De la soute à X en 104,15 s, dont 338,5 m sous terre en 67,47 s. 32 infectés tués | [Simulation Douanes](BUNKER.md), graine 78 |
+| Destruction lisible avant l’impact | Couverts et fenêtres | Trois travées et deux auvents. Avertissement, chute puis changement du passage, y compris pour les infectés | `tests/bunker.test.mjs` |
+| Écart des temps moyens au poste inférieur à 0,5 s | Est (32, −15) en 3,99 s contre 4,64 s à l’ouest. Écart de 0,65 s | Est (33, −21) en 4,525 s contre 4,642 s. Écart réduit de 0,53 s. 16 lignes de tir coupées sur 16 | `tests/operations.test.mjs`, huit parcours |
+| Pression conservée au changement de zone | Secteur quitté figé | Traversée A7, blessures et identifiants conservés, arrivées différées à saturation de la zone | `tests/operations.test.mjs` |
+| Sauvetages simultanés | ML 218 et Aster 07 en solo | Vote à trois, sauvetages à quatre, deux actions sur le même colis sans récompense double | `smoke:operations` et `tests/operations.test.mjs` |
+| Rencontre entre joueurs | Quatre joueurs alliés | Deux camps de quatre et reprise du même affrontement après redémarrage du processus | Huit WebSockets réels en boucle locale, `smoke:operations` |
+| Vente et récupération | Un casier attaché à un navigateur | Lot réservé, retrait et paiement unique, réparation après interruption, liaison et révocation | `tests/market.test.mjs` et deux navigateurs avec `smoke:market` |
+
+### État du contrôle de distribution
+
+Sous Node.js 22.24.0, l’installation hors ligne à partir du verrou npm puis la suite complète donnent 339 tests réussis, aucun ignoré. Le paquet produit le HTML autonome, la version web et le serveur portable. Le parcours du navigateur traverse le refuge, le cargo, le parachute, la collecte, l’appel des secours, une diversion, l’extraction, le rechargement du profil et un redéploiement de nuit. Le premier essai pendant les rendus simultanés a dépassé le délai à la descente. La reprise a atteint l’écran de résultat et le déploiement suivant.
+
+Le contrôle du marché à 390 et 1 100 pixels a montré que la suggestion de prix pouvait apparaître dans la saisie manuelle en quittant le champ de quantité. Le calcul se fait désormais pendant la saisie de la quantité. Deux pièces peuvent être affichées à 55 crédits au lieu des 60 suggérés. L’acheteur termine à 195, le vendeur à 305 et le casier de l’acheteur contient deux pièces. La liaison et le retour à l’ancien compte sont vérifiés.
+
+Le conteneur Node.js 22 s’exécute avec le compte node, en lecture seule hors volume. Un arrêt suivi d’une relance a conservé l’invitation. L’accès Internet permanent, les certificats publics et le basculement des comptes vers un autre site restent à qualifier. Les contrôles HTTPS et WSS ont utilisé un certificat de test en boucle locale. Le CLI Vercel a refusé la publication de la 0.9 avec le code `api-deployments-free-per-day`.
+
+### Lire les trajets
+
+Au Carrefour, les accès ouest partent de (−33, 7) par les douanes. Les arrivées est passent par les conteneurs. Les deux camps s’exposent en quittant leurs premiers couverts pour tenir le cercle en (0, −5). En simulation sans combat, les quatre temps ouest sont de 4,60, 4,70, 4,53 et 4,73 s. Les quatre temps est sont de 4,43, 4,92, 4,40 et 4,35 s. Les arrivées restent décalées pour éviter que quatre corps se superposent. Le protocole vérifie la première course à pied. Il faut encore observer les routes de contournement et les retours de joueurs face à une équipe qui campe.
+
+Les plans, embranchements, menaces et conditions de repli des deux nouvelles missions sont dans les guides [Alpes](ALPES.md) et [Bunker](BUNKER.md). Les contrats gardent les trente indices de la 0.8 et ajoutent dix récompenses. Sur le port, l’alarme du fourgon F à (−108, 66) attire quatre infectés. La fouille de cinq secondes peut être interrompue. Elle produit exactement deux caisses même avec deux demandeurs.
+
+### Reproduire sur la distribution
+
+```sh
+npm ci
+npm test
+npm run routes
+npm run build
+npm run build:coop
+npm run smoke
+npm run smoke -- --web
+export COOP_PACKAGE=dist-coop
+npm run smoke:market
+npm run smoke:operations
+npm run smoke:coop -- --hub
+npm run smoke:relay
+npm run smoke:standby
+npm run smoke:scale
+npm run smoke:audio
+npm run smoke:voice
+```
+
+Le test de charge ouvre de nombreux salons indépendants de quatre. Il demande vingt trames à chaque client sous seize secondes. Une tentative à 100 connexions a dépassé le délai pendant les rendus concurrents. La reprise isolée a livré les vingt trames en 1,607 s à 100 connexions réparties dans 25 salons. C’est une mesure courte sur boucle locale. Il faut distinguer cet essai de la capacité d’une partie unique. Le [service Docker](HEBERGEMENT.md) utilise le même paquet. Le contrôle local porte sur le processus, son invitation après redémarrage et la disponibilité du point de contrôle HTTP.
+
+Les [personnages](PERSONNAGES.md) utilisent deux mouvements issus de FAIR 1 sous licence MIT. L’[atelier](ARMES.md) concerne trois armes. Les autres animations, le terrain et les matériaux reposent en grande partie sur des techniques procédurales. La qualité photoréaliste visée reste à atteindre.
+
+## Historique de la version 0.8
 
 ## Comment reproduire les contrôles
 

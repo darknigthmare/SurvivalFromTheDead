@@ -1,4 +1,33 @@
-# Massilia 0.8 — personnages, secours et tirs
+# Massilia 0.9 — personnages, secours et tirs
+
+## Mouvement humain et adaptation au jeu
+
+Deux extraits de mouvement d’acteur du dépôt [Animated Drawings de Meta, FAIR 1](https://github.com/facebookresearch/AnimatedDrawings/tree/b859684857519c7424da51a0b0862fbd1fd258f4/examples/bvh/fair1) sont adaptés au squelette de Massilia. La [notice MIT et la provenance](../src/art/fair-motion.txt) sont intégrées à la distribution par Vite. Les fichiers BVH complets ne sont ni téléchargés par le navigateur ni inclus dans la partie.
+
+| Source | Extrait en secondes | Usage dans le jeu |
+| --- | --- | --- |
+| `zombie.bvh` | 4,60 à 10,80 et raccord depuis 3,70 | Quatre foulées, huit appuis, balancement du torse, inclinaison de la nuque, épaules et coudes |
+| `jumping.bvh` | 2,40 à 2,86 | Saut du combattant, inclinaison du buste et de la tête, déplacement des chevilles et orientation des pieds |
+
+Le script replace les articulations dans le repère du bassin, convertit les axes et élimine le déplacement global. Pour la marche, il repère les contacts alternés au sol, répartit seize échantillons entre deux appuis et raccorde la dernière demi-foulée à la première. Les courbes utilisent dix canaux quantifiés en milliradians ou millimètres et occupent 3 060 octets en mémoire, hors code et petits tampons individuels.
+
+La cadence dépend de la vitesse de déplacement. Le marcheur et le dormeur réveillé reprennent jusqu’à 81 % de la pose enregistrée pour le haut du corps. Le poids descend à 48 % pour la brute et à 35 % pour le blindé et le hurleur. Il diminue pendant les attaques, les réactions aux coups et le sommeil. Les jambes gardent leurs contraintes d’appui au sol. Les autres espèces conservent leurs cycles procéduraux.
+
+Pour le saut, la vitesse verticale situe le combattant dans la séquence. Les pieds passent derrière le bassin à la montée et devant à la réception. La hauteur du saut est locale à l’étage ou à la pente. La trajectoire reste simulée et les prises de l’arme restent contraintes. Les franchissements, la moto, la réanimation, le transport et les chutes gardent leurs solveurs dédiés.
+
+Les deux extraits ne couvrent ni la capture faciale ni les autres actions. Les visages utilisent la géométrie des paupières, les mouvements de regard et les matériaux du jeu. Les nouvelles mèches possèdent une longueur irrégulière par fibre. Les détails fins s’atténuent à distance. Le combattant proche porte maintenant le modèle et les accessoires de [l’atelier](ARMES.md). Le tableau 0.8 ci-dessous décrit le corps avec son arme générique, avant ajout de l’ensemble d’atelier.
+
+### Reproduire les courbes
+
+Avec les dépendances du projet installées, placer les deux fichiers de la révision indiquée dans un dossier externe puis exécuter les commandes suivantes depuis la racine.
+
+```sh
+node scripts/bake-capture.mjs /chemin/vers/fair1 > /tmp/massilia-mocap.mjs
+cmp /tmp/massilia-mocap.mjs src/models-mocap.mjs
+node --test tests/models-capture.test.mjs tests/models.test.mjs
+```
+
+Les identifiants Git des fichiers sources sont `9a0ffe8d4f9d2af642b293cd99fb62534d5d6a5a` pour la marche et `6251ae2e0cd9b15dff6f94b8a0d5146d8d1e116e` pour le saut. Les tests comparent les poses à 10, 24 et 60 mises à jour par seconde, le raccord de marche, les phases du saut et l’immobilité au palier.
 
 ## Visages et matières en 0.8
 

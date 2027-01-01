@@ -1,5 +1,7 @@
 import { WebSocketServer, WebSocket } from 'ws'
 import { randomUUID } from 'node:crypto'
+import { fitMods, readMods } from '../src/armory.mjs'
+import { resultFor } from '../src/versus.mjs'
 import { createTeam, teamStep, readCommand, snapshot } from '../src/team.mjs'
 import { weapons } from '../src/simulation.mjs'
 
@@ -76,9 +78,12 @@ export function attachSquads(server, accounts = null, host = null) {
     }
     if (host?.backup) return
     const size = msg.size
+    const saved = host && msg.code === host.code && host.saved
+    const assault = saved ? !!saved.g.assault : msg.assault === true || size > 4
+    if (!saved && assault && size % 2) return
     const code = msg.code
     if (
-      ![2, 3, 4].includes(size) ||
+      !(saved ? [2, 3, 4, 5, 6, 7, 8] : [2, 3, 4, 6, 8]).includes(size) ||
       typeof code !== 'string' ||
       !/^([A-Z0-9]{4,10})?$/.test(code) ||
       typeof msg.weapon !== 'string' ||
@@ -87,8 +92,15 @@ export function attachSquads(server, accounts = null, host = null) {
       return
     const invited = !!host && code === host.code
     if (invited && (msg.key !== host.key || size !== host.size)) return
-    if (host?.origin && !invited) return
-    const profile = accounts?.open(msg.profile)
+    if ((host?.origin || host?.permanent) && !invited) return
+    let profile
+    try {
+      profile = accounts?.open(msg.profile)
+    } catch {
+      return
+    }
+    if (msg.profile && !profile && accounts) return
+    const seats = saved ? saved.g.squad.filter((p) => !p.left).length : size
     if (profile && [...tickets.values()].some((t) => t.seat.profile?.id === profile.id)) return
     if (profile) {
       try {
@@ -98,10 +110,10 @@ export function attachSquads(server, accounts = null, host = null) {
         return
       }
     }
-    let room = [...rooms].find((r) => r.code === code && r.size === size && !r.g)
+    let room = [...rooms].find((r) => r.code === code && r.size === seats && r.assault === assault && !r.g)
     if (!room) {
       if (rooms.size >= 64 || (code && [...rooms].some((r) => r.code === code))) return
-      room = { seats: [], size, code, id: randomUUID(), invited }
+      room = { seats: [], size: seats, code, id: randomUUID(), invited, assault }
       if (invited) {
         try {
           room.base = host.saved?.g.post.base ?? host.files.base()
@@ -120,6 +132,8 @@ export function attachSquads(server, accounts = null, host = null) {
       vote: typeof msg.vote === 'string' ? msg.vote : '',
       id: randomUUID(),
       weapon: msg.weapon,
+      mods: readMods(msg.mods),
+      flight: !assault && ['civil', 'aid'].includes(msg.flight) ? msg.flight : 'cargo',
       input: {},
       received: 0,
     }
@@ -127,7 +141,19 @@ export function attachSquads(server, accounts = null, host = null) {
     tickets.set(seat.id, { room, seat })
     lobby(room)
     if (room.seats.length === room.size) {
-      room.g = room.invited && host.saved ? host.saved.g : createTeam(room.seats.map((s) => s.weapon))
+      if (room.invited && host.saved) room.g = host.saved.g
+      else {
+        const votes = new Map()
+        for (const seat of room.seats) votes.set(seat.flight, (votes.get(seat.flight) ?? 0) + 1)
+        const flight = [...votes].sort((a, b) => b[1] - a[1])[0][0]
+        room.g = createTeam(
+          room.seats.map((s) => s.weapon),
+          Date.now(),
+          flight,
+          assault,
+        )
+        for (const [i, s] of room.seats.entries()) fitMods(room.g.squad[i], s.weapon, s.mods)
+      }
       if (room.invited) {
         if (host.saved) {
           room.id = host.saved.id
@@ -136,10 +162,10 @@ export function attachSquads(server, accounts = null, host = null) {
           provision(
             room.g,
             room.base,
-            room.seats.map((s) => s.vote),
+            room.seats.map((s) => (assault ? '' : s.vote)),
           )
           for (const [slot, s] of room.seats.entries()) {
-            if (!s.profile || !s.locker) continue
+            if (assault || !s.profile || !s.locker) continue
             try {
               const transfer = s.profile.issue(room.id, s.locker, room.g.squad[slot])
               if (s.locker !== 'deposit')
@@ -157,7 +183,7 @@ export function attachSquads(server, accounts = null, host = null) {
               })
             }
           }
-          if (room.seats.some((s) => s.visit)) gather(room.g)
+          if (!assault && room.seats.some((s) => s.visit)) gather(room.g)
         }
         if (host.files.restored)
           room.g.events.push({ type: 'message', text: 'Poste Nord · Copie de secours restaurée' })
@@ -292,7 +318,7 @@ export function attachSquads(server, accounts = null, host = null) {
           ])
             s.input[k] = false
         if (room.invited) {
-          guardPost(g, 1 / 60)
+          if (!g.assault) guardPost(g, 1 / 60)
           if (g.outcome) {
             try {
               host.files.settle(room)
@@ -311,7 +337,7 @@ export function attachSquads(server, accounts = null, host = null) {
         for (const s of room.seats) {
           if (g.outcome && s.profile && !g.squad[s.slot].left) {
             try {
-              const stats = s.profile.settle(room.id, g, g.squad[s.slot])
+              const stats = s.profile.settle(room.id, resultFor(g, g.squad[s.slot]), g.squad[s.slot])
               send(s.peer, { type: 'profile', stats })
             } catch {
               g.squad[s.slot].locker = false
@@ -321,7 +347,7 @@ export function attachSquads(server, accounts = null, host = null) {
           if (s.peer) {
             const state = snapshot(g, s.slot)
             state.leader = room.leader
-            if (g.post) state.post = g.post
+            if (g.post && !g.assault) state.post = g.post
             for (const e of g.events)
               if (e.type === 'shot' && e.slot != null && e.slot !== s.slot) {
                 const { x, y, z } = g.squad[e.slot]

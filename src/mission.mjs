@@ -30,7 +30,7 @@ export const reports = [
 export { bunker }
 export const sendTime = 6
 export const signalRadius = 4
-export const signalMode = (g) => g?.mode === 'signal'
+export const signalMode = (g) => g?.mode === 'signal' || g?.mode === 'bunker'
 export function initMission(g, archive) {
   if (g.mode === 'hardcore') {
     g.player.armor = 0
@@ -52,6 +52,14 @@ export function objective(g) {
   return m.recovered ? reports[m.chapter] : wreck.radio
 }
 export function canExtract(g, exit) {
+  if (g.mode === 'bunker') {
+    if (g.phase === 'ground') return exit === bunker && !!g.mission.transmitted
+    return (
+      g.phase === 'bunker' &&
+      !!g.vault?.dossier &&
+      (exit?.kind === 'drain' || (exit?.kind === 'freight' && !g.vault.closed))
+    )
+  }
   if (['factions', 'infected'].includes(g.mode)) return false
   if (g.mode === 'rescue' && g.sos?.phase !== 'saved') return false
   if (g.mode === 'endless' && (g.phase === 'ground' ? g.wave : (g.portWave ?? 0)) < 4) return false
@@ -88,7 +96,11 @@ export function missionInteract(g, input) {
     return true
   }
   if (m.transmitted && canExtract(g, bunker) && near(g, p, bunker)) {
-    if (!input.use) g.prompt = { action: 'use', text: 'Déverrouiller le bunker' }
+    if (!input.use)
+      g.prompt = {
+        action: 'use',
+        text: g.mode === 'bunker' ? 'Descendre au bunker · Sans retour' : 'Déverrouiller le bunker',
+      }
     else {
       g.extraction = { exit: bunker, progress: 0 }
       alarm(g, bunker, 8)
@@ -128,7 +140,11 @@ export function missionStep(g, dt) {
       m.progress = 1
       announce(
         g,
-        g.mode === 'royale' ? 'Archive décodée · Survivez' : 'Accès au bunker obtenu · Évacuez',
+        g.mode === 'bunker'
+          ? 'Accès obtenu · Sas S des douanes'
+          : g.mode === 'royale'
+            ? 'Archive décodée · Survivez'
+            : 'Accès au bunker obtenu · Évacuez',
         'radio',
       )
     }

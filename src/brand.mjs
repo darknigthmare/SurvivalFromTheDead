@@ -98,6 +98,8 @@ export const modeIcon = (mode) =>
           siege: 'ShieldHalf',
           horde: 'Biohazard',
           signal: 'Radio',
+          alps: 'Map',
+          bunker: 'ShieldAlert',
           hardcore: 'ShieldAlert',
         }[mode] || 'Skull',
       )

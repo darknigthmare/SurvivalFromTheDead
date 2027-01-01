@@ -1,3 +1,4 @@
+import { readMods } from './armory.mjs'
 import { channels } from './channels.mjs'
 import { lastBag, readIdentity, tracksIdentity } from './identity.mjs'
 import { readBase } from './base.mjs'
@@ -7,6 +8,16 @@ export const modes = {
     'Survie classique',
     'Solo  ·  PvPvE',
     'Affrontez sept rivaux IA et les infectés. Partez avec le butin ou restez le dernier en vie.',
+  ],
+  alps: [
+    'White Death',
+    'Opération · Alpes',
+    'Retrouvez Noor à l’infirmerie, récupérez le registre à l’observatoire et évacuez ensemble. Restez près des braseros pour tenir dans la neige.',
+  ],
+  bunker: [
+    'Dernière consigne',
+    'Opération · Douanes',
+    'Transmettez la boîte noire. Franchissez le sas des douanes, alimentez le laboratoire et ramenez le dossier avant l’effondrement.',
   ],
   signal: [
     'Signal perdu',
@@ -45,8 +56,8 @@ export const modes = {
   ],
   coop: [
     'Escouade',
-    'Réseau  ·  2 à 4 joueurs',
-    'Saut groupé, munitions partagées sur le terrain, réanimation et extraction en équipe. Serveur de jeu requis.',
+    'Réseau · 2 à 8 joueurs',
+    'Expédition à 2–4 avec trois vols au choix, ou affrontement à deux équipes de 1 à 4. Serveur de jeu requis.',
   ],
   royale: [
     'Dernier survivant',
@@ -101,6 +112,22 @@ export const contracts = [
   ['Mécano du ciel', 'Réussir une extraction par hydravion', 'flyouts', 1, 290],
   ['Voie libre', 'Évacuer en convoi', 'convoys', 1, 260],
   ['Les gyrophares', 'Secourir une personne dans une ambulance et évacuer', 'medevacs', 1, 310],
+  ['Dernière consigne', 'Extraire le dossier du laboratoire des douanes', 'vaults', 1, 460],
+  ['Sous les décombres', 'Rapporter aussi les preuves du bunker', 'evidence', 1, 360],
+  ['White Death', 'Quitter les Alpes avec Noor', 'alpine', 1, 460],
+  ['Dernière cabine', 'Emprunter la télécabine avec Noor', 'cable', 1, 350],
+  ['Retour de flamme', 'Gagner un affrontement entre deux escouades', 'duels', 1, 300],
+  [
+    'Équipe de secours',
+    'Revenir après un vol humanitaire en escouade avec deux blessés secourus',
+    'aidCrew',
+    1,
+    300,
+  ],
+  ['Rien à déclarer', 'Évacuer en Ground Zero', 'light', 1, 240],
+  ['L’appel', 'Gagner en Infecté', 'hunts', 1, 340],
+  ['Remnants', 'Gagner la Guerre de factions', 'patrols', 1, 260],
+  ['Contre-courant', 'Évacuer après une migration sur l’A7', 'crossings', 1, 260],
 ]
 export const upgrades = {
   vest: ['Plaques balistiques', '+25 d’armure au prochain départ', 80],
@@ -138,6 +165,17 @@ const count = (n) => (Number.isSafeInteger(n) && n >= 0 ? n : 0)
 export function profile(data = {}) {
   const p = {
     credits: 250,
+    mods: {},
+    vaults: 0,
+    evidence: 0,
+    alpine: 0,
+    cable: 0,
+    duels: 0,
+    aidCrew: 0,
+    light: 0,
+    hunts: 0,
+    patrols: 0,
+    crossings: 0,
     identities: 0,
     intel: [],
     reports: 0,
@@ -206,6 +244,7 @@ export function profile(data = {}) {
     if (typeof p[k] === 'number' && k in data) p[k] = count(data[k])
     if (typeof p[k] === 'boolean') p[k] = data[k] === true
   }
+  p.mods = readMods(data.mods)
   p.intel = channels.map((c) => c.index).filter((i) => Array.isArray(data.intel) && data.intel.includes(i))
   p.reports = p.intel.length
   if (!channels[p.channel]) p.channel = 0
@@ -260,6 +299,7 @@ export function loadout(p) {
   return {
     weapon: p.weapon,
     mode: p.mode,
+    mods: p.mods,
     flight: coop ? 'cargo' : p.flight,
     archive: p.archives,
     channel: p.channel,
@@ -289,6 +329,22 @@ export function record(p, g) {
     p.reports = p.intel.length
   }
   if (won || evac) p.rescued += count(g.flightReport?.saved)
+  if (won && g.duel) ++p.duels
+  if (won && g.mode === 'infected') ++p.hunts
+  if (won && g.mode === 'factions') ++p.patrols
+  if (evac) {
+    if (g.mode === 'bunker' && g.vault?.dossier) {
+      ++p.vaults
+      if (g.vault.optional) ++p.evidence
+    }
+    if (g.mode === 'alps') {
+      ++p.alpine
+      if (g.extraction?.exit?.id === 'cable') ++p.cable
+    }
+    if (g.mode === 'coop' && g.flightReport?.kind === 'aid' && g.flightReport.saved >= 2) ++p.aidCrew
+    if (g.mode === 'zero') ++p.light
+    if (g.pursuit?.arrivals) ++p.crossings
+  }
   if (evac) {
     const exit = g.extraction?.exit
     if (['Toit de Bellevue', 'Piste du fort'].includes(exit?.name)) ++p.uplands

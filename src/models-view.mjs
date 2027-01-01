@@ -21,6 +21,7 @@ export function animateView({
   bolt,
   round,
 }) {
+  const spec = gun.userData.spec
   const palm = new Vector3(-0.046, -0.061, gripZ)
   const wrist = new Vector3(-0.096, -0.101, gripZ + 0.055)
   const contact = new Vector3(),
@@ -102,7 +103,7 @@ export function animateView({
     const since = time - lastShot
     const aftershock = pulse(since, 0.038, 0.108, 0.182)
     const cock = pump ? pulse(since, 0.082, 0.211, 0.427) : 0
-    const kick = (recoil - 0.18 * aftershock) * (pump ? 1.57 : smg ? 0.67 : 1)
+    const kick = (recoil - 0.18 * aftershock) * (pump ? 1.57 : smg ? 0.67 : 1) * spec.kick
     const narrow = Math.min(1, aspect / 0.95)
     const raise = pulse(reload, 0.014, 0.181, 0.299)
     const tug = feed.pull * (1 - feed.away)
@@ -196,7 +197,7 @@ export function animateView({
     if (pump) {
       // A shotgun is fed from below. Insertions repeat during the reload
       // window, then the pump and support hand return together.
-      const count = Math.max(1, Math.min(3, 8 - (ammo ?? 4)))
+      const count = Math.max(1, Math.min(3, spec.mag - (ammo ?? 4)))
       const cycle = Math.min(count, Math.max(0, ((reload - 0.179) / 0.577) * count))
       const phase = cycle % 1
       const push = pulse(phase, 0.095, 0.64, 0.975)
@@ -247,7 +248,7 @@ export function animateView({
     dot.visible = aim > 0.6 && hold < 0.08
     flash.visible = flashes && recoil > 0.68
     flash.rotation.z = time * 218
-    flash.scale.setScalar((pump ? 1.38 : smg ? 0.77 : 1) * recoil)
+    flash.scale.setScalar((pump ? 1.38 : smg ? 0.77 : 1) * recoil * spec.flash)
   }
   gun.userData.animate()
 }

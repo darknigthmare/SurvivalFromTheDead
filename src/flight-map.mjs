@@ -111,6 +111,12 @@ export function drawFlight(c, g, size, palette) {
   for (const a of f.passengers) dot(a, a.rescued ? mint : ally, a.rescued ? '✓' : 'P')
   for (const a of g.actors) if (a.hp && g.mode !== 'hardcore') dot(a, danger, '×')
   c.save()
+  for (const a of g.mates ?? []) {
+    c.fillStyle = ally
+    c.beginPath()
+    c.arc(x(a.x), y(a.z), 6, 0, Math.PI * 2)
+    c.fill()
+  }
   c.translate(x(p.x), y(p.z))
   c.rotate(-p.yaw)
   c.fillStyle = '#fff'

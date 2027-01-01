@@ -14,6 +14,7 @@ const notices = libraries
     (name) =>
       name + '\n' + readFileSync(new URL('./node_modules/' + name + '/LICENSE', import.meta.url), 'utf8'),
   )
+  .concat(readFileSync(new URL('./src/art/fair-motion.txt', import.meta.url), 'utf8'))
   .join('\n\n')
 
 // Le build reste statique. Le serveur de développement et la prévisualisation

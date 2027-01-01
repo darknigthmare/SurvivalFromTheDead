@@ -201,7 +201,10 @@ export function traceCover(g, a, b, from, to, padding = 0) {
     y: from + (to - from) * nearest,
     z: a.z + (b.z - a.z) * nearest,
   }
-  if (clear(a, impact, from, impact.y, padding)) return { cover, impact }
+  // Vérifier la paroi fixe du secteur traversé, sans tester de nouveau le
+  // panneau dynamique qu’on vient justement de toucher.
+  const walls = g.baseSpace ? { baseSpace: g.baseSpace } : undefined
+  if (clear(a, impact, from, impact.y, padding, walls)) return { cover, impact }
 }
 
 // Search expanding square rings, retaining the nearest Euclidean cell. This

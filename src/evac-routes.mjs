@@ -3,8 +3,9 @@ import { distance, clear } from './sim-space.mjs'
 import { spawnPack } from './sim-actors.mjs'
 import { readyForTransit } from './team-carry.mjs'
 
-import { convoy, floatplane, tools, routes, hasRoutes } from './evac-layout.mjs'
-export { convoy, floatplane, tools, routes }
+import { placeCrate } from './sim-supplies.mjs'
+import { stranded, convoy, floatplane, tools, routes, hasRoutes } from './evac-layout.mjs'
+export { stranded, convoy, floatplane, tools, routes }
 export const initialRoutes = () => ({ kit: false, technician: null, repair: 0, repaired: false })
 export const hold = 8,
   repairTime = 5
@@ -61,6 +62,17 @@ export function portAction(g, input) {
       else message(g, text)
     }
     return true
+  }
+  if (!state.salvaged && near(g, p, stranded, 3.2)) {
+    if (state.searcher != null) return press('Porte blindée · ' + Math.ceil(5 - state.search) + ' s')
+    if (p.carryPose) return press('Déposez le blessé pour forcer le fourgon')
+    return press('Forcer le fourgon · 5 s · Alarme', () => {
+      state.searcher = p.slot ?? 0
+      state.search = 0
+      g.noise = { ...stranded, until: g.time + 7 }
+      spawnPack(g, 4, stranded, 15)
+      message(g, 'Alarme · Tenez près du fourgon', 'build')
+    })
   }
   if (!state.kit && near(g, p, tools, 2.7)) {
     if (p.carryPose) return press('Déposez le blessé pour prendre le kit')
@@ -123,6 +135,21 @@ function maintain(g, dt) {
 export function stepRoutes(g, dt) {
   g.transport ??= initialRoutes()
   maintain(g, dt)
+  const state = g.transport
+  if (state.searcher != null) {
+    const p = g.squad ? g.squad[state.searcher] : g.player
+    if (!p?.hp || p.carryPose || g.extraction || !near(g, p, stranded, 3.2)) {
+      state.searcher = null
+      state.search = 0
+      message(g, 'Fouille interrompue')
+    } else if ((state.search += dt) >= 5 - 1e-8) {
+      state.searcher = null
+      state.salvaged = true
+      placeCrate(g, 'medical', { x: -107, z: 65 })
+      placeCrate(g, 'treasure', { x: -107, z: 67 })
+      message(g, 'Fourgon ouvert · Soins et valeurs disponibles', 'loot')
+    }
+  }
   const e = specialExit(g)
   if (!e) return
   const cancel = (text) => {

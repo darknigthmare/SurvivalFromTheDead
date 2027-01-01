@@ -14,6 +14,7 @@ export function aimAt(source, target) {
 export function wound(g, source, target, amount, headshot = false, impact) {
   const p = g.player
   if (target.hp <= 0) return
+  if (g.duel && target.side && (source?.side === target.side || g.time < target.protection)) return
   if (g.war && source?.side && source.side === target.side) return
   if (target !== p && g.squad?.includes(target))
     return wound({ ...g, player: target, raid: target.raid }, source, target, amount, headshot, impact)
@@ -60,6 +61,21 @@ export function wound(g, source, target, amount, headshot = false, impact) {
   impactWound(g, source, target, amount, headshot, impact)
   if (source === p && impact && amount > 0 && infected[target.kind]) hitLimb(g, target, impact, amount)
   target.hp = Math.max(0, target.hp - amount)
+  if (g.duel && target === p && source?.side && target.side !== source.side) {
+    g.events.push({ type: 'hit', slot: source.slot, kind: 'rival', headshot, ...impact })
+    if (!target.hp) {
+      ++source.kills
+      ++source.rivalKills
+      g.duel.points[source.side - 1] += 3
+      g.events.push({
+        type: 'kill',
+        slot: source.slot,
+        kind: 'rival',
+        headshot,
+        text: 'Adversaire à terre · +3',
+      })
+    }
+  }
   if (target.hp > 0 || target === p) return
 
   if (target.memory) dropIdentity(g, target)

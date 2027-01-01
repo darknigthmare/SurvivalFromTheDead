@@ -3,7 +3,14 @@ import { clear } from './sim-space.mjs'
 // Les ombres ont leur propre vue. Laisser une marge à courte distance et ne
 // retirer une silhouette éloignée que si tête et épaules sont toutes masquées.
 export function hidden(g, eye, body, economy, crate = false) {
-  if (g.phase !== 'ground' && g.phase !== 'metro' && g.phase !== 'heights') return false
+  if (
+    g.phase !== 'alps' &&
+    g.phase !== 'ground' &&
+    g.phase !== 'bunker' &&
+    g.phase !== 'metro' &&
+    g.phase !== 'heights'
+  )
+    return false
   const x = body.x - eye.x,
     z = body.z - eye.z
   const d = Math.hypot(x, z)

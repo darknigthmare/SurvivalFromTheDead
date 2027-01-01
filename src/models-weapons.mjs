@@ -1,3 +1,5 @@
+import { tuned } from './armory.mjs'
+import { compact, prism, furniture, magazineSize, muzzle } from './models-accessories.mjs'
 import { finishes } from './models-finish.mjs'
 import { animateView } from './models-view.mjs'
 import * as THREE from 'three'
@@ -249,7 +251,7 @@ function handguard(g, color, smg) {
 
 function shotgunBarrel(g, pump) {
   g.tube(black, [0, 0.01, -0.032], [0, 0.01, -0.522], 0.021, 12)
-  g.tube(steel, [0, -0.034, -0.032], [0, -0.034, -0.49], 0.018, 12)
+  g.tube(steel, [0, -0.034, -0.032], [0, -0.034, -0.368], 0.018, 12)
   g.rail(steel, 0, 0.029, -0.272, 0.014, 0.012, 0.493)
   g.rail(gunmetal, 0, -0.01, -0.447, 0.05, 0.09, 0.024)
   g.rail(orange, 0, 0.04, -0.497, 0.009, 0.009, 0.023)
@@ -572,25 +574,38 @@ function ejector(gun, pump, smg) {
   }
 }
 
-export function createWeapon(id) {
+export function createWeapon(id, spec = tuned(id), inspect = false) {
   const pump = id === 'shotgun',
     smg = id === 'smg'
-  const color = pump ? steel : smg ? 0x565d51 : 0x8b7b60
+  const color = [pump ? steel : smg ? 0x565d51 : 0x8b7b60, 0x484f35, 0x38414b, 0xedece3][spec.paint]
   const gun = new THREE.Group()
+  gun.userData.spec = spec
+  gun.userData.dispose = () => {
+    gun.traverse((part) => {
+      if (part.isMesh) part.geometry.dispose()
+    })
+  }
   const main = new Surface(metal),
     slide = new Surface(metal),
     hands = new Surface(nylon)
   const action = new Surface(metal),
     fingers = new Surface(nylon)
   receiver(main, color, smg, action)
-  const dot = sight(main, gun, smg)
-  const tip = pump ? shotgunBarrel(main, slide) : handguard(main, color, smg)
-  if (!pump) {
-    const depth = smg ? 0.044 : 0.077
-    slide.rail(gunmetal, 0, -0.116, -0.018, 0.044, 0.139, depth)
-    slide.rail(black, 0, -0.177, -0.018, 0.049, 0.024, depth + 0.004)
-    slide.rail(orange, 0, -0.155, -0.018, 0.046, 0.017, depth + 0.003)
-    for (let i = 0; i < 3; i++) slide.rail(steel, -0.022, -0.099, -0.036 + i * 0.017, 0.003, 0.08, 0.005)
+  const dot =
+    spec.optic === 1
+      ? prism(main, gun, axis, materials)
+      : spec.optic === 2
+        ? compact(main, gun, axis, materials)
+        : sight(main, gun, smg)
+  const tip = muzzle(main, spec, pump ? shotgunBarrel(main, slide) : handguard(main, color, smg))
+  gun.userData.tip = tip
+  magazineSize(main, slide, spec)
+  furniture(main, color, spec, inspect)
+  if (inspect) {
+    mesh(main, gun).name = 'receiver'
+    mesh(slide, gun).name = pump ? 'pump' : 'magazine'
+    mesh(action, gun).name = 'bolt'
+    return gun
   }
   grip(main, false)
   const gripZ = smg ? -0.131 : -0.211
@@ -620,4 +635,49 @@ export function createWeapon(id) {
   magazine.name = pump ? 'pump' : 'magazine'
   animateView({ gun, pump, smg, axis, dot, dial, flash, eject, support, hand, gripZ, magazine, bolt, round })
   return gun
+}
+
+// The close TPS rig carries the same assembly as the bench. Solid pieces
+// follow the grip and magazine sockets. The shared distant LOD keeps its
+// simplified receiver so a squad at long range costs no extra draw calls.
+export function equipModel(bones, spec) {
+  const gun = createWeapon(spec.id, spec, true)
+  const scale = 0.825
+  gun.name = 'field-weapon'
+  gun.position.set(0, 0.067, -0.09)
+  gun.scale.setScalar(scale)
+  bones.receiver.add(gun)
+  const coating = materials.weapon.clone()
+  coating.fog = true
+  coating.onBeforeCompile = materials.weapon.onBeforeCompile
+  for (const part of gun.children) {
+    if (part.material === materials.weapon) {
+      part.material = coating
+      part.castShadow = part.receiveShadow = true
+    } else part.visible = false
+  }
+  const magazine = gun.getObjectByName('magazine')
+  const pump = gun.getObjectByName('pump')
+  const bolt = gun.getObjectByName('bolt')
+  if (magazine) {
+    bones.magazine.add(magazine)
+    magazine.position.set(0, 0.101, 0.027)
+    magazine.scale.setScalar(scale)
+  }
+  const glow = spec.flash === 1 ? null : materials.flash.clone()
+  if (glow) glow.opacity *= spec.flash
+  return {
+    glow,
+    tip: gun.userData.tip * scale - 0.342,
+    animate(recoil) {
+      bolt.position.z = recoil * 0.046
+      if (pump) pump.position.z = recoil * 0.075
+    },
+    dispose() {
+      coating.dispose()
+      glow?.dispose()
+      magazine?.geometry.dispose()
+      gun.userData.dispose()
+    },
+  }
 }

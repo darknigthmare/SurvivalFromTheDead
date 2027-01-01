@@ -1,6 +1,23 @@
 # Feuille de route et critères de validation
 
-## Bilan et dix priorités après la 0.8
+## Dix priorités après Massilia 0.9
+
+Les mesures réalisées figurent dans [le bilan de validation](MASSILIA.md). Ces dix suites couvrent des lacunes de la [bible](GAME_BIBLE.md). Elles n’annoncent aucune date de sortie.
+
+| Axe | Déjà accessible | Étape vérifiable |
+| --- | --- | --- |
+| 1. Personnages | Deux mouvements capturés et poses articulées | Ajouter course blessée, rechargement et portage capturés. Vérifier les contacts des mains et des pieds au ralenti sur les trois armes. |
+| 2. Alpes et douanes | Deux missions solo avec chemins alternatifs | Synchroniser Noor, les portes et les effondrements à quatre. Quitter chaque secteur avec un blessé après reconnexion. |
+| 3. Extraction compétitive | Carrefour de 1 contre 1 à 4 contre 4 | Déployer deux escouades rivales sur des vols différents. Partager les dernières places d’une extraction sans double règlement. |
+| 4. Destruction | Cinq ouvrages localisés et gravats bloquants | Rendre une façade et un escalier destructibles. Vérifier le repli, les collisions et les nouvelles routes depuis tous les étages. |
+| 5. Horde | Poursuite au passage de l’A7 | Simuler en parallèle le port, la ligne M2 et les hauteurs pendant 30 minutes. Réconcilier individus, réserve et morts à chaque transition. |
+| 6. Ligne M2 | Deux voitures et trois stations | Ouvrir un tunnel praticable au freinage, garder la possibilité de remonter et mesurer le coût d’un arrêt forcé. |
+| 7. Secours | Vol sanitaire, ambulance et brancard | Faire passer un patient de la cabine à l’hôpital. Donner une conséquence durable au soin ou à l’abandon. |
+| 8. Territoires | Massilia et Aiguille Blanche | Ouvrir un quartier de Last Republic à Paris, avec deux voies distinctes vers les quais et un repli souterrain. |
+| 9. Comptes et exploitation | Marché et profils liés sur un hôte privé | Qualifier un domaine WSS permanent, des sauvegardes chiffrées et une reprise du marché sans vente double après relève. |
+| 10. Échelle et image | Déploiement WebGL et plusieurs petits salons | Mesurer le temps d’image sur trois GPU physiques, puis 16, 32, 64 et 100 clients dans une partie commune avec latence et pertes. |
+
+## Historique des dix chantiers de Massilia 0.8
 
 Les [mesures](MASSILIA.md) décrivent les essais effectués. La [bible](GAME_BIBLE.md) distingue les modes jouables des effectifs envisagés.
 

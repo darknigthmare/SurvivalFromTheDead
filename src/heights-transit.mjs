@@ -1,3 +1,4 @@
+import { followRoad } from './pursuit.mjs'
 import { returnInfected } from './identity.mjs'
 import { clear, distance, navigator } from './sim-space.mjs'
 import { cacheSpots, hostiles, portals } from './heights-layout.mjs'
@@ -147,6 +148,7 @@ function cross(g, e, people) {
   const convoy = (g.vehicles ?? []).filter((v) => people.some((p) => p.vehicleId === v.id))
   const places = arrival(g, destination, e, people, convoy, up)
   if (!places) return message(g, 'Sortie A7 encombrée · Essayez l’autre accès')
+  followRoad(g, e, up)
   if (g.squad) releasePatients(g)
   for (const v of convoy) {
     g.vehicles.splice(g.vehicles.indexOf(v), 1)

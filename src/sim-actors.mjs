@@ -1,3 +1,4 @@
+import { grade } from './alps-layout.mjs'
 import { order } from './factions.mjs'
 import { audible, visibility, followScent, concealment } from './survival.mjs'
 import { bounds } from './world-layout.mjs'
@@ -116,7 +117,8 @@ function decide(g, a) {
     a.think = 0.17
     return
   }
-  const heard = g.noise && g.noise.until > g.time && distance(g.noise, a) < audible(g, 52)
+  const heard =
+    g.noise && g.noise.until > g.time && distance(g.noise, a) < audible(g, 52 * (g.noise.radius ?? 1))
   const visible = visibility(g, p, a)
   const camo = concealment(g, p)
   const scanning = camo < 0.1 && (rival || g.phaseTime > 45 || d < (20 + 6 * g.wave) * visible)
@@ -160,7 +162,12 @@ function decide(g, a) {
   if (!a.target && !rival && orders(g, a)) return
   if (!a.target && !inFlight && d < 11 && !rival && (alerted || d < acquisition)) {
     const blocked = traceCover(g, a, p, 0.85, 0.85)
-    if (blocked && blocked.cover.kind !== 'barrel' && distance(a, blocked.impact) < 1.9) {
+    if (
+      blocked &&
+      blocked.cover.kind !== 'barrel' &&
+      blocked.cover.kind !== 'rubble' &&
+      distance(a, blocked.impact) < 1.9
+    ) {
       a.obstruction = blocked.cover
       a.waypoint = blocked.impact
     }
@@ -196,7 +203,7 @@ function decide(g, a) {
   // Stop at its surface and break it before advancing to the next cell.
   if (!rival && !a.target && !a.obstruction && a.waypoint && !inFlight) {
     const blocked = traceCover(g, a, a.waypoint, 0.85, 0.85)
-    if (blocked && distance(a, blocked.impact) < 1.9) {
+    if (blocked && blocked.cover.kind !== 'rubble' && distance(a, blocked.impact) < 1.9) {
       a.obstruction = blocked.cover
       a.waypoint = blocked.impact
     }
@@ -235,7 +242,7 @@ function attack(g, a, target, cabin) {
   } else {
     if (
       range > a.radius + 1.34 ||
-      target.y > 0.8 ||
+      target.y > (g.alps ? grade(target.z) : 0) + 0.8 ||
       ((!cabin || g.flight) && !clear(a, target, 0, 0, 0, walkingSpace(g)))
     )
       return
@@ -304,7 +311,7 @@ export function updateActors(g, dt) {
     if (a.dead) {
       a.dead = Math.min(1, a.dead + (dt * 72) / 84)
       a.sinceDeath = (a.sinceDeath ?? 0) + dt
-      if (a.y > 0) a.y = Math.max(a.landing ?? 0, a.y - 9.81 * a.sinceDeath * dt)
+      if (a.y > 0 && !g.alps) a.y = Math.max(a.landing ?? 0, a.y - 9.81 * a.sinceDeath * dt)
       if (a.sinceDeath > 2.6) g.actors.splice(i, 1)
       continue
     }
@@ -340,7 +347,7 @@ export function updateActors(g, dt) {
     if (grid) separate(a, grid)
     else
       for (const other of g.actors) {
-        if (other !== a && other.hp > 0 && other.y < 0.8) avoid(a, other, 10)
+        if (other !== a && other.hp > 0 && (g.alps || other.y < 0.8)) avoid(a, other, 10)
       }
     // Resolve knockback with regular swept collision, not by teleporting
     // the actor on the damage frame. The impulse decays in game time.
@@ -356,6 +363,7 @@ export function updateActors(g, dt) {
     const beforeX = a.x,
       beforeZ = a.z
     move(a, a.vx * dt, a.vz * dt, cabin, g)
+    if (g.alps) a.y = grade(a.z)
     a.speed = Math.hypot(a.x - beforeX, a.z - beforeZ) / dt
   }
 }

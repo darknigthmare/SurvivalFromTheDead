@@ -222,9 +222,10 @@ export class Sound {
         const far = type !== 'shot'
         const heavy = !far && game?.weapon === 'shotgun'
         const compact = !far && game?.weapon === 'smg'
-        const tail = heavy ? 0.54 : compact ? 0.16 : 0.29
-        const punch = heavy ? 1.45 : compact ? 0.7 : 1
-        play('lowpass', far ? 2600 : 7800, 280, punch, tail * 0.55)
+        const quiet = !far && game?.player?.mods?.[game.weapon]?.[1] === '1'
+        const tail = (heavy ? 0.54 : compact ? 0.16 : 0.29) * (quiet ? 0.42 : 1)
+        const punch = (heavy ? 1.45 : compact ? 0.7 : 1) * (quiet ? 0.45 : 1)
+        play('lowpass', far ? 2600 : quiet ? 1650 : 7800, 280, punch, tail * 0.55)
         play('triangle', (compact ? 210 : 146) * jitter(), 32, 0.39 * punch, tail)
         play('lowpass', 1350 * jitter(), 95, 0.88 * punch, tail * 1.7, 0.018)
         play('bandpass', 1300, 660, 0.22, tail, 0.11)
@@ -265,6 +266,11 @@ export class Sound {
         play('bandpass', 890, 2600, 1.52, 0.88)
         play('bandpass', 2650, 420, 1.38, 1.48, 0.26)
         play('sawtooth', 510, 94, 0.057, 1.18, 0.27)
+        break
+      case 'siren':
+        play('sawtooth', 390, 810, 0.036, 0.55)
+        play('sawtooth', 810, 390, 0.033, 0.69, 0.51)
+        play('bandpass', 1180, 620, 0.15, 0.84, 0.28)
         break
       case 'thunder':
         play('lowpass', 820, 60, 1.62, 3.8)
@@ -376,6 +382,10 @@ export class Sound {
           loop('lowpass', 180, 0.45, 2.2, -0.23)
           loop('bandpass', 950, 0.16, 0.29, 0.21)
           if (game.metro.aboard || transport === 'train') loop('triangle', 68, 0.058, 7.3)
+        }
+        if (phase === 'bunker') {
+          loop('sine', 52, 0.048, 5.1)
+          loop('triangle', 101, 0.012, 2.1)
         }
         if (scene === 'bunker') loop('triangle', 72, 0.066, 4.5)
         if (scene === 'boat') {

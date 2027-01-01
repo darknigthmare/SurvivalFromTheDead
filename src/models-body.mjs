@@ -186,7 +186,7 @@ function operator(g, jacket) {
   }
 }
 
-function gear(g, fabric, stripe, human, chest) {
+function gear(g, fabric, stripe, human, chest, equipped) {
   g.tile = nylon
   g.loft(
     harness,
@@ -225,16 +225,20 @@ function gear(g, fabric, stripe, human, chest) {
     g.tube(ink, [-0.153, 1.295, 0.225], [-0.2, 1.76, 0.267], 0.005, 6)
     g.tile = metal
     const receiver = g.joint('receiver', chest, 0.132, 1.3, -0.252)
-    g.rail(ink, 0.132, 1.365, -0.327, 0.071, 0.094, 0.595)
-    g.rail(steel, 0.132, 1.37, -0.59, 0.076, 0.079, 0.247)
-    if (!g.distant)
-      for (let i = 0; i < 9; i++) g.rail(ink, 0.132, 1.375, -0.491 - i * 0.024, 0.077, 0.022, 0.012)
-    g.rail(harness, 0.132, 1.444, -0.293, 0.061, 0.071, 0.138)
-    g.tube(ink, [0.132, 1.36, -0.65], [0.132, 1.36, -0.85], 0.021)
-    g.tube(steel, [0.132, 1.36, -0.78], [0.132, 1.36, -0.87], 0.026)
+    if (!equipped) {
+      g.rail(ink, 0.132, 1.365, -0.327, 0.071, 0.094, 0.595)
+      g.rail(steel, 0.132, 1.37, -0.59, 0.076, 0.079, 0.247)
+      if (!g.distant)
+        for (let i = 0; i < 9; i++) g.rail(ink, 0.132, 1.375, -0.491 - i * 0.024, 0.077, 0.022, 0.012)
+      g.rail(harness, 0.132, 1.444, -0.293, 0.061, 0.071, 0.138)
+      g.tube(ink, [0.132, 1.36, -0.65], [0.132, 1.36, -0.85], 0.021)
+      g.tube(steel, [0.132, 1.36, -0.78], [0.132, 1.36, -0.87], 0.026)
+    }
     g.joint('magazine', receiver, 0.132, 1.326, -0.369)
-    g.rail(ink, 0.132, 1.253, -0.369, 0.047, 0.171, 0.087)
-    g.rail(steel, 0.132, 1.174, -0.369, 0.051, 0.016, 0.093)
+    if (!equipped) {
+      g.rail(ink, 0.132, 1.253, -0.369, 0.047, 0.171, 0.087)
+      g.rail(steel, 0.132, 1.174, -0.369, 0.051, 0.016, 0.093)
+    }
     g.bone = chest
   }
   g.tile = nylon
@@ -498,7 +502,7 @@ function arms(g, chest, s, human, uniform, clothes, stripe, kind) {
   }
 }
 
-export function rig(kind, v, distant = false) {
+export function rig(kind, v, distant = false, equipped = false) {
   const g = new Surface()
   g.distant = distant
   const human = kind === 'player' || kind === 'rival',
@@ -573,7 +577,7 @@ export function rig(kind, v, distant = false) {
     [0, 1.517, -0.049, 0.119, 0.122],
     [0, 1.571, -0.066, 0.112, 0.116],
   ])
-  if (human || heavy) gear(g, clothes, stripe, human, chest)
+  if (human || heavy) gear(g, clothes, stripe, human, chest, equipped)
   if (human) plateCarrier(g, clothes, stripe)
   overshirt(g, kind, v)
   if (kind === 'passenger') lifeVest(g)

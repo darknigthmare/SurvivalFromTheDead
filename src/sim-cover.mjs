@@ -181,6 +181,7 @@ function blast(g, c, source) {
 }
 
 export function damageCover(g, c, amount, source = g.player) {
+  if (c?.kind === 'rubble') return false
   if (!c?.hp || !Number.isFinite(amount) || amount <= 0 || !g.destructibles.includes(c)) return false
   if (!damageBarrier(c, amount)) return false
   const explosive = c.kind === 'barrel'

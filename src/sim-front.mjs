@@ -50,7 +50,8 @@ function target(g, b, crew) {
   const bait = g.decoy
   if (bait && g.time >= bait.start + 0.6 && distance(b, bait) < 39) return [bait, bait.navigate]
   if (g.extraction) return [g.extraction.exit, field(g, 'evac')]
-  if (g.noise?.until > g.time && distance(g.noise, b) < audible(g, 62)) return [g.noise, field(g, 'noise')]
+  if (g.noise?.until > g.time && distance(g.noise, b) < audible(g, 62 * (g.noise.radius ?? 1)))
+    return [g.noise, field(g, 'noise')]
   let best = Infinity,
     focus = g.player
   for (const p of crew) {

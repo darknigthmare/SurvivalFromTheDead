@@ -1,3 +1,4 @@
+import { restoreCabin } from '../src/flight.mjs'
 import { restoreHeights } from '../src/heights-space.mjs'
 import { randomUUID } from 'node:crypto'
 import {
@@ -50,7 +51,7 @@ export function decode(text) {
     !['refuge', 'plane', 'ground', 'metro', 'heights', 'drop'].includes(g.phase) ||
     (g.phase === 'heights' && !g.heights?.city) ||
     !Array.isArray(g.squad) ||
-    ![2, 3, 4].includes(g.squad.length) ||
+    !(g.assault ? [2, 4, 6, 8] : [2, 3, 4]).includes(g.squad.length) ||
     !validBase(g.post?.base) ||
     !Number.isFinite(g.time) ||
     !Array.isArray(g.actors) ||
@@ -73,6 +74,7 @@ export function decode(text) {
   g.hooks = fieldHooks()
   g.navigate = navigator(g)
   const metro = g.metro ?? g.subway
+  if (g.flight) restoreCabin(g.flight)
   if (metro) restoreMetroSpace(metro)
   if (g.heights) restoreHeights(g.heights, g.player)
   if (g.uplands) restoreHeights(g.uplands)
