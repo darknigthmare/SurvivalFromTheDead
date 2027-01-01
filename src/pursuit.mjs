@@ -1,3 +1,4 @@
+import { distantPulse } from './distant-horde.mjs'
 import { activate } from './horde-aggregate.mjs'
 import { distance, street, clear } from './sim-space.mjs'
 import { floorMap } from './heights-space.mjs'
@@ -71,6 +72,7 @@ export function pursuitView(g) {
   return { arrivals: s.arrivals, count: q.length, index: q[0]?.index, eta: q[0]?.eta }
 }
 export function roadPulse(g) {
+  distantPulse(g)
   if (!g.pursuit?.queue.length || !['ground', 'heights'].includes(g.phase) || g.time < g.pursuit.retry) return
   const q = g.pursuit.queue.find((a) => a.zone === g.phase)
   if (!q || q.eta > g.time) return

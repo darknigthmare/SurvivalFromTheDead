@@ -1,9 +1,10 @@
 import { clamp, clear, walkingSpace } from './sim-space.mjs'
 import { weight } from './scavenger-inventory.mjs'
-import { tuned } from './armory.mjs'
+import { braced, tuned } from './armory.mjs'
 
 const unit = (value) => clamp(value, 0, 1)
-const outside = (g) => g.phase === 'alps' || g.phase === 'ground' || g.phase === 'heights'
+const outside = (g) =>
+  g.phase === 'paris' || g.phase === 'alps' || g.phase === 'ground' || g.phase === 'heights'
 const weather = (g) => (outside(g) ? unit(g.rain ?? g.weather?.rain ?? 0) : 0)
 const environment = (g) => (g.phase === 'metro' && g.metro?.aboard ? 'train' : g.phase)
 const lightning = (g) => outside(g) && g.weather?.flash > 0.66
@@ -96,6 +97,7 @@ export function advanceCondition(g, p, dt) {
   const fever = unit((p.infection - 55) / 42)
   const stress = strain * 0.81 + fever * 0.61 + (p.trauma?.arm ? 0.36 : 0) + (p.hp < 22 ? 0.17 : 0)
   s.tremor = unit(stress) * (1 - 0.66 * p.aim)
+  if (s.tremor && braced(tuned(p.gun ?? g.weapon, p.mods), p)) s.tremor *= 0.39
   // Les mêmes déviations angulaires sont fournies à la visée, au modèle
   // et à la simulation du tir. Aucun déplacement de la caméra du joueur.
   if (!s.tremor) {

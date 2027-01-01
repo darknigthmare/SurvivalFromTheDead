@@ -22,16 +22,16 @@ const flash = new THREE.SpriteMaterial({
 const rigs = new Map()
 const sides = [-1, 1]
 
-export function createActor(kind, variant = 0, weapon) {
+export function createActor(kind, variant = 0, weapon, airborne = false) {
   // Bot ids can also arrive as strings such as "ia-2".
   const serial = Number.isFinite(variant) ? variant : parseInt(String(variant).split('-').at(-1), 10) || 0
   const passenger = kind === 'passenger'
   const v = serial & (kind === 'walker' || passenger ? 3 : kind === 'rival' ? 1 : 0)
   const equipped = weapon && (kind === 'player' || kind === 'rival')
-  const key = kind + v + (equipped ? '-socket' : '')
-  if (!rigs.has(key)) rigs.set(key, rig(kind, v, false, equipped))
-  const farKey = 'far-' + kind + v
-  if (!rigs.has(farKey)) rigs.set(farKey, rig(kind, v, true))
+  const key = kind + v + (airborne ? '-jump' : '') + (equipped ? '-socket' : '')
+  if (!rigs.has(key)) rigs.set(key, rig(kind, v, false, equipped || airborne, airborne))
+  const farKey = 'far-' + kind + v + (airborne ? '-jump' : '')
+  if (!rigs.has(farKey)) rigs.set(farKey, rig(kind, v, true, airborne, airborne))
   const atlas = surfaceMap()
   const material = new THREE.MeshStandardMaterial({
     vertexColors: true,
@@ -78,6 +78,19 @@ export function createActor(kind, variant = 0, weapon) {
     actor.add(spark)
   }
   const kit = equipped ? equipModel(b, weapon) : null
+  actor.userData.freefall = (t, k, bank, brake) => {
+    shade.visible = false
+    b.root.rotation.set(0, 0, 0)
+    b.chest.rotation.set(-0.15 * (1 - k), 0, 0)
+    b.head.rotation.x = 0.52 * (1 - k)
+    for (const s of [-1, 1]) {
+      const wave = Math.sin(t * 5 + s) * 0.08
+      b['arm' + s].rotation.set(0.4 + 0.26 * k, 0, s * (1.3 + 0.82 * k + wave) - bank * 0.23)
+      b['elbow' + s].rotation.set(0.49 + 0.17 * brake, 0, s * (0.42 + 0.41 * k - 0.77 * brake))
+      b['leg' + s].rotation.set(0.09 + 0.45 * k + wave, 0, s * (0.51 - 0.32 * k + wave))
+      b['knee' + s].rotation.x = -0.64 + 0.16 * k + wave
+    }
+  }
   actor.userData.dispose = () => {
     kit?.dispose()
     mesh.skeleton.dispose()
@@ -448,7 +461,7 @@ export function createActor(kind, variant = 0, weapon) {
       if (carried) transport(b, carried, time, breath, liftOffset)
       else if (riding && !dead) ride(b, breath, speed, pitch)
       else if (parkour?.busy) mantle(b, actor, parkour)
-      else supportHand(b, feed)
+      else supportHand(b, feed, weapon)
     }
     if (spark?.visible) {
       // Barrel tip relative to the chest bone in bind pose.

@@ -112,6 +112,7 @@ try {
       await page.check('#teamVisit')
       await page.selectOption('#locker', 'deposit')
     }
+    await page.selectOption('#teamJump', 'express')
     await click('join')
     if (!slot)
       await page.waitForFunction(

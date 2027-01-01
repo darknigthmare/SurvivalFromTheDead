@@ -1,8 +1,17 @@
+import { prepareJump, rollFilm } from './halo.mjs'
+import { flyTeamAlps, teamLanded } from './alps-team.mjs'
+import { atCustoms, operationName } from './operations.mjs'
+import { inspect as inspectBunker } from './bunker.mjs'
+import { descendTogether, teamBunkerStep } from './bunker-team.mjs'
+import { setStructures, structureStep } from './bunker-structure.mjs'
+import { altitudeStep, alpineUse, teamAlpsStep, alpineView } from './alps-team.mjs'
+import { grade } from './alps-layout.mjs'
 import { roadPulse, pursuitView } from './pursuit.mjs'
 import { startVersus, versusStep, duelView } from './versus.mjs'
 import { boarding, flightClock, cabinUse, recordFlight } from './flight.mjs'
 import { advanceFront, callFront, frontSnapshot } from './sim-front.mjs'
 import { portAction, stepRoutes } from './evac-routes.mjs'
+import { collapseStep } from './heights-fracture.mjs'
 import { heightsActions, heightsExit, heightsDecoy, heightsTraffic } from './heights.mjs'
 import { patrol } from './heights-patrol.mjs'
 import { roadGate, roadControl } from './heights-transit.mjs'
@@ -14,6 +23,7 @@ import {
   combat,
   interact,
   deploy,
+  land,
   distraction,
   PLANE_TIME,
   EXTRACTION_TIME,
@@ -39,6 +49,7 @@ import {
 import { fieldHooks } from './vehicles.mjs'
 import { initRider, reconcileSeats, vehicleFor } from './vehicle-seats.mjs'
 import { distance, clamp } from './sim-space.mjs'
+import { equippedMods } from './armory.mjs'
 
 const dt = 1 / 60
 const axes = (n) => (Number.isFinite(n) ? clamp(n, -1, 1) : 0)
@@ -57,10 +68,21 @@ export function readCommand(input, prev = {}) {
   for (const key of taps) clean[key] = prev?.[key] === true || input[key] === true
   return clean
 }
-export function createTeam(weapons, seed = Date.now(), flight = 'cargo', assault = false) {
+export function createTeam(
+  weapons,
+  seed = Date.now(),
+  flight = 'cargo',
+  assault = false,
+  operation = 'port',
+) {
   // Le paquetage du réseau est fourni à tous. Aucun inventaire client n'entre sur le serveur.
   const g = createGame({ mode: 'coop', weapon: weapons[0], seed, hooks: fieldHooks() })
   g.assault = !!assault
+  g.operation = assault || weapons.length > 4 ? 'port' : operationName(operation)
+  if (atCustoms(g)) {
+    g.weather.rain = 1
+    setStructures(g, true)
+  }
   g.rescues = 0
   g.squad = weapons.map((gun, i) => {
     const { player, raid } = i === 0 ? g : createGame({ mode: 'coop', weapon: gun, seed })
@@ -137,10 +159,13 @@ function onFoot(g, p, input, previousYaw) {
   }
   if (phase === 'heights' && p.carryPose !== 'rear') followStairs(g, carried ? {} : input, dt)
   if (phase === 'metro') electricity(g)
+  if (phase === 'alps') altitudeStep(g, carried ? {} : input, dt)
   if (!p.hp || p.carryPose === 'rear') return
   if (!carried && revive(g, p, input, dt)) return
   if (!g.prompt || carried) {
-    if (phase === 'metro') subwayUse(g, input, carried)
+    if (phase === 'bunker') inspectBunker(g, input, carried)
+    else if (phase === 'alps') alpineUse(g, input, carried)
+    else if (phase === 'metro') subwayUse(g, input, carried)
     else if (phase === 'heights') heightsActions(g, input, carried)
     else if (!roadGate(g, input) && !lift(g, input)) {
       const linking = g.mission.transmitting
@@ -188,6 +213,8 @@ function launch(g) {
       prompt: null,
     })
   }
+  if (g.operation === 'alps') flyTeamAlps(g)
+  for (const p of g.squad) if (!p.left) prepareJump(g, p, p.x)
 }
 function descend(g, inputs, team) {
   // L'atterrissage crée les caisses et les ennemis exactement une fois.
@@ -199,14 +226,19 @@ function descend(g, inputs, team) {
     g.flared = p.flared
     movement(g, input, dt)
     p.flared = g.flared
-    if (g.phase === 'ground') break
+    if (g.phase !== 'drop') break
+  }
+  if (g.phase === 'drop' && g.halo && team.every((p) => p.descent.landed)) {
+    select(g, leader)
+    land(g)
   }
   for (const p of g.squad) {
     if (p.left) continue
     // Un blessé de la soute est évacué avec le premier parachutiste valide.
-    if (!p.hp) Object.assign(p, { x: leader.x, y: leader.y, z: leader.z })
+    if (!p.hp) Object.assign(p, { x: leader.x, y: leader.y, z: leader.z, descent: leader.descent })
     if (g.phase === 'ground') Object.assign(p, { y: 0, pitch: 0, stamina: 100 })
   }
+  if (g.phase === 'alps') teamLanded(g)
   select(g, leader)
   if (g.assault && g.phase === 'ground') startVersus(g)
 }
@@ -220,6 +252,7 @@ function rescue(g) {
   } else if (active.every(readyForTransit) && nearby.length === active.length) {
     g.extraction.progress += dt / EXTRACTION_TIME
     if (g.extraction.progress >= 1 - 1e-8) {
+      if (atCustoms(g) && g.extraction.exit.kind === 'bunker') return descendTogether(g)
       // Un blessé sorti sur l’épaule ou la civière compte comme un
       // sauvetage pour le contrat de l’équipe, une fois par personne.
       g.rescues += active.filter((p) => p.carriedBy != null).length
@@ -237,6 +270,7 @@ function markDown(g) {
     }
     Object.assign(p, {
       down: 25,
+      sling: null,
       reviving: 0,
       prompt: null,
       sprint: 0,
@@ -245,7 +279,12 @@ function markDown(g) {
       melee: 0,
       reload: 0,
       aim: 0,
-      y: g.phase === 'heights' ? p.y - (p.jumpHeight ?? 0) : (p.parkour?.top ?? 0),
+      y:
+        g.phase === 'alps'
+          ? grade(p.z)
+          : g.phase === 'heights'
+            ? p.y - (p.jumpHeight ?? 0)
+            : (p.parkour?.top ?? 0),
       jumpHeight: 0,
       vy: 0,
     })
@@ -267,6 +306,15 @@ function radio(g, leader) {
 
 export function teamStep(g, commands = []) {
   if (g.outcome) return
+  if (
+    g.intro &&
+    rollFilm(
+      g,
+      g.squad.map((p) => (alive(p) && !p.disconnected ? commands[p.slot] : null)),
+      dt,
+    )
+  )
+    return
   g.time += dt
   g.phaseTime += dt
   const team = g.squad.filter(alive)
@@ -288,7 +336,7 @@ export function teamStep(g, commands = []) {
     if (flightClock(g, dt)) return launch(g)
   }
   if (g.phase === 'drop') {
-    // movement() initialise la ville dès que le premier atteint le sol.
+    // En HALO, le dernier contact au sol lance la mission.
     team.sort((a, b) => Number(!!a.disconnected) - Number(!!b.disconnected))
     return descend(g, inputs, team)
   }
@@ -302,7 +350,7 @@ export function teamStep(g, commands = []) {
     team.sort((a, b) => Number(b.role === 'driver') - Number(a.role === 'driver'))
   }
   if (g.phase === 'metro') g.metro.clock += dt
-  if (g.phase === 'metro' || g.phase === 'ground' || g.phase === 'heights') handleCarries(g, inputs)
+  if (['metro', 'ground', 'heights', 'bunker', 'alps'].includes(g.phase)) handleCarries(g, inputs)
   // Faire jouer les survivants du début de la frame avant les délais de
   // secours. Une explosion peut toucher un autre joueur pendant cette boucle.
   for (const p of team) {
@@ -311,7 +359,7 @@ export function teamStep(g, commands = []) {
     select(g, p)
     const previousYaw = p.yaw
     look(g, p, input)
-    if (g.phase === 'ground' || g.phase === 'metro' || g.phase === 'heights') advanceTrauma(g, p, dt)
+    if (['metro', 'ground', 'heights', 'bunker', 'alps'].includes(g.phase)) advanceTrauma(g, p, dt)
     if (p.infection) infect(g, { seconds: dt })
     if (!p.hp) continue
     const personal = g.events.length
@@ -359,7 +407,9 @@ export function teamStep(g, commands = []) {
   }
   select(g, leader)
   if (g.phase === 'ground') g.hooks.simulate(g, null, dt)
+  if (g.slabs && (g.phase === 'ground' || g.phase === 'bunker')) structureStep(g)
   if (g.phase === 'heights') {
+    collapseStep(g)
     heightsTraffic(g, null, dt)
     patrol(g, dt)
     selectHeight(g, {})
@@ -373,12 +423,15 @@ export function teamStep(g, commands = []) {
     return
   }
   select(g, survivor)
+  if (g.phase === 'bunker') return teamBunkerStep(g, dt)
+  if (g.phase === 'alps') return teamAlpsStep(g, dt)
   if (g.phase === 'heights') return heightsExit(g, dt)
   if (g.phase === 'metro') return teamTrain(g, dt)
   if (g.phase !== 'ground') return
   const service = stepRoutes(g, dt)
   if (service === 'departed') g.outcome = 'extracted'
   if (!service) rescue(g)
+  if (g.phase !== 'ground') return
   advanceFront(g)
   if (!g.outcome && g.phaseTime >= g.nextPack) {
     g.wave++
@@ -422,12 +475,13 @@ export function snapshot(g, slot) {
       vy: a.vy,
       jumpHeight: a.jumpHeight,
       gun: a.gun,
-      mods: a.mods,
+      mods: equippedMods(a),
       parkour: a.parkour ?? null,
       trauma: a.trauma,
       disconnected: a.disconnected,
       kind: 'player',
       pitch: a.pitch,
+      descent: phase === 'drop' ? a.descent : undefined,
       down: a.down,
       attack: a.recoil,
       melee: a.melee,
@@ -451,6 +505,13 @@ export function snapshot(g, slot) {
     destructibles,
     coverVersion,
     mates,
+    intro: g.intro,
+    halo: g.halo,
+    insert: g.insert,
+    operation: g.operation ?? 'port',
+    vault: g.vault ?? null,
+    slabs: g.phase === 'ground' || g.phase === 'bunker' ? (g.slabs ?? null) : null,
+    alps: alpineView(g, p),
     flight: g.phase === 'plane' && g.flight ? { ...g.flight, crank: p.handle ?? 0 } : null,
     flightReport: g.flightReport,
     transport: g.transport,
@@ -464,7 +525,7 @@ export function snapshot(g, slot) {
     parkingVersion: g.parkingVersion,
     driven: p.driven,
     visited: p.visited,
-    rain: g.rain ?? 0,
+    rain: g.alps && p.thermal?.sheltered ? 0 : (g.rain ?? 0),
     flood: g.flood ?? 0,
     fires: g.fires ?? [],
     // La portée du fusil le plus long est de 95 m. Conserver une marge pour le déplacement.
@@ -479,7 +540,7 @@ export function snapshot(g, slot) {
               .map((q) => ({
                 ...actorState(q),
                 gun: q.gun,
-                mods: q.mods,
+                mods: equippedMods(q),
                 vy: q.vy,
                 jumpHeight: q.jumpHeight,
                 kind: 'rival',
@@ -504,6 +565,7 @@ export function snapshot(g, slot) {
       })),
     player: {
       ...p,
+      mods: equippedMods(p),
       y: p.role === 'gunner' ? vehicleFor(g, p).gunHeight - 1.6 : p.y,
       parkour: p.parkour ?? null,
     },

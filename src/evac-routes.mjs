@@ -48,7 +48,7 @@ export function portAction(g, input) {
   if (
     !state ||
     g.phase !== 'ground' ||
-    !hasRoutes(g.mode) ||
+    !hasRoutes(g.operation === 'bunker' ? 'bunker' : g.mode) ||
     g.vehicle ||
     g.extraction ||
     g.mission.transmitting ||
@@ -183,7 +183,14 @@ export function stepRoutes(g, dt) {
 
 export function routeGoal(g) {
   const s = g.transport
-  if (!s || g.phase !== 'ground' || !hasRoutes(g.mode) || g.player.down || g.mission.transmitting) return
+  if (
+    !s ||
+    g.phase !== 'ground' ||
+    !hasRoutes(g.operation === 'bunker' ? 'bunker' : g.mode) ||
+    g.player.down ||
+    g.mission.transmitting
+  )
+    return
   const arrival = service(g.phaseTime)
   const exit = specialExit(g)
   if (exit) {

@@ -2,11 +2,11 @@
 
 Jeu de survie et d’extraction en 3D, en français. Préparez votre équipement au refuge, traversez la soute d’un cargo contaminé par le NEX-13 et sautez sur le port de Massilia. Les tirs attirent des hordes qui circulent entre les obstacles. Vous pouvez les détourner, les combattre ou prendre une autre rue. Aucun cercle de dégâts ne vous force à avancer.
 
-Massilia 0.9 propose **treize modes solo**, **Escouade PvE de deux à quatre**, **PvP de deux à huit** par équipes équilibrées et **quarante contrats**. Le port de 220 × 190 m, les Hautes-Terres de 208 × 208 m et la ligne M2 à trois stations se jouent en solo et en équipe. Pour les ombres dynamiques et les reflets du ciel, choisissez **Paramètres → Qualité graphique → Haute**. Le jeu à 100 dans la même partie, les autres régions et le photoréalisme restent des objectifs de la [bible du jeu](docs/GAME_BIBLE.md).
+Massilia 0.10 propose **quatorze modes solo**, **Escouade PvE de deux à quatre**, **PvP de deux à huit** par équipes équilibrées et **46 contrats**. Le port de 220 × 190 m, les Hautes-Terres de 208 × 208 m et la ligne M2 à trois stations se jouent en solo et en équipe. Pour les ombres dynamiques et les reflets du ciel, choisissez **Paramètres → Qualité graphique → Haute**. Le jeu à 100 dans la même partie, les autres régions et le photoréalisme restent des objectifs de la [bible du jeu](docs/GAME_BIBLE.md).
 
 ## Jouer
 
-[**Jouer à la version publiée sur Vercel**](https://survival-from-the-dead.vercel.app) · Le site statique distribue le jeu solo. Le dernier envoi de la 0.9 a été refusé par le quota journalier de Vercel. Les paquets de la 0.9 contiennent les deux nouvelles opérations. Pour le jeu en équipe, voir [le serveur local](#jouer-à-plusieurs-sur-le-réseau-local).
+[**Jouer à la version publiée sur Vercel**](https://survival-from-the-dead.vercel.app) · Le site statique distribue le jeu solo. Le quota quotidien a bloqué la publication précédente. Le lien public ne distribue pas encore la 0.10. Les paquets de la 0.10 contiennent le saut HALO, Paris et l’armurerie complète. Pour le jeu en équipe, voir [le serveur local](#jouer-à-plusieurs-sur-le-réseau-local).
 
 Utilisez un navigateur récent compatible **WebGL 2**, avec l’accélération graphique activée. Si vous avez téléchargé la distribution, décompressez l’archive et ouvrez `index.html`. Si le navigateur limite les fichiers locaux ou la sauvegarde, lancez la commande suivante dans le dossier décompressé, puis ouvrez [le jeu local](http://127.0.0.1:4173).
 
@@ -14,7 +14,7 @@ Utilisez un navigateur récent compatible **WebGL 2**, avec l’accélération g
 python3 -m http.server 4173 --bind 127.0.0.1
 ```
 
-Pour une première partie, choisissez **Survie classique** puis **Se déployer**. Avancez jusqu’à la rampe et sautez avec **Espace**. Le largage automatique intervient au bout de 24 secondes. Orientez la descente pendant 6 secondes. Si vous atterrissez au centre sans tourner, la balise du **Quai Nord** se trouve droit devant vous, à 34 m. Fouillez en chemin avec **E**, appelez l’hélicoptère avec **E** dans le cercle vert et tenez 8 secondes sans en sortir. **H** soigne aussi l’infection.
+Pour une première partie, choisissez **Survie classique** puis **Se déployer**. Avancez jusqu’à la rampe et sautez avec **Espace**. Le largage automatique intervient au bout de 24 secondes. En chute libre, appuyez de nouveau sur **Espace** pour déployer la voile. Le parachute de secours intervient à 135 m. **V** change la vue, **Maj** permet de piquer et le clic droit freine sous voile. Pour une descente de 6 s, sélectionnez **Express** dans **Mode de jeu**. Si vous atterrissez au centre sans tourner, la balise du **Quai Nord** se trouve droit devant vous, à 34 m. Fouillez en chemin avec **E**, appelez l’hélicoptère avec **E** dans le cercle vert et tenez 8 secondes sans en sortir. **H** soigne aussi l’infection.
 
 Pour appeler le bateau, dépassez le Quai Nord et poursuivez jusqu’à la balise bleue **B**, à 76 m du centre. Le trajet est plus long, mais l’appel attire moins d’infectés. Appuyez sur **E** et restez 8 secondes dans la zone. La première traversée réussie débloque la prime de **220 crédits** du contrat *Le dernier passeur*.
 
@@ -31,16 +31,23 @@ Pour appeler le bateau, dépassez le Quai Nord et poursuivez jusqu’à la balis
 | Sauvetage | Choisir un contact, le rejoindre, l’escorter et défendre le rendez-vous avant de s’extraire. |
 | Ground Zero | Partir sans munitions, plaques ni soins. Frapper avec F et fouiller. |
 | Sans répit | Partir dès la quatrième vague ou prolonger la sortie pour battre son record. |
+| [Last Republic](docs/PARIS.md) | Récupérer le récepteur à Paris, rétablir une ou deux fréquences et quitter les quais. |
 | White Death | Sauter dans les Alpes et extraire Noor avec le registre par la télécabine ou l’héliport. |
 | Dernière consigne | Descendre sous les douanes après le relais, rétablir le courant et extraire le dossier. |
 | Escouade · PvP | Contrôler le carrefour ou neutraliser des adversaires. Viser 35 points. |
 | Escouade · Expédition | Sauter ensemble et défendre la même sortie pendant 8 secondes. |
 
-### Explorer la 0.9
+### Explorer la 0.10
+
+- [Vol et parachute](docs/VOL.md) décrivent la séquence en temps réel, la position du saut et la mission facultative du blessé d’Aster 07.
+- [Armurerie](docs/ARMES.md) présente les 24 armes, le choix des pièces et les commandes de l’atelier 3D.
+- En [expédition](docs/OPERATIONS-COOP.md), votez séparément pour le vol et le terrain. Le port, les douanes et les Alpes sont ouverts à deux, trois ou quatre joueurs.
+- Le passage des [Hautes-Terres](docs/HAUTEURS.md) permet d’ouvrir une façade ou de contourner un escalier effondré. Les patrouilles des zones déjà visitées continuent de circuler hors champ.
+
 
 - **[White Death](docs/ALPES.md)**. À l’infirmerie N, récupérez Noor. Gardez-la près de vous pendant la copie du registre R. Le générateur F ouvre une sortie plus courte par T. L’héliport H reste utilisable sans courant.
 - **[Dernière consigne](docs/BUNKER.md)**. Après la transmission, tenez le sas S pendant huit secondes. Sous les douanes, cherchez G puis L. Les archives P prolongent le délai de fermeture du monte-charge X. La galerie Y reste accessible. Évitez les zones rayées sous les dalles fissurées.
-- Dans **[Armurerie → Personnaliser](docs/ARMES.md)**, inspectez chaque arme en 3D. Sur les trois modèles, les accessoires changent la visée, le bruit, le recul et la capacité. Les pièces restent équipées sur ce navigateur.
+- Dans **[Armurerie → Personnaliser](docs/ARMES.md)**, inspectez chaque arme en 3D. Choisissez parmi 24 armes de huit familles. Comparez les effets des 42 accessoires sur la visée, le bruit, le recul et la capacité, puis appliquez l’une des six finitions supplémentaires. Les pièces restent équipées sur ce navigateur.
 - Au port, le fourgon F à l’ouest attire une horde pendant la fouille. Sur l’A7, des poursuivants conservent leurs blessures d’un secteur à l’autre.
 
 - Dans **Mode de jeu**, choisissez le vol civil ML 218 pour secourir quatre passagers ou le vol humanitaire Aster 07 pour évacuer les blessés et larguer des colis. **M** affiche le plan de cabine. [Guide des vols](docs/VOL.md).
@@ -101,7 +108,7 @@ Reconfigurez les touches dans **Paramètres → Commandes et raccourcis**. Sur �
 
 ### Refuge et sauvegarde
 
-L’armurerie propose le FA-47, le Vesper 9 et le Bastion 12. Visitez le refuge pour tester le FA-47 au stand de tir. Les plaques et trousses achetées servent une seule sortie. Vous pouvez aussi emporter un lot de la réserve. Le sac accepte 15 kg. La mort ou l’abandon fait perdre le matériel engagé et le butin de la sortie. L’assurance à 45 crédits ramène alors un renfort acheté, en priorité les plaques. En Survie extrême et en Escouade, toute la préparation reste disponible au refuge. Une extraction rapporte 50 crédits de prime et une victoire en dernier survivant en rapporte 200. Pensez à retirer les récompenses des trente contrats.
+L’armurerie propose des fusils d’assaut, pistolets-mitrailleurs, fusils lisses, pistolets, carabines, fusils de précision, mitrailleuses et armes à rafales de trois coups. Visitez le refuge pour tester le FA-47 au stand de tir. Les plaques et trousses achetées servent une seule sortie. Vous pouvez aussi emporter un lot de la réserve. Le sac accepte 15 kg. La mort ou l’abandon fait perdre le matériel engagé et le butin de la sortie. L’assurance à 45 crédits ramène alors un renfort acheté, en priorité les plaques. En Survie extrême et en Escouade, toute la préparation reste disponible au refuge. Une extraction rapporte 50 crédits de prime et une victoire en dernier survivant en rapporte 200. Pensez à retirer les récompenses des trente contrats.
 
 Sous **Refuge → Développer le refuge**, les 250 crédits initiaux suffisent pour financer un niveau de générateur (110) et un premier poste. Choisissez entre le laboratoire (130), l’atelier (90) et l’armurerie renforcée (125). Un recrutement coûte 85 crédits. Vous pouvez ensuite affecter gratuitement l’un des spécialistes recrutés à la garde.
 
@@ -120,7 +127,7 @@ Le mode **Héberger et jouer** permet de jouer sur l’ordinateur qui fait tourn
 
 **Marché et compte** donne accès aux annonces, aux achats et à la liaison d’un deuxième appareil. Pour vendre, rapportez des ressources dans le casier de l’hôte. Un service Node.js avec reprise automatique et une [configuration Docker](docs/HEBERGEMENT.md) permettent de conserver le salon sur une machine allumée.
 
-Le lien est destiné au réseau de confiance. Le serveur HTTP n’ouvre aucun port sur le routeur. Les bilans d’équipe sont enregistrés dans `.massilia` sur l’hôte. L’identifiant privé nécessaire pour les retrouver est conservé dans le navigateur, par adresse de serveur. Une perte de connexion en jeu réserve le siège pendant 12 s. Une sortie sur invitation peut être reprise. Pendant le jeu, tapez **S** puis Entrée dans le terminal de l’hôte. Copiez le fichier `Relais.massilia` à côté des lanceurs dans une distribution 0.9 vierge sur le nouveau PC. Lancez `Reprendre.cmd` ou `sh Reprendre.command` puis partagez le nouveau lien et rejoignez dans le même ordre. Les bilans individuels restent sur le premier hôte. Le serveur doit encore compter au moins deux participants pour sauvegarder le groupe.
+Le lien est destiné au réseau de confiance. Le serveur HTTP n’ouvre aucun port sur le routeur. Les bilans d’équipe sont enregistrés dans `.massilia` sur l’hôte. L’identifiant privé nécessaire pour les retrouver est conservé dans le navigateur, par adresse de serveur. Une perte de connexion en jeu réserve le siège pendant 12 s. Une sortie sur invitation peut être reprise. Pendant le jeu, tapez **S** puis Entrée dans le terminal de l’hôte. Copiez le fichier `Relais.massilia` à côté des lanceurs dans une distribution 0.10 vierge sur le nouveau PC. Lancez `Reprendre.cmd` ou `sh Reprendre.command` puis partagez le nouveau lien et rejoignez dans le même ordre. Les bilans individuels restent sur le premier hôte. Le serveur doit encore compter au moins deux participants pour sauvegarder le groupe.
 
 Sur invitation, votez pour un projet du **Poste Nord** avant le départ. Rejoignez à pied le repère **R** et défendez la radio 22 secondes pour obtenir des matériaux et des munitions. Le poste évolue d’une partie à l’autre chez l’hôte. Le [guide d’équipe](docs/ESCOUADE.md) explique le portage des blessés, les attaques et le métro.
 
@@ -176,7 +183,7 @@ npm run serve:coop
 
 ## Publier sur Vercel
 
-Pour un déploiement depuis Git, importez le dépôt dans Vercel à sa racine. Sélectionnez une révision contenant Massilia. Tant que la PR n’est pas fusionnée, la version 0.9 se trouve sur la branche `feature/massilia-09`. Le fichier `vercel.json` configure `npm ci`, la compilation Vite et le dossier public `dist-web`. Le solo fonctionne en hébergement statique. Pour jouer en Escouade depuis Vercel, hébergez le serveur Node.js sur un service capable de maintenir les connexions WebSocket. Définissez `VITE_COOP_URL` avec son adresse complète `wss://…/escouade` avant de compiler le client et `COOP_ORIGIN` avec l’origine HTTPS exacte du site sur le serveur. Une nouvelle adresse de déploiement possède son propre stockage local.
+Pour un déploiement depuis Git, importez le dépôt dans Vercel à sa racine. Sélectionnez une révision contenant Massilia. Tant que la PR n’est pas fusionnée, la version 0.10 se trouve sur la branche `feature/massilia-09`. Le fichier `vercel.json` configure `npm ci`, la compilation Vite et le dossier public `dist-web`. Le solo fonctionne en hébergement statique. Pour jouer en Escouade depuis Vercel, hébergez le serveur Node.js sur un service capable de maintenir les connexions WebSocket. Définissez `VITE_COOP_URL` avec son adresse complète `wss://…/escouade` avant de compiler le client et `COOP_ORIGIN` avec l’origine HTTPS exacte du site sur le serveur. Une nouvelle adresse de déploiement possède son propre stockage local.
 
 Pour vérifier la version web avant publication, exécutez les deux commandes suivantes.
 

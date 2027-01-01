@@ -333,11 +333,21 @@ function legs(g, hips, s, pants, uniform) {
       )
 }
 
-function arms(g, chest, s, human, uniform, clothes, stripe, kind) {
+function arms(g, chest, s, human, uniform, clothes, stripe, kind, airborne) {
   const x = s * 0.2
   const shoulder = [x, 1.379, 0]
-  const elbow = human ? (s < 0 ? [-0.132, 1.157, -0.285] : [0.276, 1.115, -0.116]) : [s * 0.257, 1.065, 0.026]
-  const wrist = human ? (s < 0 ? [0.102, 1.312, -0.521] : [0.129, 1.257, -0.254]) : [s * 0.255, 0.798, -0.102]
+  const elbow =
+    human && !airborne
+      ? s < 0
+        ? [-0.132, 1.157, -0.285]
+        : [0.276, 1.115, -0.116]
+      : [s * 0.257, 1.065, 0.026]
+  const wrist =
+    human && !airborne
+      ? s < 0
+        ? [0.102, 1.312, -0.521]
+        : [0.129, 1.257, -0.254]
+      : [s * 0.255, 0.798, -0.102]
   const upper = g.joint('arm' + s, chest, ...shoulder)
   g.tile = uniform ? camo : shirt
   g.loft(
@@ -502,7 +512,7 @@ function arms(g, chest, s, human, uniform, clothes, stripe, kind) {
   }
 }
 
-export function rig(kind, v, distant = false, equipped = false) {
+export function rig(kind, v, distant = false, equipped = false, airborne = false) {
   const g = new Surface()
   g.distant = distant
   const human = kind === 'player' || kind === 'rival',
@@ -597,7 +607,8 @@ export function rig(kind, v, distant = false, equipped = false) {
       heavy || armored,
       kind,
     )
-  for (const s of sides) arms(g, chest, s, human, uniform, shellTone(kind, v) ?? clothes, stripe, kind)
+  for (const s of sides)
+    arms(g, chest, s, human, uniform, shellTone(kind, v) ?? clothes, stripe, kind, airborne)
   const shape = g.build()
   if (kind !== 'passenger') weathering(shape, human, v)
   return skinBody(shape, human)

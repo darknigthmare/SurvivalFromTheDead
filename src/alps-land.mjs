@@ -53,6 +53,7 @@ function sky(parent, fog) {
   })
   const shell = new T.Mesh(new T.SphereGeometry(440, 32, 12), material)
   shell.renderOrder = -99
+  shell.userData.alpineSky = true
   parent.add(shell)
   return (p, s) => {
     shell.position.set(p.x, p.y, p.z)
@@ -438,7 +439,7 @@ export function createSnowfield(parent, b, fog, economy) {
     snow(p, s, g.time, a.sheltered)
     fog.color.copy(mist).lerp(blizzard, s)
     fog.near = 7 + 6 * (1 - s)
-    fog.far = 54 + 302 * (1 - s) ** 3
+    fog.far = 54 + 302 * (1 - s) ** 3 + (g.phase === 'drop' ? Math.max(0, p.y) * 2 : 0)
     sun.intensity = 3.28 - 2.7 * s
   }
   update.dispose = () => sun.shadow.dispose()

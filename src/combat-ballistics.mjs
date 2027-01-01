@@ -1,6 +1,7 @@
 import { traceCover, distance } from './sim-space.mjs'
 import { damageCover } from './sim-cover.mjs'
 import { wound } from './sim-damage.mjs'
+import { weapons } from './armory.mjs'
 
 // Aimed shots use the weapon's penetration budget. The dimensions are game
 // units: an awning occupies the entire stall but has only two thin sides.
@@ -19,7 +20,7 @@ export function pierce(kind, c, yaw, pitch, d) {
   const [resistance, , minimum] = properties
   const normal = Math.abs(c.w < c.d ? Math.sin(yaw) : Math.cos(yaw)) * Math.cos(pitch)
   if (normal < minimum) return 0
-  const capacity = kind === 'rifle' ? 1 : kind === 'smg' ? 0.465 : 0.205
+  const capacity = (typeof kind === 'string' ? weapons[kind] : kind)?.pen ?? 0.205
   const loss = (resistance * (1 + d * 0.0054)) / (normal * capacity)
   return Math.max(0, 1 - loss)
 }
@@ -46,7 +47,7 @@ export function projectile(g, trace, gun, yaw, pitch, aim) {
     }
     damageCover(g, cover, damage, p)
     if (!aim || n === 2 || !p.hp) return
-    power -= 1 - pierce(g.weapon, cover, yaw, pitch, distance(p, impact))
+    power -= 1 - pierce(gun, cover, yaw, pitch, distance(p, impact))
     if (power < 0.115) return
     g.events.push({ type: 'penetrate', material: materials[cover.kind][1], slot: p.slot, ...impact })
     excluded ??= []

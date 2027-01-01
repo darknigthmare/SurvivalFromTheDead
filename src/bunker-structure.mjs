@@ -62,12 +62,16 @@ function landSlab(g, s) {
   // dernière fois de la coque avant d’être repoussé au bord des gravats.
   const extent = { x, z, radius: w / 2, length: d, yaw: 0 }
   const buried = g.vehicles?.filter((v) => touches(v, extent)) ?? []
-  const rider = buried.includes(g.vehicle)
-  if (rider) {
-    wound(g, { x, z, kind: 'rubble' }, g.player, 74)
-    initRider(g.player)
-    g.vehicle = null
-    g.prompt = null
+  const crew = g.squad?.filter((p) => !p.left) ?? [g.player]
+  const riders = crew.filter((p) => buried.some((v) => v.id === p.vehicleId))
+  for (const p of riders) {
+    if (p.hp) wound(g, { x, z, kind: 'rubble' }, p, 74)
+    initRider(p)
+    p.prompt = null
+    if (p === g.player) {
+      g.vehicle = null
+      g.prompt = null
+    }
   }
   if (buried.length) {
     g.vehicles = g.vehicles.filter((v) => !buried.includes(v))
@@ -87,11 +91,13 @@ function landSlab(g, s) {
   })
   ++g.coverVersion
   const road = walkingSpace(g)
-  for (const a of [g.player, ...g.actors]) {
-    const ejected = rider && a === g.player
-    if (a.hp <= 0 || (!ejected && !overlaps(s, a, a.radius + 0.05))) continue
-    if (!ejected) wound(g, { x, z, kind: 'rubble' }, a, a === g.player ? 74 : 255)
-    if (a.hp && a.vehicleId == null) {
+  for (const a of [...crew, ...g.actors]) {
+    const ejected = riders.includes(a)
+    const member = crew.includes(a)
+    if ((!member && a.hp <= 0) || (!ejected && !overlaps(s, a, a.radius + 0.05))) continue
+    if (!ejected && a.hp) wound(g, { x, z, kind: 'rubble' }, a, member ? 74 : 255)
+    // Toute victime, même déjà à terre, reste accessible à la réanimation.
+    if ((member || a.hp) && a.vehicleId == null) {
       Object.assign(a, street(a.x, a.z, road), { y: 0, vy: 0, parkour: null, vault: null })
     }
   }

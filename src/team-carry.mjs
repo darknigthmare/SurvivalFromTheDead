@@ -1,3 +1,4 @@
+import { grade } from './alps-layout.mjs'
 import { atSurface, floorMap } from './heights-space.mjs'
 import { loadingBay } from './ambulance.mjs'
 import { admit } from './vehicle-seats.mjs'
@@ -17,15 +18,29 @@ const patient = (p) => p.carryPose === 'stretcher' || p.carryPose === 'shouldere
 export const readyForTransit = (p) => !p.disconnected && p.vehicleId == null && (p.hp > 0 || patient(p))
 
 function resting(p, g) {
-  return !p.parkour && p.vehicleId == null && (g.phase === 'heights' || p.y < 0.1) && !p.vy
+  return (
+    !p.parkour &&
+    p.vehicleId == null &&
+    (g.phase === 'heights' || p.y < (g.phase === 'alps' ? grade(p.z) : 0) + 0.1) &&
+    !p.vy
+  )
 }
 
 function carrySpace(g, p) {
   if (g.phase !== 'heights' || !p.floor) return walkingSpace(g)
   const at = atSurface(p, p.floor)
-  return { phase: 'heights', heights: { local: true, space: floorMap(p.floor, at.site) } }
+  return {
+    phase: 'heights',
+    heights: { local: true, space: floorMap(p.floor, at.site, false, g.heights.damage) },
+  }
 }
 function align(p, leader) {
+  if (leader.thermal) {
+    p.y = grade(p.z)
+    p.vy = 0
+    if (p.thermal) p.thermal.lift = 0
+    return
+  }
   if (leader.floor == null) return
   const at = atSurface(p, leader.floor)
   Object.assign(p, { y: at.y, floor: at.floor, stairs: at.stairs, jumpHeight: 0, vy: 0 })

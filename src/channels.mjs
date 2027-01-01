@@ -110,19 +110,39 @@ export function openChannel(g, index) {
   g.sos = { index: channel.index, ally, phase: 'search', time: 0, nextHit: 0 }
   g.events.push({ type: 'radio', text: channel.name + ' · ' + channel.faction + ' · SOS sur la carte' })
 }
+const ward = { x: -54, z: 91, name: 'Saint-Roch' }
+const subject = (s) => (s.transfer ? s.transfer.name : channels[s.index].name)
+// Le premier bracelet sorti d’Aster est repris à l’atterrissage. La mission
+// reste facultative et ne change pas les conditions de victoire de la partie.
+export function hospitalTransfer(g) {
+  const patient = g.flightReport?.transfer
+  if (!patient || !['classic', 'signal', 'horde'].includes(g.mode) || g.sos) return
+  const { id, litter } = patient
+  const name = ['Lina', 'Marc', 'Inès', 'Samir'][litter - 1]
+  const where = street(g.player.x - 4, g.player.z + 6, walkingSpace(g))
+  g.sos = {
+    transfer: { name, litter },
+    ally: { id, kind: 'passenger', ...where, hp: 65, y: 0, yaw: 0, speed: 0, radius: 0.31 },
+    phase: 'search',
+    time: 0,
+    nextHit: 0,
+  }
+  note(g, 'Aster 07 · ' + name + ' au repère SOS · Transfert facultatif')
+}
 export function rescuePoint(g) {
   const s = g.sos
   if (!s || g.phase !== 'ground' || s.phase === 'saved') return
-  return s.phase === 'search' || s.ally.hp <= 0 ? s.ally : exits[channels[s.index].exit]
+  return s.phase === 'search' || s.ally.hp <= 0 ? s.ally : s.transfer ? ward : exits[channels[s.index].exit]
 }
 export function rescueGoal(g) {
   const s = g.sos,
     dest = rescuePoint(g)
   if (!dest) return ''
-  const { name } = channels[s.index]
+  const name = subject(s)
   const meters = Math.ceil(distance(g.player, dest)) + ' m'
   if (s.phase === 'search') return 'SOS · Retrouvez ' + name + ' · ' + meters
   if (!s.ally.hp) return 'Relevez ' + name + ' · ' + meters
+  if (s.transfer && s.time > 0) return 'Admission · ' + name + ' · ' + Math.ceil(5 - s.time) + ' s'
   if (s.time > 0) return 'Défendez ' + name + ' · ' + Math.ceil(5 - s.time) + ' s'
   if (distance(s.ally, g.player) > 12)
     return name + ' derrière vous · ' + Math.ceil(distance(s.ally, g.player)) + ' m'
@@ -140,14 +160,14 @@ export function helpContact(g, input) {
   )
     return false
   const a = s.ally,
-    { name } = channels[s.index]
+    name = subject(s)
   if (s.phase === 'search') {
     if (!input.use) g.prompt = { action: 'use', text: 'Escorter ' + name }
     else {
       s.phase = 'escort'
       note(g, name + ' vous suit · Rejoignez ' + rescuePoint(g).name)
       s.nav = navigator(g)
-      spawnPack(g, 3 + s.index, a, 15)
+      spawnPack(g, 3 + (s.index ?? 0), a, 15)
       g.noise = { x: a.x, z: a.z, until: g.time + 6 }
       if (s.index === 5) g.events.push({ type: 'scream', x: a.x, z: a.z })
     }
@@ -195,13 +215,18 @@ export function followContact(g, dt) {
       a.down = 1
       a.dead = 0.92
       s.time = 0
-      note(g, channels[s.index].name + ' à terre · Revenez lui prêter main-forte')
+      note(g, subject(s) + ' à terre · Revenez lui prêter main-forte')
       return
     }
   }
   a.hit = Math.max(0, (a.hit || 0) - dt)
   const end = rescuePoint(g)
-  if (distance(p, end) > 5 || distance(a, end) > 5 || g.vehicle) {
+  if (
+    distance(p, end) > 5 ||
+    distance(a, end) > 5 ||
+    g.vehicle ||
+    (s.transfer && (!clear(a, end, 1, 1, 0, g) || !clear(p, end, 1, 1, 0, g)))
+  ) {
     s.time = 0
     return
   }
@@ -213,6 +238,11 @@ export function followContact(g, dt) {
   s.time += dt
   if (s.time >= 5 - 1e-7) {
     s.phase = 'saved'
+    if (s.transfer) {
+      g.player.loot += 95
+      g.player.medkits++
+      return note(g, 'Saint-Roch · ' + subject(s) + ' admis aux urgences · +95 CR et 1 soin')
+    }
     note(g, 'Contact évacué · Rapport à sécuriser par votre extraction')
   }
 }

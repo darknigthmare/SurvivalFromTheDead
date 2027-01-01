@@ -177,7 +177,7 @@ export function lofts(group, map, specular = 0x262522, emissive = false) {
     indices = [],
     colors = []
   const color = new T.Color()
-  function surface(u, v, fn, tint, repeat = 1) {
+  function surface(u, v, fn, tint, repeat = 1, cut) {
     const start = pos.length / 3
     for (let j = 0; j <= v; j++)
       for (let i = 0; i <= u; i++) {
@@ -188,7 +188,7 @@ export function lofts(group, map, specular = 0x262522, emissive = false) {
         uv.push(...(typeof repeat === 'function' ? repeat(s, t) : [s * repeat, t]))
         color.set(tint)
         colors.push(color.r * shade, color.g * shade, color.b * shade)
-        if (i < u && j < v) {
+        if (i < u && j < v && !cut?.((i + 0.5) / u, (j + 0.5) / v)) {
           const n = start + j * (u + 1) + i
           indices.push(n, n + 1, n + 1 + u, n + 1, n + 2 + u, n + 1 + u)
         }

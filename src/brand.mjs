@@ -99,6 +99,7 @@ export const modeIcon = (mode) =>
           horde: 'Biohazard',
           signal: 'Radio',
           alps: 'Map',
+          paris: 'Map',
           bunker: 'ShieldAlert',
           hardcore: 'ShieldAlert',
         }[mode] || 'Skull',

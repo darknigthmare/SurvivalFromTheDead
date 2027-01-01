@@ -1,3 +1,4 @@
+import { atCustoms, divideReward, assembly } from './operations.mjs'
 import { movement, combat, distraction, pickup } from './simulation.mjs'
 import {
   walls,
@@ -21,10 +22,12 @@ import { advanceTrauma, antidote } from './medical.mjs'
 import { canExtract } from './mission.mjs'
 
 const floors = []
+export function vaultSpace(vault) {
+  const k = Number(!!vault.power)
+  return (floors[k] ??= createSpace([...walls, ...furniture, ...(k ? [] : gates)], 0, 46))
+}
 function stage(g) {
-  const k = Number(g.vault.power)
-  const fixed = [...walls, ...furniture, ...(k ? [] : gates)]
-  g.baseSpace = floors[k] ??= createSpace(fixed, 0, 46)
+  g.baseSpace = vaultSpace(g.vault)
   ++g.coverVersion
   g.navigate = navigator(g)
 }
@@ -38,7 +41,7 @@ function noise(g, target, duration) {
 // Le sas se referme. Ne pas dupliquer le registre, les objets, les balles,
 // le joueur ou sa chronologie quand le secteur de surface est déchargé.
 export function enterBunker(g) {
-  if (g.phase !== 'ground' || g.mode !== 'bunker' || !g.mission.transmitted) return
+  if (g.phase !== 'ground' || !atCustoms(g) || !g.mission.transmitted) return
   const p = g.player
   g.vault = {
     power: false,
@@ -88,7 +91,8 @@ function finish(g, outcome) {
   g.player.speed = 0
   g.events.push({ type: 'end' })
 }
-function token(g, amount) {
+export function token(g, amount) {
+  if (g.squad) return divideReward(g, amount)
   g.player.loot += amount
   loot(g.match, 'local', amount)
 }
@@ -98,6 +102,7 @@ const limit = 38,
   hold = 8
 export const remaining = (g) => Math.max(0, Math.ceil((g.vault.until ?? 0) - g.time - 1e-8))
 export function bunkerTarget(g) {
+  if (g.extraction) return g.extraction.exit
   const v = g.vault
   if (!v.power) return generator
   if (!v.dossier) return dossier
@@ -107,6 +112,8 @@ export function bunkerTarget(g) {
 }
 export function bunkerGoal(g) {
   const v = g.vault
+  if (assembly(g.extraction))
+    return assembly(g.extraction) + (g.extraction.exit.kind === 'freight' ? ' · ' + remaining(g) + ' s' : '')
   if (g.extraction)
     return (
       (g.extraction.contested ? 'Chassez les intrus · ' : 'Défendez ' + g.extraction.exit.code + ' · ') +
@@ -124,10 +131,14 @@ export function bunkerGoal(g) {
 // visible, ne jamais créer la menace devant une arme en train de viser.
 function surge(g, entries, limit = 4) {
   let deployed = 0
-  const p = g.player
+  const watchers = g.squad?.filter((p) => !p.left) ?? [g.player]
   for (const [kind, x, z] of entries) {
     const at = { x, z }
-    if (distance(p, at) < 10 || clear(p, at, p.y + 1.65, 1.8, 0, g) || !clear(at, at, 0, 0, 0.51, g)) continue
+    if (
+      watchers.some((p) => distance(p, at) < 10 || clear(p, at, p.y + 1.65, 1.8, 0, g)) ||
+      !clear(at, at, 0, 0, 0.51, g)
+    )
+      continue
     if (g.actors.some((a) => distance(a, at) < 1.55)) continue
     const a = spawn(g, kind, at)
     if (a) {
@@ -138,6 +149,7 @@ function surge(g, entries, limit = 4) {
 }
 function power(g) {
   g.vault.power = true
+  if (g.squad) g.vault.engineer = g.player.slot
   g.vault.openAt = g.time
   stage(g)
   noise(g, generator, 6)
@@ -151,6 +163,7 @@ function power(g) {
 function seize(g) {
   const v = g.vault
   v.dossier = true
+  if (g.squad) v.carrier = g.player.slot
   v.taken = g.time
   v.until = g.time + limit + (v.optional ? extension : 0)
   v.nextAlarm = g.time + 8
@@ -167,10 +180,10 @@ function seize(g) {
     ['walker', 0, -32],
   ])
 }
-function inspect(g, input) {
+export function inspect(g, input, carrying = false) {
   const v = g.vault
-  g.prompt = null
-  if (g.extraction) return
+  if (!carrying) g.prompt = null
+  if (g.extraction && (!g.squad || carrying)) return
   const offer = (text, action) => {
     g.prompt = { action: 'use', text }
     if (input.use && action) {
@@ -178,19 +191,25 @@ function inspect(g, input) {
       action()
     }
   }
+  const exit = shafts.find((e) => near(g, e, 3.05))
+  if (carrying && !exit) return
   if (!v.power && near(g, generator)) return offer('Remettre le groupe en marche', () => power(g))
   if (!v.optional && near(g, archive))
-    return offer('Prendre le registre · +90 CR' + (!v.closed ? ' · +24 s pour X' : ''), () => {
-      v.optional = true
-      if (v.dossier && !v.closed) v.until += extension
-      token(g, 90)
-      message(g, 'Registre · Un second vol était annoncé avant le premier départ', 'recorder')
-    })
+    return offer(
+      (g.squad ? 'Registre · 90 CR à partager' : 'Prendre le registre · +90 CR') +
+        (!v.closed ? ' · +24 s pour X' : ''),
+      () => {
+        v.optional = true
+        if (g.squad) v.archivist = g.player.slot
+        if (v.dossier && !v.closed) v.until += extension
+        token(g, 90)
+        message(g, 'Registre · Un second vol était annoncé avant le premier départ', 'recorder')
+      },
+    )
   if (v.power && !v.dossier && near(g, dossier))
     return offer('Prendre le dossier · Alarme dans le secteur', () => seize(g))
   if (!v.power && gates.some((b) => distance(g.player, b) < 3)) return offer('Porte bloquée · Réarmez G')
-  const exit = shafts.find((e) => near(g, e, 3.05))
-  if (exit) {
+  if (exit && !g.extraction) {
     if (!v.dossier) return offer('Dossier du laboratoire requis')
     if (!canExtract(g, exit)) return offer('Condamné · Suivez Y')
     if (exit === freight && v.until - g.time < hold - 1e-7) return offer('Délai trop court · Rejoignez Y')
@@ -238,7 +257,7 @@ function inspect(g, input) {
       () => pickup(g, nearest),
     )
 }
-function crisis(g) {
+export function crisis(g) {
   const v = g.vault
   if (!v.dossier) return
   // La travée nord cède après la traversée rapide. Un porteur du registre
@@ -250,7 +269,7 @@ function crisis(g) {
   if (!v.closed && g.time + 1e-7 >= v.until) {
     v.closed = true
     v.closedAt = g.time
-    if (g.extraction?.exit === freight) g.extraction = null
+    if (g.extraction?.exit.kind === 'freight') g.extraction = null
     message(g, 'Monte-charge condamné · Déversoir Y à l’ouest', 'siren', freight)
   } else if (!v.closed && g.time >= v.nextAlarm) {
     v.nextAlarm = g.time + (remaining(g) > 12 ? 8 : 3)

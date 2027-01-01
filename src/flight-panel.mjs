@@ -1,5 +1,5 @@
 import { flights } from './flight-layout.mjs'
-export function flightResult(f) {
+export function flightResult(f, d) {
   if (!f) return ''
   const name = f.kind === 'aid' ? 'Aster 07' : f.kind === 'civil' ? 'ML 218' : 'Cargo'
   const exit = !f.exit
@@ -10,6 +10,16 @@ export function flightResult(f) {
         ? 'Rampe arrière'
         : 'Porte ' + f.exit
   const log = ['Foyer initial · ' + f.infected[0]]
+  if (d?.openedAt)
+    log.push(
+      'HALO · ' +
+        (d.automatic ? 'Secours' : 'Ouverture manuelle') +
+        ' à ' +
+        Math.round(d.openedAt) +
+        ' m · ' +
+        d.elapsed.toFixed(1) +
+        ' s de vol',
+    )
   if (f.kind !== 'cargo') {
     log.push((f.kind === 'aid' ? 'Blessés' : 'Passagers') + ' évacués · ' + f.saved + ' / 4')
     if (f.leak) log.push('Dépressurisation')

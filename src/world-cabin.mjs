@@ -21,7 +21,6 @@ export function cabin(group, textures) {
   const b = batch(interior, maps)
   const ribs = lofts(interior, maps.panel)
   const fabric = lofts(interior, maps.fabric, 0x151411)
-  const glass = lofts(interior, maps.window, 0, true)
   const hull = lofts(interior, maps.fabric, 0x141312)
   const frame = lofts(interior, null, 0x68615a)
   const tau = Math.PI * 2
@@ -35,8 +34,8 @@ export function cabin(group, textures) {
     const z = -8 + j * 1.34
     if (j < 12)
       hull.surface(
-        44,
-        8,
+        j % 2 ? 44 : 158,
+        j % 2 ? 8 : 19,
         (u, v) => {
           const arc = Math.sin(4 * Math.PI * u * 3) * Math.sin(Math.PI * v)
           return [
@@ -46,6 +45,7 @@ export function cabin(group, textures) {
         },
         0x908a7d,
         9,
+        j % 2 ? undefined : (u, v) => Math.hypot(arch(u, z)[1] - 1.212, (v - 0.5) * 1.34) < 0.517,
       )
     ribs.surface(44, 3, (u, v) => [...arch(u, z + v * 0.14 - 0.07, 0.936), 0.8 + v * 0.15], 0xa7a699, 12)
     for (const side of [-1, 1]) {
@@ -186,23 +186,23 @@ export function cabin(group, textures) {
               const r = width + Math.cos(v * tau) * depth * 0.4
               return [
                 s * (offset + Math.sin(v * tau) * depth * 0.4),
-                2.055 + r * Math.cos(u * tau),
+                1.421 - (offset - 3.09) * 0.52 + r * Math.cos(u * tau),
                 z + r * Math.sin(u * tau),
               ]
             },
             tint,
           )
         }
-        glass.surface(
-          24,
+        // Tunnel biseauté entre le joint intérieur et le revêtement extérieur.
+        frame.surface(
+          36,
           2,
           (u, v) => [
-            s * (3.125 + 0.012 * v),
-            2.055 + Math.cos(u * tau) * 0.324 * v,
-            z + Math.sin(u * tau) * 0.324 * v,
+            s * (3.092 + v * 0.423),
+            1.421 - v * 0.209 + Math.cos(u * tau) * (0.315 + v * 0.234),
+            z + Math.sin(u * tau) * (0.315 + v * 0.234),
           ],
-          0xffe6c0,
-          (u, v) => [0.5 + 0.5 * v * Math.sin(u * tau), 0.5 + 0.5 * v * Math.cos(u * tau)],
+          0x475159,
         )
         box(x, 2.76, z, 0.27, 0.25, 0.72, dark)
         beam(s * 2.824, 2.646, z - 0.295, s * 2.824, 2.646, z + 0.295, 0.108, 0xff4122, 0.108, 'lit', true)
@@ -259,20 +259,20 @@ export function cabin(group, textures) {
           tone,
         )
       }
-      pad(3.13, 1.12, 0.1, 0.56, 0.48, 0.12)
+      pad(3.13, 0.825, 0.1, 0.274, 0.48, 0.12)
       pad(2.99, 0.53, 0.305, 0.068, 0.47)
       for (const k of [-1, 1]) {
         const z0 = z + k * 0.42
         beam(s * 2.71, 0.49, z0, s * 3.22, 0.04, z0, 0.05, metal, 0.05, '', true)
         beam(s * 2.76, 0.04, z0, s * 3.23, 0.49, z0, 0.05, metal, 0.05, '', true)
         beam(s * 2.67, 0.54, z0, s * 3.19, 0.54, z0, 0.048, steel, 0.048, '', true)
-        beam(s * 3.14, 1.72, z0, s * 2.95, 0.49, z0, 0.05, metal, 0.05, '', true)
+        beam(s * 3.14, 1.08, z0, s * 2.95, 0.49, z0, 0.05, metal, 0.05, '', true)
         const az = z + k * 0.223
         const short = random() * 0.33
         for (let i = 0; i < 5; i++) {
           const pt = (t) => [
             s * (3.07 - 0.166 * t - Math.sin(t * Math.PI) * 0.052),
-            1.7 - t * (0.93 - short),
+            1.09 - t * (0.49 - short),
             az + 0.075 * Math.sin(Math.PI * t) * k,
           ]
           beam(...pt(i / 5), ...pt((i + 1) / 5), 0.016, 0x2a2923, 0.075)
@@ -281,25 +281,25 @@ export function cabin(group, textures) {
         box(s * 2.87, 0.8 + short, az, 0.011, 0.078, 0.073, dark)
         beam(s * 2.68, 0.64, az, s * 2.96, 0.68, az + 0.06, 0.036, dark, 0.084)
       }
-      beam(s * 3.17, 1.725, z - 0.48, s * 3.17, 1.725, z + 0.48, 0.039, 0xb7ac9a, 0.039, '', true)
-      if (j % 3 === 0) wall(s * 2.999, 1.42, z, 0.207, 0.1, -s * halfPi, 0xddcbb0, 'placard')
+      beam(s * 3.17, 1.09, z - 0.48, s * 3.17, 1.09, z + 0.48, 0.039, 0xb7ac9a, 0.039, '', true)
+      if (j % 3 === 0) wall(s * 2.999, 0.93, z, 0.207, 0.1, -s * halfPi, 0xddcbb0, 'placard')
     }
     // Caisses arrimées derrière le filet de retenue.
-    for (const z of [-5.62, 6.99]) {
-      box(s * 3.08, 1.04, z, 0.83, 2.08, 2.22, 0x81795b, 0, 0, 0, 'fabric')
+    for (const z of [-5.99, 7.09]) {
+      box(s * 3.08, 0.89, z, 0.83, 1.78, 1.636, 0x81795b, 0, 0, 0, 'fabric')
       for (let j = 0; j < 8; j++) {
-        const y = j * 0.27 + 0.15
-        box(s * 2.65, y, z, 0.04, 0.045, 2.28, dark)
-        box(s * 2.65, 1.04, z + j * 0.3 - 1.05, 0.05, 2.12, 0.046, dark)
+        const y = j * 0.217 + 0.15
+        box(s * 2.65, y, z, 0.04, 0.045, 1.69, dark)
+        box(s * 2.65, 0.89, z + j * 0.22 - 0.77, 0.05, 1.82, 0.046, dark)
       }
-      for (const k of [-1, 1]) box(s * 2.63, 1.04, z + k * 0.76, 0.05, 2.13, 0.09, yellow)
+      for (const k of [-1, 1]) box(s * 2.63, 0.89, z + k * 0.67, 0.05, 1.82, 0.09, yellow)
       label(s * 2.585, 1.35, z, 1.35, -s * halfPi, 6)
       wall(s * 2.598, 0.96, z + 0.11, 0.41, 0.205, -s * halfPi, 0xffe8c1, 'placard')
       for (const k of [-1, 1]) {
-        box(s * 2.61, 1.65, z + k * 0.76, 0.043, 0.15, 0.135, metal)
-        box(s * 2.58, 1.65, z + k * 0.76, 0.033, 0.081, 0.099, dark)
+        box(s * 2.61, 1.49, z + k * 0.67, 0.043, 0.15, 0.135, metal)
+        box(s * 2.58, 1.49, z + k * 0.67, 0.033, 0.081, 0.099, dark)
         for (let j = 0; j < 3; j++)
-          box(s * 3.07, 0.42 + j * 0.61, z + k * 1.12, 0.79, 0.59, 0.037, 0x82805e, 0, 0, 0, 'panel')
+          box(s * 3.07, 0.32 + j * 0.57, z + k * 0.825, 0.79, 0.55, 0.037, 0x82805e, 0, 0, 0, 'panel')
       }
     }
     // Petits câbles lâches suspendus au plafond.
@@ -362,7 +362,7 @@ export function cabin(group, textures) {
   }
   b.flush()
   finishMetal(interior, maps)
-  for (const surface of [ribs, hull, fabric, frame, glass]) surface.flush()
+  for (const surface of [ribs, hull, fabric, frame]) surface.flush()
   const wash = new T.PointLight(0xffcf9a, 19, 10, 1.6)
   wash.position.set(0, 2.42, -7.42)
   interior.add(wash)

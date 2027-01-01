@@ -1,4 +1,21 @@
-# Massilia 0.9 — trois départs en avion
+# Massilia 0.10 — trois départs en avion
+
+## Survol et saut HALO
+
+Les profils commencent en **HALO**. La séquence de 5,4 s passe du fuselage à l’allée de la cabine. Une action ou un déplacement rend immédiatement le contrôle. Le compte à rebours et les attaques attendent la fin de cette séquence. Désactiver les mouvements de caméra la supprime aussi. La destination est la géométrie rendue au sol, décalée sous l’appareil. Les hublots ont des ouvertures dans la coque. Le vol militaire part vers le sud, les deux autres vols suivent l’axe opposé.
+
+1. En soute, gagnez le bord de la rampe et regardez vers le bas. À partir du signal, **Espace** donne le départ. En cabine, rejoignez une issue ouverte.
+2. En chute libre, utilisez les commandes de déplacement et orientez le regard. **Maj** augmente la vitesse limite. **V** bascule entre gants en vue subjective et personnage suspendu.
+3. **Espace** déclenche une ouverture manuelle. À 135 m la sécurité ouvre la voile. Le clic droit permet de freiner. Les suspentes se tendent avant le gonflage complet. Le jeu effectue l’arrondi à 6 m.
+4. Le bilan conserve l’altitude d’ouverture et la durée de descente. Ouvrir à la main et réussir la sortie valide le contrat *Sous voile*. Le choix **Express** conserve l’insertion automatique de six secondes sans survol.
+
+Le jeu compresse la distance verticale au-dessus de 75 m et le temps de chute. L’altimètre exprime une hauteur simulée de 2 350 à 2 040 m au moment du saut. Les vitesses affichées précèdent l’accélération de l’horloge. Le modèle sert au jeu. Les trajectoires ne reproduisent pas une procédure aéronautique.
+
+### Transfert de Saint-Roch
+
+Sur Aster 07, le premier patient à franchir la porte peut ensuite être escorté depuis la zone d’arrivée du port. Ce parcours complémentaire existe dans Survie classique, Signal perdu et Nuit des hordes. Le bracelet du lit détermine le nom de la personne. **E** au repère SOS commence l’escorte ou relève la personne à terre. Le hall de Saint-Roch se situe en (−54, 91). Les deux acteurs doivent y rester cinq secondes à pied, à moins de 5 m et sans cloison entre eux et le point d’admission. Le premier appel attire cinq infectés. Partir interrompt les soins.
+
+Une admission ajoute 95 crédits au sac et un soin sur place. L’hôpital prépare un soin pour la prochaine sortie solo standard. Le registre du refuge conserve aussi les transferts non terminés. La mission du mode choisi reste indépendante du transfert.
 
 ## Choisir un départ
 

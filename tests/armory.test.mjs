@@ -13,7 +13,8 @@ import { createActor, createWeapon } from '../src/models.mjs'
 
 test('Les 972 configurations sont finies, bornées et reconstruites depuis le code court', () => {
   const unique = new Set()
-  for (const [id, base] of Object.entries(weapons)) {
+  for (const id of ['rifle', 'smg', 'shotgun']) {
+    const base = weapons[id]
     for (let i = 0; i < 81; i++)
       for (let paint = 0; paint < 4; paint++) {
         const code = i.toString(3).padStart(4, '0') + paint

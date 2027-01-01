@@ -4,6 +4,7 @@ import { clear } from './sim-space.mjs'
 // retirer une silhouette éloignée que si tête et épaules sont toutes masquées.
 export function hidden(g, eye, body, economy, crate = false) {
   if (
+    g.phase !== 'paris' &&
     g.phase !== 'alps' &&
     g.phase !== 'ground' &&
     g.phase !== 'bunker' &&

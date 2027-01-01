@@ -29,6 +29,7 @@ export function atmosphere(parent, night, random) {
   const uniforms = {
     panorama: { value: portSky() },
     storm: { value: 0 },
+    fly: { value: 0 },
     flash: { value: 0 },
     skyNoise: { value: noise },
     night: { value: night },
@@ -49,7 +50,7 @@ export function atmosphere(parent, night, random) {
         }`,
       fragmentShader: `
         uniform sampler2D panorama,skyNoise;
-        uniform float storm,flash,t;
+        uniform float storm,flash,t,fly;
         uniform bool night;
         varying vec3 vPos;
         void main(){
@@ -66,6 +67,7 @@ export function atmosphere(parent, night, random) {
           float ds=length(d-sun);
           vec3 light=vec3(1.,.57,.246);
           vec3 color=clouds*1.35+light*(.3*exp(-ds*4.)+.7*exp(-ds*18.)+2.5*exp(-ds*76.));
+          color=mix(color,mix(vec3(.045,.127,.164),vec3(.62,.54,.48),smoothstep(-.44,.05,d.y)),fly*(1.-smoothstep(-.015,.15,d.y)));
           if(night) {
             float l=dot(clouds,vec3(.25,.58,.17));
             color=vec3(.007,.013,.032)+vec3(.077,.149,.27)*l;
@@ -90,7 +92,7 @@ export function atmosphere(parent, night, random) {
   sky.renderOrder = 10
   sky.frustumCulled = false
   const water = new T.Mesh(
-    new T.PlaneGeometry(800, 800),
+    new T.PlaneGeometry(1800, 1800),
     new T.ShaderMaterial({
       uniforms,
       vertexShader: `
@@ -102,7 +104,7 @@ export function atmosphere(parent, night, random) {
       fragmentShader: `
       uniform sampler2D skyNoise;
       uniform sampler2D panorama;
-      uniform float t,storm,flash;
+      uniform float t,storm,flash,fly;
       uniform bool night;
       varying vec3 vPos;
       void main() {
@@ -125,7 +127,12 @@ export function atmosphere(parent, night, random) {
         vec3 photo=texture2D(panorama,uvHorizon).rgb;
         if(night)photo=vec3(.007,.013,.032)+vec3(.077,.149,.27)*dot(photo,vec3(.25,.58,.17));
         else photo=photo*1.35+vec3(1.,.57,.246)*.30*exp(-4.*length(dir-normalize(vec3(-32.,51.,-167.))));
-        color=mix(color,photo,smoothstep(185.,365.,radius));
+        color=mix(color,photo,smoothstep(180.,355.,length(vPos.xz-cameraPosition.xz)));
+        vec3 outer=mix(vec3(.037,.096,.117),vec3(.49,.436,.369),smoothstep(-.64,.04,dir.y));
+        vec3 ocean=mix(vec3(.014,.062,.083),sky,.07)+vec3(1.,.51,.21)*glare*1.35;
+        ocean+=.06*texture2D(skyNoise,vPos.xz*.0033).r;
+        color=mix(color,mix(ocean,outer,smoothstep(120.,392.,length(vPos.xz-cameraPosition.xz)))*(night?.091:1.),fly);
+        color=mix(color,mix(vec3(.045,.127,.164),vec3(.62,.54,.48),smoothstep(-.44,.05,dir.y)),fly*smoothstep(319.,498.,radius)*(night?0.:1.));
         vec3 stormLight=vec3(.18,.24,.31)*(.4+dot(color,vec3(.2,.6,.2))*.85);
         color=mix(color,stormLight*(night?.25:1.)+vec3(.24,.31,.39)*flash,.92*storm);
         gl_FragColor=vec4(color,1.);
@@ -135,12 +142,44 @@ export function atmosphere(parent, night, random) {
   )
   water.renderOrder = 9
   water.rotation.x = -Math.PI * 0.5
-  parent.add(sky, water)
-  return (time, inCabin, rain, flash) => {
+  // Brume entre l'appareil et les dernières rangées de bâtiments. Plus
+  // on regarde à la verticale, plus les repères au sol restent dégagés.
+  const mist = new T.Mesh(
+    new T.PlaneGeometry(1340, 1340),
+    new T.ShaderMaterial({
+      uniforms,
+      transparent: true,
+      depthWrite: false,
+      side: T.DoubleSide,
+      vertexShader: `varying vec3 world;
+      void main(){world=(modelMatrix*vec4(position,1.)).xyz;
+      gl_Position=projectionMatrix*viewMatrix*vec4(world,1.); }`,
+      fragmentShader: `varying vec3 world;uniform float t,fly;
+      uniform sampler2D skyNoise; uniform bool night;
+      void main(){
+        vec3 dir=normalize(world-cameraPosition);
+        vec2 uv=world.xz*.0023+vec2(.002,-.009)*t;
+        float n=texture2D(skyNoise,uv).r+.36*texture2D(skyNoise,uv*2.7).r;
+        float horizon=1.-smoothstep(.0,.54,abs(dir.y));
+        float wisp=smoothstep(.71,.951,n)*(.112+.41*horizon);
+        vec3 tint=mix(vec3(.48,.50,.53),vec3(.99,.88,.71),n);
+        if(night)tint*=vec3(.055,.078,.115);
+        gl_FragColor=vec4(tint,fly*(wisp+.26*horizon));
+        #include <colorspace_fragment>
+      }`,
+    }),
+  )
+  mist.rotation.x = -Math.PI * 0.5
+  parent.add(sky, water, mist)
+  return (time, inCabin, rain, flash, path, viewHeight = 0) => {
+    uniforms.fly.value = path ? 1 : Math.min(1, Math.max(0, (viewHeight - 9) / 58))
+    mist.visible = !!(path || viewHeight > 51)
+    mist.position.y = path ? -path.y * 0.6 : viewHeight * 0.39
     uniforms.t.value = time
     uniforms.storm.value = rain
     uniforms.flash.value = flash
-    water.position.y = inCabin ? -62 : -2
+    water.visible = !path || !['paris', 'alps'].includes(path.op)
+    water.position.y = path ? -path.y - 2 : -2
   }
 }
 

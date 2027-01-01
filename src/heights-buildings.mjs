@@ -1,3 +1,4 @@
+import { part } from './heights-weakpoints.mjs'
 import { sites, objects, slabs, rise, side } from './heights-layout.mjs'
 import { decal, face } from './city-detail.mjs'
 import { paint } from './world-art.mjs'
@@ -287,9 +288,9 @@ export function parquet(random) {
       }
   })
 }
-export function buildings(b, random) {
-  for (const o of objects) if (o.site) shell(b, o, random)
-  for (const o of slabs) shell(b, o, random)
+export function buildings(b, random, moving = {}) {
+  for (const o of objects) if (o.site) shell(moving[part(o)] ?? b, o, random)
+  for (const o of slabs) shell(moving[part(o)] ?? b, o, random)
   const { box, pipe, beam } = b
   for (const [i, s] of sites.entries()) {
     const { x, z, top, tint } = s
@@ -336,9 +337,17 @@ export function buildings(b, random) {
       }
       for (const t of [-1, 1]) {
         const u = x + f * 1.18 + t * 0.986
-        beam(u, y + 0.846, z + f * 3.5, u, y + rise + 0.846, z - f * 3.5, 0.063, brass, 0.063, '', true)
+        const rail = (i === 0 && !floor && moving.stairs) || b
+        rail.beam(u, y + 0.846, z + f * 3.5, u, y + rise + 0.846, z - f * 3.5, 0.063, brass, 0.063, '', true)
         for (let j = 0; j < 6; j++)
-          pipe(u, y + 0.4 + (rise * (0.5 + j)) / 6, z + f * (0.5 - (j + 0.5) / 6) * 7, 0.039, 0.873, cast)
+          rail.pipe(
+            u,
+            y + 0.4 + (rise * (0.5 + j)) / 6,
+            z + f * (0.5 - (j + 0.5) / 6) * 7,
+            0.039,
+            0.873,
+            cast,
+          )
         // The next landing is signed on the door header, above headroom.
         if (t === -1 && floor === -1) continue
         const next = floor + t

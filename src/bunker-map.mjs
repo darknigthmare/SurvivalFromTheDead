@@ -85,6 +85,10 @@ export function drawBunker(ctx, g, size, mini, c) {
     label(done ? '✓' : code, station.x, station.z, bg, mark * 1.65)
   }
   for (const a of g.actors) if (a.hp && !a.sleep && distance(a, p) < 23) dot(a, mini ? 1.6 : 0.8, c.danger)
+  for (const m of g.mates ?? []) {
+    dot(m, mini ? 2.45 : 1.75, m.down ? c.danger : m.disconnected ? '#839495' : c.ally)
+    if (!mini) label(m.down ? '+' : String(1 + m.slot), m.x, m.z, bg, 2.7)
+  }
   const r = mini ? 4.65 : 2
   ctx.translate(p.x, p.z)
   ctx.rotate(-p.yaw)

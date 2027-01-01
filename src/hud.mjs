@@ -1,13 +1,17 @@
+import { flightHud } from './halo-hud.mjs'
 import { scent } from './turn.mjs'
 import { conditionText, concealment } from './survival.mjs'
 import { routeGoal } from './evac-routes.mjs'
 import { rescueGoal } from './channels.mjs'
+import { parisHUD } from './paris-map.mjs'
+import { parisGoal } from './paris.mjs'
 import { altitudeHUD } from './alps-map.mjs'
 import { alpineGoal } from './alps.mjs'
 import { heightsGoal } from './heights.mjs'
 import { flightStatus } from './flight.mjs'
 import { weight } from './scavenger-inventory.mjs'
 import { Vector3 } from 'three'
+import { atCustoms } from './operations.mjs'
 import { bunkerGoal, bunkerTarget } from './bunker.mjs'
 import { warningText } from './bunker-structure.mjs'
 import { metroGoal } from './metro.mjs'
@@ -15,6 +19,8 @@ import { floodAt } from './hazards.mjs'
 import { bunker, canExtract, signalMode, objective, sendTime } from './mission.mjs'
 import { exits } from './world-layout.mjs'
 import { PLANE_TIME, EXTRACTION_TIME, traceShot, weapons } from './simulation.mjs'
+import { tuned, braced, shotCone } from './armory.mjs'
+import { fireModes } from './weapon-catalog.mjs'
 import { distance } from './sim-space.mjs'
 import { drawMap } from './map.mjs'
 
@@ -51,7 +57,11 @@ export class HUD {
       {
         kill: (e.headshot ? 'Tête · ' : '') + (e.kind === 'rival' ? 'Rival abattu' : 'Infecté abattu'),
         heal: 'Soin appliqué',
-        land: 'Massilia  //  Zone portuaire',
+        land: g?.paris
+          ? 'Paris  //  Rive gauche'
+          : g?.alps
+            ? 'Alpes  //  Aiguille Blanche'
+            : 'Massilia  //  Zone portuaire',
         call: 'Signal envoyé',
       }[e.type]
     if (label) {
@@ -59,12 +69,13 @@ export class HUD {
       this.messages.length = Math.min(3, this.messages.length)
     }
   }
-  draw(g, camera, third) {
+  draw(g, camera, third, laserPoint) {
     const { orange, mint, ally, danger } = tactical(this.settings.palette)
     const c = this.ctx,
       canvas = c.canvas,
       p = g.player,
       t = g.time
+    const gun = tuned(g.weapon, g.phase === 'refuge' ? undefined : p.mods)
     const ratio = Math.min(2, devicePixelRatio)
     const w = innerWidth,
       h = innerHeight,
@@ -112,6 +123,22 @@ export class HUD {
     shade.addColorStop(0, 'transparent')
     shade.addColorStop(1, hurt || p.hp < 25 ? `rgba(170,8,2,${0.35 + hurt * 0.8})` : '#000a')
     rect(0, 0, w, h, shade)
+    if (
+      flightHud(g, {
+        c,
+        w,
+        h,
+        x,
+        edge,
+        small,
+        label,
+        rect,
+        key,
+        mobile: this.mobile,
+        settings: this.settings,
+      })
+    )
+      return
     if (hurt) {
       c.save()
       c.translate(x, y)
@@ -129,20 +156,20 @@ export class HUD {
       // In shoulder view the camera and barrel rays diverge at close range.
       const dx = p.survival?.yaw || 0,
         dy = p.survival?.pitch || 0
-      const aim = third && traceShot(g, p.yaw + dx, p.pitch + dy, weapons[g.weapon])
+      const aim = laserPoint || (third && traceShot(g, p.yaw + dx, p.pitch + dy, weapons[g.weapon])?.impact)
       if (aim) {
-        const point = new Vector3().copy(aim.impact).project(camera)
+        const point = new Vector3().copy(aim).project(camera)
         c.translate(x * (1 + point.x), y * (1 - point.y))
       } else {
         const focal = y / Math.tan((camera.fov * Math.PI) / 360)
         c.translate(x - dx * focal * Math.cos(p.pitch), y - dy * focal)
       }
-      const gap = 5 + p.recoil * 8 + Math.min(3, p.speed)
+      const gap = 5 + p.recoil * 8 * gun.kick + Math.min(18, shotCone(gun, p, p.aim > 0.6) * y)
       c.shadowColor = 'black'
       c.shadowBlur = 3
       const color = this.settings.contrast ? '#fff000' : white
       if (p.aim < 0.6 || this.settings.contrast) {
-        rect(-1.5, -1.5, 3, 3, color)
+        if (!laserPoint || this.settings.contrast) rect(-1.5, -1.5, 3, 3, color)
         for (let i = 0; i < 4; i++) {
           rect(-1, gap, 2, 7, color)
           c.rotate(Math.PI / 2)
@@ -286,9 +313,9 @@ export class HUD {
     } else {
       const m = g.mission,
         target =
-          g.alps || g.phase === 'metro' || g.phase === 'heights'
+          g.paris || g.alps || g.phase === 'metro' || g.phase === 'heights'
             ? null
-            : g.mode === 'bunker' && m.transmitted
+            : atCustoms(g) && m.transmitted
               ? g.vault
                 ? bunkerTarget(g)
                 : bunker
@@ -308,6 +335,9 @@ export class HUD {
         const c = g.vehicle.clinic
         goal = 'Réanimation J' + (c.patient + 1) + ' · ' + Math.floor(c.progress * 100) + ' %'
       } else if (g.phase === 'heights') goal = heightsGoal(g)
+      else if ((g.phase === 'bunker' || g.phase === 'alps') && p.down)
+        goal = 'À terre · ' + Math.ceil(p.down) + ' s pour vous relever'
+      else if (g.phase === 'paris') goal = parisGoal(g)
       else if (g.phase === 'alps') goal = alpineGoal(g)
       else if (g.phase === 'bunker') goal = bunkerGoal(g)
       else if (g.phase === 'metro') goal = metroGoal(g)
@@ -410,6 +440,7 @@ export class HUD {
         )
       }
       if (
+        !g.paris &&
         !g.alps &&
         g.phase !== 'heights' &&
         g.phase !== 'metro' &&
@@ -519,10 +550,14 @@ export class HUD {
           )
       }
     }
+    if (g.paris) parisHUD(g, label, rect, { x, right, top, size, compact, white, orange, mint, ally })
     if (g.alps) altitudeHUD(g, label, rect, { x, right, top, size, compact, white, orange, mint, ally })
     const counters = g.war
       ? g.war.blueCount + ' vs ' + g.war.redCount
-      : ['alps', 'rescue', 'endless', 'horde'].includes(g.mode) || g.mates || g.siege || signalMode(g)
+      : ['paris', 'alps', 'rescue', 'endless', 'horde'].includes(g.mode) ||
+          g.mates ||
+          g.siege ||
+          signalMode(g)
         ? 'VAGUE ' + g.wave
         : `${g.rivals + 1} EN VIE`
     label(counters, right, compact ? top + 39 : top, size, white, 'right')
@@ -617,7 +652,15 @@ export class HUD {
         align,
       )
       if (!this.mobile)
-        label(weapons[g.weapon].name.toUpperCase(), ax, h - edge - (small ? 44 : 55), size, white, align)
+        label(
+          gun.name.toUpperCase() +
+            (small ? '' : '   ·   ' + (braced(gun, p) ? 'APPUI' : fireModes[gun.mode].toUpperCase())),
+          ax,
+          h - edge - (small ? 44 : 55),
+          size,
+          white,
+          align,
+        )
       if (p.reload) {
         label('RECHARGEMENT', x, y + 49, 15, white, 'center')
         rect(x - 50, y + 61, p.reload * 100, 3, orange)
@@ -651,7 +694,7 @@ export class HUD {
       )
     }
     if (
-      (g.phase === 'ground' || g.phase === 'alps') &&
+      (g.phase === 'ground' || g.phase === 'alps' || g.phase === 'paris') &&
       !compact &&
       !g.vehicle &&
       (g.decoy || g.raid.bag.items.parts >= 2)

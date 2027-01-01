@@ -1,3 +1,4 @@
+import { tunnelMap, runGoal, brakeAction, brakeStep } from './metro-tunnel.mjs'
 import { returnInfected } from './identity.mjs'
 import { movement, combat, distraction } from './simulation.mjs'
 import {
@@ -31,7 +32,13 @@ const through = createSpace(throughSolids, terminal.x, -6)
 // ni dans l'état persistant en cas de migration de l'hôte.
 export function restoreMetroSpace(metro) {
   if (!metro) return metro
-  const value = metro.aboard ? (metro.linked ? through : coach) : floor
+  const value = metro.brake?.open
+    ? tunnelMap(metro.linked)
+    : metro.aboard
+      ? metro.linked
+        ? through
+        : coach
+      : floor
   if (metro.space !== value) Object.defineProperty(metro, 'space', { value, configurable: true })
   return metro
 }
@@ -209,11 +216,14 @@ export function metroGoal(g) {
   if (p.down) return (p.carryPose ? 'Transport en cours' : 'À terre') + ' · ' + Math.ceil(p.down) + ' s'
   if (g.extraction) {
     if (m.aboard) {
+      if (m.brake) return runGoal(g)
       if (g.extraction.progress >= 1 && g.mates?.some((a) => a.disconnected))
         return 'Rame en attente · Liaison perdue'
       if (g.extraction.progress >= 1 && g.mates?.some((a) => a.down)) return 'Secourez les blessés de la rame'
       const location = !m.linked
-        ? 'Défendez la rame · Sas à l’arrière'
+        ? m.emergencyUsed
+          ? 'Défendez la rame · Sas à l’arrière'
+          : 'Défendez la rame · Frein à l’avant'
         : p.x < terminal.x + rearOffset / 2
           ? 'Voiture 02 · Fret'
           : 'Sas ouvert · Voiture 02'
@@ -255,6 +265,7 @@ function branch(g) {
 }
 export function enterTrain(g) {
   const m = g.metro
+  m.station = { actors: g.actors, crates: g.crates, horde: g.horde, wave: g.wave, noise: null, decoy: null }
   m.aboard = true
   m.boardedAt = m.clock
   restoreMetroSpace(m)
@@ -267,6 +278,7 @@ export function enterTrain(g) {
 }
 function aboard(g, input, transport) {
   const m = g.metro
+  if (brakeAction(g, input)) return
   if (!m.linked && near(g, gangway, 2.1)) {
     if (!input.use) return prompt(g, 'Déverrouiller le sas · Fret voiture 02')
     m.linked = true
@@ -443,6 +455,10 @@ export function stepMetro(g, input, dt) {
   updateActors(g, dt)
   if (!p.hp) finish(g, 'dead')
   else if (g.extraction) {
+    if (brakeStep(g, dt, restoreMetroSpace, ascend)) {
+      if (!p.hp) finish(g, 'dead')
+      return true
+    }
     const amount = (m.clock - g.extraction.opens) / 8
     g.extraction.progress = Math.min(1, Math.max(0, amount))
     if (!m.aboard && amount >= 0 && service(m.clock).doors >= 0.95) boardAlone(g)

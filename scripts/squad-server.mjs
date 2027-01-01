@@ -1,6 +1,8 @@
+import { INTRO } from '../src/halo.mjs'
 import { WebSocketServer, WebSocket } from 'ws'
 import { randomUUID } from 'node:crypto'
 import { fitMods, readMods } from '../src/armory.mjs'
+import { operationName, operationVote } from '../src/operations.mjs'
 import { resultFor } from '../src/versus.mjs'
 import { createTeam, teamStep, readCommand, snapshot } from '../src/team.mjs'
 import { weapons } from '../src/simulation.mjs'
@@ -49,6 +51,7 @@ export function attachSquads(server, accounts = null, host = null) {
         count: room.seats.length,
         size: room.size,
         code: room.code,
+        operation: room.restoredOperation ?? operationVote(room.seats, room.assault),
         base: room.base,
       })
   }
@@ -117,6 +120,7 @@ export function attachSquads(server, accounts = null, host = null) {
       if (invited) {
         try {
           room.base = host.saved?.g.post.base ?? host.files.base()
+          if (host.saved) room.restoredOperation = operationName(host.saved.g.operation)
         } catch {
           return
         }
@@ -129,6 +133,9 @@ export function attachSquads(server, accounts = null, host = null) {
       voice: invited && msg.voice === true,
       visit: invited && msg.visit === true,
       locker: typeof msg.locker === 'string' ? msg.locker : '',
+      operation: operationName(msg.operation),
+      halo: msg.halo === true,
+      cinema: msg.cinema !== false,
       vote: typeof msg.vote === 'string' ? msg.vote : '',
       id: randomUUID(),
       weapon: msg.weapon,
@@ -151,7 +158,10 @@ export function attachSquads(server, accounts = null, host = null) {
           Date.now(),
           flight,
           assault,
+          operationVote(room.seats, assault),
         )
+        room.g.halo = room.seats[0].halo
+        room.g.intro = room.g.halo && room.seats.every((s) => s.cinema) ? INTRO : 0
         for (const [i, s] of room.seats.entries()) fitMods(room.g.squad[i], s.weapon, s.mods)
       }
       if (room.invited) {

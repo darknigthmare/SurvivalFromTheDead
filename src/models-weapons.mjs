@@ -1,4 +1,14 @@
 import { tuned } from './armory.mjs'
+import {
+  finish,
+  tubeEnd,
+  handgun,
+  front,
+  fittings,
+  focusScope,
+  accessoryRails,
+  irons,
+} from './models-forge.mjs'
 import { compact, prism, furniture, magazineSize, muzzle } from './models-accessories.mjs'
 import { finishes } from './models-finish.mjs'
 import { animateView } from './models-view.mjs'
@@ -210,12 +220,11 @@ function sight(g, gun, smg) {
   return dot
 }
 
-function handguard(g, color, smg) {
-  const length = smg ? 0.158 : 0.266
+function handguard(g, color, smg, length, device) {
   const z = -0.033 - length / 2
   g.rail(black, 0, 0, z, 0.058, 0.075, length)
   g.rail(color, 0, 0, z, 0.072, 0.069, length - 0.009, 0.014)
-  const n = smg ? 5 : 10
+  const n = Math.floor((length - 0.016) / 0.025)
   for (const s of [-1, 1]) {
     for (let i = 0; i < n; i++) {
       const off = -0.056 - i * 0.025
@@ -239,6 +248,7 @@ function handguard(g, color, smg) {
   g.tube(gunmetal, [0, 0, tip - 0.061], [0, 0, tip - 0.159], 0.023, 12)
   for (let i = 0; i < 4; i++)
     g.tube(black, [0, 0, tip - 0.068 - i * 0.008], [0, 0, tip - 0.072 - i * 0.008], 0.024, 12)
+  if (device) return tip - 0.16
   // Flashlight clipped to the rail.
   const light = smg ? -0.095 : -0.195
   g.rail(black, -0.039, 0.006, light, 0.03, 0.036, 0.064)
@@ -575,9 +585,11 @@ function ejector(gun, pump, smg) {
 }
 
 export function createWeapon(id, spec = tuned(id), inspect = false) {
-  const pump = id === 'shotgun',
-    smg = id === 'smg'
-  const color = [pump ? steel : smg ? 0x565d51 : 0x8b7b60, 0x484f35, 0x38414b, 0xedece3][spec.paint]
+  const pump = spec.family === 'scatter',
+    pistol = spec.family === 'pistol',
+    smg = spec.family === 'pdw'
+  const color = finish(spec)
+  const end = tubeEnd(spec)
   const gun = new THREE.Group()
   gun.userData.spec = spec
   gun.userData.dispose = () => {
@@ -590,25 +602,54 @@ export function createWeapon(id, spec = tuned(id), inspect = false) {
     hands = new Surface(nylon)
   const action = new Surface(metal),
     fingers = new Surface(nylon)
-  receiver(main, color, smg, action)
-  const dot =
-    spec.optic === 1
-      ? prism(main, gun, axis, materials)
-      : spec.optic === 2
-        ? compact(main, gun, axis, materials)
-        : sight(main, gun, smg)
-  const tip = muzzle(main, spec, pump ? shotgunBarrel(main, slide) : handguard(main, color, smg))
+  if (pistol) handgun(main, slide, action, spec, color, inspect, end)
+  else {
+    receiver(main, color, smg, action)
+    if (id === 'shotgun' && !spec.barrel) shotgunBarrel(main, slide)
+    else if (id === 'rifle' || id === 'smg') handguard(main, color, smg, -end - 0.193, spec.device)
+    else front(main, slide, spec, color, end)
+    if (spec.family !== 'support') magazineSize(main, slide, spec)
+    furniture(main, color, spec, inspect)
+  }
+  const linked = spec.family === 'support' && !inspect
+  const lidPanel = linked ? new Surface(metal) : undefined
+  const beltLinks = linked ? new Surface(metal) : undefined
+  fittings(main, slide, action, spec, color, end, inspect, lidPanel, beltLinks)
+  gun.userData.laserSocket = accessoryRails(main, spec, end)
+  const optic = spec.optic || (spec.family === 'precision' ? 5 : spec.family === 'marksman' ? 1 : 0)
+  let dot
+  if (optic === 7) dot = irons(main, gun, axis, spec, materials, end)
+  else if ([3, 5, 6].includes(optic)) dot = focusScope(main, gun, axis, spec, materials)
+  else if (optic === 1) dot = prism(main, gun, axis, materials)
+  else if (optic === 2) dot = compact(main, gun, axis, materials)
+  else if (optic === 4 || pistol) {
+    dot = compact(main, gun, axis, materials)
+    if (optic === 4) {
+      main.rail(steel, 0, 0.125, 0.028, 0.056, 0.005, 0.028, 0.002)
+      for (const sign of [-1, 1]) main.rail(color, sign * 0.032, 0.083, 0.025, 0.007, 0.044, 0.032, 0.004)
+    }
+  } else dot = sight(main, gun, smg)
+  const tip = muzzle(main, spec, end)
   gun.userData.tip = tip
-  magazineSize(main, slide, spec)
-  furniture(main, color, spec, inspect)
   if (inspect) {
     mesh(main, gun).name = 'receiver'
     mesh(slide, gun).name = pump ? 'pump' : 'magazine'
     mesh(action, gun).name = 'bolt'
     return gun
   }
-  grip(main, false)
-  const gripZ = smg ? -0.131 : -0.211
+  const firing = spec.mode === 'bolt' ? new Surface(nylon) : null
+  grip(firing ?? main, false)
+  const rightHand = firing ? mesh(firing, gun, materials.fabric) : null
+  if (rightHand) rightHand.name = 'firing-hand'
+  const lid = linked ? mesh(lidPanel, gun) : null
+  const belt = linked ? mesh(beltLinks, gun) : null
+  if (linked) {
+    lid.name = 'feed-cover'
+    belt.name = 'feed-belt'
+    lid.geometry.translate(0, -0.021, 0.039)
+    lid.position.set(0, 0.021, -0.039)
+  }
+  const gripZ = pistol ? 0.059 : smg ? -0.131 : -0.211
   grip(hands, true, gripZ, fingers)
   const dial = watch(hands, gripZ)
   mesh(main, gun)
@@ -633,7 +674,25 @@ export function createWeapon(id, spec = tuned(id), inspect = false) {
   bolt.name = 'bolt'
   dot.name = 'reticle'
   magazine.name = pump ? 'pump' : 'magazine'
-  animateView({ gun, pump, smg, axis, dot, dial, flash, eject, support, hand, gripZ, magazine, bolt, round })
+  animateView({
+    gun,
+    pump,
+    smg,
+    axis,
+    dot,
+    dial,
+    flash,
+    eject,
+    support,
+    hand,
+    gripZ,
+    magazine,
+    bolt,
+    round,
+    lid,
+    belt,
+    rightHand,
+  })
   return gun
 }
 

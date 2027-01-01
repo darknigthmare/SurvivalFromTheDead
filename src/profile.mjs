@@ -1,4 +1,4 @@
-import { readMods } from './armory.mjs'
+import { readMods, selectGun } from './armory.mjs'
 import { channels } from './channels.mjs'
 import { lastBag, readIdentity, tracksIdentity } from './identity.mjs'
 import { readBase } from './base.mjs'
@@ -8,6 +8,11 @@ export const modes = {
     'Survie classique',
     'Solo  ·  PvPvE',
     'Affrontez sept rivaux IA et les infectés. Partez avec le butin ou restez le dernier en vie.',
+  ],
+  paris: [
+    'Last Republic',
+    'Solo · Paris',
+    'Récupérez le récepteur de Jules, recalez une fréquence et rejoignez la vedette. Les souterrains relient le boulevard, le passage et le quai.',
   ],
   alps: [
     'White Death',
@@ -128,6 +133,12 @@ export const contracts = [
   ['L’appel', 'Gagner en Infecté', 'hunts', 1, 340],
   ['Remnants', 'Gagner la Guerre de factions', 'patrols', 1, 260],
   ['Contre-courant', 'Évacuer après une migration sur l’A7', 'crossings', 1, 260],
+  ['Sous voile', 'Ouvrir en manuel en HALO puis survivre à la sortie', 'manualDrops', 1, 220],
+  ['Radio Lutèce', 'S’extraire de Paris avec le récepteur de Jules', 'capital', 1, 450],
+  ['Stéréo', 'Revenir de Paris avec les deux fréquences', 'duplex', 1, 360],
+  ['Cordée', 'Quitter la montagne en escouade', 'teamAlps', 1, 400],
+  ['Cellule de crise', 'Récupérer le dossier des douanes en escouade', 'teamVault', 1, 400],
+  ['Du ciel aux urgences', 'Confier un blessé d’Aster 07 à Saint-Roch', 'admissions', 1, 330],
 ]
 export const upgrades = {
   vest: ['Plaques balistiques', '+25 d’armure au prochain départ', 80],
@@ -172,6 +183,15 @@ export function profile(data = {}) {
     cable: 0,
     duels: 0,
     aidCrew: 0,
+    admissions: 0,
+    abandoned: 0,
+    carePack: false,
+    halo: true,
+    manualDrops: 0,
+    capital: 0,
+    duplex: 0,
+    teamAlps: 0,
+    teamVault: 0,
     light: 0,
     hunts: 0,
     patrols: 0,
@@ -242,7 +262,7 @@ export function profile(data = {}) {
   if (!data || typeof data !== 'object') return p
   for (const k in p) {
     if (typeof p[k] === 'number' && k in data) p[k] = count(data[k])
-    if (typeof p[k] === 'boolean') p[k] = data[k] === true
+    if (typeof p[k] === 'boolean' && k in data) p[k] = data[k] === true
   }
   p.mods = readMods(data.mods)
   p.intel = channels.map((c) => c.index).filter((i) => Array.isArray(data.intel) && data.intel.includes(i))
@@ -254,7 +274,7 @@ export function profile(data = {}) {
   p.explored = p.districts.length
   if (Object.hasOwn(modes, data.mode)) p.mode = data.mode
   if (['civil', 'aid'].includes(data.flight)) p.flight = data.flight
-  if (['smg', 'shotgun', 'rifle'].includes(data.weapon)) p.weapon = data.weapon
+  p.weapon = selectGun(data.weapon)
   if (Array.isArray(data.claimed)) p.claimed = data.claimed.filter(Number.isInteger)
   const s = data.settings && typeof data.settings === 'object' ? data.settings : {}
   for (const k in p.settings) {
@@ -305,12 +325,14 @@ export function loadout(p) {
     channel: p.channel,
     memory: tracksIdentity(p.mode) ? p.memory : null,
     armor: hard ? 0 : !coop && p.vest ? 50 : 25,
-    medkits: p.mode === 'zero' ? 0 : hard ? 1 : coop ? 2 : (p.kit ? 4 : 2) + Number(p.base.lab),
+    medkits:
+      p.mode === 'zero' ? 0 : hard ? 1 : coop ? 2 : (p.kit ? 4 : 2) + Number(p.base.lab) + Number(p.carePack),
   }
 }
 export function commitEquipment(p, g) {
   if (g.memory) p.memory = null
   if (!['hardcore', 'infected', 'zero', 'coop'].includes(g.mode)) {
+    p.carePack = false
     if (p.insurance) g.insured = p.vest ? 'vest' : p.kit ? 'kit' : null
     p.insurance = p.vest = p.kit = false
   }
@@ -321,6 +343,12 @@ export function record(p, g) {
   g.recorded = true
   const won = g.outcome === 'victory',
     evac = g.outcome === 'extracted'
+  if (g.sos?.transfer) {
+    if (g.sos.phase === 'saved') {
+      ++p.admissions
+      p.carePack = true
+    } else ++p.abandoned
+  }
   let recovered, archive
   if (g.mode === 'endless') p.bestWave = Math.max(p.bestWave, g.portWave ?? 0)
   if (evac && g.sos?.phase === 'saved' && channels[g.sos.index]) {
@@ -328,6 +356,13 @@ export function record(p, g) {
     p.channel = channels.find((c) => !p.intel.includes(c.index))?.index ?? g.sos.index
     p.reports = p.intel.length
   }
+  if ((won || evac) && g.halo && g.player?.descent?.openedAt && !g.player.descent.automatic) ++p.manualDrops
+  if (evac && g.mode === 'paris' && g.paris?.receiver) {
+    ++p.capital
+    if (g.paris.double) ++p.duplex
+  }
+  if (evac && g.mode === 'coop' && g.operation === 'alps') ++p.teamAlps
+  if (evac && g.mode === 'coop' && g.operation === 'bunker' && g.vault?.dossier) ++p.teamVault
   if (won || evac) p.rescued += count(g.flightReport?.saved)
   if (won && g.duel) ++p.duels
   if (won && g.mode === 'infected') ++p.hunts

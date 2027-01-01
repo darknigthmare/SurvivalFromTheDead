@@ -63,7 +63,7 @@ const serve = async (req, res) => {
   const path = req.url.split('?')[0]
   if (path === '/sante' && req.method === 'GET') {
     res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' })
-    return res.end(JSON.stringify({ version: '0.9', ready: true }))
+    return res.end(JSON.stringify({ version: '0.10', ready: true }))
   }
   if (path === '/marche' && listen) return market(req, res)
   if (path === '/poste' && listen && req.method === 'GET') {

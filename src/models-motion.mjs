@@ -59,7 +59,10 @@ export function feedCurve(time, out) {
   return out
 }
 
-export function supportHand(b, feed) {
+export function supportHand(b, feed, weapon) {
+  const pistol = weapon?.family === 'pistol'
+  const compact = weapon?.family === 'pdw'
+  const machine = weapon?.family === 'support'
   const arm = b['arm-1'],
     elbow = b['elbow-1'],
     hand = b['hand-1']
@@ -71,16 +74,21 @@ export function supportHand(b, feed) {
   )
   mag.rotation.set(-0.212 * feed.away, 0, -0.17 * feed.pull)
   const grasp = feed.grasp
-  if (!grasp) return
+  if (!grasp && !pistol && !compact) return
   // Elbow bias taken from the bind pose, projected off the target axis.
   // This preserves the bend direction while the palm locks to the baseplate.
   target.copy(elbow.position).add(hand.position)
+  if (pistol || compact)
+    target
+      .copy(b.receiver.position)
+      .sub(arm.position)
+      .add(upper.set(-0.044, pistol ? -0.017 : 0.009, pistol ? -0.039 : -0.189))
   target.lerp(
     lower
       .copy(mag.position)
       .add(b.receiver.position)
       .sub(arm.position)
-      .add(upper.set(-0.037, -0.128, 0)),
+      .add(upper.set(machine ? -0.08 : -0.037, -0.128, pistol ? 0.094 : 0)),
     grasp,
   )
   target.y -= 0.107 * grasp * (1 - grasp)

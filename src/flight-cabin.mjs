@@ -3,7 +3,7 @@ import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { batch } from './world-batch.mjs'
 import { rows, seatX, stations } from './flight-layout.mjs'
-import { signage, upholstery, airspace, animatedSign } from './flight-media.mjs'
+import { signage, upholstery, animatedSign } from './flight-media.mjs'
 import { flightEffects } from './flight-effects.mjs'
 
 const sides = [-1, 1]
@@ -376,8 +376,7 @@ function door(parent, textures, map, station, which) {
 
 export function civilCabin(parent, textures, night, economy) {
   const placards = signage(),
-    carpet = upholstery(),
-    clouds = airspace(parent, night)
+    carpet = upholstery()
   const b = batch(parent, { ...textures, placards, carpet })
   cabinWall(parent, b)
   deckAndGalleys(b)
@@ -390,14 +389,6 @@ export function civilCabin(parent, textures, night, economy) {
   const doors = ['jam', 'rupture', 'exit', 'service'].map((which, i) =>
     door(parent, { ...textures, placards }, placards, i >> 1, which),
   )
-  const wing = batch(parent, textures)
-  for (const s of sides) {
-    wing.box(s * 8.6, -1.23, 1.03, 13.153, 0.219, 3.83, 0x92979c, -s * 0.241)
-    for (const i of [1, 2, 3])
-      wing.box(s * (2.283 + 3.46 * i), -1.11, 1.078 + i * 0.801, 0.038, 0.012, 3.84, trim, -s * 0.241)
-    wing.box(s * 15.3, -0.531, 2.64, 0.177, 1.514, 2.104, 0x345863, 0, 0, -s * 0.31)
-  }
-  wing.flush()
   const effects = flightEffects(parent, night, economy)
   return (g, settings) => {
     const f = g.flight
@@ -415,7 +406,6 @@ export function civilCabin(parent, textures, night, economy) {
       madeSeats = true
     }
     for (const update of doors) update(f)
-    clouds(g)
     effects(g, settings)
   }
 }

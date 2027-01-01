@@ -1,57 +1,16 @@
 import './workshop.css'
-import { weapons, standard, readMods, tuned } from './armory.mjs'
+import { weapons, compatible, standard, tuned } from './armory.mjs'
+import { families, familyGuns, fireModes } from './weapon-catalog.mjs'
+import { shelves, recipes, configure } from './workshop-items.mjs'
 
-const slots = [
-  [
-    'Optique',
-    ['Point rouge', 'Prisme', 'Anneau'],
-    [
-      'Visée standard.',
-      'Zoom ×1,76 en visée, acquisition plus lente.',
-      'Champ large, acquisition plus rapide.',
-    ],
-  ],
-  [
-    'Bouche',
-    ['Standard', 'Silencieux', 'Frein'],
-    [
-      'Signature sonore normale.',
-      'Portée réduite, éclair atténué, bruit plus discret.',
-      'Recul réduit, bruit accru. Gerbe du Bastion resserrée.',
-    ],
-  ],
-  [
-    'Alimentation',
-    ['Standard', 'Courte', 'Étendue'],
-    [
-      'Dotation réglementaire.',
-      'Moins de coups, rechargement et visée plus rapides.',
-      'Plus de coups, rechargement et visée plus lents.',
-    ],
-  ],
-  [
-    'Crosse',
-    ['Standard', 'Appui', 'Légère'],
-    [
-      'Équilibre normal.',
-      'Recul réduit. La visée ralentit et la fatigue augmente.',
-      'Visée plus rapide et course moins fatigante. Recul accru.',
-    ],
-  ],
-  [
-    'Finition',
-    ['Série', 'Pinède', 'Schiste', 'Glacier'],
-    ['Teinte de série.', 'Olive mat.', 'Gris bleuté.', 'Blanc cassé.'],
-  ],
-]
-const sets = { origine: standard, discretion: '21021', tenue: '12212', raid: '20123' }
-const label = { origine: 'Série', discretion: 'Infiltration', tenue: 'Défense', raid: 'Assaut' }
+const plates = import.meta.glob('./art/armory/*.webp', { query: '?url', import: 'default', eager: true })
 let choice = 0,
   focus = null,
   orientation = 1.79,
   elevation = 0.17,
   zoom = 1,
-  selectedGun
+  selectedGun,
+  catalog
 function centre() {
   orientation = 1.79
   elevation = 0.17
@@ -59,68 +18,138 @@ function centre() {
 }
 const format = (v, d = 0) => v.toLocaleString('fr-FR', { maximumFractionDigits: d })
 const change = (v) => (v > 1 ? '+' : '') + format((v - 1) * 100) + ' %'
+const qty = (s) => (s.pellets > 1 ? s.damage + ' × ' + s.pellets : String(s.damage))
 
+export function browseFamily(key) {
+  if (Object.hasOwn(families, key)) catalog = key
+}
 export function modAction(p, value) {
-  const mods = readMods(p.mods)
-  const codes = tuned(p.weapon, mods).code.split('')
-  if (Object.hasOwn(weapons, value)) {
-    p.weapon = value
-    centre()
-  } else if (Object.hasOwn(sets, value)) mods[p.weapon] = sets[value]
-  else if (/^[0-4][0-3]$/.test(value) && slots[value[0]][1][value[1]]) {
-    choice = Number(value[0])
-    codes[choice] = value[1]
-    mods[p.weapon] = codes.join('')
-  } else return
-  p.mods = readMods(mods)
+  if (/^slot[0-8]$/.test(value)) choice = +value[4]
+  else {
+    configure(p, value)
+    if (/^[0-8][0-7]$/.test(value)) choice = +value[0]
+  }
+  catalog = weapons[p.weapon].family
   focus = value
 }
-function button(v, label, active, title) {
-  return `<button type="button" data-action="mod-${v}" aria-pressed="${active}"${title ? ' title="' + title + '"' : ''}>${label}</button>`
+function button(v, label, active, title, disabled = false) {
+  return `<button type="button" data-action="mod-${v}" aria-pressed="${active}"${disabled ? ' disabled' : ''}${title ? ' title="' + title + '"' : ''}>${label}</button>`
 }
-const line = (label, text, improvement) =>
+const line = (label, text, improvement = 0) =>
   `<div><span>${label}</span><b class="${Math.abs(improvement) < 0.001 ? 'stock' : improvement > 0 ? 'plus' : 'minus'}">${text}</b></div>`
+const cards = ['Dégâts', 'Coups/min', 'Capacité', 'Portée']
+function tabs(family, bench = false) {
+  return `<div class="rack-tabs" role="group" aria-label="Familles d’armes">${Object.entries(families)
+    .map(
+      ([key, title]) =>
+        `<button type="button" data-action="${bench ? 'mod-family' : 'rack-'}${key}" aria-pressed="${key === family}">${title}</button>`,
+    )
+    .join('')}</div>`
+}
+
+export function arsenal(p) {
+  const current = weapons[p.weapon]
+  const key = catalog ?? current.family
+  const rows = familyGuns(key)
+    .map((id) => {
+      const s = tuned(id, p.mods),
+        selected = id === p.weapon
+      const values = [qty(s), s.rpm, s.mag, s.range + ' m']
+      return `<button class="rack-card" data-action="gun-${id}" aria-pressed="${selected}">
+      <span class="rack-name">${s.name} <i>${selected ? 'Équipé' : s.code !== standard ? 'Modifié' : 'Série'}</i></span>
+      <span class="rack-plate"><img src="${plates['./art/armory/' + id + '.webp']}" alt=""></span>
+      <span class="rack-mode">${fireModes[s.mode]} · ${format(s.reload, 2)} s au rechargement</span>
+      <span class="rack-facts">${cards.map((v, i) => `<span><b>${values[i]}</b>${v}</span>`).join('')}</span>
+    </button>`
+    })
+    .join('')
+  return `<div class="rack">
+  ${tabs(key)}
+  <div class="rack-cards">${rows}</div>
+  <p>Choisissez une arme pour l’équiper. Les aperçus montrent les modèles de série. Les valeurs tiennent compte de vos accessoires.</p>
+  <div class="rack-footer"><button data-action="workshop">Personnaliser · ${current.name}</button><button data-action="close" class="primary">Valider le paquetage</button></div>
+ </div>`
+}
+
+function partName(s, k, j) {
+  if (k === 0 && j === 0)
+    return s.family === 'precision'
+      ? 'Série 3,2×'
+      : s.family === 'marksman'
+        ? 'Prisme 1,76×'
+        : s.family === 'pistol'
+          ? 'Mini reflex'
+          : 'Point rouge'
+  if (k === 3 && s.family === 'pistol')
+    return ['Série', 'Rainurée', 'Allégée', 'Lestée', 'Texturée', 'Souple'][j]
+  return shelves[k][1][j][0]
+}
 
 export function workshop(p) {
   const s = tuned(p.weapon, p.mods),
-    stock = weapons[p.weapon]
+    stock = tuned(p.weapon)
   if (selectedGun !== p.weapon) {
     centre()
     selectedGun = p.weapon
   }
-  return `<div class="bench"><div class="bench-left">
-  <div class="bench-models" role="group" aria-label="Armes">${Object.entries(weapons)
-    .map(([id, w]) => button(id, w.name, p.weapon === id))
+  const names = shelves.map(([name], k) => (k === 3 && s.family === 'pistol' ? 'Dosseret' : name))
+  const available = shelves[choice][1]
+  const current = available[s.parts[choice]]
+  return `<div class="bench-root">
+  ${tabs(s.family, true)}
+  <div class="bench"><div class="bench-left">
+  <div class="bench-models" role="group" aria-label="Armes">${familyGuns(s.family)
+    .map((id) => button(id, weapons[id].name, p.weapon === id))
     .join('')}</div>
   <div id="bench-view" role="group" aria-label="Aperçu de l’arme"><span>Aperçu en cours…</span></div>
   <div class="bench-tools"><span>Glisser pour tourner</span>
    <button id="bench-minus" aria-label="Réduire">−</button><button id="bench-centre">Recentrer</button><button id="bench-plus" aria-label="Agrandir">+</button></div>
   <div class="bench-values">
+  ${line('Dégâts', qty(s))}
+  ${line('Cadence', s.rpm + ' c/min')}
   ${line('Capacité', s.mag + ' coups', s.mag - stock.mag)}
   ${line('Rechargement', format(s.reload, 2) + ' s', stock.reload - s.reload)}
   ${line('Portée', s.range + ' m', s.range - stock.range)}
-  ${line('Vitesse de visée', change(s.ads / 15), s.ads - 15)}
-  ${line('Recul visuel', change(s.kick), 1 - s.kick)}
+  ${line('Optique', '×' + format(s.zoom, 2))}
+  ${line('Mise en joue', change(s.ads / stock.ads), s.ads - stock.ads)}
+  ${line('Recul', change(s.kick / stock.kick), stock.kick - s.kick)}
+  ${line('Rayon sonore', format(52 * s.radius, 1) + ' m', 1 - s.radius)}
   ${line('Alerte', format(s.noise, 1) + ' s', 6 - s.noise)}
-  ${line('Fatigue en course', change(s.fatigue), 1 - s.fatigue)}
-  ${s.pellets > 1 ? line('Dispersion', change(s.spread), 1 - s.spread) : line('Bruit par temps sec', format(52 * s.radius, 1) + ' m', 1 - s.radius)}
+  ${line('Fatigue', change(s.fatigue / stock.fatigue), stock.fatigue - s.fatigue)}
+  ${line('Écart au jugé', change(s.hip / stock.hip), stock.hip - s.hip)}
   </div>
-  <p>Les écarts sont calculés par rapport au modèle de série. La dotation totale reste de ${stock.mag * 5} coups au départ classique.</p>
+  <p>${fireModes[s.mode]} · ${weapons[s.id].mag * 5} coups au départ classique. Écarts par rapport au modèle de série.</p>
   </div><div class="bench-right">
-  ${slots
-    .map(
-      ([name, labels, descriptions], index) => `<section>
-    <h3>${name}</h3>
-    <div role="group" aria-label="${name}">${labels.map((l, i) => button(String(index) + i, l, String(i) === s.code[index], descriptions[i])).join('')}</div>
-  </section>`,
-    )
-    .join('')}
-   <p role="status">${slots[choice][0]} · ${slots[choice][2][s.code[choice]]}</p>
-   <h3>Configurations</h3><div class="bench-sets">${Object.entries(sets)
-     .map(([v, code]) => button(v, label[v], s.code === code))
-     .join('')}</div>
-   <button data-action="arsenal" class="primary">Équipé · Retour à l’armurerie</button>
-  </div></div>`
+  <div class="bench-parts" role="group" aria-label="Emplacements">
+   ${names.map((name, k) => button('slot' + k, `<small>${name}</small><strong>${partName(s, k, s.parts[k])}</strong>`, choice === k)).join('')}
+  </div>
+  <section>
+   <h3>${names[choice]}</h3>
+   <div class="bench-items" role="group" aria-label="${names[choice]}">
+    ${available
+      .map(([, info], i) => {
+        const allowed = compatible(s.id, choice, i)
+        return button(
+          String(choice) + i,
+          partName(s, choice, i),
+          i === s.parts[choice],
+          allowed ? info : 'Incompatible avec cette arme',
+          !allowed,
+        )
+      })
+      .join('')}
+   </div>
+   <p role="status">${choice === 0 && s.optic === 0 ? 'Optique d’origine · Grossissement ×' + format(s.zoom, 2) + '.' : current[1]}</p>
+  </section>
+  <div><h3>Configurations</h3><div class="bench-sets">${Object.entries(recipes)
+    .map(([v, [label]]) => {
+      const temp = { weapon: s.id }
+      configure(temp, v)
+      return button(v, label, tuned(s.id, temp.mods).code === s.code)
+    })
+    .join('')}</div></div>
+  <button data-action="arsenal" class="primary">Équipé · Retour à l’armurerie</button>
+ </div></div></div>`
 }
 let view
 export async function inspectWeapon(p) {

@@ -21,7 +21,7 @@ function strike(g, a, people) {
   if (a.cooldown > 0) return
   for (const p of people) {
     if (!p.hp || Math.abs(a.y - p.y) > 1 || distance(a, p) > a.radius + 1.31) continue
-    if (!lineOfSight(a, p, a.y + 1.12, p.y + 1.12)) continue
+    if (!lineOfSight(a, p, a.y + 1.12, p.y + 1.12, 0, g.heights.damage)) continue
     a.attack = 1
     a.cooldown = 1.48
     wound(g, a, p, a.damage)
@@ -59,6 +59,10 @@ function reach(g, a, p, dt) {
   if (!site) return
   const heading = side(a.floor)
   const next = a.floor + Math.sign(p.floor - a.floor)
+  if (site.id === 'estate' && g.heights.damage?.stairs && Math.min(next, a.floor) === 0) {
+    a.speed = 0
+    return
+  }
   const goal = { x: site.x + heading * (next - a.floor) * 1.17, z: site.z + heading * landing }
   if (distance(a, goal) < 0.105) {
     a.flight = { x: goal.x, begin: goal.z, end: site.z - heading * landing, from: a.floor, to: next }
@@ -67,7 +71,7 @@ function reach(g, a, p, dt) {
   }
   const h = g.heights
   h.floor = a.floor
-  h.space = floorMap(a.floor, site, true)
+  h.space = floorMap(a.floor, site, true, h.damage)
   const key = site.id + '-' + a.floor + '>' + next
   const waypoint = path(g, key)(a, goal, g.time)
   const d = distance(waypoint, a)
@@ -166,7 +170,7 @@ export function patrol(g, dt) {
     const floor = p.floor ?? 0
     const offset = floor * rise
     h.floor = floor
-    h.space = floorMap(floor, location(p), true)
+    h.space = floorMap(floor, location(p), true, h.damage)
     g.actors = group.actors
     if (squad) g.squad = party
     g.player = p

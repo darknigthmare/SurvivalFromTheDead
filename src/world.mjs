@@ -1,3 +1,6 @@
+import { aircraft, outskirts } from './airframe-art.mjs'
+import { flightPath, INTRO } from './halo.mjs'
+import { createParis, createParisBasement } from './paris-art.mjs'
 import { createAlps } from './alps-art.mjs'
 import { routeScenery } from './evac-art.mjs'
 import * as T from 'three'
@@ -43,6 +46,16 @@ export function createWorld(scene, { night = false, economy = false } = {}) {
   scene.add(vaultRoot)
   city.add(shoring)
   let vault, streets
+  const capital = new T.Group()
+  const sewers = new T.Group()
+  scene.add(capital, sewers)
+  const parisFog = new T.Fog(0xdac6b1, 21, 357)
+  const tunnelFog = new T.Fog(0x132129, 3, 64)
+  let paris, basement
+  function parisSector() {
+    paris ??= createParis(capital, textures, economy)
+    return capital
+  }
   const summits = new T.Group()
   const snowFog = new T.Fog(0xd5e1ed, 12, 446)
   scene.add(summits)
@@ -54,7 +67,7 @@ export function createWorld(scene, { night = false, economy = false } = {}) {
   const oldFog = scene.fog,
     oldBackground = scene.background
   const haze = new T.Fog(night ? 0x3e5774 : 0xdcbfa3, night ? 5 : 6, night ? 148 : 243)
-  const cabinHaze = new T.Fog(night ? 0x394467 : 0xffddbc, 8, 118)
+  const cabinHaze = new T.Fog(night ? 0x394467 : 0xffddbc, 12, 585)
   scene.background = haze.color
   const sky = atmosphere(root, night, random)
   cabin(plane, textures)
@@ -79,10 +92,42 @@ export function createWorld(scene, { night = false, economy = false } = {}) {
   const evacuation = routeScenery(city, textures, economy)
   const airliner = new T.Group()
   root.add(airliner)
-  let lastPlane, civil
+  const frame = aircraft(scene, textures)
+  const suburbs = new T.Group()
+  city.add(suburbs)
+  let lastPlane, civil, below
   function update(time, phase, extraction, game, settings) {
+    if (below) {
+      below.position.set(0, 0, 0)
+      for (const obj of below.children)
+        if (obj.userData.hideOnFlight) {
+          obj.visible = true
+          delete obj.userData.hideOnFlight
+        }
+    }
+    below = null
+    frame.update(game)
+    if (phase === 'plane' && game?.intro) time = INTRO - game.intro
     summits.visible = !!game?.alps
     vaultRoot.visible = !!game?.vault
+    capital.visible = !!game?.paris && !game.paris.below
+    sewers.visible = !!game?.paris?.below
+    if (capital.visible || sewers.visible) {
+      root.visible = lower.visible = false
+      lastPlane = undefined
+      parisFog.far = phase === 'drop' ? 720 : 357
+      scene.fog = sewers.visible ? tunnelFog : parisFog
+      scene.background = scene.fog.color
+      scene.environmentIntensity = sewers.visible ? 0.12 : 0.48
+      if (sewers.visible) {
+        basement ??= createParisBasement(sewers, textures, economy)
+        basement(game, settings)
+      } else {
+        parisSector()
+        paris(game, settings)
+      }
+      return
+    }
     if (vaultRoot.visible) {
       root.visible = lower.visible = false
       vault ??= createVault(vaultRoot, textures, economy)
@@ -122,15 +167,19 @@ export function createWorld(scene, { night = false, economy = false } = {}) {
       lastPlane = undefined
     }
     const inCabin = phase === 'plane' || (phase === 'end' && lastPlane)
+    const exterior = inCabin && game?.intro > 2.42
     const passengerFlight = !!(inCabin && game?.flight)
-    if (airliner.visible !== passengerFlight) {
-      airliner.visible = passengerFlight
+    if (
+      airliner.visible !== (passengerFlight && !exterior) ||
+      plane.visible !== (inCabin && !passengerFlight && !exterior)
+    ) {
+      airliner.visible = passengerFlight && !exterior
       lastPlane = undefined
     }
     if (inCabin !== lastPlane) {
       scene.background = haze.color
       lastPlane = inCabin
-      plane.visible = inCabin && !passengerFlight
+      plane.visible = inCabin && !passengerFlight && !exterior
       city.visible = !inCabin && !inHeights
       scene.fog = inCabin ? cabinHaze : haze
       // Fit the shadow map tightly to the two play spaces.
@@ -167,7 +216,39 @@ export function createWorld(scene, { night = false, economy = false } = {}) {
     const rain = game?.weather?.rain || 0
     const flash = settings?.flashes && !inCabin ? game?.weather?.flash || 0 : 0
     haze.color.copy(dryFog).lerp(wetFog, rain)
-    haze.far = (night ? 148 : 243) * (1 - 0.5 * rain)
+    haze.far = (night ? 148 : 243) * (1 - 0.5 * rain) + (phase === 'drop' ? game.player.y * 1.93 : 0)
+    const path = inCabin ? flightPath(game) : null
+    if (inCabin) {
+      if (path.op === 'alps') {
+        alpine ??= createAlps(summits, textures, economy, snowFog)
+        below = summits
+      } else if (path.op === 'paris') below = parisSector()
+      else below = city
+      below.visible = true
+      if (below !== city) {
+        for (const obj of below.children)
+          if (obj.visible && (obj.isLight || obj.userData.parisSky || obj.userData.alpineSky)) {
+            obj.userData.hideOnFlight = true
+            obj.visible = false
+          }
+      }
+      below.position.set(-path.x, -path.y, -path.z)
+      city.visible = below === city
+      if (game?.intro > 2.42) {
+        sun.position.set(72, 113, -110)
+        ambient.intensity = 2.1
+        sun.intensity = night ? 1.6 : 4.7
+      } else if (!passengerFlight) {
+        sun.position.set(0, 14, -167)
+        ambient.intensity = 1.24
+        sun.intensity = 3.2
+      } else {
+        sun.position.set(99, 29, -33)
+        sun.intensity = night ? 1.03 : 3.74
+      }
+    }
+    suburbs.visible = city.visible && (inCabin || phase === 'drop' || phase === 'ground')
+    if (suburbs.visible && !suburbs.children.length) outskirts(suburbs, textures)
     sun.color.copy(drySun).lerp(wetSun, rain)
     if (!inCabin) {
       sun.intensity = (night ? 1.25 : 4.55) * (1 - 0.64 * rain) + 2.8 * flash
@@ -183,7 +264,7 @@ export function createWorld(scene, { night = false, economy = false } = {}) {
     if (passengerFlight) {
       civil ??= civilCabin(airliner, textures, night, economy)
       civil(game, settings)
-      sky(time, true, rain, flash)
+      sky(time, true, rain, flash, path)
       return
     }
     if (inCabin) supplies(time)
@@ -191,7 +272,7 @@ export function createWorld(scene, { night = false, economy = false } = {}) {
       helicopter(time, extraction?.exit.kind ? null : extraction)
       wreck(time, game?.mission?.recovered)
       if (game) mission(game)
-      shoring.visible = game?.mode === 'bunker' && !!game.slabs
+      shoring.visible = !!game?.slabs?.[0]?.outdoor
       if (shoring.visible) {
         streets ??= createFailure(shoring, textures, awnings)
         streets(game, settings)
@@ -201,11 +282,18 @@ export function createWorld(scene, { night = false, economy = false } = {}) {
       boat(time, extraction)
       if (game) evacuation(game, settings)
     }
-    sky(time, inCabin, rain, flash)
+    sky(time, inCabin, rain, flash, path, phase === 'drop' ? game.player.y : 0)
     particles(time, inCabin)
   }
   update(0, 'plane')
   function dispose() {
+    root.add(frame.group)
+    scene.remove(capital, sewers)
+    root.add(capital, sewers)
+    paris?.dispose()
+    if (scene.fog === parisFog || scene.fog === tunnelFog) scene.fog = oldFog
+    if (scene.background === parisFog.color || scene.background === tunnelFog.color)
+      scene.background = oldBackground
     scene.remove(summits)
     root.add(summits)
     alpine?.dispose()
@@ -246,5 +334,5 @@ export function createWorld(scene, { night = false, economy = false } = {}) {
     })
     for (const object of resources) object.dispose()
   }
-  return { update, dispose }
+  return { update, dispose, city }
 }

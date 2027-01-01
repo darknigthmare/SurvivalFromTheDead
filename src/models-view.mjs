@@ -20,8 +20,15 @@ export function animateView({
   magazine,
   bolt,
   round,
+  lid,
+  belt,
+  rightHand,
 }) {
   const spec = gun.userData.spec
+  const pistol = spec.family === 'pistol'
+  const machine = spec.family === 'support'
+  const lever = new Vector3()
+  const fist = new Vector3()
   const palm = new Vector3(-0.046, -0.061, gripZ)
   const wrist = new Vector3(-0.096, -0.101, gripZ + 0.055)
   const contact = new Vector3(),
@@ -202,7 +209,7 @@ export function animateView({
       const phase = cycle % 1
       const push = pulse(phase, 0.095, 0.64, 0.975)
       const reach = ramp(reload, 0.06, 0.192) * (1 - ramp(reload, 0.765, 0.903))
-      const slide = cock * 0.093 + feed.bolt * 0.074
+      const slide = spec.mode === 'pump' ? cock * 0.093 + feed.bolt * 0.074 : 0
       magazine.position.z = slide
       target.set(-0.057, -0.183 + 0.099 * push, 0.023 - 0.04 * push)
       contact.copy(palm).lerp(target, reach)
@@ -215,20 +222,40 @@ export function animateView({
       hand.rotation.set(-reach * 0.374, reach * 0.154, reach * 0.603)
     } else {
       // The magazine and palm use exactly the same waypoints up to seating.
-      magazine.rotation.set(-0.14 * feed.pull, 0.08 * feed.away, -0.168 * feed.away)
-      magazine.position.set(
-        -0.091 * feed.away,
-        -0.142 * feed.pull - 0.186 * feed.away + 0.008 * feed.seat,
-        0.045 * feed.away,
+      magazine.rotation.set(
+        (pistol ? -0.235 : -0.14) * feed.pull,
+        (machine ? 0.45 : 0.08) * feed.away,
+        (machine ? -0.4 : -0.168) * feed.away,
       )
-      target.set(-0.043, -0.119, -0.012).applyQuaternion(magazine.quaternion).add(magazine.position)
+      magazine.position.set(
+        (machine ? -0.164 : -0.091) * feed.away,
+        (machine ? -0.097 : -0.142) * feed.pull - 0.186 * feed.away + 0.008 * feed.seat,
+        (pistol ? -0.081 : 0.045) * feed.away,
+      )
+      target
+        .set(machine ? -0.092 : -0.043, pistol ? -0.15 : -0.119, pistol ? 0.106 : -0.012)
+        .applyQuaternion(magazine.quaternion)
+        .add(magazine.position)
       contact.copy(palm).lerp(target, grip)
       contact.y -= 0.162 * grip * (1 - grip)
       contact.x -= 0.101 * grip * (1 - grip)
       contact.x -= 0.045 * feed.bolt
       contact.y += 0.104 * feed.bolt
       contact.z += 0.128 * feed.bolt
-      hand.rotation.set(-1.22 * grip, 0.104 * grip, 0.17 * grip + 0.35 * feed.bolt)
+      hand.rotation.set((machine ? -0.78 : -1.22) * grip, 0.104 * grip, 0.17 * grip + 0.35 * feed.bolt)
+      if (machine) {
+        // Unlock the top cover, take the box down, set a fresh belt into
+        // the feed tray and close the cover before the support hand returns.
+        const open = ramp(reload, 0.086, 0.206) * (1 - ramp(reload, 0.77, 0.883))
+        const palmLid = pulse(reload, 0.014, 0.134, 0.225) + pulse(reload, 0.702, 0.812, 0.947)
+        lid.rotation.x = -1.31 * open
+        belt.visible = feed.away < 0.89
+        belt.position.set(-0.087 * feed.pull + 0.009 * recoil, -0.128 * feed.pull, 0.033 * feed.away)
+        belt.rotation.z = 0.21 * feed.pull
+        target.set(-0.051, 0, 0.159).applyQuaternion(lid.quaternion).add(lid.position)
+        contact.lerp(target, palmLid)
+        hand.rotation.x -= 0.55 * palmLid
+      }
     }
     if (brace > 0) {
       target.set(-0.123 * narrow, -0.028 * forward - 0.18 * (1 - forward), -0.322 - 0.059 * forward)
@@ -244,7 +271,22 @@ export function animateView({
       -roll - 0.139 * feed.pull - brace * 0.635,
     )
     support.position.copy(target).sub(pivot.copy(wrist).applyQuaternion(support.quaternion))
-    bolt.position.z = pump ? cock * 0.092 : Math.max(recoil * 0.049, feed.bolt * 0.084)
+    const locking = spec.mode === 'bolt' ? pulse(since, 0.108, 0.342, 0.65) : 0
+    bolt.rotation.z = spec.mode === 'bolt' ? 0.92 * pulse(since, 0.058, 0.195, 0.698) : 0
+    bolt.position.z = pump ? cock * 0.092 : Math.max(locking * 0.114, recoil * 0.049, feed.bolt * 0.084)
+    if (pistol)
+      bolt.position.z = Math.max(
+        0.041 * Number(ammo === 0) * (1 - ramp(reload, 0.68, 0.754)),
+        bolt.position.z * 0.54,
+      )
+    if (rightHand) {
+      // Follow the moving handle throughout the lift, draw and lock cycle.
+      const cycle = ramp(since, 0.038, 0.137) * (1 - ramp(since, 0.617, 0.786)) * (1 - hold)
+      rightHand.rotation.set(-0.29 * cycle, -0.137 * cycle, 0.34 * cycle)
+      fist.set(0.032, -0.09, 0.113).applyQuaternion(rightHand.quaternion)
+      lever.set(0.093, -0.035, 0.119).applyQuaternion(bolt.quaternion).add(bolt.position)
+      rightHand.position.copy(lever).sub(fist).multiplyScalar(cycle)
+    }
     dot.visible = aim > 0.6 && hold < 0.08
     flash.visible = flashes && recoil > 0.68
     flash.rotation.z = time * 218

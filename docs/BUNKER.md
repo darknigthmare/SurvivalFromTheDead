@@ -1,6 +1,6 @@
 # Dernière consigne · Douanes
 
-Cette opération solo prolonge le passage au relais de **Signal perdu**. Dans les autres modes, le sas S conserve son rôle d’extraction. Dans **Dernière consigne**, franchir S engage une seconde partie de raid. Le port reste accessible jusqu’à la fin des huit secondes d’ouverture.
+Cette opération jouable en solo ou en [escouade de deux à quatre](OPERATIONS-COOP.md) prolonge le passage au relais de **Signal perdu**. Dans les autres modes, le sas S conserve son rôle d’extraction. Dans **Dernière consigne**, franchir S engage une seconde partie de raid. Le port reste accessible jusqu’à la fin des huit secondes d’ouverture.
 
 ## Jouer
 

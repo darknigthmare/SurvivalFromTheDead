@@ -1,5 +1,6 @@
 import { routes, tools, service, stranded } from './evac-routes.mjs'
 import { rescuePoint } from './channels.mjs'
+import { drawParis } from './paris-map.mjs'
 import { drawAlps } from './alps-map.mjs'
 import { drawHeights, showGates } from './heights-map.mjs'
 import { tactical } from './tactical.mjs'
@@ -16,7 +17,9 @@ import { distance } from './sim-space.mjs'
 
 export function drawMap(ctx, game, mode, size = ctx.canvas.width, mini = false, palette = 'default') {
   const colors = tactical(palette)
+  if (game?.operation === 'bunker' || game?.alps) mode = game.alps ? 'alps' : 'bunker'
   if (game?.flight) return drawFlight(ctx, game, size, colors)
+  if (mode === 'paris') return drawParis(ctx, game, size, mini, colors)
   if (mode === 'alps') return drawAlps(ctx, game, size, mini, colors)
   if (game?.phase === 'heights') return drawHeights(ctx, game, size, mini, palette)
   if (game?.vault) return drawBunker(ctx, game, size, mini, colors)

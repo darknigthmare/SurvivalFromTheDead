@@ -125,6 +125,7 @@ function escort(g, dt) {
     a.speed = 3.06
     if (distance(a, door) < 0.29) {
       f.passengers.splice(i, 1)
+      if (f.aid) f.transfer ??= { id: a.id, litter: a.litter }
       ++f.saved
       for (const p of g.squad ?? [g.player])
         if (!p.left) {
@@ -146,7 +147,9 @@ function conditions(g, dt) {
     t = g.phaseTime
   // Work from absolute simulation time. A suspended tab cannot run the
   // altimeter, door motor or decompression faster than the match clock.
-  f.altitude = Math.round(2350 - 2290 * (t / f.duration) ** 1.17)
+  f.altitude = g.halo
+    ? Math.round(2350 - (310 * t) / f.duration)
+    : Math.round(2350 - 2290 * (t / f.duration) ** 1.17)
   f.jolt = Math.max(0, f.jolt - dt * 0.72)
   if (t >= 8 && !f.hole) {
     f.hole = 1
@@ -336,6 +339,7 @@ export function recordFlight(g, failed = false) {
     time: g.phaseTime,
     exit: failed ? null : (f?.exit ?? (g.phaseTime >= cargoDuration ? 'secours' : 'rampe')),
     saved: f?.saved ?? 0,
+    ...(f?.transfer ? { transfer: { ...f.transfer } } : {}),
     supplies: f?.supplies.length ?? 0,
     manifest: [...(f?.supplies ?? [])],
     infected: f ? [...f.infected] : ['soute'],

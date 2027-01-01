@@ -1,3 +1,4 @@
+import { assembly, divideReward } from './operations.mjs'
 import { clamp, clear, createSpace, distance, move, navigator, street } from './sim-space.mjs'
 import { safeSpawn, spawn } from './sim-actors.mjs'
 import { placeCrate } from './sim-supplies.mjs'
@@ -26,9 +27,11 @@ const archiveRange = 2.45
 
 // La carte est activée dès l’ouverture du parachute. La correction
 // sous 17 m cherche une cellule de cette vallée et jamais une rue du port.
+export function alpineSpace() {
+  return (terrain ??= createSpace(obstacles, 0, 68))
+}
 export function flyAlps(g) {
-  terrain ??= createSpace(obstacles, 0, 68)
-  g.baseSpace = terrain
+  g.baseSpace = alpineSpace()
   g.destructibles = []
   g.vehicles = []
   g.alps = {
@@ -90,32 +93,33 @@ export function alpineSight(g, p, q, eye, y) {
 export function alpineRoof(p) {
   return shelters.some((s) => Math.abs(p.x - s.x) < 9 && Math.abs(p.z - s.z) < 8)
 }
-function cold(g, dt) {
-  const { alps: a, player: p } = g
+export function cold(g, dt, a = g.alps) {
+  const p = g.player
   // Cycle de 52 s, 9 s de poudrerie forte après montée progressive.
   const time = g.phaseTime % 52
-  a.storm = clamp(Math.min((time - 19) / 6, (40 - time) / 6), 0, 1)
+  g.alps.storm = a.storm = clamp(Math.min((time - 19) / 6, (40 - time) / 6), 0, 1)
   a.sheltered = alpineRoof(p)
   g.rain = a.sheltered ? 0 : a.storm
   a.warm = fires.some((f) => distance(f, p) < 4)
   const drift = a.warm ? 24 : a.sheltered ? 3 : -0.83 - 2.6 * a.storm
   a.heat = clamp(a.heat + drift * dt, 0, 100)
   if (a.heat < 25) {
-    if (!a.warning) message(g, 'Gel · Cherchez un brasero + ou un abri')
+    if (!a.warning)
+      g.events.push({ type: 'radio', text: 'Gel · Cherchez un brasero + ou un abri', slot: p.slot })
     a.warning = true
     // Le gel réduit la récupération du souffle sans retirer de vie.
     p.stamina = Math.min(p.stamina, 40 + 2 * a.heat)
     if (p.survival) p.survival.fatigue = Math.max(p.survival.fatigue, 0.63 + (25 - a.heat) * 0.011)
   }
   if (a.heat > 38) a.warning = false
-  if (time >= 16 && time < 19 && !a.advised) {
+  if (time >= 16 && time < 19 && !g.alps.advised) {
     message(g, 'Rafale en approche · Suivez les balises orange')
-    a.advised = true
+    g.alps.advised = true
   }
-  if (time < 15) a.advised = false
+  if (time < 15) g.alps.advised = false
 }
 
-function escort(g, dt) {
+export function escort(g, dt) {
   const { alps: a, player: p } = g
   const n = a.noor
   n.speed = 0
@@ -190,11 +194,18 @@ function cancel(g, text) {
   g.extraction = null
   message(g, text, 'message')
 }
-function progress(g, dt) {
+export function progress(g, dt) {
   const { player: p, alps: a } = g
   const n = a.noor
   if (a.recording) {
-    if (!n.hp || !standing(register, n, g, 5) || !standing(register, p, g, archiveRange)) {
+    if (
+      !p.hp ||
+      p.disconnected ||
+      p.left ||
+      !n.hp ||
+      !standing(register, n, g, 5) ||
+      !standing(register, p, g, archiveRange)
+    ) {
       a.recording = false
       a.copy = 0
       message(g, 'Copie interrompue · Restez ensemble au terminal')
@@ -203,8 +214,11 @@ function progress(g, dt) {
       if (a.copy >= 1 - 1e-8) {
         a.registry = true
         a.recording = false
-        p.loot += 160
-        loot(g.match, 'local', 160)
+        if (g.squad) divideReward(g, 160)
+        else {
+          p.loot += 160
+          loot(g.match, 'local', 160)
+        }
         message(g, 'Noor · Les bracelets sont datés de demain. La liste a été imprimée hier.')
       }
     }
@@ -219,7 +233,7 @@ function progress(g, dt) {
   if (g.extraction.progress >= 1 - 1e-8) return 'extracted'
 }
 
-function nearby(g, input, pickup) {
+export function nearby(g, input, pickup) {
   const { player: p, alps: a } = g,
     n = a.noor
   if (g.extraction || a.recording) return
@@ -229,6 +243,7 @@ function nearby(g, input, pickup) {
   }
   if (!n.hp && standing(p, n, g, 2.4))
     return use('Relever Noor', () => {
+      if (g.squad) a.guide = p.slot
       n.hp = 65
       n.dead = 0
       a.nextWound = g.time + 3
@@ -237,6 +252,7 @@ function nearby(g, input, pickup) {
   if (!a.joined && standing(p, n, g, 2.6))
     return use('Retrouver Noor', () => {
       a.joined = true
+      if (g.squad) a.guide = p.slot
       a.nextWound = g.time + 3
       message(g, 'Noor · Les noms sont à l’observatoire. Couvrez-moi.')
     })
@@ -252,6 +268,7 @@ function nearby(g, input, pickup) {
     }
     return use('Copier les noms avec Noor · 4 s', () => {
       a.recording = true
+      if (g.squad) a.reader = p.slot
       alarm(g, register, 'register')
       message(g, 'Copie en cours · Couvrez les deux portes')
     })
@@ -274,6 +291,12 @@ function nearby(g, input, pickup) {
       })
     return
   }
+  if (g.squad && a.joined && a.guide !== p.slot && standing(p, n, g, 2.4)) {
+    return use('Prendre le relais auprès de Noor', () => {
+      a.guide = p.slot
+      message(g, 'Noor suit J' + (p.slot + 1))
+    })
+  }
   let best = 2.6,
     crate
   for (const c of g.crates)
@@ -291,10 +314,8 @@ function nearby(g, input, pickup) {
     )
 }
 
-export function stepAlps(g, input, dt, pickup, distraction) {
+export function alpineStride(g, input, dt, a = g.alps) {
   const p = g.player
-  const a = g.alps
-  g.prompt = null
   // Le saut est mesuré depuis la surface locale, même sur une rampe.
   if (input.jump && !p.vy && p.stamina >= 10) {
     p.vy = 5.2
@@ -305,6 +326,10 @@ export function stepAlps(g, input, dt, pickup, distraction) {
   a.lift = Math.max(0, (a.lift || 0) + p.vy * dt)
   if (!a.lift) p.vy = 0
   p.y = lifted(p) + a.lift
+}
+export function stepAlps(g, input, dt, pickup, distraction) {
+  g.prompt = null
+  alpineStride(g, input, dt)
   if (g.decoy && g.time >= g.decoy.until) g.decoy = null
   if (input.decoy) distraction(g)
   cold(g, dt)
@@ -324,6 +349,7 @@ export function alpineTarget(g) {
 }
 export function alpineGoal(g) {
   const a = g.alps
+  if (assembly(g.extraction)) return assembly(g.extraction)
   if (g.extraction)
     return g.extraction.exit.name + ' · Tenez ' + Math.ceil((1 - g.extraction.progress) * 8) + ' s'
   if (a.recording) return 'Registre · Copie ' + Math.floor(a.copy * 100) + ' %'
@@ -339,5 +365,11 @@ export function alpineGoal(g) {
           : t === cable
             ? 'T · Télécabine'
             : 'H · Héliport'
-  return goal + ' · ' + Math.ceil(distance(t, g.player)) + ' m'
+  return (
+    goal +
+    ' · ' +
+    Math.ceil(distance(t, g.player)) +
+    ' m' +
+    (a.guide != null && a.noor?.hp ? ' · Noor suit J' + (a.guide + 1) : '')
+  )
 }

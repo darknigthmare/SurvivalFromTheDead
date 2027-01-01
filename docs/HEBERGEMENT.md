@@ -1,4 +1,4 @@
-# Héberger une escouade 0.9
+# Héberger une escouade 0.10
 
 ## Sur le réseau local
 
@@ -40,7 +40,7 @@ La relève peut provoquer une pause et un bref retour en arrière. Elle ne garan
 ## Changer de machine ou reprendre
 
 1. Pendant le jeu, taper **S** puis Entrée dans la console du serveur. L’hôte écrit la partie puis s’arrête. Le dernier point automatique est actualisé toutes les cinq secondes simulées quand le groupe compte au moins deux participants et un survivant. Un siège déconnecté reste réservé douze secondes.
-2. Sur le même PC, utiliser `Reprendre.cmd` ou `sh Reprendre.command`. Pour changer de machine, copier uniquement `Relais.massilia` à côté de ces lanceurs dans une nouvelle extraction du paquet 0.9. Utiliser le fichier d’un hôte de confiance. Les bilans individuels restent dans le dossier privé `.massilia` de l’ordinateur d’origine.
+2. Sur le même PC, utiliser `Reprendre.cmd` ou `sh Reprendre.command`. Pour changer de machine, copier uniquement `Relais.massilia` à côté de ces lanceurs dans une nouvelle extraction du paquet 0.10. Utiliser le fichier d’un hôte de confiance. Les bilans individuels restent dans le dossier privé `.massilia` de l’ordinateur d’origine.
 3. Partager le nouveau lien et revenir dans le même ordre de connexion pour retrouver les bonnes places. Le dernier arrivé relance la simulation. La reprise conserve les armes, les objets, les véhicules, les blessés, les ennemis, le métro et le poste partagé. Le commandement indiqué par une étoile peut être repris par un équipier disponible. Pendant la partie, le premier membre valide et connecté est prioritaire.
 4. Si le poste de destination a déjà progressé dans une autre session, le serveur refuse de remplacer cette progression. Utiliser un dossier vierge. Une fois la partie terminée, les résultats sont réglés et le fichier de relais actif est retiré. Démarrer une nouvelle partie complète avec `Jouer` peut remplacer la sauvegarde précédente.
 

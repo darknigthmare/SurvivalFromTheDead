@@ -1,6 +1,6 @@
 # White Death · Opération Aiguille Blanche
 
-Dans **Solo → White Death**, choisissez votre vol. Le parachute s’ouvre au-dessus du Val des Cerfs, à 2 130 m. Dans la 0.8, Noor transmettait depuis les Alpes et le sauvetage se déroulait à Massilia. Cette opération ajoute le terrain et le sauvetage sur place. L’ancien témoignage reste jouable dans le réseau d’urgence.
+Choisissez votre vol dans **Solo → White Death** ou votez pour cette destination en [escouade de deux à quatre](OPERATIONS-COOP.md). Le parachute s’ouvre au-dessus du Val des Cerfs, à 2 130 m. Dans la 0.8, Noor transmettait depuis les Alpes et le sauvetage se déroulait à Massilia. Cette opération ajoute le terrain et le sauvetage sur place. L’ancien témoignage reste jouable dans le réseau d’urgence.
 
 ## Ramener Noor et les noms
 

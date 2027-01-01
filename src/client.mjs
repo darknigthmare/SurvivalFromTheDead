@@ -1,3 +1,5 @@
+import { skydive } from './skydive-art.mjs'
+import { cameraFlight } from './airframe-art.mjs'
 import { kitNoor } from './alps-noor.mjs'
 import { grade as alpineGround } from './alps-layout.mjs'
 import { updatePost } from './outpost-art.mjs'
@@ -11,6 +13,7 @@ import { fixtures, target, visitStep } from './refuge.mjs'
 import { createShelter } from './refuge-art.mjs'
 import { createWorld } from './world.mjs'
 import { createActor, createWeapon, createCrate } from './models.mjs'
+import { laserEnabled, laserRig } from './laser.mjs'
 import { tuned, zoomFov } from './armory.mjs'
 import { Controls } from './input.mjs'
 import { Effects } from './effects.mjs'
@@ -49,6 +52,8 @@ export class GameClient {
     if (!software) this.photo.buffer.samples = Math.min(this.renderer.capabilities.maxSamples, 4)
     this.controls = new Controls(canvas, settings, pause)
     this.scene = new T.Scene()
+    this.skydive = skydive(this.scene)
+    this.viewFromPlane = new T.PerspectiveCamera()
     this.probe = environmentMap()
     this.lamp = new T.SpotLight(0xfff5dc, 0, 40, 0.43, 0.83, 1.52)
     this.lamp.shadow.mapSize.set(512, 512)
@@ -151,6 +156,7 @@ export class GameClient {
     obj.userData.dispose?.()
   }
   pause() {
+    this.laser?.hide()
     cancelAnimationFrame(this.handle)
     this.controls.clear()
   }
@@ -227,11 +233,14 @@ export class GameClient {
     if (g.flight && s.motion) {
       camera.rotation.z = Math.sin(g.time * 2.13) * 0.008 + g.flight.jolt * Math.sin(g.time * 18) * 0.026
     }
+    const film = g.phase === 'plane' && g.intro > 0
+    if (film && s.motion) cameraFlight(g, camera)
+    this.skydive(g, camera, s)
     if (g.vehicle) chaseCamera(g, camera)
     let showSelf =
       !g.vehicle &&
       (s.third || g.turned) &&
-      ['alps', 'ground', 'heights', 'metro', 'bunker'].includes(g.phase) &&
+      ['paris', 'alps', 'ground', 'heights', 'metro', 'bunker'].includes(g.phase) &&
       p.aim < 0.15
     if (showSelf) {
       const eye = camera.position.clone()
@@ -247,8 +256,15 @@ export class GameClient {
         showSelf = false
       } else camera.lookAt(new T.Vector3(0, 0, -12).applyEuler(camera.rotation).add(eye))
     }
-    if (!this.visit && !g.alps && !g.vault && g.phase !== 'metro' && g.phase !== 'heights')
-      this.selectCity(scene, camera, this.economy)
+    if (!this.visit && !g.paris && !g.alps && !g.vault && g.phase !== 'metro' && g.phase !== 'heights') {
+      const city = this.world.city
+      let view = camera
+      if (g.phase === 'plane' && city?.visible) {
+        view = this.viewFromPlane.copy(camera, false)
+        view.position.sub(city.position)
+      }
+      this.selectCity(scene, view, this.economy)
+    }
     const active = new Set()
     renderFleet(this, g, active)
     const update = (body, model, playable = false) => {
@@ -296,11 +312,15 @@ export class GameClient {
         y: body.y,
         vy: body.vy,
         jumpHeight:
-          g.phase === 'heights' ? (body.jumpHeight ?? 0) : g.phase === 'alps' ? (g.alps?.lift ?? 0) : body.y,
+          g.phase === 'heights'
+            ? (body.jumpHeight ?? 0)
+            : g.phase === 'alps'
+              ? Math.max(0, body.y - alpineGround(body.z))
+              : body.y,
       })
     }
     const extras =
-      (g.alps?.noor ? [g.alps.noor] : null) ||
+      (g.alps?.noor ? [...(g.mates ?? []), g.alps.noor] : null) ||
       (g.flight?.passengers ? [...(g.mates ?? []), ...g.flight.passengers] : g.mates) ||
       (g.phase === 'ground' && g.sos && g.sos.phase !== 'saved' ? [g.sos.ally] : null)
     for (const actor of extras ? [...g.actors, ...extras] : g.actors) {
@@ -310,6 +330,7 @@ export class GameClient {
           (actor.slot === p.carriedBy && p.carriedBy != null))
       )
         continue
+      if (g.phase === 'drop' && actor.descent) continue
       if (actor.vehicleId != null && !actor.ridingBike) continue
       if (hidden(g, camera.position, actor, this.economy)) {
         const model = this.models.get(actor)
@@ -374,11 +395,34 @@ export class GameClient {
     const cabin = g.phase === 'plane'
     this.lamp.position.set(p.x, p.y + 1.51, p.z)
     this.lamp.target.position.set(0, 0, -12).applyEuler(camera.rotation).add(this.lamp.position)
-    this.lamp.intensity = this.controls.torch && g.phase !== 'drop' ? 63 : 0
+    const light = gunSpec.light
+    this.lamp.angle = light.angle
+    this.lamp.distance = light.distance
+    this.lamp.color.setHex(light.color)
+    this.lamp.intensity = this.controls.torch && g.phase !== 'drop' ? light.intensity : 0
     this.lamp.castShadow = enhanced && !this.visit && this.lamp.intensity > 0
     this.flash.position.set(0.15, -0.12, -0.75).applyEuler(camera.rotation).add(this.lamp.position)
     const muzzle = s.flashes ? p.recoil ** 4 * gunSpec.flash : 0
     this.flash.intensity = 19 * muzzle
+    let laserPoint
+    const animateWeapon = () =>
+      this.gun.userData.animate({
+        ...p,
+        flashes: s.flashes,
+        time: g.time,
+        aspect,
+        speed: s.motion ? p.speed : 0,
+        survival: s.motion ? p.survival : null,
+        sightScale: camera.projectionMatrix.elements[5] / this.gunCamera.projectionMatrix.elements[5],
+      })
+    const laserOn = laserEnabled(g, gunSpec, this.controls.active)
+    if (laserOn) {
+      this.laser ??= laserRig(scene)
+      // The beam must see this frame’s weapon transform before the world pass.
+      if (!showSelf) animateWeapon()
+      const mount = showSelf ? this.models.get(p)?.getObjectByName('field-weapon') : this.gun
+      laserPoint = this.laser.update(g, mount, camera, showSelf ? null : this.gunCamera, scale, s)
+    } else this.laser?.hide()
     if (enhanced) this.photo.expose(renderer, scene, camera, w, h)
     else {
       renderer.clear()
@@ -386,6 +430,7 @@ export class GameClient {
     }
     if (
       !g.turned &&
+      !film &&
       !showSelf &&
       (!g.vehicle || p.role === 'gunner') &&
       !p.down &&
@@ -401,19 +446,11 @@ export class GameClient {
       this.fill.groundColor.set(cabin ? 0xd33f27 : this.night ? 0x52667a : 0xa59486)
       this.flare.intensity = muzzle * 1.6
       this.gunScene.environmentIntensity = this.scene.environmentIntensity
-      this.gun.userData.animate({
-        ...p,
-        flashes: s.flashes,
-        time: g.time,
-        aspect,
-        speed: s.motion ? p.speed : 0,
-        survival: s.motion ? p.survival : null,
-        sightScale: camera.projectionMatrix.elements[5] / this.gunCamera.projectionMatrix.elements[5],
-      })
+      if (!laserOn) animateWeapon()
       renderer.clearDepth()
       renderer.render(this.gunScene, this.gunCamera)
     }
-    this.hud.draw(g, camera, showSelf)
+    this.hud.draw(g, camera, showSelf, laserPoint)
     this.counter.hidden = !s.diagnostics
     if (s.diagnostics) {
       const now = performance.now()

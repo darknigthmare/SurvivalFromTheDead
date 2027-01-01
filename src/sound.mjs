@@ -1,6 +1,7 @@
 // Original sound design. The noise buffer, oscillators and envelopes are generated
 // locally. Effects use audio time, while footsteps and alarms follow simulation time.
 import { acousticPath, roomResponse, reverbSend, positionEffect } from './acoustics.mjs'
+import { tuned } from './armory.mjs'
 const jitter = () => 0.94 + Math.random() * 0.12
 
 export class Sound {
@@ -220,13 +221,24 @@ export class Sound {
       case 'allyShot':
       case 'enemyShot': {
         const far = type !== 'shot'
-        const heavy = !far && game?.weapon === 'shotgun'
-        const compact = !far && game?.weapon === 'smg'
-        const quiet = !far && game?.player?.mods?.[game.weapon]?.[1] === '1'
+        const gun = tuned(game?.weapon, game?.phase === 'refuge' ? undefined : game?.player?.mods)
+        const heavy = !far && ['scatter', 'precision', 'support'].includes(gun.family)
+        const compact = !far && ['pistol', 'pdw'].includes(gun.family)
+        const quiet = !far && [1, 4].includes(gun.muzzle)
         const tail = (heavy ? 0.54 : compact ? 0.16 : 0.29) * (quiet ? 0.42 : 1)
         const punch = (heavy ? 1.45 : compact ? 0.7 : 1) * (quiet ? 0.45 : 1)
         play('lowpass', far ? 2600 : quiet ? 1650 : 7800, 280, punch, tail * 0.55)
-        play('triangle', (compact ? 210 : 146) * jitter(), 32, 0.39 * punch, tail)
+        play(
+          'triangle',
+          (compact ? 210 : 146) * jitter() * (far ? 1 : gun.tone * (1 + gun.variant * 0.055)),
+          32,
+          0.39 * punch,
+          tail,
+        )
+        if (!far && gun.mode === 'bolt') {
+          snap(0.21, 0.85)
+          snap(0.5, 0.61)
+        }
         play('lowpass', 1350 * jitter(), 95, 0.88 * punch, tail * 1.7, 0.018)
         play('bandpass', 1300, 660, 0.22, tail, 0.11)
         if (!far) snap(heavy ? 0.37 : 0.04, heavy ? 1 : 0.42)
@@ -354,7 +366,12 @@ export class Sound {
       if (hz) this.voice('triangle', hz, hz * 0.92, 0.17, 0.19, 0, 0, 0, this.effects)
     } else if (!game.vehicle) this.nextMotor = 0
     const transport = game.extraction?.exit.kind
-    const scene = game.extraction ? transport || 'evac' : phase
+    const scene =
+      phase === 'drop' && player.descent?.open > 0.19
+        ? 'canopy'
+        : game.extraction
+          ? transport || 'evac'
+          : phase
     const raining = phase === 'ground' && game.weather?.rain > 0.2
     if (this.scene !== scene || this.raining !== raining) {
       this.raining = raining
@@ -367,6 +384,12 @@ export class Sound {
         loop('triangle', 59, 0.096, 14)
         loop('lowpass', 520, 0.54, 0.23, -0.32)
         loop('bandpass', 1580, 0.135, 0.36, 0.4)
+      } else if (scene === 'canopy') {
+        this.voice('highpass', 3200, 270, 0.56, 0.47, 0, 0, 0, this.effects)
+        this.voice('triangle', 123, 44, 0.26, 0.34, 0.06, 0, 0, this.effects)
+        this.voice('bandpass', 820, 240, 0.42, 0.55, 0.3, -0.25, 0, this.effects)
+        loop('lowpass', 690, 0.31, 0.74, -0.24)
+        loop('bandpass', 1750, 0.081, 2.4, 0.46)
       } else if (scene === 'drop') {
         loop('lowpass', 1330, 0.65, 0.63, -0.45)
         loop('bandpass', 680, 0.76, 0.88, 0.45)

@@ -103,7 +103,11 @@ async function sortie() {
   const until = (prompt) => page.waitForFunction((t) => window.lines.some((l) => l.includes(t)), prompt)
   const key = (k) => page.keyboard.press(k)
   const dialog = page.locator('dialog')
+  await click('modes')
+  await click('jumpstyle-express')
+  await click('close')
   await click('arsenal')
+  await click('rack-pdw')
   await click('gun-smg')
   await click('close')
   await click('base')
@@ -188,6 +192,32 @@ async function sortie() {
   console.log('OK · Refuge, avion, butin, extraction, sauvegarde, contrat et redéploiement de nuit')
 }
 
+async function halo() {
+  const page = await open({ viewport: { width: 800, height: 450 } })
+  const until = (prompt) => page.waitForFunction(
+    (part) => window.lines.some((line) => line.includes(part)), prompt, { timeout: 150000 }
+  )
+  // Profil vierge, interface réelle et horloge du client. L'ouverture
+  // automatique ou le choix Express ne valident pas ce parcours.
+  await page.click('#deploy')
+  await until('NEX-13    /    APPROCHE')
+  await page.keyboard.press('Space')
+  await until('VOL CONTAMINÉ')
+  await page.keyboard.down('w')
+  await until('Sauter en parachute')
+  await page.keyboard.up('w')
+  await page.keyboard.press('Space')
+  await until('Ouvrir le parachute')
+  console.log('OK · Cinématique, passage direct à la soute et chute HALO')
+  await page.keyboard.press('v')
+  await page.keyboard.press('Space')
+  await until('Ouverture manuelle')
+  await page.keyboard.press('v')
+  await until('Rejoignez une balise')
+  console.log('OK · Changement de caméra, ouverture manuelle et arrivée sur le port')
+  await page.close()
+}
+
 async function mobile() {
   const page = await open({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
   const tap = (selector) => page.tap(selector)
@@ -215,9 +245,12 @@ try {
     executablePath: process.env.CHROMIUM_PATH || '/usr/bin/chromium',
     args: ['--enable-unsafe-swiftshader'],
   })
-  await workshop()
-  await sortie()
-  await mobile()
+  if (process.argv.includes('--halo')) await halo()
+  else {
+    await workshop()
+    await sortie()
+    await mobile()
+  }
   assert.deepEqual(errors, [])
 } finally {
   await browser?.close()

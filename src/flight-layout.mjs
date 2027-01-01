@@ -58,6 +58,6 @@ export const flights = {
   ],
   aid: [
     'Humanitaire',
-    `Aster 07 · ${aidDuration} s pour libérer les blessés et larguer trois colis. Retrouvez les caisses au sol après le saut.`,
+    `Aster 07 · ${aidDuration} s pour libérer les blessés et larguer trois colis. Retrouvez les caisses au sol. En Survie classique, Signal perdu ou de nuit, escortez le premier blessé évacué jusqu’à Saint-Roch.`,
   ],
 }

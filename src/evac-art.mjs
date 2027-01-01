@@ -297,7 +297,7 @@ export function routeScenery(city, textures, economy) {
   const drive = trucks(yard, economy, parts)
   return (game, settings) => {
     if (game.phase === 'end') return
-    yard.visible = !game.duel && hasRoutes(game.mode)
+    yard.visible = !game.duel && hasRoutes(game.operation === 'bunker' ? 'bunker' : game.mode)
     if (!yard.visible) return
     const { time, phaseTime, transport } = game
     const { elapsed, wait, left, open, canBoard } = service(phaseTime)

@@ -1,3 +1,4 @@
+import { atCustoms } from './operations.mjs'
 import { advanceHazards } from './hazards.mjs'
 import { wreck, relays, bunker } from './world-layout.mjs'
 import { clamp, clear, distance } from './sim-space.mjs'
@@ -30,7 +31,7 @@ export const reports = [
 export { bunker }
 export const sendTime = 6
 export const signalRadius = 4
-export const signalMode = (g) => g?.mode === 'signal' || g?.mode === 'bunker'
+export const signalMode = (g) => g?.mode === 'signal' || atCustoms(g)
 export function initMission(g, archive) {
   if (g.mode === 'hardcore') {
     g.player.armor = 0
@@ -52,7 +53,7 @@ export function objective(g) {
   return m.recovered ? reports[m.chapter] : wreck.radio
 }
 export function canExtract(g, exit) {
-  if (g.mode === 'bunker') {
+  if (atCustoms(g)) {
     if (g.phase === 'ground') return exit === bunker && !!g.mission.transmitted
     return (
       g.phase === 'bunker' &&
@@ -99,7 +100,7 @@ export function missionInteract(g, input) {
     if (!input.use)
       g.prompt = {
         action: 'use',
-        text: g.mode === 'bunker' ? 'Descendre au bunker · Sans retour' : 'Déverrouiller le bunker',
+        text: atCustoms(g) ? 'Descendre au bunker · Sans retour' : 'Déverrouiller le bunker',
       }
     else {
       g.extraction = { exit: bunker, progress: 0 }
@@ -140,7 +141,7 @@ export function missionStep(g, dt) {
       m.progress = 1
       announce(
         g,
-        g.mode === 'bunker'
+        atCustoms(g)
           ? 'Accès obtenu · Sas S des douanes'
           : g.mode === 'royale'
             ? 'Archive décodée · Survivez'

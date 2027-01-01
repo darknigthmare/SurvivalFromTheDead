@@ -92,7 +92,10 @@ async function host(n) {
         type: 'join',
         size: 2,
         code: invitation.code,
-        weapon: 'rifle',
+        // A reconnect requests a different weapon. Only the server-side
+        // checkpoint may decide which weapon and attachments resume.
+        weapon: n === 2 ? 'smg' : slot === 1 ? 'narval' : 'rifle',
+        mods: n === 1 ? { narval: '562304634', rifle: '11201', smg: '999999999' } : {},
         profile,
         key: valid ? invitation.key : undefined,
         vote: n === 1 ? 'mill' : 'gate',
@@ -143,6 +146,9 @@ try {
   )
   const one = await host(1)
   assert.equal(one.a.game.post.base.mill, 1)
+  assert.equal(one.a.game.weapon, 'narval')
+  assert.deepEqual(one.a.game.player.mods, { narval: '562304634' })
+  assert.deepEqual(one.a.game.mates[0].mods, { rifle: '11201' })
   console.log('OK · invitation obligatoire, HTTPS et deux connexions WSS vérifiées')
   await until(() => {
     one.a.send(JSON.stringify({ type: 'input', forward: 1, sprint: true, jump: true }))
@@ -164,10 +170,20 @@ try {
   // Le fichier de reprise, lui, doit conserver le secteur complet.
   for (const { game } of [two.a, two.b]) {
     const visible = old.crates.filter((c) => Math.hypot(c.x - game.player.x, c.z - game.player.z) <= 112)
-    assert.deepEqual(game.crates.map((c) => c.id), visible.map((c) => c.id))
+    assert.deepEqual(
+      game.crates.map((c) => c.id),
+      visible.map((c) => c.id),
+    )
   }
   assert.equal(two.a.game.vehicles.length, old.vehicles.length)
   assert.equal(two.a.game.player.reserve, old.squad[0].reserve)
+  assert.equal(two.a.game.player.ammo, old.squad[0].ammo)
+  assert.equal(two.a.game.weapon, 'narval')
+  assert.equal(two.b.game.weapon, 'rifle')
+  assert.deepEqual(two.a.game.player.mods, { narval: '562304634' })
+  assert.deepEqual(two.b.game.player.mods, { rifle: '11201' })
+  assert.deepEqual(two.b.game.mates[0].mods, two.a.game.player.mods)
+  console.log('OK · arme, chargeur et accessoires à cinq ou neuf chiffres conservés à la reprise')
   console.log('OK · nouvelle adresse, reprise au sol, inventaires, véhicules et poste conservés')
   await two.end()
   const restored = JSON.parse(readFileSync(two.relay, 'utf8')).game

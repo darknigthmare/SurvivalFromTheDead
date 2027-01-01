@@ -17,7 +17,7 @@ export function presentation() {
   rim.position.set(-1.85, 1.12, 1.31)
   scene.add(key, rim, new T.HemisphereLight(0xe5f0ff, 0xd1ae99, 2.1))
   let gun,
-    radius,
+    size,
     request = 0,
     angle,
     height,
@@ -31,7 +31,8 @@ export function presentation() {
       canvas.height !== Math.round(h * gl.getPixelRatio())
     )
       gl.setSize(w, h, false)
-    const ln = (radius * Math.max(0.39, h / w)) / (0.21 * zoom)
+    const radius = Math.max(size.y, size.z * (h / w), size.x)
+    const ln = radius / (0.414 * zoom)
     camera.aspect = w / h
     camera.position
       .set(Math.sin(angle) * Math.cos(height), Math.sin(height), Math.cos(angle) * Math.cos(height))
@@ -56,7 +57,7 @@ export function presentation() {
         gun = createWeapon(spec.id, spec, true)
         const box = new T.Box3().setFromObject(gun)
         gun.position.copy(box.getCenter(new T.Vector3())).negate()
-        radius = box.getSize(new T.Vector3()).z / 2
+        size = box.getSize(new T.Vector3())
         scene.add(gun)
       }
       parent.replaceChildren(canvas)

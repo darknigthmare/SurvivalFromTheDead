@@ -1,6 +1,27 @@
 # Feuille de route et critères de validation
 
-## Dix priorités après Massilia 0.9
+## Dix priorités après Massilia 0.10
+
+L’[état du jeu](GAME_BIBLE.md) décrit les options accessibles. Les étapes ci-dessous restent à réaliser et à mesurer.
+
+| Priorité | Étape | Critère de vérification |
+| --- | --- | --- |
+| 1. Sortie de cabine | Relier la première personne, la rampe et la chute par une animation continue de franchissement. | Aucun raccord brusque, obstacle traversé ou mouvement forcé en mode confort sur les trois vols. |
+| 2. Couverture nuageuse | Simuler des bancs à plusieurs altitudes et des trouées donnant sur le relief. | Port, Alpes et Paris restent reconnaissables depuis les deux côtés de la cabine. Mesurer le coût par niveau de qualité. |
+| 3. Atterrissage | Proposer des toits accessibles et modéliser la dérive au vent près des façades. | Cinq toits avec sortie praticable et sans correction de position visible. |
+| 4. Animations | Capturer le rechargement, les changements d’appui et le portage. | Vérifier les mains sur les neuf emplacements et les profils de crosse des huit familles. |
+| 5. Armurerie | Ajouter des configurations nommées et une cible de contrôle du groupement au stand. | Retrouver trois configurations par arme après reconnexion avec leur nom et leurs réglages. |
+| 6. Secours | Relier l’escorte d’Aster au véhicule sanitaire et au brancard en équipe. | Transférer le même patient du lit aux urgences, même après relève, sans prime en double. |
+| 7. Extraction disputée | Déployer deux équipes sur deux avions et limiter les places de la dernière vedette. | Un reçu unique par participant, y compris si un équipier se déconnecte au départ. |
+| 8. Paris | Ouvrir la traversée de la Seine et un poste de coordination à quatre. | Deux replis indépendants et un retour vers le quai en cas de perte du pont. |
+| 9. Hordes | Étendre les patrouilles hors champ aux étages et au réseau souterrain de Paris. | Conserver positions, blessures et comptabilité sur une heure et deux reprises du serveur. |
+| 10. Exploitation et performances | Tester l’hôte WSS permanent, sa sauvegarde et des parties communes à 16, 32, 64 puis 100. | Publier les latences, pertes et temps d’image sur trois GPU physiques, en distinguant serveur et client. |
+
+## Bilan des priorités de Massilia 0.9
+
+Les opérations coopératives, les dégâts de Bellevue, la patrouille de trente minutes, le tunnel, le transfert solo vers l’hôpital et le quartier parisien ont un premier parcours vérifié. Les animations restent procédurales pour le parachute et le rechargement. Les groupes adverses ne disposent pas encore d’une extraction disputée. Le domaine permanent, la relève du marché entre hôtes indépendants et les essais sur plusieurs GPU restent ouverts.
+
+### Liste historique de la 0.9
 
 Les mesures réalisées figurent dans [le bilan de validation](MASSILIA.md). Ces dix suites couvrent des lacunes de la [bible](GAME_BIBLE.md). Elles n’annoncent aucune date de sortie.
 

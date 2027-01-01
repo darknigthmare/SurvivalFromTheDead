@@ -1,3 +1,4 @@
+import { part, debris } from './heights-weakpoints.mjs'
 import { createSpace } from './sim-space.mjs'
 import { objects, slabs, sites, run, side, location, rise } from './heights-layout.mjs'
 
@@ -5,10 +6,16 @@ import { objects, slabs, sites, run, side, location, rise } from './heights-layo
 // traversable by the player and reserve a landing for local patrols.
 // The outdoor floor is shared by all four ground floors.
 const cache = new Map()
-export function floorMap(floor, site, ai = false) {
-  const key = (floor === 0 ? 'road' : site.id + floor) + (ai ? ':patrol' : '')
+export function floorMap(floor, site, ai = false, damage) {
+  const key =
+    (floor === 0 ? 'road' : site.id + floor) +
+    (ai ? ':patrol' : '') +
+    (damage?.wall ? 'W' : '') +
+    (damage?.stairs ? 'S' : '')
   if (cache.has(key)) return cache.get(key)
-  const solids = objects.filter((o) => o.floor === floor && (!floor || o.site === site))
+  const solids = objects.filter((o) => o.floor === floor && (!floor || o.site === site) && !damage?.[part(o)])
+  if (damage?.stairs && (!floor || site?.id === 'estate'))
+    solids.push(...debris.filter((o) => o.floor === floor))
   if (ai) {
     for (const a of floor ? [site] : sites)
       solids.push({ x: a.x, z: a.z, w: 4.744, d: run + 0.015, h: 1.324 })
@@ -23,18 +30,19 @@ export function floorMap(floor, site, ai = false) {
 // between storeys. Doorways and window openings remain genuine apertures.
 const strips = Array.from({ length: 29 }, () => [])
 const strip = (x) => Math.max(0, Math.min(28, Math.floor((x + 112) / 8)))
-for (const o of [...objects, ...slabs]) {
+for (const o of [...objects, ...slabs, ...debris]) {
   const box = {
     left: o.x - o.w / 2,
     right: o.x + o.w / 2,
     back: o.z - o.d / 2,
     front: o.z + o.d / 2,
+    part: part(o),
     base: o.y,
     top: o.y + o.h,
   }
   for (let i = strip(box.left); i <= strip(box.right); i++) strips[i].push(box)
 }
-export function lineOfSight(a, b, from, to, pad = 0) {
+export function lineOfSight(a, b, from, to, pad = 0, damage) {
   const dx = b.x - a.x,
     dz = b.z - a.z,
     dy = to - from
@@ -47,6 +55,7 @@ export function lineOfSight(a, b, from, to, pad = 0) {
   const last = strip(x1)
   for (let i = strip(x0); i <= last; i++)
     for (const o of strips[i]) {
+      if (o.part === 'ruin' ? !damage?.stairs : damage?.[o.part]) continue
       if (o.top <= y0 || o.base >= y1 || o.front <= z0 || o.back >= z1 || o.left >= x1 || o.right <= x0)
         continue
       const ax = dx ? (o.left - pad - a.x) / dx : 0,
@@ -67,8 +76,8 @@ export function restoreHeights(h, p) {
   if (p) h.site = location(p)
   if (h.floor && !h.site) h.floor = 0
   Object.defineProperties(h, {
-    space: { value: floorMap(h.floor, h.site), writable: true, configurable: true },
-    sight: { value: lineOfSight, configurable: true },
+    space: { value: floorMap(h.floor, h.site, false, h.damage), writable: true, configurable: true },
+    sight: { value: (a, b, from, to, pad) => lineOfSight(a, b, from, to, pad, h.damage), configurable: true },
   })
   return h
 }
@@ -80,6 +89,7 @@ export function heightsSnapshot(g, p) {
     stairs: p.stairs ?? false,
     radio: g.heights.radio,
     station: g.heights.station,
+    damage: g.heights.damage,
   }
 }
 
@@ -92,7 +102,7 @@ export function selectHeight(g, p) {
   h.floor = h.site ? (p.floor ?? 0) : 0
   h.stairs = !!p.stairs
   h.jump = p.jumpHeight ?? 0
-  h.space = floorMap(h.floor, h.site)
+  h.space = floorMap(h.floor, h.site, false, h.damage)
 }
 
 export function followStairs(g, input, dt) {
@@ -103,7 +113,7 @@ export function followStairs(g, input, dt) {
   h.stairs = surface.stairs
   h.site = surface.site
   h.floor = surface.floor
-  h.space = floorMap(h.floor, h.site)
+  h.space = floorMap(h.floor, h.site, false, h.damage)
   if (input.jump && !h.jump && !h.stairs && p.stamina >= 10) {
     p.vy = 5.2
     p.stamina -= 10

@@ -1,4 +1,5 @@
-import { actions, ascend, descend, enterTrain, surfaceStop } from './metro.mjs'
+import { brakeStep } from './metro-tunnel.mjs'
+import { actions, ascend, descend, enterTrain, surfaceStop, restoreMetroSpace } from './metro.mjs'
 import { metroStops, platform, terminal, service } from './metro-layout.mjs'
 import { clear, distance, walkingSpace } from './sim-space.mjs'
 import { spawn } from './sim-actors.mjs'
@@ -119,6 +120,7 @@ export function teamTrain(g, dt) {
   if (!e) return
   const crew = g.squad.filter((p) => !p.left)
   if (m.aboard) {
+    if (brakeStep(g, dt, restoreMetroSpace, ascend)) return
     e.progress = Math.min(1, e.progress + dt / 8)
     if (e.progress >= 1 - 1e-8) {
       e.progress = 1
@@ -146,5 +148,17 @@ export function teamTrain(g, dt) {
 export function metroSnapshot(m) {
   if (!m) return null
   const { power, clock, aboard, boardedAt, linked, linkedAt, joliette, backup } = m
-  return { power, clock, aboard, boardedAt, linked, linkedAt, joliette, backup }
+  return {
+    power,
+    clock,
+    aboard,
+    boardedAt,
+    linked,
+    linkedAt,
+    joliette,
+    backup,
+    brake: m.brake,
+    emergencyUsed: m.emergencyUsed,
+    restarted: m.restarted,
+  }
 }

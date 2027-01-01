@@ -97,6 +97,8 @@ export function drawAlps(c, g, size, mini, colors) {
   icon(cable, 'T', a?.powered && a?.registry ? mint : '#adbcc5', 'Télécabine')
   icon(heli, 'H', a?.registry ? mint : '#adbcc5', 'Héliport')
   if (a?.joined) icon(a.noor, 'N', a.noor.hp ? ally : danger, '', true)
+  for (const m of g?.mates ?? [])
+    icon(m, m.down ? '+' : String(m.slot + 1), m.down ? danger : m.disconnected ? '#889da8' : ally, '', true)
   if (p) {
     c.translate(p.x, p.z)
     c.rotate(-p.yaw)

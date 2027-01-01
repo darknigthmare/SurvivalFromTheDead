@@ -1,3 +1,4 @@
+import { weakpointArt } from './heights-fracture-art.mjs'
 import * as T from 'three'
 import { batch } from './world-batch.mjs'
 import { randomSource } from './world-art.mjs'
@@ -357,7 +358,9 @@ export function createHeights(group, textures, economy, signs) {
   const b = batch(group, maps, true)
   for (const e of portals) gate(b, e.entry.x, Math.sign(e.entry.z) * 104, e.entry.z > 0 ? pi : 0, true)
   landscape(group, b, maps, random, economy)
-  buildings(b, random)
+  const weak = weakpointArt(group, maps)
+  buildings(b, random, weak.batches)
+  weak.flush()
   highway(b, random)
   const scan = reflector(group, b, maps)
   const heli = rescuePosts(group, b, maps)
@@ -372,6 +375,7 @@ export function createHeights(group, textures, economy, signs) {
   group.add(...lamps)
   return (g) => {
     const h = g.heights
+    weak.animate(g)
     scan(g.time)
     heli(g)
     for (const [i, lamp] of lamps.entries()) {

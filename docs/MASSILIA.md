@@ -1,4 +1,57 @@
-# Massilia 0.9 — validation du solo, du Carrefour et des expéditions
+# Massilia 0.10 — revue du survol, de l’armurerie et des itinéraires
+
+Le contrôle de parcours suit [Level Design Master 10eeed0](https://github.com/darknigthmare/Skills-LevelDesignMaster/tree/10eeed02355b00aeb6ab9f89afc2367a3abc646f/.agents/skills/level-design-master). La revue des scènes et de la vidéo reprend [GameFactory-3A b185ac5](https://github.com/OpenDCAI/GameFactory-3A/tree/b185ac5bc627fb5ebd0d4588a3d39b9c056bd8c5). Les durées ci-dessous sont simulées à 60 Hz. Les parcours pilotés et les images WebGL de Chromium ne remplacent ni un essai à l’aveugle ni des mesures sur cartes graphiques physiques.
+
+Le contrôle sous Node.js 22.24.0 compte 398 tests réussis, aucune omission. En Chromium, le parcours HALO depuis un profil vierge vérifie le passage de la cinématique à la soute, le changement de caméra, l’ouverture manuelle et le contact au port. Le test de charge reste réparti entre salons distincts, jusqu’à 100 connexions dans 25 groupes de quatre. Le test du Carrefour utilise huit connexions dans la même partie. Le contrôle de santé du conteneur répond en version 0.10 sur le port local 3000.
+
+### Vol
+
+Même saut au début du vol cargo au-dessus du port. La variante manuelle ouvre après 300 pas. Le compte à rebours reste à zéro pendant le survol de 5,4 s, qui peut être passé. La référence Express reste sélectionnable.
+
+| Variante | Durée simulée | Pic de vitesse affiché | Ouverture |
+| --- | ---: | ---: | ---: |
+| Express | 6,02 s | 36,0 km/h | 60 m |
+| HALO sans action | 16,70 s | 205,2 km/h | 133 m |
+| HALO en piqué | 13,60 s | 302,1 km/h | 130 m |
+| Manuelle | 21,92 s | 205,0 km/h | 1 360 m |
+| Manuelle avec frein | 31,07 s | 205,0 km/h | 1 360 m |
+
+Les 27 descentes de contrôle combinent trois départs, trois terrains et trois directions. La simulation vérifie aussi le retour d’une escouade dont les voiles s’ouvrent à des moments différents. La pression des infectés reprend à la fin de la descente collective. L’ouverture du secours peut apparaître quelques mètres sous le seuil à cause du pas discret et de la compression de l’horloge. Les passages d’un secteur à l’autre restent des raccords. La prise de vue est issue du moteur Three.js, avec changement de caméra et coupe sous voile. La fin à Paris montre une autre sortie.
+
+### Trajets et menaces
+
+| Situation | Mesure ou vérification | Conditions |
+| --- | --- | --- |
+| [Paris](PARIS.md) | 57,22 à 102,05 s selon le détour, hors vol | Six trajets pilotés avec combat. O expose pendant cinq secondes, D puis E réduit l’émission à 2,5 s. L réduit les renforts lors du duplex. |
+| [Douanes et Alpes](OPERATIONS-COOP.md) | 83,68 s au bunker, 110,45 s dans les Alpes | Marche coordonnée à quatre sans combat. Essais distincts de relève et d’évacuation d’un blessé par ticket WebSocket. |
+| [Bellevue](HAUTEURS.md) | Une façade et une volée modifient les trajets. Le treuil demande 2,5 s. | Accès de repli vérifiés avec et sans portage. |
+| [M2](M2.md) | 8 s en direct, 14,52 s avec réarmement, 31,12 s par le coffre | Sans combat. Le contrôle de porte charge le modèle et lance des rayons dans le passage. |
+| Aster 07 | Bracelet individuel, remise à zéro après interruption des soins, avantage unique au refuge | Parcours par étapes avec repositionnement. Le trajet complet à pied reste à mesurer. |
+| [Armurerie](ARMES.md) | 24 armes, 42 pièces et six finitions, deux générations de sauvegarde | Validation des profils, des portées, du laser, de la relève du serveur et des niveaux audio. |
+
+### Patrouilles hors champ
+
+Le test de trente minutes fait avancer les patrouilles à 1 Hz entre les mises à jour physiques à 60 Hz. Les transitions du test utilisent les portes réelles avec repositionnement au départ. Les morts sont provoquées à intervalles contrôlés. Les six colonnes du port conservent 324 individus sur les 60 changements de zone. À la fin, 224 sont en réserve, 94 ont été éliminés et 6 restent actifs dont 2 en transit. Aucun identifiant ne compte deux fois. Le pic est de 13 actifs de ces colonnes et la file atteint trois personnes. Les monstres des autres populations ne font pas partie de cette comptabilité.
+
+Les zones déjà visitées gardent des patrouilles au rez-de-chaussée, loin des points d’arrivée. Aucun dégât hors champ. Les objectifs, la météo, la simulation des véhicules et les étages supérieurs restent en attente. L’essai couvre la population et les transitions, sans simuler trente minutes de combat humain.
+
+### Reproduire
+
+```sh
+npm ci
+npm test
+npm run routes
+npm run build
+npm run build:coop
+npm run smoke -- --halo
+npm run smoke
+COOP_PACKAGE=dist-coop npm run smoke:coop -- --hub
+COOP_PACKAGE=dist-coop npm run smoke:relay
+COOP_PACKAGE=dist-coop npm run smoke:standby
+COOP_PACKAGE=dist-coop npm run smoke:operations
+```
+
+## Historique de Massilia 0.9 — validation du solo, du Carrefour et des expéditions
 
 ## Méthode et résultats
 
@@ -52,7 +105,7 @@ npm run smoke:voice
 
 Le test de charge ouvre de nombreux salons indépendants de quatre. Il demande vingt trames à chaque client sous seize secondes. Une tentative à 100 connexions a dépassé le délai pendant les rendus concurrents. La reprise isolée a livré les vingt trames en 1,607 s à 100 connexions réparties dans 25 salons. C’est une mesure courte sur boucle locale. Il faut distinguer cet essai de la capacité d’une partie unique. Le [service Docker](HEBERGEMENT.md) utilise le même paquet. Le contrôle local porte sur le processus, son invitation après redémarrage et la disponibilité du point de contrôle HTTP.
 
-Les [personnages](PERSONNAGES.md) utilisent deux mouvements issus de FAIR 1 sous licence MIT. L’[atelier](ARMES.md) concerne trois armes. Les autres animations, le terrain et les matériaux reposent en grande partie sur des techniques procédurales. La qualité photoréaliste visée reste à atteindre.
+Les [personnages](PERSONNAGES.md) utilisent deux mouvements issus de FAIR 1 sous licence MIT. L’[atelier](ARMES.md) propose 24 armes, 42 accessoires et six finitions en plus des pièces de série. Les autres animations, le terrain et les matériaux reposent en grande partie sur des techniques procédurales. La qualité photoréaliste visée reste à atteindre.
 
 ## Historique de la version 0.8
 

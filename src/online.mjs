@@ -1,3 +1,7 @@
+import { vaultSpace } from './bunker.mjs'
+import { shafts } from './bunker-layout.mjs'
+import { alpineSpace } from './alps.mjs'
+import { stations } from './alps-layout.mjs'
 import { restoreCabin } from './flight.mjs'
 import { routes } from './evac-routes.mjs'
 import { restoreHeights } from './heights-space.mjs'
@@ -35,15 +39,23 @@ export function applyFrame(game, state) {
     restoreCabin(world.flight)
     world.flight.passengers = mergeById(game.flight?.passengers, world.flight.passengers)
   }
+  if (world.alps?.noor && game.alps?.noor) world.alps.noor = Object.assign(game.alps.noor, world.alps.noor)
+  if (world.vault) world.baseSpace = vaultSpace(world.vault)
+  else if (world.alps) world.baseSpace = alpineSpace()
+  else if (game.vault || game.alps) world.baseSpace = undefined
+  if (game.phase !== world.phase || game.baseSpace !== world.baseSpace) game._space = null
   if (world.metro) restoreMetroSpace(world.metro)
   if (world.heights) restoreHeights(world.heights, player)
   if (extraction) {
-    extraction.exit =
-      extraction.exit.kind === 'train'
-        ? terminal
-        : extraction.exit.kind === 'bunker'
-          ? bunker
-          : (world.heights ? landings : [...exits, ...routes]).find((e) => e.name === extraction.exit.name)
+    extraction.exit = world.vault
+      ? shafts.find((e) => e.kind === extraction.exit.kind)
+      : world.alps
+        ? stations.find((e) => e.id === extraction.exit.id)
+        : extraction.exit.kind === 'train'
+          ? terminal
+          : extraction.exit.kind === 'bunker'
+            ? bunker
+            : (world.heights ? landings : [...exits, ...routes]).find((e) => e.name === extraction.exit.name)
   }
   Object.assign(game, world, {
     player: Object.assign(game.player || {}, player),

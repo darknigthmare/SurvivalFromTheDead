@@ -11,6 +11,7 @@ import {
   service,
   terminal,
 } from './metro-layout.mjs'
+import { boxes, emergency, ladder } from './metro-tunnel.mjs'
 import { tracker } from './identity.mjs'
 import { distance } from './sim-space.mjs'
 import { canExtract } from './mission.mjs'
@@ -38,6 +39,43 @@ export function drawMetro(ctx, g, size, mini = false, palette = 'default') {
     ctx.fillStyle = color
     ctx.font = 'bold ' + bold + 'px "Barlow Condensed", sans-serif'
     ctx.fillText(text, x, y, width)
+  }
+  if (m.brake) {
+    const fx = (x) => 75 + (x - 42) * 3.1,
+      fy = (z) => 78 + z * 6.92
+    const box = (x, z, w, d, color) => {
+      ctx.fillStyle = color
+      ctx.fillRect(fx(x - w * 0.5), fy(z - d * 0.5), w * 3.1, d * 6.92)
+    }
+    name(75, 14, m.brake.open ? 'M2   /   ARRÊT D’URGENCE' : 'M2   /   FREINAGE', white, 136, mini ? 10 : 7.2)
+    box(42, -2.36, 44, 4.76, '#405560')
+    box(32, 2.95, 24, 5.9, '#354a58')
+    for (const o of boxes) if (o.kind !== 'ledge') box(o.x, o.z, o.w, o.d, '#172a33')
+    for (const offset of [0, rearOffset]) box(terminal.x + offset, platform.rail, 16, 2.88, '#206077')
+    box(terminal.x + rearOffset * 0.5, platform.rail, 4.41, 1.56, m.linked ? teal : gold)
+    box(terminal.x, -4.58, 2, 0.81, m.brake.open ? teal : gold)
+    name(fx(emergency.x), fy(emergency.z) + 2, 'F', gold, 9, 7)
+    name(fx(ladder.x), fy(ladder.z) + 2, '↑', teal, 9, 9)
+    name(fx(terminal.x), fy(platform.rail) - 13, '01', white, 18, 8)
+    name(fx(terminal.x + rearOffset), fy(platform.rail) - 13, '02', white, 18, 8)
+    for (const c of g.crates) box(c.x, c.z, 1.32, 0.58, gold)
+    for (const a of [...(g.mode === 'hardcore' ? [] : g.actors), ...(g.mates || []), p]) {
+      if (!a.hp && !a.down) continue
+      ctx.fillStyle = a === p ? white : a.down ? gold : a.slot != null ? blue : colors.danger
+      ctx.beginPath()
+      ctx.arc(fx(a.x), fy(a.z), mini ? 2.85 : 2.27, 0, Math.PI * 2)
+      ctx.fill()
+      if (a === p) {
+        ctx.strokeStyle = white
+        ctx.beginPath()
+        ctx.moveTo(fx(p.x), fy(p.z))
+        ctx.lineTo(fx(p.x) - 7 * Math.sin(p.yaw), fy(p.z) - 10 * Math.cos(p.yaw))
+        ctx.stroke()
+      }
+    }
+    name(75, 138, '↑  Saint-Roch      F   Repartir', teal, 138, mini ? 9 : 6)
+    ctx.restore()
+    return
   }
   if (m.aboard) {
     const coachX = (x) => 75 + (x - terminal.x - rearOffset / 2) * 3.73
@@ -75,7 +113,11 @@ export function drawMetro(ctx, g, size, mini = false, palette = 'default') {
         ctx.stroke()
       }
     }
-    name(75, 124, m.linked ? 'SAS OUVERT' : 'SAS VERROUILLÉ', m.linked ? teal : gold, 132, mini ? 8 : 6)
+    name(75, 116, m.linked ? 'SAS OUVERT' : 'SAS VERROUILLÉ', m.linked ? teal : gold, 132, mini ? 8 : 6)
+    if (!m.emergencyUsed) {
+      name(coachX(emergency.x), 79, 'F', gold, 9, 10)
+      name(75, 135, 'F   Frein d’urgence', gold, 123, mini ? 9 : 6)
+    }
     ctx.restore()
     return
   }

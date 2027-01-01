@@ -11,7 +11,7 @@ const steel = 0x46525b,
 
 // Lathe wall for an open sight or a hollow device. Recesses have their own
 // darker wall and both annuli are closed, even from the front in the workshop.
-function collar(g, y, z0, z1, r, bore, tone, n = 24) {
+export function collar(g, y, z0, z1, r, bore, tone, n = 24) {
   const at = (i, r, z) => [Math.cos((2 * Math.PI * i) / n) * r, y + Math.sin((2 * Math.PI * i) / n) * r, z]
   for (let i = 0; i < n; ++i) {
     const j = i + 1
@@ -92,10 +92,33 @@ export function compact(g, gun, axis, materials) {
 }
 
 export function muzzle(g, spec, z) {
-  const y = spec.id === 'shotgun' ? 0.01 : 0
+  const y = spec.family === 'scatter' ? 0.01 : 0
   if (!spec.muzzle) return z
   collar(g, y, z - 0.013, z + 0.04, 0.026, 0.015, iron)
   for (let i = 0; i < 4; i++) collar(g, y, z + i * 0.008, z + i * 0.008 + 0.003, 0.027, 0.025, steel)
+  if (spec.muzzle === 4) {
+    collar(g, y, z - 0.091, z, 0.028, 0.012, 0x676354)
+    for (let i = 0; i < 7; i++)
+      collar(g, y, z - 0.011 * i - 0.007, z - 0.011 * i - 0.002, 0.029, 0.026, iron, 14)
+    collar(g, y, z - 0.095, z - 0.087, 0.029, 0.012, steel)
+    return z - 0.095
+  }
+  if (spec.muzzle === 3 || spec.muzzle === 5 || spec.muzzle === 6) {
+    const l = spec.muzzle === 3 ? 0.052 : spec.muzzle === 5 ? 0.063 : 0.09
+    const n = spec.muzzle === 3 ? 5 : spec.muzzle === 5 ? 3 : 8
+    for (let i = 0; i < n; i++) {
+      const a = (i * 2 * Math.PI) / n,
+        x = Math.sin(a) * 0.019,
+        d = y + Math.cos(a) * 0.019
+      g.tube(i % 2 ? steel : iron, [x, d, z], [x, d, z - l], 0.0066, 8)
+    }
+    if (spec.muzzle !== 3) {
+      collar(g, y, z - l, z - l + 0.016, 0.027, 0.014, steel, 16)
+      collar(g, y, z - l * 0.53, z - l * 0.39, 0.026, 0.014, iron, 16)
+      if (spec.muzzle === 6) collar(g, y, z - l * 0.78, z - l * 0.44, 0.024, 0.013, 0x7d6851, 16)
+    }
+    return z - l
+  }
   if (spec.muzzle === 1) {
     collar(g, y, z - 0.153, z, 0.032, 0.013, 0x444742)
     for (const d of [0.003, 0.009, 0.014, 0.118, 0.123, 0.131, 0.143]) {
@@ -119,7 +142,7 @@ export function muzzle(g, spec, z) {
 }
 
 export function furniture(g, colour, spec, inspect) {
-  const rail = spec.stock === 2 ? 0.408 : spec.stock === 1 ? 0.491 : 0.467
+  const rail = [0.467, 0.491, 0.408, 0.507, 0.52, 0.436][spec.stock] + (spec.family === 'pdw' ? -0.029 : 0)
   g.tube(iron, [0, 0, 0.268], [0, 0, rail], 0.019, 16)
   g.tube(night, [0, 0, 0.288], [0, 0, 0.329], 0.024, 14)
   for (let i = 0; i < 5; i++) g.tube(steel, [0, 0, 0.293 + i * 0.006], [0, 0, 0.296 + i * 0.006], 0.025, 12)
@@ -147,6 +170,18 @@ export function furniture(g, colour, spec, inspect) {
   g.rail(iron, 0, -0.035, rail + 0.007, 0.054, 0.139, 0.028, 0.012)
   g.rail(grip, 0, -0.035, rail + 0.019, 0.057, 0.144, 0.019, 0.008)
   for (let i = 0; i < 9; i++) g.rail(night, 0, 0.018 - 0.013 * i, rail + 0.03, 0.045, 0.006, 0.006, 0.002)
+  if (spec.stock === 3) {
+    g.rail(colour, 0, 0.03, rail - 0.068, 0.077, 0.034, 0.146, 0.008)
+    for (const z of [0.029, 0.11])
+      g.tube(steel, [-0.041, 0.008, rail - z], [0.041, 0.008, rail - z], 0.0078, 8)
+  }
+  if (spec.stock === 4) {
+    g.rail(colour, 0, -0.04, rail - 0.081, 0.057, 0.085, 0.136, 0.017)
+    g.rail(colour, 0, -0.024, rail - 0.147, 0.052, 0.079, 0.087, 0.017)
+  }
+  if (spec.stock === 5)
+    for (let i = 0; i < 8; i++)
+      g.rail(i % 2 ? night : iron, 0, 0.016, rail - 0.017 - i * 0.015, 0.066, 0.048, 0.012, 0.007)
   if (!inspect) return
   // Exposed grip and trigger only needed for a free orbit.
   g.rail(night, 0, -0.097, 0.094, 0.049, 0.097, 0.061, 0.009)
@@ -163,17 +198,36 @@ export function furniture(g, colour, spec, inspect) {
 }
 
 export function magazineSize(g, slide, spec) {
-  if (spec.id === 'shotgun') {
-    const end = [-0.486, -0.394, -0.555][spec.feed]
+  if (spec.family === 'scatter') {
+    const end =
+      -spec.length +
+      [0.037, 0.129, -0.032, 0.041, 0.087][spec.feed] -
+      [0, -0.074, 0.095, 0.028, 0.052][spec.barrel]
     g.tube(iron, [0, -0.034, -0.362], [0, -0.034, end], 0.019, 16)
     g.tube(steel, [0, -0.034, end], [0, -0.034, end - 0.014], 0.021, 12)
-    if (spec.feed === 2) g.tube(stripe, [0, -0.034, -0.51], [0, -0.034, -0.526], 0.021, 12)
+    if (spec.feed >= 2)
+      g.tube(
+        spec.feed === 2 ? stripe : spec.feed === 3 ? wear : 0x726644,
+        [0, -0.034, end + 0.022],
+        [0, -0.034, end + 0.011],
+        0.021,
+        12,
+      )
     return
   }
-  const depth = spec.id === 'smg' ? 0.044 : 0.077
-  const len = [0.139, 0.101, 0.199][spec.feed],
+  const depth = spec.family === 'pdw' ? 0.044 : 0.077
+  const len =
+      [0.139, 0.101, 0.199, 0.145, 0.124][spec.feed] *
+      (spec.family === 'precision'
+        ? 0.61
+        : spec.family === 'marksman'
+          ? 0.84
+          : spec.family === 'burst'
+            ? 1.16
+            : 1),
     bottom = -0.047 - len
-  slide.rail(iron, 0, bottom + len / 2, -0.018, 0.044, len, depth)
+  slide.rail(spec.feed === 4 ? 0x695f45 : iron, 0, bottom + len / 2, -0.018, 0.044, len, depth)
+  if (spec.feed === 3) slide.rail(0xae885d, 0, bottom - 0.007, -0.018, 0.054, 0.025, depth + 0.005, 0.008)
   slide.rail(night, 0, bottom + 0.009, -0.018, 0.049, 0.024, depth + 0.004)
   slide.rail(spec.feed === 2 ? 0x718c89 : stripe, 0, bottom + 0.031, -0.018, 0.046, 0.017, depth + 0.003)
   for (const s of [-1, 1])
