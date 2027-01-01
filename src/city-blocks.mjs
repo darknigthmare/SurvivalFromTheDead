@@ -1,3 +1,5 @@
+import { safetyDeck } from './terrace-art.mjs'
+import { terraces } from './terraces.mjs'
 import { bunker } from './world-layout.mjs'
 import { decal, face } from './city-detail.mjs'
 
@@ -107,10 +109,11 @@ function roof(b, { x, z, w, d, h }, random) {
 
 export function building(b, obstacle, random) {
   const { x, z, w, d, h, style } = obstacle
+  const terrace = terraces.find((t) => t.box === obstacle)
   const plaster = [0xf1d1b3, 0xeccba3, 0xf6ebdf, 0xe5b098][style]
   const awning = [0x944f41, 0x345551, 0x47535d, 0x95764e][style]
   b.box(x, h / 2, z, w, h, d, plaster, 0, 0, 0, 'rough')
-  b.box(x, h + 0.03, z, w + 0.52, 0.16, d + 0.52, 0xc0ad94)
+  if (!terrace) b.box(x, h + 0.03, z, w + 0.52, 0.16, d + 0.52, 0xc0ad94)
   b.box(x, h - 0.16, z, w + 0.28, 0.23, d + 0.28, 0x88755e)
   b.box(x, 0.26, z, w + 0.1, 0.49, d + 0.1, 0x736d63)
   for (let side = 0; side < 4; side++) {
@@ -183,7 +186,7 @@ export function building(b, obstacle, random) {
       for (const s of [-1, 1])
         b.beam(...at(s * size * 0.49, 2.21, 0.087), ...at(s * size * 0.49, 2.52, 1.31), 0.045, ink)
     }
-    for (let y = 3.37; y < h - 1; y += 6) {
+    for (let y = 3.37; y < h - 1 && (!terrace || side < 2); y += 6) {
       const count = Math.min(3, columns - 1),
         len = bay * count - 0.24
       const u = (columns - count) * 0.5 * bay * (random() > 0.5 ? 1 : -1)
@@ -205,7 +208,8 @@ export function building(b, obstacle, random) {
     b.pipe(...at(width / 2 - 0.18, h / 2, 0.095), 0.138, h, zinc)
     if (random() > 0.32) mark('ivy', width / 2 - 1.3, h - 1.84, 0.186, 2.47, 3.83)
   }
-  roof(b, obstacle, random)
+  if (terrace) safetyDeck(b, terrace)
+  else roof(b, obstacle, random)
 }
 
 export function hangar(b, o, random) {
@@ -242,6 +246,8 @@ export function hangar(b, o, random) {
         mark('grille', j * 2.15, 1.19, 0.28, 1.71, 1.1)
       }
   }
+  const terrace = terraces.find((t) => t.box === o)
+  if (terrace) return safetyDeck(b, terrace)
   for (const s of [-1, 1]) {
     const xx = x + s * w * 0.25
     b.box(xx, h + 0.83, z, w * 0.54, 0.2, d + 0.7, 0xa7a19a, 0, 0, -s * 0.13, 'steel')

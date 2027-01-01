@@ -60,7 +60,7 @@ test('la rocade rejoint les nouvelles façades avec une marge de 1,3 m par côt�
 
 test('le nouveau périmètre s’arrête au quai, sans bloquer la passerelle ou le regard', () => {
   const boat = exits.find((e) => e.kind === 'boat')
-  assert.equal(bounds, 110)
+  assert.equal(bounds, 200)
   assert.deepEqual(street(boat.x, boat.z), { x: 0, z: -76 })
   const p = { x: 0, z: shore + 1, radius: 0.34 }
   for (let i = 0; i < 30; i++) move(p, 0, -0.08, false)

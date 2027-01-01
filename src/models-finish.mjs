@@ -1,4 +1,4 @@
-import { DataTexture, LinearFilter, LinearMipmapLinearFilter } from 'three'
+import { bakeChannels } from './surface-channels.mjs'
 
 // Procedural details use the same nine UV islands as the original colour
 // atlas. Red is relief, green perceptual roughness, blue metalness. Build
@@ -52,14 +52,10 @@ function surfaceDetails(n) {
       }
     }
   }
-  const map = new DataTexture(new Uint8Array(pixels.buffer), edge, edge)
-  map.generateMipmaps = true
-  map.minFilter = LinearMipmapLinearFilter
-  map.magFilter = LinearFilter
-  map.anisotropy = 4
-  map.name = 'Massilia • peau, métal et tissage'
-  map.needsUpdate = true
-  return map
+  const pair = bakeChannels(pixels, edge, edge, n, 1.53)
+  pair.orm.anisotropy = 4
+  pair.normal.anisotropy = 2
+  return pair
 }
 
-export const finishes = surfaceDetails(192)
+export const { orm: finishes, normal: fibreNormals } = surfaceDetails(192)

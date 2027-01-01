@@ -1,21 +1,42 @@
-import { routes, tools, service } from './evac-routes.mjs'
+import { activeCases } from './aster-record.mjs'
+import { patrolTarget } from './relay-aftermath.mjs'
+import { localTasks } from './work-orders.mjs'
+import { stations, connected, switchable, circuit, circuits, infirmary, treatedAt } from './outer-port.mjs'
+import { canSail } from './crossing.mjs'
+import { crossingMarkers } from './crossing-hud.mjs'
+import { drawManhattan } from './manhattan-map.mjs'
+import { drawTokyo } from './tokyo-map.mjs'
+import { drawEarth } from './earth-map.mjs'
+import { active13, battery, cabinet, callBox, finish13, site13, pump, blocked13 } from './dispatch-layout.mjs'
+import { routes, tools, service, stranded } from './evac-routes.mjs'
 import { rescuePoint } from './channels.mjs'
+import { drawParis } from './paris-map.mjs'
+import { drawAlps } from './alps-map.mjs'
 import { drawHeights, showGates } from './heights-map.mjs'
 import { tactical } from './tactical.mjs'
 import { drawFlight } from './flight-map.mjs'
 import { radio } from './outpost.mjs'
 import { tracker } from './identity.mjs'
+import { drawBunker } from './bunker-map.mjs'
 import { drawMetro } from './metro-map.mjs'
 import { metroStops } from './metro-layout.mjs'
 import { basins } from './hazards.mjs'
 import { bunker, canExtract, objective } from './mission.mjs'
+import { portLanding, terraces } from './terraces.mjs'
 import { bounds, districts, obstacles, exits, wreck } from './world-layout.mjs'
 import { distance } from './sim-space.mjs'
 
-export function drawMap(ctx, game, mode, size = ctx.canvas.width, mini = false, palette = 'default') {
+export function drawMap(ctx, game, mode, size = ctx.canvas.width, mini = false, palette = 'default', sector) {
   const colors = tactical(palette)
+  if (game?.operation === 'bunker' || game?.alps) mode = game.alps ? 'alps' : 'bunker'
   if (game?.flight) return drawFlight(ctx, game, size, colors)
+  if (game?.manhattan) return drawManhattan(ctx, game, size, mini, colors)
+  if (game?.tokyo || mode === 'tokyo') return drawTokyo(ctx, game, size, mini, colors)
+  if (mode === 'earth') return drawEarth(ctx, game, size, mini, colors, sector)
+  if (game?.paris || mode === 'paris') return drawParis(ctx, game, size, mini, colors)
+  if (mode === 'alps') return drawAlps(ctx, game, size, mini, colors)
   if (game?.phase === 'heights') return drawHeights(ctx, game, size, mini, palette)
+  if (game?.vault) return drawBunker(ctx, game, size, mini, colors)
   if (game?.phase === 'metro') return drawMetro(ctx, game, size, mini, palette)
   const scale = size / (2 * bounds)
   const p = game && game.phase !== 'plane' && game.player
@@ -34,6 +55,21 @@ export function drawMap(ctx, game, mode, size = ctx.canvas.width, mini = false, 
     ctx.fillRect(o.x - o.w / 2, o.z - o.d / 2, o.w, o.d)
   }
   ctx.textAlign = 'center'
+  if (game && mode !== 'hardcore' && ((game.phase === 'drop' && portLanding(game)) || p?.parkour?.terrace)) {
+    ctx.save()
+    ctx.lineWidth = mini ? 1.65 : 0.79
+    for (const { id, box, lines } of terraces) {
+      const active = id === (p.parkour?.terrace ?? p.descent?.terrace)
+      ctx.strokeStyle = ctx.fillStyle = active ? colors.mint : colors.orange
+      ctx.strokeRect(box.x - box.w / 2, box.z - box.d / 2, box.w, box.d)
+      if (!mini) {
+        ctx.font = 'bold 5px "Barlow Condensed"'
+        ctx.fillText('T' + id, box.x, box.z + 1.5)
+      }
+      if (!mini || active) for (const l of lines) ctx.fillRect(l.x - 1.6, l.z - 1.6, 3.2, 3.2)
+    }
+    ctx.restore()
+  }
   if (game?.phase === 'ground' && game.front && mode !== 'hardcore') {
     for (const b of game.front.groups) {
       if (!b.count || (mini && (b.count < 3 || distance(p, b) > 61))) continue
@@ -70,8 +106,9 @@ export function drawMap(ctx, game, mode, size = ctx.canvas.width, mini = false, 
       ctx.lineWidth = 1.6
       ctx.strokeStyle = '#10181d'
       ctx.fillStyle = game?.visited?.includes(d.id) ? '#85ffbd' : '#ffffff'
-      ctx.strokeText(d.name, d.x, d.z + 1, 31)
-      ctx.fillText(d.name, d.x, d.z + 1, 31)
+      const label = d.name + (game?.depots?.includes(d.id) ? ' +' : '')
+      ctx.strokeText(label, d.x, d.z + 1, 31)
+      ctx.fillText(label, d.x, d.z + 1, 31)
     }
   ctx.font = 'bold 6px "Barlow Condensed"'
   if (game?.phase === 'ground')
@@ -95,7 +132,7 @@ export function drawMap(ctx, game, mode, size = ctx.canvas.width, mini = false, 
       ctx.arc(f.x, f.z, f.radius + 0.6, 0, Math.PI * 2)
       ctx.fill()
     }
-  const portOnly = mode === 'infected' || mode === 'factions'
+  const portOnly = game?.duel || mode === 'infected' || mode === 'factions'
   if (!mini && !portOnly)
     for (const e of metroStops) {
       ctx.fillStyle = '#8de2ef'
@@ -106,7 +143,7 @@ export function drawMap(ctx, game, mode, size = ctx.canvas.width, mini = false, 
       ctx.fillText('M', e.x, e.z + 2)
     }
   if (!portOnly) showGates(ctx, mini, palette)
-  if (game?.post) {
+  if (!game?.duel && game?.post) {
     ctx.fillStyle = game.post.status === 'lost' ? colors.danger : colors.ally
     ctx.fillRect(radio.x - 3.5, radio.z - 3.5, 7, 7)
     if (!mini) {
@@ -114,15 +151,17 @@ export function drawMap(ctx, game, mode, size = ctx.canvas.width, mini = false, 
       ctx.fillText('R', radio.x, radio.z + 2)
     }
   }
-  const distress = game && rescuePoint(game)
-  if (distress) {
+  for (const s of activeCases(game)) {
+    const distress = rescuePoint(game,s)
+    if (!distress) continue
+    const label = game.sos.second && distress === s.ally ? 'SOS ' + s.transfer.litter : 'SOS'
     ctx.fillStyle = '#fff3c0'
     ctx.strokeStyle = '#201e1b'
     ctx.lineWidth = 1.8
-    ctx.strokeText('SOS', distress.x, distress.z + 2)
-    ctx.fillText('SOS', distress.x, distress.z + 2)
-    if (game.sos.phase === 'escort') {
-      const a = game.sos.ally
+    ctx.strokeText(label, distress.x, distress.z + 2)
+    ctx.fillText(label, distress.x, distress.z + 2)
+    if (s.phase === 'escort') {
+      const a = s.ally
       ctx.fillRect(a.x - 1.7, a.z - 1.7, 3.4, 3.4)
     }
   }
@@ -133,9 +172,29 @@ export function drawMap(ctx, game, mode, size = ctx.canvas.width, mini = false, 
     ctx.fillStyle = '#ffd38770'
     ctx.fill()
     ctx.fillStyle = '#ffdf7d'
-    ctx.fillText('POSTE', w.position.x, w.position.z - 7)
+    ctx.fillText(w.ferry ? 'VEDETTE' : 'POSTE', w.position.x, w.position.z - 7)
+  }
+  const post = patrolTarget(game)
+  if (post) {
+    ctx.save()
+    ctx.strokeStyle = '#7becbb'
+    ctx.lineWidth = 1.1
+    ctx.strokeRect(post.x - 4, post.z - 4, 8, 8)
+    ctx.fillStyle = '#9ff8ca'
+    if (!mini) ctx.fillText('R7', post.x, post.z - 6)
+    ctx.restore()
   }
   const ping = tracker(game)
+  if (ping && !mini && game.memory?.route?.length) {
+    ctx.save()
+    ctx.fillStyle = '#ffcb74'
+    for (const [x, z] of game.memory.route) {
+      ctx.beginPath()
+      ctx.arc(x, z, 0.82, 0, Math.PI * 2)
+      ctx.fill()
+    }
+    ctx.restore()
+  }
   if (ping && (!mini || distance(ping, p) < 25)) {
     ctx.beginPath()
     ctx.arc(ping.x, ping.z, 4.2, 0, Math.PI * 2)
@@ -164,9 +223,67 @@ export function drawMap(ctx, game, mode, size = ctx.canvas.width, mini = false, 
       ctx.fillText(label, target.x, target.z + 11)
     }
   }
-  if (!portOnly && mode !== 'royale' && (mode !== 'signal' || game?.mission?.transmitted))
-    for (const e of game?.mission?.transmitted && canExtract(game, bunker) ? [...exits, bunker] : exits) {
+  if (game?.slabs)
+    for (const s of game.slabs) {
+      ctx.fillStyle = s.fallen ? '#030608' : s.start != null ? colors.danger : '#ffb95d66'
+      ctx.fillRect(s.x - s.w / 2, s.z - s.d / 2, s.w, s.d)
+    }
+  if (!portOnly && (!game || switchable(game))) {
+    if (canSail(game) || game?.crossing) crossingMarkers(ctx, game, colors, mini)
+    ctx.save()
+    ctx.font = 'bold 6px "Barlow Condensed"'
+    ctx.lineWidth = 2
+    ctx.strokeStyle = '#10181d'
+    for (const c of game?.destructibles ?? [])
+      if (c.kind === 'garage' && c.hp && !c.open) {
+        ctx.fillStyle = colors.danger
+        ctx.fillRect(c.x - c.w * 0.5, c.z - 0.62, c.w, 1.24)
+      }
+    for (const point of stations) {
+      const line = circuit(game, point.mark)
+      const label = line
+        ? point.mark +
+          ' · ' +
+          circuits[line] +
+          (game?.mission?.jobs?.[point.mark]?.stage === 'panel' ? ' + Dépôt' : '')
+        : point.name
+      if (line === 'clinic' && !treatedAt(game, point)) {
+        const med = infirmary(point)
+        ctx.fillStyle = colors.mint
+        ctx.fillRect(med.x - 1, med.z - 3.5, 2, 7)
+        ctx.fillRect(med.x - 3.5, med.z - 1, 7, 2)
+      }
+      if (line === 'lights') {
+        ctx.fillStyle = '#ffcb634a'
+        ctx.fillRect(point.x - 27, point.z + 15, 54, 10)
+        ctx.fillRect(point.x - 4.35, point.z - 18, 8.7, 36)
+      }
+      ctx.fillStyle = line === 'depot' ? colors.ally : line === 'clinic' ? colors.mint : '#f8bc74'
+      ctx.fillRect(point.x - 4, point.z - 4, 8, 8)
+      if (!mini) {
+        ctx.strokeText(label, point.x, point.z - 7)
+        ctx.fillText(label, point.x, point.z - 7)
+      }
+      ctx.fillStyle = '#10181d'
+      ctx.fillText(point.mark, point.x, point.z + 2)
+    }
+    if (game && !mini)
+      for (const { point, stage, mark } of localTasks(game)) {
+        const code = stage === 'ready' ? mark + '+' : point.code
+        ctx.fillStyle = stage === 'ready' ? colors.mint : '#f8bc74'
+        ctx.strokeText(code, point.x, point.z + 2)
+        ctx.fillText(code, point.x, point.z + 2)
+      }
+    ctx.restore()
+  }
+  if (!portOnly && mode !== 'royale' && (!['signal', 'bunker'].includes(mode) || game?.mission?.transmitted))
+    for (const e of mode === 'bunker'
+      ? [bunker]
+      : game?.mission?.transmitted && canExtract(game, bunker)
+        ? [...exits, bunker]
+        : exits) {
       ctx.beginPath()
+      if (e.kind === 'yard' && !connected(game)) continue
       ctx.arc(e.x, e.z, 5, 0, Math.PI * 2)
       const boat = e.kind === 'boat'
       ctx.fillStyle = boat ? colors.ally : colors.mint
@@ -181,23 +298,62 @@ export function drawMap(ctx, game, mode, size = ctx.canvas.width, mini = false, 
         ctx.fillText(e.name, e.x, e.z + (boat ? 11 : -7))
       }
     }
-  if (!portOnly && mode !== 'royale') {
+  if (!portOnly && mode !== 'royale' && mode !== 'bunker') {
     const trip = game?.transport
     const clock = service(game?.phaseTime ?? 0)
-    const stops = trip?.kit ? routes : [...routes, tools]
+    const stops = [...routes, ...(trip?.kit ? [] : [tools]), ...(trip?.salvaged ? [] : [stranded])]
+    const help = site13(game)
+    if (active13(game)) {
+      if (!help) stops.push(callBox)
+      if (blocked13(help)) {
+        if (help.route) stops.push(finish13(help))
+        else stops.push(battery, cabinet)
+        if (help.powered) stops.push(pump)
+        for (const p of help.people)
+          if (!p.lost && !p.boarded) {
+            ctx.fillStyle = colors.ally
+            ctx.beginPath()
+            ctx.arc(p.x, p.z, 2.2, 0, Math.PI * 2)
+            ctx.fill()
+          }
+        ctx.fillStyle = colors.orange
+        ctx.fillRect(112.6, help.truck - 4, 2.5, 8)
+      }
+    }
     for (const stop of stops) {
+      if (stop.kind === 'convoy' && blocked13(help)) continue
       const car = stop.kind === 'convoy',
-        tool = stop === tools
+        tool = stop === tools,
+        van = stop === stranded
       const ready = game?.mission && canExtract(game) && (car ? clock.canBoard : !tool && trip?.repaired)
-      const tone = tool ? colors.ally : ready ? colors.mint : '#f8bc6b'
-      const x = car ? 102 : stop.x
+      const tone = tool || van ? colors.ally : ready ? colors.mint : '#f8bc6b'
+      const x = car ? 102 : van ? -103 : stop.x
       ctx.fillStyle = tone
       ctx.beginPath()
       ctx.arc(x, stop.z, mini ? 5.8 : 4.85, 0, Math.PI * 2)
       ctx.fill()
       ctx.fillStyle = '#12201f'
       ctx.font = 'bold ' + (mini ? 8 : 6) + 'px "Barlow Condensed"'
-      ctx.fillText(car ? 'C' : tool ? 'K' : 'A', x, stop.z + (mini ? 2.8 : 2))
+      ctx.fillText(
+        stop.code ??
+          (stop === battery
+            ? 'D'
+            : stop === cabinet
+              ? 'B'
+              : stop === pump
+                ? 'P'
+                : stop === callBox
+                  ? '13'
+                  : car
+                    ? 'C'
+                    : tool
+                      ? 'K'
+                      : van
+                        ? 'F'
+                        : 'A'),
+        x,
+        stop.z + (mini ? 2.8 : 2),
+      )
       if (!mini) {
         const label = car
           ? clock.open
@@ -207,7 +363,7 @@ export function drawMap(ctx, game, mode, size = ctx.canvas.width, mini = false, 
         ctx.font = 'bold 4.93px "Barlow Condensed"'
         ctx.strokeStyle = '#10181d'
         ctx.lineWidth = 1.28
-        const titleX = car ? 83 : stop.x,
+        const titleX = car ? 83 : van ? -85 : stop.x,
           titleZ = car ? stop.z - 6 : stop.z - 6.5
         ctx.strokeText(label, titleX, titleZ, 43)
         ctx.fillStyle = '#fff7e2'

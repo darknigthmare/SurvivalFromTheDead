@@ -394,7 +394,13 @@ test('chaque arme conserve sa cadence quel que soit le rythme du rendu', () => {
           ticks++
         }
       }
-      assert.equal(500 - g.player.ammo, gun.rate * 10, weapon + ' à ' + fps + ' images/s')
+      // Ten seconds with a held trigger, including the shot at t=0.
+      const count = ['auto', 'pump'].includes(gun.mode)
+        ? Math.ceil(gun.rate * 10)
+        : gun.mode === 'burst'
+          ? 3
+          : 1
+      assert.equal(500 - g.player.ammo, count, weapon + ' à ' + fps + ' images/s')
     }
   }
 })

@@ -1,3 +1,15 @@
+import { remainsExpired, rising } from './combat-remains.mjs'
+import { wander } from './earth-roam.mjs'
+import { rivalShot } from './shot-path.mjs'
+import { gripLoss, recoverFooting, crossPane } from './infected-injury.mjs'
+import { cargoFloor } from './air-contact.mjs'
+import { watchYards } from './outer-port-action.mjs'
+import { notices, settle, sidestep, approachSpeed } from './infected-motion.mjs'
+import { listen, investigate, facePassage, quietRetreat } from './infected-search.mjs'
+import { cockpitPath } from './cockpit.mjs'
+import { committed, prepare, strikes } from './infected-attack.mjs'
+import { low } from './stance.mjs'
+import { grade } from './alps-layout.mjs'
 import { order } from './factions.mjs'
 import { audible, visibility, followScent, concealment } from './survival.mjs'
 import { bounds } from './world-layout.mjs'
@@ -24,6 +36,8 @@ export function spawn(g, kind, loc, id = ++g.nextId) {
   if (g.actors.length >= g.actorBudget) return
   const actor = {
     sleep: 0,
+    latent: kind === 'rival' || kind === 'sleeper' ? 0 : 1,
+    alert: 0,
     scream: 0,
     climb: 0,
     dash: 0,
@@ -33,7 +47,7 @@ export function spawn(g, kind, loc, id = ++g.nextId) {
     kind,
     x: loc.x,
     z: loc.z,
-    y: 0,
+    y: g.earth ? (g.baseSpace.ground?.(loc.x, loc.z) ?? 0) : 0,
     yaw: 0,
     speed: 0,
     attack: 0,
@@ -86,6 +100,7 @@ function priority(g, a, p) {
 
 function decide(g, a) {
   a.obstruction = null
+  a.queue = false
   let p = g.player
   if (g.squad) {
     let best = priority(g, a, p)
@@ -100,12 +115,26 @@ function decide(g, a) {
   const rival = a.kind === 'rival'
   const inFlight = g.phase === 'plane'
   const d = distance(p, a)
-  if (g.flight) {
+  if (!rival && a.inquiry && investigate(g, a, p, d)) return
+  if (inFlight) {
     // The cabin has one continuous aisle. Reach the nearest cross-aisle
     // before turning into either door, without using the city pathfinder.
-    const sight = clear(a, p, 0, 0, a.radius, g)
+    const sight = clear(a, p, 0, 0, g.flight ? a.radius : Math.min(a.radius, p.radius) - 0.02, g)
+    // A quiet occupant behind the bulkhead cannot steer an enemy remotely.
+    // The enemy can inspect an old contact but must reacquire the person.
+    if (!sight && d > 1.15 && quietRetreat(p)) {
+      a.target = null
+      a.waypoint = a.lastSeen?.until > g.time ? a.lastSeen : null
+      a.think = 0.105
+      return
+    }
+    if (sight) a.lastSeen = { x: p.x, z: p.z, until: g.time + 1.1 }
     a.target = sight ? p : null
-    a.waypoint = sight ? (d > 1.05 ? p : null) : Math.abs(a.x) > 0.3 ? { x: 0, z: a.z } : { x: 0, z: p.z }
+    a.waypoint = sight
+      ? d > 1.05
+        ? p
+        : null
+      : (cockpitPath(g, a, p) ?? (Math.abs(a.x) > 0.3 ? { x: 0, z: a.z } : { x: 0, z: p.z }))
     a.think = 0.105
     return
   }
@@ -116,10 +145,16 @@ function decide(g, a) {
     a.think = 0.17
     return
   }
-  const heard = g.noise && g.noise.until > g.time && distance(g.noise, a) < audible(g, 52)
+  const heard =
+    g.noise && g.noise.until > g.time && distance(g.noise, a) < audible(g, 52 * (g.noise.radius ?? 1))
   const visible = visibility(g, p, a)
   const camo = concealment(g, p)
-  const scanning = camo < 0.1 && (rival || g.phaseTime > 45 || d < (20 + 6 * g.wave) * visible)
+  const directed = a.enlisted || a.sector || a.raider || g.extraction || g.phase === 'heights'
+  const scanning =
+    camo < 0.1 &&
+    (rival ||
+      directed ||
+      (d < (20 + 6 * g.wave) * visible && notices(g, a, p, d) && clear(a, p, 1.3, 1.3, 0, g)))
   const alerted = scanning || a.enlisted || inFlight || heard || g.extraction
   // Prefer reachable opponents. Melee enemies cannot attack through low walls.
   const ranged = armed(a)
@@ -134,7 +169,8 @@ function decide(g, a) {
     (!g.turned || rival) &&
     d < nearest &&
     d < acquisition &&
-    (inFlight || clear(a, p, sight, sight, ranged ? 0 : a.radius, sightMap))
+    (rival || heard || directed || notices(g, a, p, d)) &&
+    (inFlight || clear(a, p, sight, ranged ? sight - 0.42 * low(p) : sight, ranged ? 0 : a.radius, sightMap))
   ) {
     nearest = d
     a.target = p
@@ -148,7 +184,14 @@ function decide(g, a) {
       const range = distance(a, other)
       if (
         range < nearest &&
-        clear(a, other, sight, ranged ? other.y + 1.35 : sight, ranged ? 0 : a.radius, sightMap)
+        clear(
+          a,
+          other,
+          sight,
+          ranged ? other.y + 1.35 - 0.42 * low(other) : sight,
+          ranged ? 0 : a.radius,
+          sightMap,
+        )
       ) {
         nearest = range
         a.target = other
@@ -158,9 +201,21 @@ function decide(g, a) {
 
   a.waypoint = null
   if (!a.target && !rival && orders(g, a)) return
-  if (!a.target && !inFlight && d < 11 && !rival && (alerted || d < acquisition)) {
+  if (
+    !a.target &&
+    !inFlight &&
+    d < 11 &&
+    !rival &&
+    (alerted || d < acquisition) &&
+    (!quietRetreat(p) || heard || directed || a.lastSeen?.until > g.time)
+  ) {
     const blocked = traceCover(g, a, p, 0.85, 0.85)
-    if (blocked && blocked.cover.kind !== 'barrel' && distance(a, blocked.impact) < 1.9) {
+    if (
+      blocked &&
+      blocked.cover.kind !== 'barrel' &&
+      blocked.cover.kind !== 'rubble' &&
+      distance(a, blocked.impact) < 1.9
+    ) {
       a.obstruction = blocked.cover
       a.waypoint = blocked.impact
     }
@@ -171,7 +226,10 @@ function decide(g, a) {
   }
   if (a.target && !a.waypoint) {
     if (nearest > (ranged ? 14 : 1.1)) a.waypoint = a.target
-    if (!rival) pursue(g, a, nearest)
+    if (!rival) {
+      pursue(g, a, nearest)
+      sidestep(g, a, a.target, nearest)
+    }
   } else if (!a.waypoint && storming) {
     // Champ distinct de celui qui suit les joueurs. Le mât se trouve sur la
     // glissière. Rejoindre le côté le plus proche puis frapper à portée.
@@ -189,14 +247,17 @@ function decide(g, a) {
     // Les infectés gardent le dernier contact puis suivent une piste datée.
     const memory = a.lastSeen?.until > g.time ? a.lastSeen : null
     const noise = heard && (d > 16 || camo > 0.1)
-    const focus = noise ? g.noise : alerted ? p : memory || followScent(g, a)
-    if (focus && distance(a, focus) > 0.33) a.waypoint = g.navigate(a, focus, g.time)
+    const focus = noise || heard ? g.noise : alerted ? p : memory || followScent(g, a)
+    if (focus && distance(a, focus) > 0.33) {
+      a.waypoint = g.navigate(a, focus, g.time)
+      if (focus.blood) a.tracking = g.time + 0.46
+    }
   }
   // An enclosed goal can force the fallback route through a destructible.
   // Stop at its surface and break it before advancing to the next cell.
   if (!rival && !a.target && !a.obstruction && a.waypoint && !inFlight) {
     const blocked = traceCover(g, a, a.waypoint, 0.85, 0.85)
-    if (blocked && distance(a, blocked.impact) < 1.9) {
+    if (blocked && blocked.cover.kind !== 'rubble' && distance(a, blocked.impact) < 1.9) {
       a.obstruction = blocked.cover
       a.waypoint = blocked.impact
     }
@@ -207,14 +268,15 @@ function decide(g, a) {
     const side = { x: p.x + (p.z - a.z) * offset, z: p.z - (p.x - a.x) * offset }
     if (clear(a, side, 0, 0, a.radius, walkingSpace(g))) a.waypoint = side
   }
+  if (a.walk) wander(g, a)
   if (g.war) order(g, a)
   a.think = 0.16 + random(g) * 0.14
 }
 
-function attack(g, a, target, cabin) {
+function attack(g, a, target, cabin, contact = false) {
   const range = distance(a, target)
   if (armed(a)) {
-    if (range > 42 || !clear(a, target, 1.35, target.y + 1.35, 0, g)) return
+    if (range > 42 || !clear(a, target, 1.35, target.y + 1.35 - 0.42 * low(target), 0, g)) return
     const gun = a.weapon
     updateWeapon(gun, g.time)
     if (!gun.ammo) {
@@ -225,24 +287,27 @@ function attack(g, a, target, cabin) {
     const damage = fire(gun, g.time)
     if (!damage) return
     a.cooldown = 0.9 + random(g) * 0.8
-    g.events.push({ type: 'enemyShot', x: a.x, z: a.z })
     if (!g.noise || g.noise.until < g.time) g.noise = { x: a.x, z: a.z, until: g.time + 2.5 }
     const survivor = target === g.player || g.squad?.includes(target)
     const chance = survivor ? 0.46 : 0.78
-    if (random(g) < chance - range * 0.005) {
-      wound(g, a, target, survivor ? 9 : damage)
-    }
+    const hit = random(g) < chance - range * 0.005
+    const impact = hit && target.plates
+      ? { x: target.x, y: target.y + target.height * (random(g) < 0.64 ? 0.69 : 0.35), z: target.z }
+      : undefined
+    g.events.push(rivalShot(a, target, hit, impact))
+    if (hit) wound(g, a, target, survivor ? 9 : damage, false, impact)
   } else {
     if (
-      range > a.radius + 1.34 ||
-      target.y > 0.8 ||
-      ((!cabin || g.flight) && !clear(a, target, 0, 0, 0, walkingSpace(g)))
+      range > a.radius + (strikes[a.kind]?.reach ?? 1.34) ||
+      target.y > (g.alps ? grade(target.z) : (g.baseSpace?.ground?.(target.x, target.z) ?? 0)) + 0.8 ||
+      !clear(a, target, 0, 0, 0, cabin ? g : walkingSpace(g))
     )
       return
-    a.cooldown = cabin ? 2 : 1.28 + random(g) * 0.34
+    if (!contact && strikes[a.kind]) return prepare(g, a, target)
+    if (!contact) a.cooldown = cabin ? 2 : 1.28 + random(g) * 0.34
     const rival = a.kind === 'rival'
     g.events.push({ type: rival ? 'melee' : 'growl', x: a.x, z: a.z })
-    wound(g, a, target, rival ? 12 : cabin ? 5 : a.damage)
+    wound(g, a, target, rival ? 12 : Math.round((cabin ? 5 : a.damage) * (1 - gripLoss(a))))
   }
   a.attack = 1
 }
@@ -287,52 +352,84 @@ function separate(a, grid) {
     for (let i = row - 1; i <= row + 1; i++) {
       for (let j = grid.head[i]; j >= 0; j = grid.next[j]) {
         const other = grid.actors[j]
-        if (other !== a && other.hp > 0) avoid(a, other, 10)
+        if (other !== a && !other.rest && other.hp > 0) avoid(a, other, 18)
       }
     }
   }
 }
 
 export function updateActors(g, dt) {
+  watchYards(g, spawn)
+  const panes =
+    g.phase === 'ground' &&
+    g.destructibles?.filter(
+      (c) => c.kind === 'glass' && !c.hp && c.brokenAt != null && g.time - c.brokenAt < 12,
+    )
   assignBreaches(g)
-  const grid = g.actors.length > 40 ? neighbors(g) : null
+  const grid = g.actors.length > 40 && !g.earth && !g.tokyo?.ward ? neighbors(g) : null
   const cabin = g.phase === 'plane'
   for (let i = g.actors.length - 1; i >= 0; --i) {
     const a = g.actors[i]
     a.hit = Math.max(0, a.hit - dt * 5)
     a.attack = Math.max(0, a.attack - dt * 3)
     if (a.dead) {
-      a.dead = Math.min(1, a.dead + (dt * 72) / 84)
-      a.sinceDeath = (a.sinceDeath ?? 0) + dt
-      if (a.y > 0) a.y = Math.max(a.landing ?? 0, a.y - 9.81 * a.sinceDeath * dt)
-      if (a.sinceDeath > 2.6) g.actors.splice(i, 1)
+      if (remainsExpired(g, a, dt)) g.actors.splice(i, 1)
       continue
     }
+    if (rising(a, dt)) continue
+    // Keep distant actors and injuries at their world coordinates without
+    // paging abandoned streets back into the player's collision cache.
+    if (
+      (g.earth?.id === 'utrecht' || g.tokyo?.ward) &&
+      distance(a, g.player) > 120 &&
+      !g.squad?.some((p) => p.hp && !p.left && distance(a, p) <= 120)
+    )
+      continue
     a.think -= dt
     a.cooldown -= dt
+    if (a.tracking && g.time > a.tracking) delete a.tracking
+    if (a.deflect && g.time - a.deflect.time > 0.45) delete a.deflect
+    if (a.stumble && recoverFooting(g, a)) continue
+    listen(g, a, dt)
     if (a.rally && a.rally.until <= g.time) a.rally = null
-    if (busy(g, a, dt)) continue
+    if (a.rest) {
+      a.speed = a.vx = a.vz = 0
+      a.waypoint = a.target = null
+      a.think = 0
+      continue
+    }
+    if (busy(g, a, dt)) {
+      if (!a.sleep) settle(g, a, dt, true, cabin)
+      continue
+    }
+    const locked = committed(g, a, dt, attack)
     if (
-      a.think <= 0 ||
-      a.target?.hp <= 0 ||
-      a.target?.left ||
-      (a.obstruction && (!a.obstruction.hp || a.obstruction.open))
+      !locked &&
+      (a.think <= 0 ||
+        a.target?.hp <= 0 ||
+        a.target?.left ||
+        (a.obstruction && (!a.obstruction.hp || a.obstruction.open)))
     )
       decide(g, a)
+    if (a.kind !== 'rival') settle(g, a, dt, locked, cabin)
     const facing = a.target ?? a.waypoint
-    if (facing) a.yaw = aimAt(a, facing)
+    if (!locked && facing) a.yaw = facePassage(a, facing, dt)
     if (a.call || a.vault) continue
-    if (a.obstruction) batter(g, a)
+    if (!locked && a.obstruction) batter(g, a)
+    else if (a.ram) delete a.ram
     if (!a.hp) continue
-    if (a.target && a.cooldown <= 0) attack(g, a, a.target, cabin)
+    if (!locked && a.target && a.cooldown <= 0) attack(g, a, a.target, cabin)
 
     a.vx = 0
     a.vz = 0
-    if (a.waypoint && distance(a, a.waypoint) > 0.15) {
-      const pace = cabin ? 1 : a.pace * (a.rally ? 1.16 : 1) + a.dash * 4.5
+    if (!locked && !a.windup && a.waypoint && distance(a, a.waypoint) > 0.15) {
+      const roaming = a.walk && (a.waypoint === a.walk.finish || a.waypoint === a.walk.start)
+      const base = cabin ? 1 : a.pace * (roaming ? 0.41 : a.rally ? 1.16 : 1) + a.dash * 4.5
+      const pace = a.kind === 'rival' ? base : base * approachSpeed(a, g.time)
       const direction = aimAt(a, a.waypoint)
-      a.vx = -Math.sin(direction) * pace
-      a.vz = -Math.cos(direction) * pace
+      const aligned = (roaming || a.inquiry) && !a.target ? Math.max(0, Math.cos(direction - a.yaw)) : 1
+      a.vx = -Math.sin(direction) * pace * aligned
+      a.vz = -Math.cos(direction) * pace * aligned
     }
     if (g.squad) {
       for (const ally of g.squad) if (ally.hp && !ally.left) avoid(a, ally, 24)
@@ -340,7 +437,8 @@ export function updateActors(g, dt) {
     if (grid) separate(a, grid)
     else
       for (const other of g.actors) {
-        if (other !== a && other.hp > 0 && other.y < 0.8) avoid(a, other, 10)
+        if (other !== a && !other.rest && other.hp > 0 && (g.alps || g.earth || other.y < 0.8))
+          avoid(a, other, 18)
       }
     // Resolve knockback with regular swept collision, not by teleporting
     // the actor on the damage frame. The impulse decays in game time.
@@ -356,7 +454,11 @@ export function updateActors(g, dt) {
     const beforeX = a.x,
       beforeZ = a.z
     move(a, a.vx * dt, a.vz * dt, cabin, g)
+    if (cabin && !g.flight) a.y = cargoFloor(g, a.z)
+    if (g.alps) a.y = grade(a.z)
+    if (g.earth && g.baseSpace.ground) a.y = g.baseSpace.ground(a.x, a.z)
     a.speed = Math.hypot(a.x - beforeX, a.z - beforeZ) / dt
+    if (panes?.length) crossPane(g, a, panes, beforeX, beforeZ)
   }
 }
 

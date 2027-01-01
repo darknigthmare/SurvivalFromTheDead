@@ -184,14 +184,12 @@ export function clinicArt(parent, textures) {
     loads = []
   for (const [i, crate] of pallets.entries()) {
     const { x, z } = crate
-    const sign = Math.sign(x)
     box(x, 0.085, z, 1.202, 0.121, 1.098, frame)
     // The packages slide into the lower hold through a lift. Fixed rollers,
     // cage and green dispatch indicator remain aligned to the collision volume.
     const load = new T.Group()
     loads.push(load)
     parent.add(load)
-    const cargo = batch(load, { bay: signs })
     for (const t of sides) {
       for (const d of sides) box(x + 0.579 * t, 0.733, z + 0.528 * d, 0.049, 1.252, 0.054, metal)
       box(x + 0.584 * t, 1.348, z, 0.051, 0.056, 1.105, metal)
@@ -212,49 +210,9 @@ export function clinicArt(parent, textures) {
         '',
         true,
       )
-    cargo.box(x, 0.372, z, 1.137, 0.526, 1.06, 0x405e56)
-    cargo.box(x, 0.659, z, 1.18, 0.086, 1.08, 0x253d39)
-    cargo.box(x, 0.962, z, 1.074, 0.527, 0.988, white)
-    cargo.box(x, 1.251, z, 1.119, 0.094, 1.024, metal)
-    for (const t of sides) {
-      cargo.box(x + 0.337 * t, 0.748, z, 0.064, 1.192, 1.074, amber)
-      cargo.box(x + 0.337 * t, 1.317, z, 0.064, 0.043, 1.022, amber)
-      cargo.box(x + 0.337 * t, 1.021, z + 0.544, 0.109, 0.081, 0.017, frame)
-      for (const d of sides) {
-        cargo.box(x + 0.534 * t, 0.69, z + 0.504 * d, 0.067, 1.07, 0.066, metal)
-        cargo.beam(x + t * 0.506, 0.106, z + 0.551 * d, x - t * 0.514, 0.596, z + 0.551 * d, 0.029, 0x8e9b86)
-      }
-      cargo.box(x, 0.855, z + t * 0.497, 1.124, 0.049, 0.048, frame)
-    }
-    cargo.wall(
-      x,
-      1.025,
-      z + 0.502,
-      0.554,
-      0.165,
-      0,
-      0xffffff,
-      'bay',
-      0.988,
-      0.12,
-      0.006,
-      (7 - i) / 8 + 0.0025,
-    )
-    cargo.wall(
-      x - sign * 0.574,
-      1.062,
-      z,
-      0.64,
-      0.154,
-      (-sign * Math.PI) / 2,
-      0xffffff,
-      'bay',
-      0.988,
-      0.12,
-      0.006,
-      (7 - i) / 8 + 0.0025,
-    )
-    cargo.flush()
+    const payload = cargoPallet(i, signs)
+    payload.position.set(x, 0, z)
+    load.add(payload)
     const light = new T.Mesh(
       new T.BoxGeometry(0.152, 0.054, 0.062),
       new T.MeshBasicMaterial({ color: amber }),
@@ -286,4 +244,61 @@ export function clinicArt(parent, textures) {
       m.scale.x = 1 + (f.task?.target === p ? f.task.progress * 3 : 0)
     }
   }
+}
+
+// 1.20 x 1.00 m pallet. Model the two fork openings, feet and deck boards
+// separately from the fixed lift. The loaded stack stays within its footprint.
+export function cargoPallet(i, signs) {
+  const load = new T.Group()
+  const base = new T.Group()
+  base.name = 'palette'
+  load.add(base)
+  const wood = batch(base, {})
+  for (const z of [-0.434, 0, 0.434]) {
+    wood.box(0, 0.184, z, 1.2, 0.022, 0.132, 0x806344)
+    for (const x of [-0.524, 0, 0.524]) wood.box(x, 0.233, z, 0.151, 0.078, 0.131, 0x986f4d)
+  }
+  for (const x of [-0.537, 0, 0.537]) wood.box(x, 0.283, 0, 0.126, 0.022, 1, 0xa88456)
+  for (let n = 0; n < 7; n++) {
+    const z = (n - 3) * 0.146
+    wood.box(0, 0.305, z, 1.2, 0.022, 0.124, n % 2 ? 0xb59565 : 0xc2a876)
+    for (const x of [-0.537, 0, 0.537]) wood.pipe(x, 0.316, z, 0.013, 0.002, 0x444442)
+  }
+  wood.flush()
+  const sign = Math.sign(pallets[i].x)
+  const cargo = batch(load, { bay: signs })
+  const amber = 0xe78e3b,
+    metal = 0xa9b8b8,
+    frame = 0x344452
+  cargo.box(0, 0.527, 0, 1.137, 0.422, 0.922, 0x405e56)
+  cargo.box(0, 0.767, 0, 1.18, 0.065, 0.947, 0x253d39)
+  cargo.box(0, 1.006, 0, 1.074, 0.423, 0.872, 0xe6e1d3)
+  cargo.box(0, 1.255, 0, 1.119, 0.094, 0.915, metal)
+  for (const t of sides) {
+    cargo.box(0.337 * t, 0.821, 0, 0.064, 1.002, 0.954, amber)
+    cargo.box(0.337 * t, 1.317, 0, 0.064, 0.043, 0.913, amber)
+    cargo.box(0.337 * t, 1.021, 0.483, 0.109, 0.081, 0.017, frame)
+    for (const d of sides) {
+      cargo.box(0.534 * t, 0.798, 0.433 * d, 0.067, 0.962, 0.065, metal)
+      cargo.beam(t * 0.506, 0.325, 0.483 * d, -t * 0.514, 0.736, 0.483 * d, 0.026, 0x8e9b86)
+    }
+    cargo.box(0, 0.855, t * 0.436, 1.124, 0.049, 0.048, frame)
+  }
+  cargo.wall(0, 1.025, 0.439, 0.554, 0.165, 0, 0xffffff, 'bay', 0.988, 0.12, 0.006, (7 - i) / 8 + 0.0025)
+  cargo.wall(
+    -sign * 0.574,
+    1.062,
+    0,
+    0.64,
+    0.154,
+    (-sign * Math.PI) / 2,
+    0xffffff,
+    'bay',
+    0.988,
+    0.12,
+    0.006,
+    (7 - i) / 8 + 0.0025,
+  )
+  cargo.flush()
+  return load
 }

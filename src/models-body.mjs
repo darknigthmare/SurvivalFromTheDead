@@ -104,6 +104,24 @@ function head(g, index, v, heavy, kind) {
       g.tile = skin
     }
   features(g, g.bone)
+  // Recessed gum and individual crowns, carried by the lip weights.
+  if (!g.distant && kind !== 'passenger') {
+    g.tile = skin
+    for (let i = -3; i <= 3; i++) {
+      const x = i * 0.0068,
+        z = -0.152 + x * x * 5.2
+      g.tube(0x4e1816, [x, 1.546, z], [x, 1.562, z], 0.005, 4, 0.004)
+      if (i !== (v % 2 ? -2 : 2))
+        g.tube(
+          0xefe3bf,
+          [x, 1.561, z - 0.0028],
+          [x, 1.554 + Math.abs(i) * 0.00072, z - 0.0038],
+          0.0037,
+          4,
+          0.0032,
+        )
+    }
+  }
   hair(g, index, v, heavy || kind === 'climber' || kind === 'nocturnal')
   if (heavy) hardHat(g, 0x96968f)
   headgear(g, kind)
@@ -186,7 +204,7 @@ function operator(g, jacket) {
   }
 }
 
-function gear(g, fabric, stripe, human, chest) {
+function gear(g, fabric, stripe, human, chest, equipped) {
   g.tile = nylon
   g.loft(
     harness,
@@ -225,16 +243,20 @@ function gear(g, fabric, stripe, human, chest) {
     g.tube(ink, [-0.153, 1.295, 0.225], [-0.2, 1.76, 0.267], 0.005, 6)
     g.tile = metal
     const receiver = g.joint('receiver', chest, 0.132, 1.3, -0.252)
-    g.rail(ink, 0.132, 1.365, -0.327, 0.071, 0.094, 0.595)
-    g.rail(steel, 0.132, 1.37, -0.59, 0.076, 0.079, 0.247)
-    if (!g.distant)
-      for (let i = 0; i < 9; i++) g.rail(ink, 0.132, 1.375, -0.491 - i * 0.024, 0.077, 0.022, 0.012)
-    g.rail(harness, 0.132, 1.444, -0.293, 0.061, 0.071, 0.138)
-    g.tube(ink, [0.132, 1.36, -0.65], [0.132, 1.36, -0.85], 0.021)
-    g.tube(steel, [0.132, 1.36, -0.78], [0.132, 1.36, -0.87], 0.026)
+    if (!equipped) {
+      g.rail(ink, 0.132, 1.365, -0.327, 0.071, 0.094, 0.595)
+      g.rail(steel, 0.132, 1.37, -0.59, 0.076, 0.079, 0.247)
+      if (!g.distant)
+        for (let i = 0; i < 9; i++) g.rail(ink, 0.132, 1.375, -0.491 - i * 0.024, 0.077, 0.022, 0.012)
+      g.rail(harness, 0.132, 1.444, -0.293, 0.061, 0.071, 0.138)
+      g.tube(ink, [0.132, 1.36, -0.65], [0.132, 1.36, -0.85], 0.021)
+      g.tube(steel, [0.132, 1.36, -0.78], [0.132, 1.36, -0.87], 0.026)
+    }
     g.joint('magazine', receiver, 0.132, 1.326, -0.369)
-    g.rail(ink, 0.132, 1.253, -0.369, 0.047, 0.171, 0.087)
-    g.rail(steel, 0.132, 1.174, -0.369, 0.051, 0.016, 0.093)
+    if (!equipped) {
+      g.rail(ink, 0.132, 1.253, -0.369, 0.047, 0.171, 0.087)
+      g.rail(steel, 0.132, 1.174, -0.369, 0.051, 0.016, 0.093)
+    }
     g.bone = chest
   }
   g.tile = nylon
@@ -329,11 +351,21 @@ function legs(g, hips, s, pants, uniform) {
       )
 }
 
-function arms(g, chest, s, human, uniform, clothes, stripe, kind) {
+function arms(g, chest, s, human, uniform, clothes, stripe, kind, airborne) {
   const x = s * 0.2
   const shoulder = [x, 1.379, 0]
-  const elbow = human ? (s < 0 ? [-0.132, 1.157, -0.285] : [0.276, 1.115, -0.116]) : [s * 0.257, 1.065, 0.026]
-  const wrist = human ? (s < 0 ? [0.102, 1.312, -0.521] : [0.129, 1.257, -0.254]) : [s * 0.255, 0.798, -0.102]
+  const elbow =
+    human && !airborne
+      ? s < 0
+        ? [-0.132, 1.157, -0.285]
+        : [0.276, 1.115, -0.116]
+      : [s * 0.257, 1.065, 0.026]
+  const wrist =
+    human && !airborne
+      ? s < 0
+        ? [0.102, 1.312, -0.521]
+        : [0.129, 1.257, -0.254]
+      : [s * 0.255, 0.798, -0.102]
   const upper = g.joint('arm' + s, chest, ...shoulder)
   g.tile = uniform ? camo : shirt
   g.loft(
@@ -498,7 +530,7 @@ function arms(g, chest, s, human, uniform, clothes, stripe, kind) {
   }
 }
 
-export function rig(kind, v, distant = false) {
+export function rig(kind, v, distant = false, equipped = false, airborne = false) {
   const g = new Surface()
   g.distant = distant
   const human = kind === 'player' || kind === 'rival',
@@ -573,7 +605,7 @@ export function rig(kind, v, distant = false) {
     [0, 1.517, -0.049, 0.119, 0.122],
     [0, 1.571, -0.066, 0.112, 0.116],
   ])
-  if (human || heavy) gear(g, clothes, stripe, human, chest)
+  if (human || heavy) gear(g, clothes, stripe, human, chest, equipped)
   if (human) plateCarrier(g, clothes, stripe)
   overshirt(g, kind, v)
   if (kind === 'passenger') lifeVest(g)
@@ -593,10 +625,30 @@ export function rig(kind, v, distant = false) {
       heavy || armored,
       kind,
     )
-  for (const s of sides) arms(g, chest, s, human, uniform, shellTone(kind, v) ?? clothes, stripe, kind)
+  for (const s of sides)
+    arms(g, chest, s, human, uniform, shellTone(kind, v) ?? clothes, stripe, kind, airborne)
   const shape = g.build()
   if (kind !== 'passenger') weathering(shape, human, v)
-  return skinBody(shape, human)
+  const dressed = skinBody(shape, human)
+  // Vary the soft contour of the ribcage and abdomen, without scaling
+  // the skeleton, weapons or collision envelope. Match both LODs.
+  if (!uniform) {
+    const contour = dressed.attributes.position
+    const waist = [-0.087, 0.122, 0.056, -0.035][v]
+    const shoulder = [0.066, -0.037, 0.048, -0.068][v]
+    for (let i = 0; i < contour.count; i++) {
+      const x = contour.getX(i),
+        y = contour.getY(i),
+        z = contour.getZ(i)
+      if (y < 0.77 || y > 1.49 || Math.abs(x) > 0.31) continue
+      const weight = Math.min(1, (0.31 - Math.abs(x)) / 0.109, (y - 0.77) / 0.09, (1.49 - y) / 0.085)
+      const curve = Math.max(0, Math.min(1, (y - 1.11) / 0.231))
+      const bulk = weight * (waist * (1 - curve) + shoulder * curve)
+      contour.setXYZ(i, x * (1 + bulk * 0.69), y, z * (1 + bulk))
+    }
+    dressed.computeBoundingSphere()
+  }
+  return dressed
 }
 
 // Soft transitions are local to the anatomical joint; webbing, soles and hard

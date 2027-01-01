@@ -107,10 +107,34 @@ export function drawFlight(c, g, size, palette) {
     dot(leak, danger, '!')
   }
   if (f.ignition && !f.extinguished) dot(burner(f), danger, '!')
+  if (f.vent?.active) {
+    dot({ x: 0, z: 10.72 }, orange, 'V')
+    trace(373, 631, 460, 631, orange)
+    label('VENTILATION', 469, 629, orange)
+    label(Math.max(0, Math.ceil(f.vent.due - g.phaseTime)) + ' s avant diffusion', 469, 653, white, 18)
+  }
   for (const a of g.crates) dot(a, orange, '+')
-  for (const a of f.passengers) dot(a, a.rescued ? mint : ally, a.rescued ? '✓' : 'P')
+  for (const a of f.passengers) {
+    const waiting = a.flow === 'hold' || a.flow === 'back' || a.flow === 'queue'
+    const fever = !a.rescued && a.fever > 0.15
+    const tint = fever ? danger : waiting ? orange : a.rescued ? mint : ally
+    if (a.goal != null) {
+      const door = doorway(f, a.goal)
+      const mid = Math.abs(a.z - door.z) < 0.067 ? a.x : 0
+      trace(x(a.x), y(a.z), x(mid), y(a.z), tint)
+      trace(x(mid), y(a.z), x(mid), y(door.z), tint)
+      trace(x(mid), y(door.z), x(door.x), y(door.z), tint)
+    }
+    dot(a, tint, fever ? '!' : waiting ? '…' : a.urgent ? 'U' : a.rescued ? '✓' : 'P')
+  }
   for (const a of g.actors) if (a.hp && g.mode !== 'hardcore') dot(a, danger, '×')
   c.save()
+  for (const a of g.mates ?? []) {
+    c.fillStyle = ally
+    c.beginPath()
+    c.arc(x(a.x), y(a.z), 6, 0, Math.PI * 2)
+    c.fill()
+  }
   c.translate(x(p.x), y(p.z))
   c.rotate(-p.yaw)
   c.fillStyle = '#fff'
@@ -127,6 +151,8 @@ export function drawFlight(c, g, size, palette) {
   label('P  /  ' + (f.aid ? 'Blessé' : 'Passager'), 24, 246, ally)
   label('+  /  Caisse', 24, 277, orange)
   if (f.aid) label('C  /  Colis à larguer', 24, 308, orange)
+  if (f.aid) label('U  /  Prioritaire', 24, 339, ally)
+  label('…  /  En attente', 694, 308, orange, 20, 'right')
   if (g.mode !== 'hardcore') label('×  /  Infecté', 694, 246, danger, 20, 'right')
   label('!  /  Danger', 694, 277, danger, 20, 'right')
   label('PÉRIMÈTRE NEX-13', 24, 521, muted, 18)

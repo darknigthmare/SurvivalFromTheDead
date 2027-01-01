@@ -1,8 +1,12 @@
+import { litStreet } from './outer-port.mjs'
+import { low } from './stance.mjs'
 import { clamp, clear, walkingSpace } from './sim-space.mjs'
 import { weight } from './scavenger-inventory.mjs'
+import { braced, tuned } from './armory.mjs'
 
 const unit = (value) => clamp(value, 0, 1)
-const outside = (g) => g.phase === 'ground' || g.phase === 'heights'
+const outside = (g) =>
+  g.phase === 'paris' || g.phase === 'alps' || g.phase === 'ground' || g.phase === 'heights'
 const weather = (g) => (outside(g) ? unit(g.rain ?? g.weather?.rain ?? 0) : 0)
 const environment = (g) => (g.phase === 'metro' && g.metro?.aboard ? 'train' : g.phase)
 const lightning = (g) => outside(g) && g.weather?.flash > 0.66
@@ -50,7 +54,8 @@ function trail(g, p, s, rain) {
   s.traceAt = g.time + 0.55
   const traces = (g.scents ??= [])
   while (traces.length && traces[0].at < g.time - 9) traces.shift()
-  if (p.vehicleId != null || p.stairs || s.scent < 0.21 || p.vy || p.parkour?.busy) return
+  const blood = p.trauma?.bleed > 0
+  if (p.vehicleId != null || p.stairs || (!blood && s.scent < 0.21) || p.vy || p.parkour?.busy) return
   traces.push({
     x: p.x,
     z: p.z,
@@ -58,6 +63,7 @@ function trail(g, p, s, rain) {
     floor: p.floor ?? 0,
     at: g.time,
     strength: s.scent,
+    ...(blood ? { blood: true } : {}),
     life: 9 - 6 * rain,
   })
 }
@@ -75,11 +81,11 @@ export function advanceCondition(g, p, dt) {
   })
   const riding = p.vehicleId != null
   const running = !riding && p.sprint > 0.55 && p.speed > 3
-  const carrying = p.carrySlot != null && p.speed > 0.5
+  const carrying = (p.carrySlot != null||p.haul) && p.speed > 0.5
   const bag = p.raid?.bag ?? g.raid?.bag
   const effort = running || carrying
   const load = effort && bag ? unit(weight(bag) / bag.capacity) : 0
-  const cost = running ? 0.062 : carrying ? 0.046 : 0
+  const cost = running ? 0.062 * tuned(p.gun ?? g.weapon, p.mods).fatigue : carrying ? 0.046 : 0
   const rest = riding ? 0.14 : p.speed < 0.5 ? 0.083 : 0.018
   s.fatigue = unit(s.fatigue + dt * (effort ? cost * (1 + 0.69 * load) : -rest))
   const rain = weather(g)
@@ -95,6 +101,7 @@ export function advanceCondition(g, p, dt) {
   const fever = unit((p.infection - 55) / 42)
   const stress = strain * 0.81 + fever * 0.61 + (p.trauma?.arm ? 0.36 : 0) + (p.hp < 22 ? 0.17 : 0)
   s.tremor = unit(stress) * (1 - 0.66 * p.aim)
+  if (s.tremor && braced(tuned(p.gun ?? g.weapon, p.mods), p)) s.tremor *= 0.39
   // Les mêmes déviations angulaires sont fournies à la visée, au modèle
   // et à la simulation du tir. Aucun déplacement de la caméra du joueur.
   if (!s.tremor) {
@@ -115,7 +122,9 @@ export function staminaRecovery(p) {
   return 1 - 0.44 * unit(((p.survival?.fatigue ?? 0) - 0.5) * 2)
 }
 export function concealment(g, p) {
-  return lightning(g) || p.vehicleId != null ? 0 : (p.survival?.camouflage ?? 0)
+  if (lightning(g) || p.vehicleId != null || litStreet(g, p)) return 0
+  const hidden = g.time < (p.survival?.revealedUntil ?? 0) || p.recoil > 0.17 ? 0 : low(p) * 0.21
+  return Math.max(p.survival?.camouflage ?? 0, hidden)
 }
 export function visibility(g, p, a) {
   const rain = weather(g)
@@ -127,7 +136,7 @@ export function audible(g, range) {
   return range * (1 - 0.33 * weather(g))
 }
 export function wakeRadius(g, p) {
-  return Math.max(2.35, audible(g, p.speed > 5 ? 10 : 5) * (1 - 0.52 * concealment(g, p)))
+  return Math.max(2.35, audible(g, p.speed > 5 ? 10 : 5 - 2.1 * low(p)) * (1 - 0.52 * concealment(g, p)))
 }
 
 // Analyse de la piste la plus fraîche sur un tick de décision de l'IA.
@@ -135,18 +144,34 @@ export function wakeRadius(g, p) {
 export function followScent(g, a) {
   if (!g.scents?.length || a.kind === 'rival') return null
   const traces = g.scents
+  let best,
+    highest = 0
   for (let i = traces.length - 1; i >= 0; i--) {
     const trace = traces[i]
+    if (best && !trace.blood) continue
     if (trace.phase !== environment(g) || trace.floor !== (a.floor ?? 0)) continue
     const age = g.time - trace.at
-    if (age > trace.life) continue
-    const range = audible(g, (4 + 17 * trace.strength) * (1 - age / trace.life))
+    if (age < 0 || age >= trace.life) continue
+    const freshness = 1 - age / trace.life
+    const blood = trace.blood ? (a.kind === 'nocturnal' ? 8 : 5) : 0
+    const range = audible(g, (4 + blood + 17 * trace.strength) * freshness)
     const dx = a.x - trace.x,
       dz = a.z - trace.z
     if (dx * dx + dz * dz > range * range || !clear(a, trace, 0.4, 0.4, 0.04, g)) continue
-    return trace
+    // A close, recent blood track can outweigh fresh perspiration. Without
+    // blood, preserve the original recency ordering and its fast path.
+    if (!trace.blood && !best) {
+      best = trace
+      highest = 0.75 * freshness
+    } else if (trace.blood) {
+      const score = freshness * (1.55 - (0.32 * Math.sqrt(dx * dx + dz * dz)) / range)
+      if (score > highest) {
+        highest = score
+        best = trace
+      }
+    }
   }
-  return null
+  return best ?? null
 }
 
 export function conditionText(p, g) {

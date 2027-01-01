@@ -1,0 +1,5 @@
+# Appliquer seulement sur une machine préparée pour l'accès public HTTPS.
+services:
+  massilia:
+    ports:
+      - "443:3000"

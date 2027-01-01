@@ -1,3 +1,5 @@
+import { workshopShells } from './outer-workshops.mjs'
+import { pallet, outerBuilding, switchBox, serviceRoad } from './outer-port-art.mjs'
 import * as T from 'three'
 import { batch } from './world-batch.mjs'
 import { buildDistricts } from './city-districts.mjs'
@@ -47,7 +49,7 @@ function palm({ pipe, quad }, { x, z, h }, random) {
   }
 }
 
-function cover(b, { x, z, w, d, h, kind }) {
+export function cover(b, { x, z, w, d, h, kind }) {
   const { box, wall } = b
   if (kind === 'crate') {
     box(x, h / 2, z, w, h, d, 0x9b7856, 0, 0, 0, 'rough')
@@ -155,25 +157,28 @@ function outskirts(b, random) {
   for (const [x, z, h, angle] of [
     [-25, -88, 27, 0.25],
     [35, -90, 35, -0.3],
-    [122, -15, 25, 2.13],
-    [122, 53, 33, -2.36],
+    [bounds + 12, -15, 25, 2.13],
+    [bounds + 12, 53, 33, -2.36],
   ]) {
     crane(b, x, z, h, angle)
   }
   freighter(b, -46, -119, 0.08, 0)
   freighter(b, -114, -128, 1.18, 1)
-  freighter(b, 152, -21, -1.47, 2)
+  freighter(b, bounds + 42, -21, -1.47, 2)
   northQuay(b)
   // Les trois autres rives. Le bassin au nord reste ouvert jusqu'à la mer.
-  box(-175.5, -2, 15, 129, 4, 192, concrete)
-  box(0, -2, 175.5, 480, 4, 129, concrete)
-  box(119.5, -2, 15, 17, 4, 192, concrete)
+  const edge = bounds + 1
+  const middle = (bounds + shore) / 2
+  const depth = bounds - shore + 2
+  box(-edge - 64, -2, middle, 128, 4, depth, concrete)
+  box(0, -2, edge + 64, 2 * edge + 256, 4, 128, concrete)
+  box(edge + 8.5, -2, middle, 17, 4, depth, concrete)
   for (let n = 0; n < 204; n++) {
-    const r = 122 + random() * 84,
-      u = random() * 278 - 105
+    const r = edge + 11 + random() * 84,
+      u = random() * (edge * 2) - edge
     const x = n % 2 ? -r : -u,
-      z = n % 2 ? u + 40 : r
-    const h = (r - 90) * 0.22 + random() ** 3 * 25 + 8
+      z = n % 2 ? shore + random() * depth : r
+    const h = (r - edge + 21) * 0.22 + random() ** 3 * 25 + 8
     box(
       x,
       h / 2,
@@ -192,21 +197,21 @@ function outskirts(b, random) {
   // Limite physique du port. Une rambarde métallique côté mer.
   for (const sign of [-1, 1]) {
     for (const [a, b] of sign < 0
-      ? [[-81, 111]]
+      ? [[-81, bounds + 1]]
       : [
           [-81, 70],
-          [85, 111],
+          [85, bounds + 1],
         ]) {
-      box(sign * 111, 0.36, (a + b) / 2, 1.5, 0.9, b - a, concrete)
-      box(sign * 111, 1.72, (a + b) / 2, 0.12, 0.1, b - a, metal)
-      for (let i = a === -81 ? shore : a; i <= b; i += 5) box(111 * sign, 1, i, 0.18, 1.6, 0.14, ink)
+      box(sign * (bounds + 1), 0.36, (a + b) / 2, 1.5, 0.9, b - a, concrete)
+      box(sign * (bounds + 1), 1.72, (a + b) / 2, 0.12, 0.1, b - a, metal)
+      for (let i = a === -81 ? shore : a; i <= b; i += 5) box((bounds + 1) * sign, 1, i, 0.18, 1.6, 0.14, ink)
     }
   }
   for (let j = 0; j < 2; j++) {
-    box(-112, 2 + j * 3, 15, 2, 3, 192, 0x7f7c74, 0, 0, 0, 'rough')
-    box(0, 2 + j * 3, 112, 226, 3, 2, 0x7f7c74, 0, 0, 0, 'rough')
+    box(-edge - 1, 2 + j * 3, middle, 2, 3, depth, 0x7f7c74, 0, 0, 0, 'rough')
+    box(0, 2 + j * 3, edge + 1, 2 * edge + 4, 3, 2, 0x7f7c74, 0, 0, 0, 'rough')
   }
-  box(0, 0.34, 111, 222, 0.9, 1.5, concrete)
+  box(0, 0.34, bounds + 1, 2 * edge, 0.9, 1.5, concrete)
   // Lampadaires du boulevard et ligne aérienne.
   for (let i = -67; i <= 72; i += 24) {
     for (const s of [-1, 1]) {
@@ -215,7 +220,7 @@ function outskirts(b, random) {
       pipe(x, 0.4, i, 0.36, 0.8, metal)
       beam(x, 6.2, i, x - s * 1.5, 7.3, i, 0.12, metal)
       box(x - s * 1.7, 7.3, i, 1.1, 0.24, 0.46, metal)
-      box(x - s * 1.7, 7.15, i, 0.94, 0.06, 0.36, 0xffd797, 0, 0, 0, 'lit')
+      // Street utility instances render the individual powered lenses.
       if (i < 52) {
         beam(x, 6.61, i, x, 6.03, i + 12, 0.035, ink)
         beam(x, 6.03, i + 12, x, 6.61, i + 24, 0.035, ink)
@@ -228,7 +233,7 @@ export function port(group, textures, random, night, economy) {
   const span = bounds * 2 + 2
   const depth = bounds - shore + 2
   const floorGeo = new T.PlaneGeometry(span, depth)
-  const floorMat = roadSurface(night, random)
+  const floorMat = roadSurface(night, random, economy)
   const floor = new T.Mesh(floorGeo, floorMat)
   floor.position.z = (bounds + shore) / 2
   floor.receiveShadow = true
@@ -237,8 +242,21 @@ export function port(group, textures, random, night, economy) {
   group.add(floor)
   const maps = detailTextures()
   const b = batch(group, { ...textures, ...maps }, true)
-  const builders = { building, hangar, car, cargo, barrier: cover, crate: cover, palm }
+  const builders = {
+    pallet,
+    switch: switchBox,
+    residence: outerBuilding,
+    building,
+    hangar,
+    car,
+    cargo,
+    barrier: cover,
+    crate: cover,
+    palm,
+  }
   for (const obstacle of obstacles) if (builders[obstacle.kind]) builders[obstacle.kind](b, obstacle, random)
+  serviceRoad(b)
+  workshopShells(b)
   outskirts(b, random)
   for (const { x, z, kind } of exits) {
     for (const s of [-1, 1]) {
@@ -388,7 +406,7 @@ function street(b, r) {
   for (let i = shore; i < bounds; i += 5) {
     for (const s of [-1, 1]) {
       if (s > 0 && i >= 70 && i < 85) continue
-      const x = s * 110.35
+      const x = s * (bounds + 0.35)
       decal(b, 'mesh', x, 1.85, i + 2.5, 4.99, 2.37, halfPi)
       pipe(x, 1.76, i, 0.083, 3.52, metal)
       beam(x, 3.08, i, x, 3.08, i + 5, 0.062, metal)
@@ -419,14 +437,14 @@ function northQuay(b) {
       b.quad([p(a, 0.32, 0.31), p(a, 0.32, 0), p(c, 0.32, 0), p(c, 0.32, 0.31)], ink)
     }
   }
-  box(0, -1.56, -80.67, 222, 3.105, 0.66, 0x6a6b60, 0, 0, 0, 'rough')
+  box(0, -1.56, -80.67, 2 * bounds + 2, 3.105, 0.66, 0x6a6b60, 0, 0, 0, 'rough')
   for (const s of [-1, 1]) {
     // La vedette et l'hydravion ont chacun un accès séparé.
     for (const [a, b] of s < 0
-      ? [[3, 111]]
+      ? [[3, bounds + 1]]
       : [
           [3, 55],
-          [61, 111],
+          [61, bounds + 1],
         ]) {
       box((s * (a + b)) / 2, 0.11, -80.69, b - a, 0.22, 0.59, 0x9b9589, 0, 0, 0, 'rough')
       for (const h of [0.72, 1.22]) box((s * (a + b)) / 2, h, -80.69, b - a, 0.069, 0.073, metal)

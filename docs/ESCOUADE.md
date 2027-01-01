@@ -1,8 +1,70 @@
-# Massilia 0.8 · Sortir ensemble
+# Massilia 0.16 · Sortir ensemble
+
+Les expéditions incluent [Manhattan](MANHATTAN.md) et [Tokyo](TOKYO.md). Consultez le [récepteur](DIEGESE.md) avec **I** et parcourez les balises avec **E** pour guider votre escouade. Refermez-le avant de relever un équipier. **L** abaisse la posture. Au ponton, les deux camps peuvent proposer une [trêve](DERNIERE-VEDETTE.md). Les permissions et les reçus du [registre partagé](REGISTRE.md) nécessitent une configuration sur les deux serveurs.
+
+Le salon propose une **expédition** de deux à quatre joueurs ou deux opérations adverses. **Carrefour** accueille de un à quatre équipiers par camp. [Dernière vedette](DERNIERE-VEDETTE.md) sépare les camps dans deux cargos puis ouvre un embarquement individuel à capacité limitée. Des salons expérimentaux de 16 à 100 joueurs y sont aussi accessibles. En expédition, [choisissez le vol](VOL.md) et répartissez les opérations en cabine. Pour les trois formats, le [guide d’hébergement](HEBERGEMENT.md) couvre la connexion, la reprise, le marché et la liaison de compte.
+
+## Le port à deux, trois ou quatre
+
+Au ponton, chaque membre confirme à **V**. L’ordre d’embarquement détermine les rôles. Le pilote manœuvre et livre le fret, le mécanicien réduit le régime ou relance le moteur, les vigies détournent les infectés avec leurs fusées. Le [guide de traversée](TRAVERSEE.md) décrit le partage du fret et le remorquage. Les [caisses et ateliers](BUTIN.md) sont partagés. Une caisse déjà modifiée par un équipier demande de vérifier le contenu avant de confirmer l’échange.
+
+## Tokyo à deux, trois ou quatre
+
+Choisissez **Tokyo · Ligne de nuit** en expédition. Le salon indique la destination en tête pendant que les autres arrivent. À égalité au salon, la première proposition l’emporte. Le vote du vol reste indépendant de celui de la destination.
+
+1. Rejoignez **I**, alimentez la gare par le diesel **G** ou la clinique **F** puis **B**. Orientez **A**, réarmez **L** si nécessaire. Au quai **X**, lancez le regroupement avec **E**. La radio indique qui manque. Relevez les blessés et présentez-vous tous à pied.
+2. En rame, ne laissez personne derrière la cloison rouge **D**. Verrouillez, puis chacun vote au boîtier **R** ou **S** avec **E**. La seconde pression retire votre choix. Le boîtier opposé permet de changer de voie. Le refuge **R** départage les égalités. Après deux secondes de confirmation, la voie est verrouillée.
+3. Sortez ensemble en **Y**. Rejoignez l’hôpital de Kiri **H** ou la douane de Shio **J**. Passez en **V** pour forcer le barrage ou en **N** pour rester discrets. Livrez en **T**, déclenchez **Z** et tenez la zone huit secondes. Un blessé peut être porté à l’arrivée.
+4. Si un équipier perd la connexion, la rame, le vote et la sortie attendent son retour pendant le délai de reprise. Après son départ définitif, ses votes ne comptent plus. Le [guide de la ligne](TOKYO.md#jouer-en-escouade) détaille les primes et les reçus de fin de partie.
+
+## Paris à quatre
+
+Votez pour **Paris · Last Republic** dans le salon d’expédition. Les postes et les enregistrements se partagent. Pour franchir une trappe, une porte de la Seine ou quitter le quartier, rassemblez les survivants au même passage. Un équipier peut reprendre une copie en restant près du poste. Le [guide de Paris](PARIS.md) décrit les deux ponts, la vanne et les issues de repli.
+
+## Chargement des scènes
+
+Depuis la version 0.12, les navigateurs confirment l’affichage du refuge, puis de la cabine. Tant que l’écran indique « Synchronisation de l’escouade », les infectés et le compte à rebours attendent. Le serveur laisse jusqu’à trente secondes à chaque changement de scène. Une déconnexion libère l’attente et une reconnexion en cours de vol ne remet pas le chrono à zéro.
+
+En réseau, le navigateur lit les commandes indépendamment du rendu de l’image, avec au plus trente envois par seconde. Sans nouvelle commande pendant 450 ms, le serveur arrête le mouvement pour éviter qu’un joueur déconnecté poursuive sa course.
+
+## Choisir qui entendre
+
+Dans un salon privé sur invitation, cochez **Voix de l’escouade**. La voix reste désactivée tant que vous ne la cochez pas. **Écouter uniquement** n’ouvre jamais le micro. Pour émettre, sélectionnez **Parler et écouter** sur HTTPS ou localhost. Maintenez **Y** pour parler aux alliés à moins de 26 mètres ou **U** pour appeler toute l’équipe par radio. Relâchez pour fermer le micro.
+
+En partie, appuyez sur **P**, puis ouvrez **Voix et coéquipiers**. Sélectionnez **Radio**, **Proximité** ou **Les deux** dans la ligne de la personne concernée. Les mêmes boutons fonctionnent pour toute l’équipe. Le libellé indique si le canal est actif, partiellement coupé ou coupé. Avec le clavier, utilisez **Tab** puis **Entrée** ou **Espace**. À partir de neuf membres dans le même camp, le sélecteur **Coéquipier** donne directement accès au dernier émetteur reçu ou au numéro de votre choix. Pendant cette opération la partie continue.
+
+Le réglage change uniquement ce que vous entendez. Le navigateur coupe aussi les sons déjà en file. Le serveur cesse de vous transmettre les canaux concernés. Les exclusions personnelles restent en place après la réactivation du groupe. Elles suivent les numéros de place de cette partie, y compris pendant une reconnexion automatique. Si le navigateur autorise le stockage de session, l’onglet retient les choix de la dernière partie modifiée pour une reprise manuelle avec les mêmes places. Les choix ne sont ni des sanctions sur un compte ni des bannissements.
+
+Le test `npm run smoke:voice` vérifie les deux modes dans deux profils Chromium avec micro synthétique. Il contrôle la coupure de la radio au clavier, le maintien de la proximité, la reconnexion, puis le retour du son.
+
+## Vol et déploiement
+
+Les quatre places au maximum de l’expédition permettent de voter pour [le port, les douanes, les Alpes ou Paris](OPERATIONS-COOP.md). Le premier membre du salon détermine le type de saut. En HALO, le premier à sauter lance le largage collectif. Chaque survivant choisit ensuite son ouverture. Les blessés descendent avec le guide. La mission démarre une fois toute l’équipe au sol. En Express, la voile s’ouvre automatiquement à la sortie.
+
+## Aster 07 · le brancard de Saint-Roch
+
+En **Expédition**, choisissez ensemble **Aster 07** et **Port de Massilia**. Secourez un patient, puis attendez qu’il ait franchi la porte. Au sol, le point SOS désigne le premier patient évacué. Le numéro du lit et le nom du patient sont conservés jusqu’à l’admission ou l’abandon du transfert. Cette mission facultative reste compatible avec l’extraction ordinaire.
+
+1. Appuyez sur **K** à moins de 2,5 m de la personne. Un équipier peut reprendre la seconde poignée avec **K** en se tenant derrière le porteur. Si un porteur se déconnecte, la civière est posée au sol.
+2. Marchez directement jusqu’à Saint-Roch ou approchez le flanc arrière d’une ambulance arrêtée. À l’invite **Charger**, appuyez sur **K**. La cellule consomme un soin et sa civière est occupée. Utilisez **E** pour monter et conduire.
+3. Immobilisez le véhicule devant l’hôpital. Descendez et placez-vous à l’arrière, puis appuyez sur **K** pour reprendre le patient. Si l’ambulance est détruite, le blessé reste récupérable à pied. Déchargez-le avant de quitter le port par l’A7.
+4. Transportez la personne au hall de Saint-Roch en (−54, 91). Pendant cinq secondes, le blessé et un accompagnant à pied doivent se trouver à moins de cinq mètres du point d’admission, sans cloison entre eux et le hall. Le premier appel attire cinq infectés. Une interruption remet le temps de garde à zéro. Un seul accompagnant reçoit les 95 crédits du transfert et un soin. Ce gain s’ajoute à son sac et les règles de sortie s’appliquent.
+
+Le test `node --test tests/team-aster.test.mjs` contrôle l’animation du brancard, le chargement, une séquence de conduite et des reprises pendant le portage, à bord, au hall et après admission. Le trajet en véhicule utilise des positions de contrôle entre ces étapes. Le trajet de secours à pied est continu depuis l’arrivée du vol sanitaire jusqu’à l’admission. Le pilote de test, sans combats, l’a parcouru en 68,62 secondes de simulation à 60 Hz. Le patient est stable au sol et ne se défend pas. Le moniteur de réanimation des équipiers reste réservé aux équipiers.
+
+## Carrefour
+
+Les places impaires vont aux Remnants et les places paires à Meridian. Montez à bord dans l’ordre alterné de votre choix. Après le saut, la simulation dépose chaque camp séparément dans le port. Le disque du poste se trouve en (0, −5). Faites le dernier trajet à pied. La carte et l’indicateur de distance désignent le poste. Si des membres des deux camps occupent la zone, le contrôle se bloque.
+
+Le serveur calcule les tirs sans dommages entre alliés. Le poste vaut un point par seconde pour un camp seul dans le rayon de six mètres. Mettre un adversaire à terre vaut trois points. **E** permet à un allié proche de le relever en deux secondes. Après huit secondes à terre, il réapparaît avec une protection de 2,5 secondes qui cesse à l’attaque. Premier à 35, meilleur score entier à 150 secondes ou départage sur 30 secondes au maximum. Le départ définitif d’un camp termine la partie. Les armes personnalisées restent disponibles. Les véhicules, le casier de départ et les sorties ordinaires sont désactivés pour la manche.
+
+## Expédition
 
 Une escouade de deux à quatre personnes partage les caisses, les portes et les décisions de trajet. Le premier saut entraîne tout le groupe. Chaque joueur garde ses propres munitions, soins, blessures et objets. Les touches ci-dessous sont celles de la configuration initiale.
 
 ## Secourir un équipier
+
+Si votre partenaire tient debout avec un bras blessé, placez-vous face à lui à 2 m maximum et appuyez sur **N** pour [comprimer sa plaie](SOINS.md#comprimer-le-bras-dun-partenaire). Restez immobiles. Avec deux bras atteints, **R** change le côté traité. Vous pouvez tous deux annuler avec **N**. En cas de coupure du soignant, un autre équipier peut reprendre la compression en cours. Seule la trousse du soignant qui termine est consommée.
 
 Dans la soute, en ville ou dans le métro, approchez-vous à moins de 2,5 m de votre équipier à terre. Gardez-le en vue et appuyez une fois sur **E**. La réanimation prend deux secondes. Un second appui l’interrompt. L’équipier se relève avec 55 PV, sans infection ni saignement. Une seule réanimation est comptée, même si deux joueurs interviennent ensemble.
 

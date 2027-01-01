@@ -1,3 +1,6 @@
+import { weatherVolume } from './cloud-banks.mjs'
+import { swellGrid, cloudLight, waterVertex, seaScattering } from './marine-layer.mjs'
+import { shore } from './world-layout.mjs'
 import * as T from 'three'
 import { portSky } from './port-media.mjs'
 import { paint } from './world-art.mjs'
@@ -24,11 +27,17 @@ function clouds(random) {
   return map
 }
 
-export function atmosphere(parent, night, random) {
+export function atmosphere(parent, night, random, economy = false) {
   const noise = clouds(random)
   const uniforms = {
+    cellNoise: { value: economy ? null : weatherVolume() },
+    flightShift: { value: new T.Vector3() },
+    vessel: { value: new T.Vector4() },
+    surge: { value: 0 },
+    quay: { value: shore },
     panorama: { value: portSky() },
     storm: { value: 0 },
+    fly: { value: 0 },
     flash: { value: 0 },
     skyNoise: { value: noise },
     night: { value: night },
@@ -49,9 +58,10 @@ export function atmosphere(parent, night, random) {
         }`,
       fragmentShader: `
         uniform sampler2D panorama,skyNoise;
-        uniform float storm,flash,t;
+        uniform float storm,flash,t,fly;
         uniform bool night;
         varying vec3 vPos;
+        ${economy ? '' : cloudLight}
         void main(){
           vec3 d=normalize(vPos);
           float angle=atan(d.x,-d.z)/6.2831853;
@@ -64,8 +74,10 @@ export function atmosphere(parent, night, random) {
           clouds=mix(clouds,vec3(.125,.155,.205),smoothstep(.88,1.,d.y));
           vec3 sun=normalize(vec3(-32.,51.,-167.));
           float ds=length(d-sun);
-          vec3 light=vec3(1.,.57,.246);
-          vec3 color=clouds*1.35+light*(.3*exp(-ds*4.)+.7*exp(-ds*18.)+2.5*exp(-ds*76.));
+          vec3 light=vec3(1.,.796,.56);
+          vec3 balanced=mix(vec3(dot(clouds,vec3(.2126,.7152,.0722))),clouds,.52);
+          vec3 color=balanced*vec3(.96,1.04,1.13)+light*(.18*exp(-ds*4.)+.54*exp(-ds*18.)+2.5*exp(-ds*76.));
+          color=mix(color,mix(vec3(.045,.127,.164),vec3(.62,.54,.48),smoothstep(-.44,.05,d.y)),fly*(1.-smoothstep(-.015,.15,d.y)));
           if(night) {
             float l=dot(clouds,vec3(.25,.58,.17));
             color=vec3(.007,.013,.032)+vec3(.077,.149,.27)*l;
@@ -82,6 +94,7 @@ export function atmosphere(parent, night, random) {
             veil+=vec3(.57,.72,.93)*flash*lightField;
             color=mix(color,veil,storm*.93);
           }
+          ${economy ? '' : 'color=skyLayer(color,d,sun);'}
           gl_FragColor=vec4(color,1.);
           #include <colorspace_fragment>
         }`,
@@ -90,42 +103,63 @@ export function atmosphere(parent, night, random) {
   sky.renderOrder = 10
   sky.frustumCulled = false
   const water = new T.Mesh(
-    new T.PlaneGeometry(800, 800),
+    economy ? new T.PlaneGeometry(1800, 1800) : swellGrid(),
     new T.ShaderMaterial({
       uniforms,
-      vertexShader: `
+      vertexShader: economy
+        ? `
       varying vec3 vPos;
       void main(){
         vPos=(modelMatrix*vec4(position,1.)).xyz;
         gl_Position=projectionMatrix*viewMatrix*vec4(vPos,1.);
-      }`,
+      }`
+        : waterVertex,
+      defines: economy ? {} : { WAVES: 1 },
       fragmentShader: `
       uniform sampler2D skyNoise;
       uniform sampler2D panorama;
-      uniform float t,storm,flash;
+      uniform float t,storm,flash,fly;
       uniform bool night;
       varying vec3 vPos;
+      ${economy ? '' : seaScattering}
       void main() {
-        vec2 uv=vPos.xz*vec2(.029,.086);
+        vec2 positionOnSea=vPos.xz;
+        #ifdef WAVES
+          positionOnSea+=flightShift.xz;
+        #endif
+        vec2 uv=positionOnSea*vec2(.029,.086);
         vec3 dir=normalize(vPos-cameraPosition);
         vec2 ripple=vec2(
           texture2D(skyNoise,uv+vec2(.015,.018)*t).r,
           texture2D(skyNoise,uv.yx*1.76-vec2(.034,.009)*t).g
         )-.5;
         vec3 n=normalize(vec3(ripple.x*.27,1.,ripple.y*.66));
+        #ifdef WAVES
+          vec2 crossSea=texture2D(skyNoise,uv.yx*2.7+vec2(.024,-.031)*t).rg-.5;
+          vec2 slope=wave.xy+ripple*vec2(.34,.51)+crossSea*vec2(.053,-.08);
+          n=normalize(vec3(-slope.x,1.,-slope.y));
+        #endif
         vec3 refl=reflect(dir,n);
         vec2 proj=vec2(.438+atan(refl.x,-refl.z)/6.2831853,.48+asin(abs(refl.y))*.31831);
         vec3 sky=texture2D(panorama,proj).rgb;
         float glare=pow(max(0.,dot(refl,normalize(vec3(-32.,51.,-167.)))),225.);
         vec3 color=mix(vec3(.016,.052,.059),sky,.24+.63*pow(1.-abs(dir.y),4.));
         color+=vec3(1.,.50,.19)*glare*3.;
+        #ifdef WAVES
+          color=waterColumn(dir,n,sky,glare,positionOnSea,ripple);
+        #endif
         if(night)color=vec3(.08,.14,.29)*dot(color,vec3(.26,.65,.09));
         float radius=length(vPos-cameraPosition);
         vec2 uvHorizon=vec2(.438+atan(dir.x,-dir.z)/6.2831853,.48+asin(dir.y)*.31831);
         vec3 photo=texture2D(panorama,uvHorizon).rgb;
         if(night)photo=vec3(.007,.013,.032)+vec3(.077,.149,.27)*dot(photo,vec3(.25,.58,.17));
         else photo=photo*1.35+vec3(1.,.57,.246)*.30*exp(-4.*length(dir-normalize(vec3(-32.,51.,-167.))));
-        color=mix(color,photo,smoothstep(185.,365.,radius));
+        color=mix(color,photo,smoothstep(180.,355.,length(vPos.xz-cameraPosition.xz)));
+        vec3 outer=mix(vec3(.037,.096,.117),vec3(.49,.436,.369),smoothstep(-.64,.04,dir.y));
+        vec3 ocean=mix(vec3(.014,.062,.083),sky,.07)+vec3(1.,.51,.21)*glare*1.35;
+        ocean+=.06*texture2D(skyNoise,vPos.xz*.0033).r;
+        color=mix(color,mix(ocean,outer,smoothstep(120.,392.,length(vPos.xz-cameraPosition.xz)))*(night?.091:1.),fly);
+        color=mix(color,mix(vec3(.045,.127,.164),vec3(.62,.54,.48),smoothstep(-.44,.05,dir.y)),fly*smoothstep(319.,498.,radius)*(night?0.:1.));
         vec3 stormLight=vec3(.18,.24,.31)*(.4+dot(color,vec3(.2,.6,.2))*.85);
         color=mix(color,stormLight*(night?.25:1.)+vec3(.24,.31,.39)*flash,.92*storm);
         gl_FragColor=vec4(color,1.);
@@ -135,12 +169,49 @@ export function atmosphere(parent, night, random) {
   )
   water.renderOrder = 9
   water.rotation.x = -Math.PI * 0.5
-  parent.add(sky, water)
-  return (time, inCabin, rain, flash) => {
-    uniforms.t.value = time
+  // Brume entre l'appareil et les dernières rangées de bâtiments. Plus
+  // on regarde à la verticale, plus les repères au sol restent dégagés.
+  const mist = new T.Mesh(
+    new T.PlaneGeometry(1340, 1340),
+    new T.ShaderMaterial({
+      uniforms,
+      transparent: true,
+      depthWrite: false,
+      side: T.DoubleSide,
+      vertexShader: `varying vec3 world;
+      void main(){world=(modelMatrix*vec4(position,1.)).xyz;
+      gl_Position=projectionMatrix*viewMatrix*vec4(world,1.); }`,
+      fragmentShader: `varying vec3 world;uniform float t,fly;
+      uniform sampler2D skyNoise; uniform bool night;
+      void main(){
+        vec3 dir=normalize(world-cameraPosition);
+        vec2 uv=world.xz*.0023+vec2(.002,-.009)*t;
+        float n=texture2D(skyNoise,uv).r+.36*texture2D(skyNoise,uv*2.7).r;
+        float horizon=1.-smoothstep(.0,.54,abs(dir.y));
+        float wisp=smoothstep(.71,.951,n)*(.112+.41*horizon);
+        vec3 tint=mix(vec3(.48,.50,.53),vec3(.99,.88,.71),n);
+        if(night)tint*=vec3(.055,.078,.115);
+        gl_FragColor=vec4(tint,fly*(wisp+.26*horizon));
+        #include <colorspace_fragment>
+      }`,
+    }),
+  )
+  mist.rotation.x = -Math.PI * 0.5
+  sky.name = economy ? 'Panorama' : 'Cumulus maritimes'
+  water.name = economy ? 'Eau calme' : 'Houle côtière'
+  parent.add(sky, water, mist)
+  return (time, inCabin, rain, flash, path, viewHeight = 0, boat, motion = true) => {
+    uniforms.flightShift.value.set(path?.x ?? 0, path?.y ?? 0, path?.z ?? 0)
+    uniforms.surge.value = boat ? Math.min(1, Math.abs(boat.speed) / 8) : 0
+    if (boat) uniforms.vessel.value.set(boat.x, boat.z, -Math.sin(boat.yaw), -Math.cos(boat.yaw))
+    uniforms.fly.value = path ? 1 : Math.min(1, Math.max(0, (viewHeight - 9) / 58))
+    mist.visible = !!(path || viewHeight > 51)
+    mist.position.y = path ? -path.y * 0.6 : viewHeight * 0.39
+    uniforms.t.value = motion ? time : 0
     uniforms.storm.value = rain
     uniforms.flash.value = flash
-    water.position.y = inCabin ? -62 : -2
+    water.visible = !path || !['paris', 'alps'].includes(path.op)
+    water.position.y = path ? -path.y - 2 : -2
   }
 }
 
@@ -223,14 +294,14 @@ export function effects(plane, city, textures, random, night) {
   const halos = billboards(city, textures.flare, 12 + 2 * fires.length + 2 * exits.length, true)
   const smoke = billboards(city, noise, 18 * fires.length + 12 * exits.length, false)
   const embers = billboards(city, textures.flare, 16 * fires.length, true)
-  return (time, inCabin) => {
+  return (time, inCabin, yardActive = false) => {
     const t = time
     if (inCabin) {
       let i = 0
       for (const s of [-1, 1]) {
         for (let j = 0; j < 6; j++)
-          glow(i++, s * 2.7, 2.65, -7.33 + j * 2.68, 2.9, 0xff1a04, 0.42 + Math.sin(t * 5 + j * 0.7) * 0.18)
-        glow(i++, s * 2.5, 2.86, -7.64, 1.45, 0x68ffbe, 0.8)
+          glow(i++, s * 1.09, 2.22, -3.97 + j * 2.083, 0.94, j % 2 ? 0xff2a04 : 0xffd69f, 0.23)
+        glow(i++, s * 1.211, 1.727, -4.155, 0.82, 0x68ffbe, 0.63)
       }
       return
     }
@@ -238,6 +309,7 @@ export function effects(plane, city, textures, random, night) {
       j = 0,
       k = 0
     for (const { x, z, kind } of exits) {
+      const power = kind === 'yard' && !yardActive ? 0 : 1
       for (const s of [-1, 1]) {
         halos(
           i++,
@@ -246,7 +318,7 @@ export function effects(plane, city, textures, random, night) {
           z,
           3.8,
           kind === 'boat' ? 0x43bcff : 0x35ffce,
-          0.83 + Math.sin(t * 4) * 0.17,
+          power * (0.83 + Math.sin(t * 4) * 0.17),
         )
         for (let n = 0; n < 6; n++) {
           const a = ((n + t * 1.6) % 6) / 6
@@ -257,7 +329,7 @@ export function effects(plane, city, textures, random, night) {
             z + 0.35 * Math.sin(a * 7),
             0.7 + 2 * a,
             kind === 'boat' ? 0x62caff : 0x39e6ac,
-            (1 - a) * 0.44,
+            power * (1 - a) * 0.44,
           )
         }
       }

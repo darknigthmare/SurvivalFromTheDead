@@ -1,3 +1,16 @@
+import { restoreMonaco } from './monaco-team.mjs'
+import { linkPose } from './infected-view.mjs'
+import { restoreTokyo } from './tokyo-team.mjs'
+import { restoreManhattan } from './manhattan.mjs'
+import { restoreParis } from './paris.mjs'
+import { playDeparture } from './ferry-departure.mjs'
+import { unpackFormation } from './team-patch.mjs'
+import { vaultSpace } from './bunker.mjs'
+import { shafts } from './bunker-layout.mjs'
+import { alpineSpace } from './alps.mjs'
+import { stations } from './alps-layout.mjs'
+import { restoreCabin } from './flight.mjs'
+import { routes13 } from './dispatch-layout.mjs'
 import { routes } from './evac-routes.mjs'
 import { restoreHeights } from './heights-space.mjs'
 import { landings } from './heights-layout.mjs'
@@ -7,21 +20,40 @@ import { restoreMetroSpace } from './metro.mjs'
 import { bunker } from './mission.mjs'
 import { exits } from './world-layout.mjs'
 import { traceVehicle } from './vehicle-impact.mjs'
+import { receiveVessel } from './crossing-pose.mjs'
 import { receiveFleet } from './vehicle-smoothing.mjs'
 
 // Les modèles Three.js restent attachés aux mêmes objets entre deux paquets.
-function mergeById(old = [], fresh) {
+function mergeById(old = [], fresh, from, to) {
+  const now = performance.now()
   const byId = new Map(old.map((o) => [o.id, o]))
-  return fresh.map((o) => Object.assign(byId.get(o.id) || {}, o))
+  return fresh.map((o) => {
+    const body = byId.get(o.id)
+    if (!body) return { ...o }
+    if (to !== undefined) linkPose(body, o, from, to, now)
+    // Une silhouette réveillée perd notamment rest et rise. L'identité
+    // du modèle reste stable, ses propriétés reflètent la vue courante.
+    for (const key in body) if (!Object.hasOwn(o, key)) delete body[key]
+    return Object.assign(body, o)
+  })
 }
 export function applyFrame(game, state) {
   const { player, actors, mates, crates, events, extraction, vehicles: fleet = [], ...world } = state
   const vehicles = receiveFleet(game.vehicles, fleet)
+  const medics = world.transport?.dispatch
+  if (medics) medics.people = mergeById(game.transport?.dispatch?.people, medics.people)
+  if (world.crossing) receiveVessel(game.crossing, world.crossing)
   if (
     game.phase === world.phase &&
+    !game.crossing &&
+    !world.crossing &&
+    game.manhattan?.room === world.manhattan?.room &&
+    game.tokyo?.journey?.stage === world.tokyo?.journey?.stage &&
+    world.tokyo?.journey?.stage !== 'boarding' &&
     game.metro?.aboard === world.metro?.aboard &&
     !['rear', 'shouldered', 'stretcher'].includes(player.carryPose) &&
     game.player &&
+    game.player.arrived === player.arrived &&
     game.player.vehicleId === player.vehicleId &&
     game.player.role === player.role &&
     player.role !== 'driver'
@@ -29,22 +61,51 @@ export function applyFrame(game, state) {
     player.yaw = game.player.yaw
     player.pitch = game.player.pitch
   }
+  const previousActors =
+    world.flight && game.flight?.passengers
+      ? [...(game.actors ?? []), ...game.flight.passengers]
+      : game.actors
+  if (world.flight) {
+    restoreCabin(world.flight)
+    world.flight.passengers = mergeById(game.flight?.passengers, world.flight.passengers)
+  }
+  if (world.manhattan && world.earth?.locals)
+    world.earth.locals = mergeById(game.earth?.locals, world.earth.locals)
+  if (world.sos?.team && game.sos?.team) {
+    if (world.sos.ally.id === game.sos.ally.id) world.sos.ally = Object.assign(game.sos.ally, world.sos.ally)
+    const b = world.sos.second
+    if (b && b.ally.id === game.sos.second?.ally.id) b.ally = Object.assign(game.sos.second.ally,b.ally)
+  }
+  if (world.alps?.noor && game.alps?.noor) world.alps.noor = Object.assign(game.alps.noor, world.alps.noor)
+  if (world.vault) world.baseSpace = vaultSpace(world.vault)
+  else if (world.tokyo) restoreTokyo(world)
+  else if (world.manhattan) restoreManhattan(world)
+  else if (world.operation === 'monaco' && world.earth) restoreMonaco(world)
+  else if (world.paris) restoreParis(world)
+  else if (world.alps) world.baseSpace = alpineSpace()
+  else if (game.vault || game.alps || game.paris) world.baseSpace = undefined
+  if (game.phase !== world.phase || game.baseSpace !== world.baseSpace) game._space = null
   if (world.metro) restoreMetroSpace(world.metro)
   if (world.heights) restoreHeights(world.heights, player)
-  if (extraction) {
-    extraction.exit =
-      extraction.exit.kind === 'train'
-        ? terminal
-        : extraction.exit.kind === 'bunker'
-          ? bunker
-          : (world.heights ? landings : [...exits, ...routes]).find((e) => e.name === extraction.exit.name)
+  if (extraction && !world.paris && !world.earth && !world.tokyo) {
+    extraction.exit = world.vault
+      ? shafts.find((e) => e.kind === extraction.exit.kind)
+      : world.alps
+        ? stations.find((e) => e.id === extraction.exit.id)
+        : extraction.exit.kind === 'train'
+          ? terminal
+          : extraction.exit.kind === 'bunker'
+            ? bunker
+            : (world.heights ? landings : [...exits, ...routes, ...routes13]).find(
+                (e) => e.name === extraction.exit.name,
+              )
   }
   Object.assign(game, world, {
     player: Object.assign(game.player || {}, player),
     vehicles,
     vehicle: vehicles.find((v) => v.id === player.vehicleId) ?? null,
     hooks: game.hooks ?? { traceVehicle },
-    actors: mergeById(game.actors, actors),
+    actors: mergeById(previousActors, actors, game.phase === world.phase ? game.time : NaN, world.time),
     mates: mergeById(game.mates, mates),
     crates: mergeById(game.crates, crates),
     extraction,
@@ -89,16 +150,28 @@ export function joinSquad(selection, status, ready, failed, finished, sound) {
     store = window.localStorage
   } catch {}
   const profile = accountFor(endpoint, store)
+  // Les clients sans écran n’ont aucune image à confirmer.
+  const syncScenes = typeof requestAnimationFrame === 'function'
   const queue = {},
     game = { events: [] }
   const voice =
     selection.key && selection.voice && sound
-      ? teamVoice(game, sound, (packet) => {
-          if (connected && socket?.readyState === WebSocket.OPEN && socket.bufferedAmount < 32768)
-            socket.send(packet)
-        })
+      ? teamVoice(
+          game,
+          sound,
+          (packet) => {
+            if (
+              connected &&
+              socket?.readyState === WebSocket.OPEN &&
+              (typeof packet === 'string' || socket.bufferedAmount < 32768)
+            )
+              socket.send(packet)
+          },
+          selection.listenOnly === true,
+        )
       : null
   const link = {
+    voiceControls: voice?.controls.render,
     muteMic() {
       voice?.stop()
     },
@@ -107,17 +180,21 @@ export function joinSquad(selection, status, ready, failed, finished, sound) {
       for (const k of [
         'jump',
         'heal',
+        'aid',
         'use',
         'decoy',
         'reload',
         'melee',
         'ration',
         'antidote',
+        'tablet',
         'carry',
         'build',
         'fire',
       ])
         if (input[k]) queue[k] = true
+      if (input.beacon) queue.beacon = input.beacon
+      if (input.salvage) queue.salvage = input.salvage
       const now = performance.now()
       if (now < next || socket.readyState !== WebSocket.OPEN) return
       next = now + 1000 / 30
@@ -127,6 +204,7 @@ export function joinSquad(selection, status, ready, failed, finished, sound) {
       for (const k in queue) delete queue[k]
     },
     close() {
+      link.stopFilm?.()
       voice?.dispose()
       clearInterval(watching)
       closed = true
@@ -146,6 +224,8 @@ export function joinSquad(selection, status, ready, failed, finished, sound) {
       return
     }
     const current = socket
+    let presented = null
+    const history = {}
     timer = setTimeout(
       () => {
         if (current.readyState === WebSocket.CONNECTING) {
@@ -160,8 +240,12 @@ export function joinSquad(selection, status, ready, failed, finished, sound) {
       current.send(
         JSON.stringify(
           ticket
-            ? { type: 'join', resume: transferred ? spare.ticket : ticket }
-            : { type: 'join', ...selection, profile },
+            ? {
+                type: 'join',
+                resume: transferred ? spare.ticket : ticket,
+                ...(selection.size > 8 ? { patch: 2 } : {}),
+              }
+            : { type: 'join', ...selection, profile, syncScenes, patch: 2 },
         ),
       )
     }
@@ -189,7 +273,8 @@ export function joinSquad(selection, status, ready, failed, finished, sound) {
             ' évacuations · ' +
             stats.credits +
             ' CR' +
-            (stats.restored ? ' · Copie restaurée' : '')
+            (stats.restored ? ' · Copie restaurée' : '') +
+            (stats.awaiting ? ' · Bilan en attente de synchronisation' : '')
           : 'Sauvegarde serveur indisponible'
         const node = document.getElementById('teamProfile')
         if (node) node.textContent = game.serviceRecord
@@ -198,22 +283,45 @@ export function joinSquad(selection, status, ready, failed, finished, sound) {
       if (m.type === 'start') {
         ticket = m.ticket
         connected = true
+        voice?.controls.restore(m.session)
         if (transferred) {
-          game.serviceRecord = 'Sur l’hôte de secours · Bilan individuel sur l’hôte initial'
+          game.serviceRecord = spare.shared
+            ? 'Hôte de secours · Casier partagé'
+            : 'Sur l’hôte de secours · Bilan individuel sur l’hôte initial'
           spare.ticket = ticket
           promoted = true
         }
         attempts = 0
       }
       if (m.type !== 'frame') return
+      if (m.patch === 1 || m.patch === 2) unpackFormation(m.state, history)
       const starting = !game.player || (game.phase === 'refuge') !== (m.state.phase === 'refuge')
       applyFrame(game, m.state)
       if (starting) ready(game)
+      if (syncScenes && m.state.warming && presented !== game.phase) {
+        const stage = game.phase
+        presented = stage
+        // Laisser au navigateur le temps de terminer la première frame GPU.
+        requestAnimationFrame(() =>
+          requestAnimationFrame(() => {
+            if (
+              current === socket &&
+              current.readyState === WebSocket.OPEN &&
+              !closed &&
+              game.phase === stage
+            ) {
+              current.send(JSON.stringify({ type: 'loaded', stage }))
+            }
+          }),
+        )
+      }
       if (game.outcome) {
         voice?.dispose()
         clearInterval(watching)
         closed = true
-        finished()
+        if (syncScenes && game.duel?.ferry && game.extraction && !document.hidden)
+          link.stopFilm = playDeparture(game, finished)
+        else finished()
       }
     }
     socket.onclose = (e) => {
@@ -231,7 +339,8 @@ export function joinSquad(selection, status, ready, failed, finished, sound) {
     }
   }
   watching = setInterval(() => {
-    if (closed || !ticket || !spare || !connected || performance.now() - lastPacket < 5500) return
+    const grace = game.warming ? 30000 : 5500
+    if (closed || !ticket || !spare || !connected || performance.now() - lastPacket < grace) return
     const old = socket
     old.onclose({ code: 1006 })
     old.onclose = old.onmessage = null

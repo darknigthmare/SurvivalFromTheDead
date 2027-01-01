@@ -1,4 +1,6 @@
+import { startFall, traceFallen, strikeRemains } from './combat-remains.mjs'
 import { staff } from './base.mjs'
+import { inviteCrew } from './refuge-return.mjs'
 const people = [
   [
     'medic',
@@ -56,6 +58,7 @@ export function roster(g) {
       line,
     }))
     .filter((a) => g.base?.hires.includes(a.person))
+  inviteCrew(g)
 }
 export function talk(g, input) {
   for (const a of g.actors) {
@@ -83,9 +86,18 @@ export function watchShot(g) {
   const p = g.player
   let best,
     nearest = Infinity,
-    head = false
+    head = false,
+    corpse
   for (const a of g.actors) {
-    if (!a.hp) continue
+    if (!a.hp) {
+      const contact = traceFallen(g, a, p, p.y+1.6, Math.sin(p.yaw), Math.cos(p.yaw), Math.tan(p.pitch), nearest)
+      if (contact) {
+        best = a
+        nearest = contact.depth
+        corpse = contact.impact
+      }
+      continue
+    }
     const x = p.x - a.x,
       z = p.z - a.z,
       d = x * Math.sin(p.yaw) + z * Math.cos(p.yaw)
@@ -99,18 +111,28 @@ export function watchShot(g) {
     )
       continue
     nearest = d
+    corpse = null
     best = a
     head = y > 1.52
   }
   if (!best) return
+  if (corpse) {
+    strikeRemains(g,p,best,39,corpse)
+    return {hit:best,impact:corpse}
+  }
   best.hp = Math.max(0, best.hp - (head ? 98 : 39))
   best.hit = 1
   g.hits++
   g.events.push({ type: 'hit', x: best.x, y: head ? 1.7 : 1.2, z: best.z, headshot: head })
   if (!best.hp) {
-    best.dead = 0.01
+    startFall(g,best,p,head)
     g.watch.kills++
   }
+  return { hit: best, impact: {
+    x: p.x - nearest * Math.sin(p.yaw),
+    y: p.y + 1.6 + Math.tan(p.pitch) * nearest,
+    z: p.z - nearest * Math.cos(p.yaw),
+  } }
 }
 export function defend(g, dt) {
   const w = g.watch
@@ -134,7 +156,8 @@ export function defend(g, dt) {
   }
   for (const a of g.actors) {
     if (a.dead) {
-      a.dead += dt
+      a.dead = Math.min(1, a.dead + dt * 72 / 84)
+      a.sinceDeath += dt
       continue
     }
     a.hit = Math.max(0, a.hit - 5 * dt)
@@ -149,7 +172,7 @@ export function defend(g, dt) {
       }
     }
   }
-  g.actors = g.actors.filter((a) => !(a.dead > 1.3))
+  g.actors = g.actors.filter((a) => !(a.sinceDeath > 16))
   if (w.life === 0 || w.kills === 15) {
     w.done = true
     g.events.push({ type: 'station', page: 'watchResult' })

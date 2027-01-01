@@ -1,3 +1,6 @@
+import { canSail } from './crossing.mjs'
+import { crossingObjects, crossingPose, landingHull } from './crossing-art.mjs'
+import { pierRadios, convoy } from './ferry-art.mjs'
 import * as T from 'three'
 import { batch } from './world-batch.mjs'
 import { lofts, finishMetal } from './cabin-finish.mjs'
@@ -262,11 +265,13 @@ function wake() {
   return mesh
 }
 
-export function rescueBoat(city, textures, exit) {
+// The Seine dock faces south, the port dock faces north.
+export function rescueBoat(city, textures, exit, bank = 1) {
   const pier = new T.Group(),
     waterline = new T.Group(),
     boat = new T.Group()
   pier.position.set(exit.x, 0, exit.z)
+  if (bank < 0) pier.rotation.y = Math.PI
   pontoon(pier, textures)
   launch(boat, textures)
   const trail = wake()
@@ -285,13 +290,34 @@ export function rescueBoat(city, textures, exit) {
   beacon.scale.setScalar(3.2)
   boat.add(beacon)
   waterline.visible = false
-  return (time, extraction) => {
-    waterline.visible = extraction?.exit?.kind === 'boat'
+  let posts, sail, crossing
+  return (time, extraction, game) => {
+    const landing = bank > 0 && landingHull(game)
+    if (bank > 0 && (landing || game?.crossing || canSail(game))) crossing ??= crossingObjects(city, boat, textures)
+    // V et l'évacuation B partagent l'emplacement de la passerelle.
+    pier.visible = !crossing?.(game, time)
+    if (bank > 0 && game?.crossing) return crossingPose(game.crossing, time, waterline, boat, trail, beacon)
+    if (landing) return crossingPose(landing, time, waterline, boat, trail, beacon)
+    if (bank > 0 && canSail(game) && game.player.z < -17 && Math.abs(game.player.x) < 70) {
+      return crossingPose({ x: 0, z: -98, yaw: 0, speed: 0, turn: 0 }, time, waterline, boat, trail, beacon)
+    }
+    if (bank > 0 && game?.duel?.ferry) posts ??= pierRadios(city, textures)
+    posts?.(game)
+    const film = game?.ferryFilm
+    if (bank > 0 && film) sail ??= convoy(city, waterline, boat, trail, exit, wake)
+    if (sail) {
+      sail(time, film)
+      if (film) {
+        beacon.material.opacity = 0.13 + 0.87 * Math.max(0, Math.cos(time * 9.2)) ** 16
+        return
+      }
+    }
+    waterline.visible = bank < 0 ? !!extraction : extraction?.exit?.kind === 'boat'
     if (!waterline.visible) return
-    const a = (1 - T.MathUtils.clamp(extraction.progress, 0, 1)) ** 1.65
+    const a = (1 - T.MathUtils.clamp(extraction.progress ?? 0, 0, 1)) ** 1.65
     // Tangent of the curved approach, finishing parallel to the quay.
-    waterline.position.set(exit.x - 0.48 + 32 * a, -2, exit.z - 18.2 - 54 * a * a)
-    waterline.rotation.y = Math.atan2(-32, 108 * a)
+    waterline.position.set(exit.x - 0.48 * bank + 32 * a, -2, exit.z - bank * (18.2 + 54 * a * a))
+    waterline.rotation.y = Math.atan2(-32, 108 * bank * a)
     const speed = Math.min(1, 2.5 * Math.sqrt(a))
     boat.position.y = 0.069 * Math.sin(2.83 * time) + 0.115 * speed
     boat.rotation.set(

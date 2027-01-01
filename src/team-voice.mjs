@@ -1,3 +1,4 @@
+import { voiceControls } from './voice-controls.mjs'
 import { voiceRate, voiceFrames, voiceBytes } from './voice-route.mjs'
 import { acousticPath, positionEffect } from './acoustics.mjs'
 
@@ -37,9 +38,20 @@ function load(ctx) {
   }
   return worklets.get(ctx)
 }
-export function teamVoice(game, sound, transmit) {
+export function teamVoice(game, sound, transmit, listenOnly = false) {
   const { ctx, settings } = sound
   const clocks = new Map()
+  const pending = new Map()
+  const controls = voiceControls(game, listenOnly, (rules) => {
+    for (const [player, { slot, radio }] of pending) {
+      if (!controls.silenced(slot, radio)) continue
+      player.stop()
+      pending.delete(player)
+      clocks.delete(slot)
+    }
+    if (game.rx && controls.silenced(game.rx.slot, game.rx.radio)) game.rx = null
+    transmit(JSON.stringify({ type: 'voiceRules', rules }))
+  })
   const listeners = new AbortController()
   const opts = { signal: listeners.signal, capture: true }
   let key,
@@ -60,7 +72,14 @@ export function teamVoice(game, sound, transmit) {
     game.tx = ''
   }
   async function start(channel) {
-    if (key || !game.player || game.outcome || document.hidden || document.querySelector('dialog[open]'))
+    if (
+      listenOnly ||
+      key ||
+      !game.player ||
+      game.outcome ||
+      document.hidden ||
+      document.querySelector('dialog[open]')
+    )
       return
     key = channel
     const request = ++token
@@ -103,6 +122,7 @@ export function teamVoice(game, sound, transmit) {
   function play(frame) {
     if (!ctx || frame.byteLength !== voiceBytes || settings.muted || !settings.speech || !game.player) return
     const [radio, slot] = new Uint8Array(frame)
+    if (controls.silenced(slot, radio)) return
     const actor = game.mates?.find((m) => m.slot === slot)
     if (!actor) return
     const time = ctx.currentTime
@@ -132,9 +152,13 @@ export function teamVoice(game, sound, transmit) {
       low.frequency.value = 3200
       player.connect(high).connect(low).connect(gain)
     } else player.connect(gain)
+    pending.set(player, { slot, radio })
+    player.onended = () => pending.delete(player)
     player.start(start)
     clocks.set(slot, start + audio.duration)
     game.rx = {
+      slot,
+      radio,
       until: performance.now() + 360,
       text: 'J' + (slot + 1) + ' · ' + (radio ? 'Radio' : pos.direction),
     }
@@ -172,12 +196,15 @@ export function teamVoice(game, sound, transmit) {
     b.addEventListener('lostpointercapture', stop)
     pad.append(b)
   }
-  document.querySelector('#mission')?.append(pad)
+  if (!listenOnly) document.querySelector('#mission')?.append(pad)
   return {
     play,
     stop,
+    controls,
     dispose() {
       stop()
+      for (const sound of pending.keys()) sound.stop()
+      pending.clear()
       listeners.abort()
       pad.remove()
     },

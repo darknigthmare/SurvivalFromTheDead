@@ -1,3 +1,4 @@
+import { bracelet } from './aster-record.mjs'
 import { beds, pallets } from './flight-layout.mjs'
 import { distance, street, clear } from './sim-space.mjs'
 import { placeCrate } from './sim-supplies.mjs'
@@ -15,6 +16,8 @@ export function boardPatients(g) {
       hp: 100,
       speed: 0,
       litter: i + 1,
+      bracelet: bracelet(g.nextId, i + 1),
+      urgent: i === 1,
       seated: 1,
       startX: bed.x,
       startZ: bed.z,
@@ -42,7 +45,9 @@ export function aidInteraction(g, input, dt) {
     return
   }
   const patient = !!target.litter
-  const text = patient ? 'Détacher le blessé ' + target.litter : 'Larguer le colis · ' + target.name
+  const text = patient
+    ? 'Détacher le blessé ' + target.litter + ' · ' + target.bracelet.name + (target.urgent ? ' · Prioritaire' : '')
+    : 'Larguer le colis · ' + target.name
   if (f.task?.target !== target) f.task = input.use ? { target, progress: 0 } : null
   if (f.task) f.task.progress += dt / (patient ? 1.26 : 0.73)
   g.prompt = {

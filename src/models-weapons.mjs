@@ -1,4 +1,19 @@
-import { finishes } from './models-finish.mjs'
+import { supportDigits, firingDigits, animateIndex, fieldGloveMaterial } from './models-gloves.mjs'
+import { fitHandgun } from './weapon-scale.mjs'
+import { tuned } from './armory.mjs'
+import {
+  finish,
+  tubeEnd,
+  gripAnchor,
+  handgun,
+  front,
+  fittings,
+  focusScope,
+  accessoryRails,
+  irons,
+} from './models-forge.mjs'
+import { compact, prism, furniture, magazineSize, muzzle } from './models-accessories.mjs'
+import { finishes, fibreNormals } from './models-finish.mjs'
 import { animateView } from './models-view.mjs'
 import * as THREE from 'three'
 import { Assembly, falloff, tint } from './models-geometry.mjs'
@@ -23,8 +38,9 @@ const materials = {
   weapon: new THREE.MeshStandardMaterial({
     vertexColors: true,
     map: paint,
-    bumpMap: finishes,
-    bumpScale: 0.00193,
+    normalMap: fibreNormals,
+    normalScale: new THREE.Vector2(0.56, 0.56),
+    aoMap: finishes,
     roughnessMap: finishes,
     metalnessMap: finishes,
     color: new THREE.Color(2.42, 2.48, 2.6),
@@ -35,8 +51,9 @@ const materials = {
   fabric: new THREE.MeshStandardMaterial({
     vertexColors: true,
     map: paint,
-    bumpMap: finishes,
-    bumpScale: 0.00238,
+    normalMap: fibreNormals,
+    normalScale: new THREE.Vector2(0.67, 0.67),
+    aoMap: finishes,
     roughnessMap: finishes,
     metalnessMap: finishes,
     color: new THREE.Color(1.7, 1.71, 1.76),
@@ -79,10 +96,10 @@ for (const material of [materials.weapon, materials.fabric]) {
         '#include <roughnessmap_fragment>',
         `
      #include <roughnessmap_fragment>
-     float groove=texelRoughness.r-.5;
+     float groove=texelRoughness.a-.5;
      vec2 tile=floor(vRoughnessMapUv*3.);
      vec2 grainUv=(tile+.044+.912*fract(vRoughnessMapUv*6.37))/3.;
-     float micro=texture2D(roughnessMap,grainUv).r-.5;
+     float micro=texture2D(roughnessMap,grainUv).a-.5;
      diffuseColor.rgb*=1.+groove*.84+micro*.33;
      roughnessFactor=clamp(roughnessFactor+groove*.081+.09*micro,.22,.935);
    `,
@@ -208,12 +225,11 @@ function sight(g, gun, smg) {
   return dot
 }
 
-function handguard(g, color, smg) {
-  const length = smg ? 0.158 : 0.266
+function handguard(g, color, smg, length, device) {
   const z = -0.033 - length / 2
   g.rail(black, 0, 0, z, 0.058, 0.075, length)
   g.rail(color, 0, 0, z, 0.072, 0.069, length - 0.009, 0.014)
-  const n = smg ? 5 : 10
+  const n = Math.floor((length - 0.016) / 0.025)
   for (const s of [-1, 1]) {
     for (let i = 0; i < n; i++) {
       const off = -0.056 - i * 0.025
@@ -234,9 +250,10 @@ function handguard(g, color, smg) {
   g.rail(orange, 0, -0.001, tip + 0.018, 0.074, 0.072, 0.009, 0.016)
   g.tube(black, [0, 0, tip], [0, 0, tip - 0.091], 0.016, 12)
   g.tube(steel, [0, 0, tip - 0.046], [0, 0, tip - 0.054], 0.02, 12)
-  g.tube(gunmetal, [0, 0, tip - 0.061], [0, 0, tip - 0.159], 0.023, 12)
+  g.tube(gunmetal, [0, 0, tip - 0.061], [0, 0, tip - 0.16], 0.023, 12)
   for (let i = 0; i < 4; i++)
     g.tube(black, [0, 0, tip - 0.068 - i * 0.008], [0, 0, tip - 0.072 - i * 0.008], 0.024, 12)
+  if (device) return tip - 0.16
   // Flashlight clipped to the rail.
   const light = smg ? -0.095 : -0.195
   g.rail(black, -0.039, 0.006, light, 0.03, 0.036, 0.064)
@@ -248,8 +265,8 @@ function handguard(g, color, smg) {
 }
 
 function shotgunBarrel(g, pump) {
-  g.tube(black, [0, 0.01, -0.032], [0, 0.01, -0.522], 0.021, 12)
-  g.tube(steel, [0, -0.034, -0.032], [0, -0.034, -0.49], 0.018, 12)
+  g.tube(black, [0, 0.01, -0.032], [0, 0.01, -0.523], 0.021, 12)
+  g.tube(steel, [0, -0.034, -0.032], [0, -0.034, -0.368], 0.018, 12)
   g.rail(steel, 0, 0.029, -0.272, 0.014, 0.012, 0.493)
   g.rail(gunmetal, 0, -0.01, -0.447, 0.05, 0.09, 0.024)
   g.rail(orange, 0, 0.04, -0.497, 0.009, 0.009, 0.023)
@@ -407,15 +424,9 @@ function grip(g, left, z, fingers) {
         )
       }
     }
-    // Thumb on the left side, four fingers wrap around the lower rail.
-    g.tube(glove, [-0.062, -0.058, z + 0.026], [-0.053, -0.007, z + 0.062], 0.017, 7, 0.015)
-    g.oval(seams, -0.053, -0.009, z + 0.061, 0.029, 0.044, 0.032, 7)
-    for (let i = 0; i < 4; i++) {
-      const p = z + 0.036 - i * 0.024
-      g.tube(glove, [-0.046, -0.077, p], [0.032, -0.068, p], 0.014, 6, 0.012)
-      g.tube(seams, [0.028, -0.071, p], [0.045, -0.035, p - 0.003], 0.014, 7, 0.011)
-      g.tube(0x766c58, [-0.079, -0.048, p], [-0.062, -0.027, p], 0.011, 6)
-    }
+    // Keep the ranges of the five digits in the indexed glove. The
+    // motion of the knuckles is baked once after vertex compaction.
+    return supportDigits(g, z)
   } else {
     g.tile = camo
     g.sleeve(
@@ -434,12 +445,104 @@ function grip(g, left, z, fingers) {
       18,
     )
     g.tile = nylon
-    g.oval(glove, 0.032, -0.09, 0.113, 0.098, 0.112, 0.127)
-    g.tube(black, [0.056, -0.127, 0.147], [0.085, -0.139, 0.166], 0.061, 9, 0.066)
-    g.tube(glove, [0.041, -0.063, 0.089], [0.018, -0.064, 0.014], 0.014)
-    for (let i = 0; i < 3; i++)
-      g.tube(seams, [-0.027, -0.081 - i * 0.022, 0.088], [-0.024, -0.081 - i * 0.022, 0.049], 0.013, 6)
+    g.loft(
+      glove,
+      [
+        [0.041, -0.139, 0.125, 0.043, 0.05],
+        [0.039, -0.128, 0.112, 0.061, 0.084, 0.013],
+        [0.038, -0.113, 0.108, 0.068, 0.091, 0.022],
+        [0.038, -0.097, 0.107, 0.068, 0.094, 0.012],
+        [0.039, -0.084, 0.108, 0.065, 0.09, 0.019],
+        [0.04, -0.069, 0.107, 0.062, 0.088, 0.012],
+        [0.039, -0.052, 0.107, 0.05, 0.071, 0.011],
+        [0.036, -0.047, 0.113, 0.035, 0.044],
+      ],
+      18,
+    )
+    g.tube(black, [0.056, -0.127, 0.147], [0.085, -0.139, 0.166], 0.052, 17, 0.062)
+    return firingDigits(g)
   }
+}
+
+// One GPU morph reopens the digits without an extra draw per phalanx.
+// Twist about the knuckles, then extend the fingertips around a second
+// hinge. The cuff and palm stay attached to their independent sockets.
+function articulateGlove(hand, digits, z) {
+  const geo = hand.geometry
+  const rest = geo.attributes.position
+  const open = new THREE.BufferAttribute(new Float32Array(rest.count * 3), 3)
+  const wrap = new THREE.BufferAttribute(new Float32Array(rest.count * 3), 3)
+  const around = new THREE.Vector3()
+  const distal = new THREE.Vector3(0.028, -0.071, 0)
+  const knuckle = new THREE.Vector3(-0.046, -0.077, 0)
+  const thumb = new THREE.Vector3(-0.062, -0.058, z + 0.026)
+  const hinge = new THREE.Vector3(0, 0, 1)
+  for (let digit = 0; digit < 5; ++digit) {
+    const strength = 1 - digit * 0.08
+    for (let k = digits[digit]; k < digits[digit + 1]; ++k) {
+      const i = geo.index.getX(k)
+      around.fromBufferAttribute(rest, i)
+      if (!digit) {
+        around.sub(thumb).applyAxisAngle(hinge, 0.56).add(thumb)
+      } else {
+        const curl = Math.min(1, Math.max(0, (around.x - 0.018) / 0.02))
+        around
+          .sub(distal)
+          .applyAxisAngle(hinge, -0.91 * curl * strength)
+          .add(distal)
+        const spread = Math.max(0, Math.min(1, (around.x + 0.053) / 0.04))
+        around
+          .sub(knuckle)
+          .applyAxisAngle(hinge, -0.48 * strength * spread)
+          .add(knuckle)
+        around.z += (2.5 - digit) * 0.005 * spread
+      }
+      open.setXYZ(i, around.x - rest.getX(i), around.y - rest.getY(i), around.z - rest.getZ(i))
+      // Thumb opposes the index. Roll each distal joint inward around a
+      // smaller cylinder, with progressively shorter reach on digits 3–5.
+      around.fromBufferAttribute(rest, i)
+      if (!digit) around.sub(thumb).applyAxisAngle(hinge, -0.32).add(thumb)
+      else {
+        const u = Math.min(1, Math.max(0, (around.x + 0.048) / 0.072))
+        const flex = Math.min(1, Math.max(0, (around.y + 0.071) * 34))
+        around
+          .sub(distal)
+          .applyAxisAngle(hinge, 0.86 * flex * u)
+          .add(distal)
+        around
+          .sub(knuckle)
+          .applyAxisAngle(hinge, (0.18 + digit * 0.047) * u)
+          .add(knuckle)
+        around.z += (digit - 2.5) * 0.002 * u
+      }
+      wrap.setXYZ(i, around.x - rest.getX(i), around.y - rest.getY(i), around.z - rest.getZ(i))
+    }
+  }
+  open.name = 'release'
+  geo.morphTargetsRelative = true
+  wrap.name = 'wrap'
+  // Stitch valleys shorten under load. Keep the palm seam stationary.
+  const compression = open.clone()
+  compression.name = 'pressure'
+  for (let i = 0; i < rest.count; i++) {
+    const x = rest.getX(i),
+      y = rest.getY(i),
+      depth = rest.getZ(i) - z
+    const load = THREE.MathUtils.smoothstep(x, -0.073, -0.015)
+    const fold = Math.sin(depth * 671 + x * 197) * 0.0011
+    compression.setXYZ(i, -load * x * 0.069, load * ((-0.039 - y) * 0.066 + fold), load * depth * -0.032)
+  }
+  // The distal index is independent of the grasp. Only the dedicated
+  // treatment rig blends this shape while the injured hand is stabilised.
+  const finger = new THREE.BufferAttribute(new Float32Array(rest.count * 3), 3)
+  finger.name = 'index'
+  for (let k = digits[4]; k < digits[5]; ++k) {
+    const i = geo.index.getX(k)
+    const extension = THREE.MathUtils.smoothstep(rest.getX(i), -0.008, 0.044)
+    finger.setXYZ(i, -0.008 * extension, 0.035 * extension, -0.009 * extension)
+  }
+  geo.morphAttributes.position = [open, wrap, compression, finger]
+  hand.updateMorphTargets()
 }
 
 // Mechanical chronograph on the support arm. Its hands show time spent
@@ -534,16 +637,18 @@ function fire(gun, z) {
 
 // Short-lived empty cases are local to the view model. Allocate a small pool
 // once so firing continuously does not churn GPU buffers.
-function ejector(gun, pump, smg) {
+function ejector(gun, pump, smg, fit) {
   const shape = new Surface(metal)
   const r = pump ? 0.01 : 0.005,
-    h = pump ? 0.055 : smg ? 0.022 : 0.037
+    h = pump ? 0.055 : fit ? 0.018 : smg ? 0.022 : 0.037
+  const port = fit ? [0.021, fit.y(0.018), fit.z(0.032)] : [0.043, 0.01, 0.054]
   shape.tube(pump ? 0x96281f : brass, [0, -h / 2, 0], [0, h / 2, 0], r)
   shape.tube(0xedbc5c, [0, -h / 2, 0], [0, -h / 2 - 0.004, 0], r * 1.1)
   shape.tube(black, [0, h / 2, 0], [0, h / 2 + 0.001, 0], r * 0.72)
   const geometry = shape.build(0.062)
   const pool = Array.from({ length: pump ? 1 : 3 }, () => {
     const shell = new THREE.Mesh(geometry, materials.weapon)
+    shell.name = 'spent-case'
     gun.add(shell)
     return { shell, start: -1 }
   })
@@ -566,43 +671,104 @@ function ejector(gun, pump, smg) {
       const t = time - start
       shell.visible = t >= 0 && t < 0.195
       if (!shell.visible) continue
-      shell.position.set(0.043 + t * 1.6, 0.01 + 1.41 * t - 4.9 * t * t, 0.054 + t * 0.21)
+      shell.position.set(port[0] + t * 1.6, port[1] + 1.41 * t - 4.9 * t * t, port[2] + t * 0.21)
       shell.rotation.set(t * 31, t * 17, t * 38)
     }
   }
 }
 
-export function createWeapon(id) {
-  const pump = id === 'shotgun',
-    smg = id === 'smg'
-  const color = pump ? steel : smg ? 0x565d51 : 0x8b7b60
+export function createWeapon(id, spec = tuned(id), inspect = false) {
+  const pump = spec.family === 'scatter',
+    pistol = spec.family === 'pistol',
+    smg = spec.family === 'pdw'
+  const color = finish(spec)
+  const end = tubeEnd(spec)
   const gun = new THREE.Group()
+  gun.userData.spec = spec
+  gun.userData.dispose = () => {
+    gun.traverse((part) => {
+      if (part.isMesh && !part.userData.shared) part.geometry.dispose()
+    })
+  }
   const main = new Surface(metal),
     slide = new Surface(metal),
     hands = new Surface(nylon)
   const action = new Surface(metal),
     fingers = new Surface(nylon)
-  receiver(main, color, smg, action)
-  const dot = sight(main, gun, smg)
-  const tip = pump ? shotgunBarrel(main, slide) : handguard(main, color, smg)
-  if (!pump) {
-    const depth = smg ? 0.044 : 0.077
-    slide.rail(gunmetal, 0, -0.116, -0.018, 0.044, 0.139, depth)
-    slide.rail(black, 0, -0.177, -0.018, 0.049, 0.024, depth + 0.004)
-    slide.rail(orange, 0, -0.155, -0.018, 0.046, 0.017, depth + 0.003)
-    for (let i = 0; i < 3; i++) slide.rail(steel, -0.022, -0.099, -0.036 + i * 0.017, 0.003, 0.08, 0.005)
+  if (pistol) handgun(main, slide, action, spec, color, inspect, end)
+  else {
+    receiver(main, color, smg, action)
+    if (id === 'shotgun' && !spec.barrel) shotgunBarrel(main, slide)
+    else if (id === 'rifle' || id === 'smg') handguard(main, color, smg, -end - 0.193, spec.device)
+    else front(main, slide, spec, color, end)
+    if (spec.family !== 'support') magazineSize(main, slide, spec)
+    furniture(main, color, spec, inspect)
   }
-  grip(main, false)
-  const gripZ = smg ? -0.131 : -0.211
-  grip(hands, true, gripZ, fingers)
+  const linked = spec.family === 'support' && !inspect
+  const lidPanel = linked ? new Surface(metal) : undefined
+  const beltLinks = linked ? new Surface(metal) : undefined
+  const legs = spec.bipod && !inspect ? new Surface(metal) : null
+  fittings(main, slide, action, spec, color, end, inspect, lidPanel, beltLinks, legs || main)
+  gun.userData.laserSocket = accessoryRails(main, spec, end, spec.mode === 'pump' ? slide : main)
+  const bipod = legs && mesh(legs, gun)
+  if (bipod) {
+    bipod.name = 'bipod'
+    bipod.geometry.translate(0, 0.044, -end - 0.158)
+    bipod.position.set(0, -0.044, end + 0.158)
+  }
+  const optic = spec.optic || (spec.family === 'precision' ? 5 : spec.family === 'marksman' ? 1 : 0)
+  let dot
+  if (optic === 7) dot = irons(main, gun, axis, spec, materials, end)
+  else if ([3, 5, 6].includes(optic)) dot = focusScope(main, gun, axis, spec, materials)
+  else if (optic === 1) dot = prism(main, gun, axis, materials)
+  else if (optic === 2) dot = compact(main, gun, axis, materials)
+  else if (optic === 4 || pistol) {
+    dot = compact(main, gun, axis, materials)
+    if (optic === 4) {
+      main.rail(steel, 0, 0.125, 0.028, 0.056, 0.005, 0.028, 0.002)
+      for (const sign of [-1, 1]) main.rail(color, sign * 0.032, 0.083, 0.025, 0.007, 0.044, 0.032, 0.004)
+    }
+  } else dot = sight(main, gun, smg)
+  const crown = muzzle(main, spec, end)
+  const fit = pistol && fitHandgun(gun, [main, slide, action])
+  const tip = fit ? fit.z(crown) : crown
+  gun.userData.tip = tip
+  gun.userData.bore = fit ? fit.y(0.008) : pump ? 0.01 : 0
+  gun.userData.receiverIndices = main.vertices.length
+  if (inspect) {
+    mesh(main, gun).name = 'receiver'
+    mesh(slide, gun).name = pump ? 'pump' : 'magazine'
+    mesh(action, gun).name = 'bolt'
+    return gun
+  }
+  const firing = new Surface(nylon)
+  const trigger = grip(firing, false)
+  const rightHand = mesh(firing, gun, fieldGloveMaterial())
+  animateIndex(rightHand, trigger)
+  rightHand.name = 'firing-hand'
+  const lid = linked ? mesh(lidPanel, gun) : null
+  const belt = linked ? mesh(beltLinks, gun) : null
+  if (linked) {
+    lid.name = 'feed-cover'
+    belt.name = 'feed-belt'
+    lid.geometry.translate(0, -0.021, 0.039)
+    lid.position.set(0, 0.021, -0.039)
+  }
+  const gripZ = pistol ? 0.059 : smg ? -0.131 : -0.211
+  const digits = grip(hands, true, gripZ, fingers)
+  const bareIndexCount = hands.vertices.length
   const dial = watch(hands, gripZ)
-  mesh(main, gun)
+  mesh(main, gun).name = 'receiver'
   const support = mesh(hands, gun, materials.fabric)
+  support.userData.bareIndexCount = bareIndexCount
   support.add(dial)
   const magazine = mesh(slide, gun)
   const flash = fire(gun, tip)
-  const eject = ejector(gun, pump, smg)
-  const hand = mesh(fingers, gun, materials.fabric)
+  flash.name = 'muzzle-flash'
+  flash.position.y = gun.userData.bore
+  const eject = ejector(gun, pump, smg, fit)
+  const hand = mesh(fingers, gun, fieldGloveMaterial())
+  articulateGlove(hand, digits, gripZ)
   const bolt = mesh(action, gun)
   let round
   if (pump) {
@@ -613,11 +779,89 @@ export function createWeapon(id) {
     round = mesh(shell, gun)
     round.name = 'cartridge'
   }
+  const gauze = new Surface(metal)
+  gauze.rail(0xeeead6, 0, 0, 0, 0.115, 0.071, 0.036, 0.009)
+  gauze.rail(0x697469, 0, 0, 0, 0.094, 0.069, 0.043, 0.005)
+  for (const z of [-0.023, 0.023]) {
+    gauze.box(0xffddd3, 0, 0, z, 0.011, 0.036, 0.002)
+    gauze.box(0xffddd3, 0, 0, z, 0.036, 0.011, 0.002)
+    gauze.box(0xe46227, 0.038, 0, z, 0.012, 0.07, 0.002)
+  }
+  const dressing = mesh(gauze, hand)
+  dressing.name = 'field-dressing'
+  dressing.position.set(-0.04, -0.032, gripZ)
   hand.name = 'support-hand'
   support.name = 'support-sleeve'
   bolt.name = 'bolt'
   dot.name = 'reticle'
   magazine.name = pump ? 'pump' : 'magazine'
-  animateView({ gun, pump, smg, axis, dot, dial, flash, eject, support, hand, gripZ, magazine, bolt, round })
+  animateView({
+    gun,
+    pump,
+    smg,
+    axis: fit ? fit.y(axis) : axis,
+    dot,
+    dial,
+    flash,
+    eject,
+    support,
+    hand,
+    dressing,
+    gripZ,
+    attachmentZ: gripAnchor(spec, end),
+    bipod,
+    magazine,
+    bolt,
+    round,
+    lid,
+    belt,
+    rightHand,
+  })
   return gun
+}
+
+// The close TPS rig carries the same assembly as the bench. Solid pieces
+// follow the grip and magazine sockets. The shared distant LOD keeps its
+// simplified receiver so a squad at long range costs no extra draw calls.
+export function equipModel(bones, spec) {
+  const gun = createWeapon(spec.id, spec, true)
+  // Seat the butt against the shoulder instead of shrinking the entire
+  // assembly to hide it inside the chest. Keep a little bend at the elbow.
+  const rear = new THREE.Box3().setFromObject(gun).max.z
+  bones.receiver.position.z = spec.family === 'pistol' ? -0.411 : 0.09 - rear - 0.046
+  gun.name = 'field-weapon'
+  gun.position.set(0, 0.067, -0.09)
+  bones.receiver.add(gun)
+  const coating = materials.weapon.clone()
+  coating.fog = true
+  coating.onBeforeCompile = materials.weapon.onBeforeCompile
+  for (const part of gun.children) {
+    if (part.material === materials.weapon) {
+      part.material = coating
+      part.castShadow = part.receiveShadow = true
+    } else part.visible = false
+  }
+  const magazine = gun.getObjectByName('magazine')
+  const pump = gun.getObjectByName('pump')
+  const bolt = gun.getObjectByName('bolt')
+  if (magazine) {
+    bones.magazine.add(magazine)
+    magazine.position.set(0, 0.101, 0.027)
+  }
+  const glow = spec.flash === 1 ? null : materials.flash.clone()
+  if (glow) glow.opacity *= spec.flash
+  return {
+    glow,
+    muzzle: new THREE.Vector3(0, gun.userData.bore, gun.userData.tip).add(gun.position),
+    animate(recoil) {
+      bolt.position.z = recoil * 0.046
+      if (pump) pump.position.z = recoil * 0.075
+    },
+    dispose() {
+      coating.dispose()
+      glow?.dispose()
+      magazine?.geometry.dispose()
+      gun.userData.dispose()
+    },
+  }
 }

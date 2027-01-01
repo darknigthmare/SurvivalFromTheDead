@@ -55,3 +55,13 @@ Avec les infectés actifs, le test pilote deux ou quatre équipiers depuis l’e
 Lancer `node --test tests/heights.test.mjs tests/team-heights.test.mjs` pour reproduire ces mesures et les vérifications des deux portes, du retour en ville, des réserves, des 12 volées dans les deux sens, des tirs, des attaques à l’étage, du butin et de l’évacuation par mode.
 
 Le second fichier couvre aussi les départs simultanés, la reprise d’une partie en toiture, les transferts de passagers, l’ambulance, les soins, les attaques sur les marches et le franchissement des fenêtres. Le contrôle dans Chromium avec WebGL logiciel affiche des instantanés serveur de quatre équipiers dans le client du jeu, notamment un départ en voiture et à moto, un contact dans la cage d’escalier et l’hélicoptère en toiture. Ces contrôles ne mesurent ni les performances sur carte graphique dédiée ni le temps de découverte d’une personne qui ne connaît pas la carte.
+
+## Bellevue · ouverture et repli
+
+Au rez-de-chaussée, la façade est porte un boîtier jaune marqué **01 BRÈCHE**. Utilisez **Interagir** depuis la cour ou l’appartement puis éloignez-vous à plus de 3,7 m. Après quatre secondes, le pan de mur tombe. Ce raccourci rend aussi la pièce vulnérable aux tirs depuis la cour. La carte remplace **!** par une double flèche.
+
+Le boîtier **02 VOLÉE** se trouve sur la première volée montante du rez-de-chaussée. Il existe une seconde commande au premier étage. L’activation laisse quatre secondes pour rejoindre un palier. Une personne sur les marches risque jusqu’à 40 points de dégâts et se retrouve au palier le plus proche. Les débris coupent la montée et la descente. Les infectés ne peuvent plus poursuivre un joueur par cette volée.
+
+Au repère **T**, utilisez le treuil jaune pour passer d’un palier à l’autre, y compris avec un blessé. L’arrimage dure 2,5 secondes et le transfert est instantané. Reculer ou interagir à nouveau annule le passage. La cave et les volées menant au toit restent accessibles à pied. La destruction persiste lors d’un retour par l’A7 et à la reprise d’une sauvegarde du serveur.
+
+Ce mécanisme porte sur deux éléments précis de Bellevue. Les autres bâtiments conservent leurs escaliers. Les essais de `tests/heights-fracture.test.mjs` couvrent le tir et la marche à travers la brèche, la montée et la descente de la cave au toit, puis le passage avec un blessé après une relève à quatre.

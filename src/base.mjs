@@ -1,3 +1,5 @@
+import { legacyDoors } from './yard-memory.mjs'
+import { readProgress } from './careers.mjs'
 export const facilities = {
   power: ['Groupe électrogène', 110, 'Alimente un poste supplémentaire par niveau.'],
   lab: ['Laboratoire NEX-13', 130, 'Un soin de terrain supplémentaire au départ.'],
@@ -32,6 +34,8 @@ export function readBase(raw) {
     !b.hires.includes(raw.request)
       ? raw.request
       : null
+  if (raw?.entrances) b.entrances = legacyDoors(raw.entrances)
+  readProgress(b, raw)
   return b
 }
 export function freePower(b) {
@@ -79,7 +83,7 @@ export function basePanel(p, button, balance) {
       .map(([id, [name, need, effect]]) => {
         const hired = b.hires.includes(id),
           active = b.duty === id
-        return `<div class="row"><div><b>${name}</b><p>${effect}</p></div>${button('duty-' + id, active ? 'De garde' : !b[need] ? facilities[need][0] : hired ? 'Affecter' : balance(85), 'secondary', active || !b[need] || (!hired && p.credits < 85))}</div>`
+        return `<div class="row"><div><b>${name} · ${b.training[id]}/6</b><p>${effect}</p></div>${button('duty-' + id, active ? 'De garde' : !b[need] ? facilities[need][0] : hired ? 'Affecter' : balance(85), 'secondary', active || !b[need] || (!hired && p.credits < 85))}</div>`
       })
       .join('') +
     button('base', 'Retour au refuge')

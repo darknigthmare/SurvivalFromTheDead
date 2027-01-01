@@ -1,3 +1,4 @@
+import { rearCompartment } from './boot.mjs'
 import { clinicReady, beginCare, stopCare } from './ambulance.mjs'
 import { bounds, exits } from './world-layout.mjs'
 import { clear, distance } from './sim-space.mjs'
@@ -146,6 +147,7 @@ export function enter(g, input) {
     if (!v || distance(p, vehicle) < distance(p, v)) v = vehicle
   }
   if (!v) return false
+  if (rearCompartment(g,p,v,input)) return true
   const seat = v.seats.indexOf(null)
   const verb = v.clinic && seat ? 'Accompagner' : verbs[seat]
   if (!input.use) g.prompt = { action: 'use', text: verb + ' · ' + v.name }

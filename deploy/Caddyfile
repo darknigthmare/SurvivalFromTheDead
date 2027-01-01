@@ -1,0 +1,14 @@
+{
+	admin off
+	servers {
+		protocols h1 h2
+	}
+}
+
+https://{$MASSILIA_HOST} {
+	# Les fragments des invitations restent dans le navigateur.
+	header Referrer-Policy no-referrer
+
+	# Caddy conserve Origin et Authorization et gère le passage en WebSocket.
+	reverse_proxy massilia:3000
+}

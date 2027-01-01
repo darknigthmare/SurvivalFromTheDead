@@ -1,3 +1,4 @@
+import { fractureAction, collapseStep, breakGoal } from './heights-fracture.mjs'
 import { movement, combat, distraction, pickup } from './simulation.mjs'
 import { distance } from './sim-space.mjs'
 import { uplinks, landings, rise, levelName } from './heights-layout.mjs'
@@ -18,8 +19,9 @@ const prompt = (g, text) => {
 const near = (g, p, r = 2.53) =>
   p.floor === g.heights.floor &&
   distance(g.player, p) < r &&
-  lineOfSight(g.player, p, g.player.y + 1.5, p.floor * rise + 0.81)
+  lineOfSight(g.player, p, g.player.y + 1.5, p.floor * rise + 0.81, 0, g.heights.damage)
 function lock(g) {
+  if (g.mode === 'bunker' || g.operation === 'bunker') return 'Douanes · Rejoignez le port par l’A7'
   if (g.mode === 'rescue' && !canExtract(g)) return 'Secourez le contact au port'
   if (g.mode === 'endless' && !canExtract(g)) return 'Tenez jusqu’à la vague 4 au port'
   if (g.mode === 'signal' && !g.mission.transmitted) return 'Transmettez le signal au port'
@@ -35,6 +37,7 @@ function closest(p, points) {
 export function heightsGoal(g) {
   const h = g.heights,
     p = g.player
+  if (breakGoal(g)) return breakGoal(g)
   if (p.down) return 'À terre · ' + Math.ceil(p.down) + ' s pour vous relever'
   if (g.extraction) {
     const people = g.mates ? [p, ...g.mates] : crew(g)
@@ -57,6 +60,10 @@ export function heightsActions(g, input, carrying = false) {
     h = g.heights
   if (!carrying) g.prompt = null
   if (g.extraction || roadGate(g, input)) return
+  if (fractureAction(g, input, carrying)) {
+    h.space = floorMap(h.floor, h.site, false, h.damage)
+    return
+  }
   if (!carrying && !h.floor && !h.stairs && g.hooks.interact?.(g, input)) return
   const bag = !carrying && !g.squad && g.crates.find((c) => c.identity && near(g, c, 1.55))
   if (bag) return input.use ? pickup(g, bag) : prompt(g, 'Reprendre mon ancien sac')
@@ -137,7 +144,7 @@ export function stepHeights(g, input, dt) {
     finish(g, 'dead')
     return true
   }
-  if (input.heal) treatPlayer(g)
+  treatPlayer(g, input, dt)
   if (input.antidote) antidote(g, p)
   if (input.ration) ration(g)
   if (input.build) note(g, 'Barricades disponibles au port')
@@ -153,6 +160,8 @@ export function stepHeights(g, input, dt) {
       heightsDecoy(g, input)
     }
   }
+  collapseStep(g)
+  g.heights.space = floorMap(g.heights.floor, g.heights.site, false, g.heights.damage)
   heightsTraffic(g, input, dt)
   patrol(g, dt)
   if (!p.hp) finish(g, 'dead')
@@ -199,7 +208,7 @@ export function heightsTraffic(g, input, dt) {
   const h = g.heights
   const { floor, space } = h
   h.floor = 0
-  h.space = floorMap(0)
+  h.space = floorMap(0, undefined, false, h.damage)
   g.hooks.simulate?.(g, input, dt)
   h.floor = floor
   h.space = space

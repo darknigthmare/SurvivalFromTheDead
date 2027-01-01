@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createGame, step, traceShot, weapons } from '../src/simulation.mjs'
-import { spawn, spawnPack } from '../src/sim-actors.mjs'
+import { spawn, spawnPack, wound } from '../src/sim-actors.mjs'
 import { clear, distance, street } from '../src/sim-space.mjs'
 import { objective } from '../src/mission.mjs'
 
@@ -90,27 +90,30 @@ test('abattre le hurleur pendant son inspiration empêche son appel', () => {
   assert.ok(!g.events.some((e) => e.type === 'scream'))
 })
 
-test('le blindage absorbe les impacts au corps et laisse la tête vulnérable', () => {
+test('aucune usure des plaques, casque fermé derrière et visage découvert devant', () => {
   const g = encounter()
-  const armored = spawn(g, 'armored', { x: 0, z: -9 })
-  g.player.pitch = -0.1
-  const hp = armored.hp
+  const a = spawn(g, 'armored', { x: 0, z: -9 })
+  a.yaw = Math.PI
+  const hp = a.hp
+  g.player.pitch = Math.atan2(1.23 - 1.6, 9)
   ticks(g, 1, { fire: true })
-  assert.ok(armored.hp > hp - weapons.rifle.damage)
-  assert.ok(armored.plates > 0 && armored.plates < 1)
-  assert.ok(g.events.some((e) => e.type === 'hit' && e.plated && !e.headshot))
-  ticks(g, 18, { fire: true })
-  assert.equal(armored.plates, 0)
-  assert.ok(armored.hp > 0)
-  ticks(g, 6, { fire: true })
-  assert.equal(armored.hp, 0)
-  const second = spawn(g, 'armored', { x: 0, z: -9 })
+  assert.ok(g.events.some((e) => e.zone === 'chest' && e.plated && !e.headshot))
+  for (let n = 0; n < 100; n++) wound(g, g.player, a, 100, false, { x: 0, y: 1.28, z: -9 })
+  wound(g, g.player, a, 100, true, { x: 0, y: 1.76, z: -9 })
+  a.yaw = 0
+  wound(g, g.player, a, 100, true, { x: 0, y: 1.6, z: -9 })
+  assert.equal(a.hp, hp)
+  assert.equal(a.plates, 1)
+  assert.equal(a.impact, undefined)
+  assert.equal(a.hit, 0)
+  assert.equal(a.lost, undefined)
+  assert.equal(g.events.filter((e) => e.zone === 'helmet').length, 2)
+  a.yaw = Math.PI
   g.player.pitch = 0
-  ticks(g, 6, { fire: true })
-  assert.equal(second.hp, 0)
-  assert.equal(second.plates, 1)
+  ticks(g, 9, { fire: true })
+  assert.equal(a.hp, 0)
+  assert.equal(g.player.infectedKills, 1)
   assert.ok(g.events.some((e) => e.type === 'hit' && e.headshot && !e.plated))
-  assert.equal(g.player.infectedKills, 2)
 })
 
 test('le dormeur est accroupi et inerte jusqu’à un tir ou une présence proche', () => {
@@ -210,6 +213,8 @@ test('un conteneur haut impose toujours un détour au grimpeur', () => {
   const g = encounter()
   Object.assign(g.player, { x: 10, z: -23 })
   const climber = spawn(g, 'climber', { x: 19, z: -23 })
+  // This approach is hidden by a stack. Give the climber a sound to pursue.
+  g.noise = { ...g.player, until: g.time + 10 }
   let diverted = false
   for (let i = 0; i < 600 && g.player.hp === 100; ++i) {
     ticks(g, 1)

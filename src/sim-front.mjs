@@ -50,7 +50,8 @@ function target(g, b, crew) {
   const bait = g.decoy
   if (bait && g.time >= bait.start + 0.6 && distance(b, bait) < 39) return [bait, bait.navigate]
   if (g.extraction) return [g.extraction.exit, field(g, 'evac')]
-  if (g.noise?.until > g.time && distance(g.noise, b) < audible(g, 62)) return [g.noise, field(g, 'noise')]
+  if (g.noise?.until > g.time && distance(g.noise, b) < audible(g, 62 * (g.noise.radius ?? 1)))
+    return [g.noise, field(g, 'noise')]
   let best = Infinity,
     focus = g.player
   for (const p of crew) {
@@ -135,6 +136,7 @@ function materialise(g, b, crew) {
       b.returning.pop()
       a.pace = returning.pace
       a.plates = returning.plates
+      if (returning.scars) a.scars = returning.scars
     }
     a.sector = b.id
     a.flank = (b.id % 3) - 1
@@ -180,7 +182,7 @@ function retire(g, crew) {
       }
       front.groups.push(group)
     }
-    group.returning.push({ id: a.id, kind: a.kind, pace: a.pace, plates: a.plates })
+    group.returning.push({ id: a.id, kind: a.kind, pace: a.pace, plates: a.plates, scars: a.scars })
     group.count++
     deactivate(front, 1)
     g.actors.splice(i, 1)

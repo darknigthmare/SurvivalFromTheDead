@@ -1,3 +1,4 @@
+import { surfaceChannels } from './surface-channels.mjs'
 import { cityDetail } from './city-visibility.mjs'
 import * as T from 'three'
 
@@ -15,7 +16,10 @@ export function batch(parent, textures, split = false) {
     if (!materials.has(key)) {
       const basic = key === 'lit' || key === 'labels' || key === 'wayfinding'
       const options = { vertexColors: true, map: textures[key] || null }
-      const physical = ['steel', 'rough', 'deck', 'facade', 'tile'].includes(key) && options.map
+      const physical =
+        options.map &&
+        (['steel', 'rough', 'deck', 'facade', 'tile'].includes(key) ||
+          (options.map.userData.resolveSurface && ['panel', 'fabric'].includes(key)))
       let material
       if (basic) material = new T.MeshBasicMaterial(options)
       else if (physical) {
@@ -25,8 +29,10 @@ export function batch(parent, textures, split = false) {
           roughness: key === 'tile' ? 0.36 : metal ? 0.53 : 0.84,
           metalness: metal ? 0.37 : 0.01,
           color: metal ? 0xfefdfa : 0xffffff,
-          bumpMap: options.map,
-          bumpScale: key === 'tile' ? 0.004 : metal ? 0.018 : 0.025,
+          ...(surfaceChannels(key, options.map) ?? {
+            bumpMap: options.map,
+            bumpScale: key === 'tile' ? 0.004 : metal ? 0.018 : 0.025,
+          }),
         })
         material.color.multiplyScalar(metal ? 1.54 : 1.22)
       } else {
@@ -40,7 +46,7 @@ export function batch(parent, textures, split = false) {
     // Découpage spatial des petits objets pour le rejet hors champ.
     const { x, z } = transform.position
     const cell =
-      split && Math.abs(x) < 111 && Math.abs(z) < 111 && !key
+      split && Math.abs(x) < 201 && Math.abs(z) < 201 && !key
         ? '/' + Math.floor(x / 40) + '/' + Math.floor(z / 40)
         : ''
     const id = shape + key + cell

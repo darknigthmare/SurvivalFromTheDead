@@ -1,3 +1,4 @@
+import { part, opening } from './heights-weakpoints.mjs'
 import { tracker } from './identity.mjs'
 import { tactical } from './tactical.mjs'
 import { sites, portals, uplinks, landings, objects, levelName, side, location } from './heights-layout.mjs'
@@ -67,7 +68,7 @@ export function drawHeights(c, g, size, mini = false, palette) {
     c.fillRect(s.x - 12, s.z - 10, 24, 20)
   }
   for (const o of objects) {
-    if (o.floor !== (local ? h.floor : 0)) continue
+    if (o.floor !== (local ? h.floor : 0) || h.damage?.[part(o)]) continue
     if (o.kind === 'pine') {
       if (local) continue
       c.fillStyle = '#598464'
@@ -87,12 +88,28 @@ export function drawHeights(c, g, size, mini = false, palette) {
     for (const a of sites) label(a.name, a.x, a.z - 13, 46)
     label('◆ Radio     H Hélicoptère     V Véhicule     A7 Port', 0, 110, 178, cream, 4.76)
   }
+  if (!local || (h.site.id === 'estate' && !h.floor))
+    label(
+      h.damage?.wall ? '↔' : '!',
+      opening.x,
+      opening.z + 0.7,
+      local ? 3.5 : 5.5,
+      h.damage?.wall ? teal : amber,
+      local ? 2.36 : 5,
+    )
   if (local) {
     const { x, z, top } = h.site
     label(h.site.name + '  ·  ' + levelName(h.site, h.floor), x, z - 10.81, 24, cream, 1.8)
     for (const t of [-1, 1]) {
       if (h.floor + t > top || h.floor + t < -1) continue
       const u = x + t * side(h.floor) * 1.13
+      if (h.site.id === 'estate' && Math.min(h.floor, h.floor + t) === 0 && h.damage?.stairs) {
+        c.fillStyle = '#8c3424'
+        c.fillRect(u - 1, z - 3.5, 2, 7)
+        label('×', u, z + 0.5, 1.7, cream, 2.1)
+        label('T', u, z + t * 4.76 + 0.4, 1.9, amber, 2.3)
+        continue
+      }
       c.fillStyle = t > 0 ? '#377465' : '#256282'
       c.fillRect(u - 1, z - 3.5, 2, 7)
       label(side(h.floor) > 0 ? '▲' : '▼', u, z + 0.29, 1.7, t > 0 ? teal : blue, 1.6)

@@ -73,7 +73,7 @@ export function createDestruction(scene) {
     return mesh
   }
   const planks = pool(box, timber, 256)
-  const metal = pool(box, lacquer, 1536)
+  const metal = pool(box, lacquer, 2048)
   const drums = pool(new T.CylinderGeometry(0.5, 0.5, 1, 18), lacquer, 448)
   const windows = pool(box, glazing, 32)
   const chunks = pool(box, timber, 112, true)
@@ -101,7 +101,7 @@ export function createDestruction(scene) {
     pool.setColorAt(pool.count++, color.set(tint))
   }
   function furniture(g) {
-    if (c.kind === 'shutter') {
+    if (c.kind === 'shutter' || c.kind === 'garage') {
       const f = Math.min(1, Math.max(0, (g.time - (c.changed ?? -1)) / 0.55))
       const rise = (c.open ? f : 1 - f) * 2.5
       const h = 2.72 - rise
@@ -293,9 +293,10 @@ export function createDestruction(scene) {
       previous = g.destructibles.map(({ hp, x, z, w, open }) => ({ hp, x, z, w, open }))
       for (const m of staticPools) m.count = 0
       for (c of g.destructibles) {
+        if (c.kind === 'rubble' || c.kind === 'pillar') continue
         if (!c.hp && c.kind !== 'stall') continue
         turn = c.d > c.w
-        if (['bench', 'shutter', 'stall'].includes(c.kind)) furniture(g)
+        if (['bench', 'garage', 'shutter', 'stall'].includes(c.kind)) furniture(g)
         else if (c.kind === 'barrel') barrel()
         else if (c.kind === 'glass') glass()
         else barrier()

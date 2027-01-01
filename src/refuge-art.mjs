@@ -1,3 +1,6 @@
+import { admissions } from './aster-desk.mjs'
+import { drillFloor } from './dodge-art.mjs'
+import { pilotArchive } from './pilot-art.mjs'
 import { annex } from './hangar-art.mjs'
 import * as T from 'three'
 import { batch } from './world-batch.mjs'
@@ -660,6 +663,42 @@ function workshop(root, maps, b) {
   }
 }
 
+// The two small crates in front of the lockers have a free outer ledge.
+// The canister and bottles leave the ledge once the visitor reserves them.
+export function shelterSupplies(root, maps) {
+  const can = new T.Group(), bottles = new T.Group()
+  can.name = 'SEC-13 · Bidon'
+  bottles.name = 'SEC-13 · Eau'
+  root.add(can, bottles)
+  const b = batch(can, maps)
+  const x = -3.88, z = 3.32, green = 0x555c36
+  b.box(x, 1.17, z, 0.164, 0.36, 0.31, green, 0, 0, 0, 'steel')
+  for (const y of [1.01, 1.336]) b.box(x, y, z, 0.17, 0.02, 0.317, 0x3b4028)
+  for (const side of [-1, 1]) {
+    b.beam(x+0.082, 1.24, z - side*0.106, x+0.082, 1.086, z + side*0.106, 0.018, green)
+    b.box(x, 1.375, z + 0.022 + side * 0.086, 0.114, 0.074, 0.028, green)
+    b.box(x + side * 0.044, 1.416, z + 0.022, 0.023, 0.024, 0.2, green)
+  }
+  b.pipe(x, 1.376, z - 0.121, 0.066, 0.057, rust)
+  b.box(x + 0.086, 1.286, z, 0.01, 0.033, 0.195, sand)
+  b.flush()
+  const w = batch(bottles, maps)
+  for (const pz of [2.99, 2.85]) {
+    w.pipe(3.88, 1.093, pz, 0.104, 0.213, 0x327985)
+    w.pipe(3.88, 1.122, pz, 0.106, 0.044, cream)
+    w.pipe(3.88, 1.214, pz, 0.077, 0.034, 0x74acaf)
+    w.pipe(3.88, 1.246, pz, 0.046, 0.037, ink)
+    w.pipe(3.88, 1.269, pz, 0.05, 0.017, 0xcc7138)
+  }
+  w.flush()
+  return (g) => {
+    const r = g?.returnLog
+    const ready = r && !g.watch && !g.drill && !g.prep ? r.rescued & ~r.spent & ~r.prepared : 0
+    can.visible = !!(ready & 1)
+    bottles.visible = !!(ready & 2)
+  }
+}
+
 export function createShelter(scene, fixtures, target) {
   const random = randomSource(5317)
   const maps = textures(random, fixtures)
@@ -678,6 +717,10 @@ export function createShelter(scene, fixtures, target) {
   range(b)
   const refreshBay = annex(root, maps, random)
   const refreshBoard = workshop(root, maps, b)
+  const supplies = shelterSupplies(root, maps)
+  const archive = pilotArchive(root, maps)
+  const ward = admissions(root,maps)
+  const exercise = drillFloor(root, maps)
   b.flush()
   finishMetal(room, maps)
   for (const obj of room.children) {
@@ -687,6 +730,12 @@ export function createShelter(scene, fixtures, target) {
       obj.material.emissiveIntensity = 0.76
     }
   }
+  // Only refresh the holes on a new shot. All three paper cards share
+  // a geometry and two materials. The cut in the paper has a light rim.
+  const holeGeo = new T.CircleGeometry(0.012, 8)
+  const holeMaterials = [0xe3d3bb, 0x11151b].map((color) => new T.MeshBasicMaterial({ color }))
+  const stamp = new T.Matrix4()
+  let previousSeries, previousShots
   const targets = []
   const paper = new T.MeshBasicMaterial({ map: maps.target })
   const card = new T.PlaneGeometry(1.17, 1.17)
@@ -699,7 +748,14 @@ export function createShelter(scene, fixtures, target) {
     rail.position.set(0, 1.28, -0.05)
     mesh.add(rail)
     root.add(mesh)
-    targets.push({ lane, mesh })
+    const marks = holeMaterials.map((material) => {
+      const holes = new T.InstancedMesh(holeGeo, material, 120)
+      holes.frustumCulled = false
+      holes.count = 0
+      mesh.add(holes)
+      return holes
+    })
+    targets.push({ lane, mesh, marks })
   }
   const ambient = new T.HemisphereLight(0xffece0, 0xb6cfdf, 1.14)
   const key = new T.DirectionalLight(0xffcb95, 1.35)
@@ -742,10 +798,32 @@ export function createShelter(scene, fixtures, target) {
   function update(time, phase, extraction, game) {
     refreshBay(game)
     refreshBoard(game?.base)
-    for (const { lane, mesh } of targets) {
-      const { x, y, z } = target(lane, time)
+    supplies(game)
+    archive(game)
+    ward(game)
+    exercise(game)
+    const series = game?.range?.series
+    const refresh = previousSeries !== series || previousShots !== game?.shots
+    previousSeries = series
+    previousShots = game?.shots
+    for (const { lane, mesh, marks } of targets) {
+      const { x, y, z } = target(lane, time, !!series)
+      if (refresh) {
+        const points = series?.flat().filter((pt) => pt.lane === lane) || []
+        marks.forEach((holes, i) => {
+          holes.count = Math.min(points.length, holes.instanceMatrix.count)
+          const scale = i ? 0.79 : 1
+          for (let j = 0; j < holes.count; ++j) {
+            const pt = points[j]
+            stamp.makeScale(scale, scale, 1).setPosition(pt.x, pt.y, i ? 0.007 : 0.004)
+            holes.setMatrixAt(j, stamp)
+          }
+          holes.instanceMatrix.needsUpdate = true
+          holes.visible = holes.count > 0
+        })
+      }
       mesh.position.set(x, y, z)
-      mesh.visible = !game?.watch
+      mesh.visible = !game?.watch && !game?.drill
     }
     const pulse = 0.98 + 0.02 * Math.sin(time * 5) + 0.016 * Math.sin(time * 12)
     amber.color.set(game?.watch ? 0xff391e : 0xffad59)

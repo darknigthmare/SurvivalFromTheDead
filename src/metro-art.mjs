@@ -1,3 +1,6 @@
+import { pilotPlatform } from './pilot-art.mjs'
+import { emergencyCab, runArt } from './metro-tunnel-art.mjs'
+import { brakeTime } from './metro-tunnel.mjs'
 import { branchArt } from './metro-branch-art.mjs'
 import { bellows, joinEnd } from './metro-link-art.mjs'
 import * as T from 'three'
@@ -57,6 +60,11 @@ const signs = [
   ['M2   •   DÉPÔT B', '#164049'],
   ['02   FRET', '#6c3919'],
   ['01   TERMINUS', '#01535a'],
+  ['FREIN D’URGENCE', '#9b3623'],
+  ['SORTIE  →   SAINT-ROCH', '#12614a'],
+  ['LOCAL ÉLECTRIQUE', '#994815'],
+  ['↑  SURFACE', '#12614a'],
+  ['01  RAME', '#0b5375'],
 ]
 function atlas() {
   return paint(768, signs.length * 128, (c) => {
@@ -594,7 +602,7 @@ function train(group, signsMap) {
       o.material = materials.get(o.material)
     })
     for (const name of ['Port', 'Starboard'])
-      doors.push({ panel: coach.getObjectByName(name), sign: name === 'Port' ? -1 : 1 })
+      doors.push({ offset, panel: coach.getObjectByName(name), sign: name === 'Port' ? -1 : 1 })
     consist.add(coach)
     const b = batch(coach, { wayfinding: signsMap })
     // Marquage au sol sous la porte centrale, ferrures et bandeaux de
@@ -639,6 +647,7 @@ function train(group, signsMap) {
           )
       }
     }
+    if (!offset) emergencyCab(b, plate)
     if (!offset)
       b.wall(
         9.424,
@@ -681,8 +690,13 @@ function train(group, signsMap) {
     consist.position.x = x
     for (const d of doors)
       if (d.panel) {
-        d.panel.position.x = d.sign * open * 0.968
-        d.panel.position.z = open * 0.123
+        const slide = m.brake
+          ? d.offset
+            ? 0
+            : Math.min(1, Math.max(0, (m.clock - m.brake.at - brakeTime) / 0.6))
+          : open
+        d.panel.position.x = d.sign * slide * 0.968
+        d.panel.position.z = slide * 0.123
       }
   }
 }
@@ -724,7 +738,11 @@ function pulses(group) {
     lamp.material.color.set(m.power ? 0x39f6a1 : 0xff422b)
   }
 }
-export function createMetro(group, maps, economy, signs) {
+export function createMetro(root, maps, economy, signs) {
+  const group = new T.Group()
+  root.add(group)
+  const run = runArt(root, { ...maps, wayfinding: signs }, plate)
+  const updatePilot = pilotPlatform(group, maps)
   const random = randomSource(2221)
   const b = batch(group, { ...maps, wayfinding: signs, tile: glaze(random) }, true)
   railHall(b)
@@ -736,29 +754,31 @@ export function createMetro(group, maps, economy, signs) {
   const air = economy ? null : platformAir(group, lights, random)
   floor(group, lights, random, economy)
   const pulse = pulses(group)
-  let updateTrain = template ? train(group, signs) : null
+  let updateTrain = template ? train(root, signs) : null
   const hemisphere = new T.HemisphereLight(0xb9d3e2, 0x666773, 0.86)
   const key = new T.DirectionalLight(0xbbd8ed, 0.97)
   key.position.set(-4, 7, -4)
-  group.add(hemisphere, key)
+  root.add(hemisphere, key)
   const sources = Array.from({ length: economy ? 2 : 5 }, () => {
     const lamp = new T.PointLight(0xffffff, 0, 10.2, 1.64)
-    group.add(lamp)
+    root.add(lamp)
     return lamp
   })
   const headlight = new T.PointLight(0xffc48a, 52, 10, 1.48)
-  group.add(headlight)
+  root.add(headlight)
   const response = new T.PointLight(0xff5d2f, 14, 4.6, 1.53)
   response.position.set(0, 2.176, 7.268)
   group.add(response)
   return (g, settings) => {
     const m = g.metro,
       p = g.player
-    if (!updateTrain && template) updateTrain = train(group, signs)
+    if (!updateTrain && template) updateTrain = train(root, signs)
+    group.visible = !run(m)
+    updatePilot(g)
     // Une fois monté, le repère du joueur est celui du wagon. Fermer les
     // portes même si un soin retarde la sortie au-delà de l'horaire.
     const journey = m.aboard
-      ? { x: terminal.x, doors: Math.max(0, 1 - (m.clock - m.boardedAt) * 1.25), wait: 0 }
+      ? { x: terminal.x, doors: m.restarted ? 0 : Math.max(0, 1 - (m.clock - m.boardedAt) * 1.25), wait: 0 }
       : service(m.clock)
     updateTrain?.(journey, m)
     backup(m)
@@ -769,6 +789,14 @@ export function createMetro(group, maps, economy, signs) {
     for (const a of lights) a.r = Math.hypot(a.x - p.x, a.z - p.z)
     lights.sort((a, b) => a.r - b.r)
     for (const [i, lamp] of sources.entries()) {
+      if (m.brake?.open && p.z > platform.rail + 0.52) {
+        const along =
+          21 + 4 * Math.max(0, Math.min(10, Math.round((p.x - 21) / 4) + (i % 2 ? -1 : 1) * Math.ceil(i / 2)))
+        lamp.position.set(along, 2.85, p.z > 0 ? 2.36 : -1.84)
+        lamp.color.set(along % 3 ? 0xffddaa : 0x9be1ef)
+        lamp.intensity = economy ? 18 : 12
+        continue
+      }
       if (m.aboard) {
         const offset = [-3.85, 3.85, 0, -6.8, 6.8][i]
         const cabin = p.x < terminal.x + rearOffset / 2 ? terminal.x + rearOffset : terminal.x

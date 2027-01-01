@@ -1,6 +1,9 @@
+import { strikeService } from './city-services.mjs'
+import { parkedImpact } from './street-damage.mjs'
 import { traceCover, distance } from './sim-space.mjs'
 import { damageCover } from './sim-cover.mjs'
 import { wound } from './sim-damage.mjs'
+import { weapons } from './armory.mjs'
 
 // Aimed shots use the weapon's penetration budget. The dimensions are game
 // units: an awning occupies the entire stall but has only two thin sides.
@@ -10,6 +13,7 @@ const materials = {
   bench: [0.24, 'wood', 0.38],
   stall: [0.31, 'wood', 0.39],
   shutter: [0.49, 'sheet', 0.47],
+  garage: [0.49, 'sheet', 0.47],
   barricade: [0.67, 'timber', 0.58],
 }
 
@@ -19,7 +23,7 @@ export function pierce(kind, c, yaw, pitch, d) {
   const [resistance, , minimum] = properties
   const normal = Math.abs(c.w < c.d ? Math.sin(yaw) : Math.cos(yaw)) * Math.cos(pitch)
   if (normal < minimum) return 0
-  const capacity = kind === 'rifle' ? 1 : kind === 'smg' ? 0.465 : 0.205
+  const capacity = (typeof kind === 'string' ? weapons[kind] : kind)?.pen ?? 0.205
   const loss = (resistance * (1 + d * 0.0054)) / (normal * capacity)
   return Math.max(0, 1 - loss)
 }
@@ -36,18 +40,20 @@ export function projectile(g, trace, gun, yaw, pitch, aim) {
     if (!contact) return
     const { hit, headshot, cover, vehicle, impact } = contact
     const damage = Math.max(1, Math.round(power * gun.damage))
+    if(contact.fixture){strikeService(g,contact.fixture);return contact}
     if (vehicle) {
-      g.hooks.impact(g, vehicle, impact, damage, 'shot')
-      return
+      if(vehicle.parked) parkedImpact(g,vehicle,impact,damage)
+      else g.hooks.impact(g, vehicle, impact, damage, 'shot')
+      return contact
     }
     if (!cover) {
       wound(g, p, hit, damage * (headshot ? 2 : 1), headshot, impact)
-      return
+      return contact
     }
     damageCover(g, cover, damage, p)
-    if (!aim || n === 2 || !p.hp) return
-    power -= 1 - pierce(g.weapon, cover, yaw, pitch, distance(p, impact))
-    if (power < 0.115) return
+    if (!aim || n === 2 || !p.hp) return contact
+    power -= 1 - pierce(gun, cover, yaw, pitch, distance(p, impact))
+    if (power < 0.115) return contact
     g.events.push({ type: 'penetrate', material: materials[cover.kind][1], slot: p.slot, ...impact })
     excluded ??= []
     excluded.push(cover)

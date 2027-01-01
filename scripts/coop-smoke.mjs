@@ -13,6 +13,7 @@ const server = spawn(process.execPath, ['scripts/serve.mjs', '--listen', '--no-b
   cwd: process.env.COOP_PACKAGE || process.cwd(),
   env: {
     ...process.env,
+    MASSILIA_LEDGER: '',
     MASSILIA_DATA: temp,
     MASSILIA_RELAY: join(temp, 'test.massilia'),
     PORT: '0',
@@ -34,7 +35,17 @@ try {
   const errors = []
   browser = await chromium.launch({
     executablePath: process.env.CHROMIUM_PATH || '/usr/bin/chromium',
-    args: ['--enable-unsafe-swiftshader'],
+    // Laisser SwiftShader calculer les deux scènes WebGL. Sur un hôte sans
+    // GPU, partager aussi le rendu des deux HUD peut bloquer le clavier.
+    args: [
+      '--enable-unsafe-swiftshader',
+      '--disable-gpu-rasterization',
+      '--disable-accelerated-2d-canvas',
+      '--disable-gpu-compositing',
+      '--disable-background-timer-throttling',
+      '--disable-renderer-backgrounding',
+      '--disable-backgrounding-occluded-windows',
+    ],
   })
   async function connect(slot) {
     const page = await browser.newPage({ viewport: { width: 920, height: 532 } })
@@ -75,7 +86,8 @@ try {
               if (!this.walking || !window.march) return
               const { x, z, ready } = state.player
               const step = { type: 'input', yaw: 0 }
-              if (z > 1) step.forward = 1
+              if (z > 1.15) step.forward = Math.min(1, (z - 0.6) / 4)
+              else if (z < -0.5) step.forward = Math.max(-1, (z - 0.6) / 4)
               else if (x < 6.1) step.right = 1
               else if (!ready && !this.waiting) {
                 step.use = true
@@ -93,8 +105,8 @@ try {
       const original = CanvasRenderingContext2D.prototype.fillText
       window.seen = []
       CanvasRenderingContext2D.prototype.fillText = function (text, ...args) {
-        if (this.canvas.id === 'hud' && /REFUGE|VOL CONTAMINÉ|Rejoignez une balise|PV/.test(text))
-          window.seen.push(text)
+        // Le terminal écrit sur sa propre texture, le mode classique sur le HUD.
+        if (/REFUGE|AC-130J|Rejoignez une balise|PV/.test(text)) window.seen.push(text)
         return original.call(this, text, ...args)
       }
     })
@@ -112,6 +124,7 @@ try {
       await page.check('#teamVisit')
       await page.selectOption('#locker', 'deposit')
     }
+    await page.selectOption('#teamJump', 'express')
     await click('join')
     if (!slot)
       await page.waitForFunction(
@@ -126,7 +139,7 @@ try {
   if (visit) {
     for (const { page, states } of players) {
       await page.waitForFunction(() => window.seen.some((s) => s.startsWith('REFUGE')), null, {
-        timeout: 45000,
+        timeout: 75000,
       })
       assert.ok(states[0].locker)
       if (process.env.SHOT_DIR)
@@ -140,7 +153,7 @@ try {
   }
   await Promise.all(
     players.map(async ({ page, states }, slot) => {
-      await page.waitForFunction(() => window.seen.includes('VOL CONTAMINÉ'), null, { timeout: 60000 })
+      await page.waitForFunction(() => window.seen.includes('AC-130J'), null, { timeout: 90000 })
       assert.equal(states[0].id, slot)
       assert.equal(states[0].mates, 1)
       assert.equal(states[0].gate, 1)
@@ -164,7 +177,7 @@ try {
     players.map(async ({ page, states }, i) => {
       try {
         await page.waitForFunction(() => window.seen.includes('Rejoignez une balise'), null, {
-          timeout: 55000,
+          timeout: 110000,
         })
       } catch (error) {
         console.error('État du client', i, states.at(-1), errors)

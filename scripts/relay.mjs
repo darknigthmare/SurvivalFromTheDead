@@ -1,3 +1,16 @@
+import { validWard } from '../src/aster-record.mjs'
+import { validCouriers } from '../src/manhattan-couriers.mjs'
+import { restoreMonaco } from '../src/monaco-team.mjs'
+import { restoreDispatch } from '../src/dispatch.mjs'
+import { validCrossing } from '../src/crossing-team.mjs'
+import { validateTokyo, restoreTokyo } from '../src/tokyo-team.mjs'
+import { validJournal } from '../src/manhattan-journal.mjs'
+import { restoreManhattan } from '../src/manhattan.mjs'
+import { restoreParis } from '../src/paris.mjs'
+import { restoreStructure } from '../src/bunker-team.mjs'
+import { restoreAlpine } from '../src/alps-team.mjs'
+import { operationName } from '../src/operations.mjs'
+import { restoreCabin } from '../src/flight.mjs'
 import { restoreHeights } from '../src/heights-space.mjs'
 import { randomUUID } from 'node:crypto'
 import {
@@ -22,14 +35,21 @@ import { newBase, production } from '../src/outpost.mjs'
 // la cible, la voiture, le sac ou le coéquipier désignés par référence.
 export function encode(room) {
   const { g, id } = room
-  const { events, hooks, player, raid, vehicle, ...game } = g
+  const { events, hooks, player, raid, vehicle, _space, baseSpace, ...game } = g
   return JSON.stringify({ version: 1, id, game }, (k, v) =>
-    ['target', 'waypoint', 'obstruction'].includes(k) && v && typeof v === 'object' ? null : v,
+    k === 'strikeTarget' && v
+      ? { slot: v.slot, id: v.id }
+      : v instanceof Set
+        ? [...v]
+        : ['target', 'waypoint', 'obstruction'].includes(k) && v && typeof v === 'object'
+          ? null
+          : v,
   )
 }
 function validBase(b) {
   return (
     b?.version === 1 &&
+    validJournal(b.nyc) &&
     typeof b.last === 'string' &&
     ['gate', 'lab', 'mill', 'runs', 'stock', 'watches'].every(
       (k) =>
@@ -47,14 +67,37 @@ export function decode(text) {
     typeof id !== 'string' ||
     g?.mode !== 'coop' ||
     g.outcome ||
-    !['refuge', 'plane', 'ground', 'metro', 'heights', 'drop'].includes(g.phase) ||
+    ![
+      'refuge',
+      'plane',
+      'ground',
+      'metro',
+      'heights',
+      'drop',
+      'bunker',
+      'alps',
+      'paris',
+      'earth',
+      'tokyo',
+    ].includes(g.phase) ||
+    (g.phase === 'earth' && (g.operation === 'monaco' ? g.earth?.id !== 'monaco' : (g.operation !== 'nyc' || !g.manhattan))) ||
+    (g.operation != null && operationName(g.operation) !== g.operation) ||
+    (g.assault && g.operation && g.operation !== 'port') ||
     (g.phase === 'heights' && !g.heights?.city) ||
     !Array.isArray(g.squad) ||
-    ![2, 3, 4].includes(g.squad.length) ||
+    !(g.ferry ? [2, 4, 6, 8, 16, 32, 64, 100] : g.assault ? [2, 4, 6, 8] : [2, 3, 4]).includes(
+      g.squad.length,
+    ) ||
+    (g.ferry && (!g.assault || (!g.wings && !g.duel?.ferry))) ||
     !validBase(g.post?.base) ||
     !Number.isFinite(g.time) ||
     !Array.isArray(g.actors) ||
     !Array.isArray(g.vehicles) ||
+    !validateTokyo(g) ||
+    !validWard(g) ||
+    !validCrossing(g) ||
+    !validCouriers(g) ||
+    !restoreDispatch(g) ||
     !g.squad.every(
       (p, i) =>
         p.slot === i &&
@@ -71,14 +114,38 @@ export function decode(text) {
   g.vehicle = vehicleFor(g, g.player)
   g.weapon = g.player.gun
   g.hooks = fieldHooks()
+  g.operation ??= 'port'
+  restoreStructure(g)
+  restoreAlpine(g)
+  restoreParis(g)
+  restoreManhattan(g)
+  restoreMonaco(g)
+  restoreTokyo(g)
   g.navigate = navigator(g)
   const metro = g.metro ?? g.subway
+  if (g.flight) restoreCabin(g.flight)
   if (metro) restoreMetroSpace(metro)
   if (g.heights) restoreHeights(g.heights, g.player)
   if (g.uplands) restoreHeights(g.uplands)
-  for (const map of [g, g.metro?.surface, g.subway, g.heights?.city, g.uplands].filter(Boolean)) {
+  for (const map of [
+    g,
+    g.metro?.surface,
+    g.subway,
+    g.heights?.city,
+    g.uplands,
+    g.paris?.hidden,
+    g.paris?.riverHidden,
+    ...(g.wings ?? []),
+  ].filter(Boolean)) {
     if (map.decoy) map.decoy.navigate = navigator(g)
     for (const a of map.actors) {
+      // Une frappe engagée avant le relais doit atteindre le joueur réel,
+      // jamais une copie de son sac ou de son armure sérialisée en JSON.
+      if (a.strikeTarget) {
+        const { slot, id } = a.strikeTarget
+        a.strikeTarget = Number.isInteger(slot) ? g.squad[slot] : map.actors.find((t) => t.id === id)
+        if (!a.strikeTarget) a.windup = 0
+      }
       a.think = 0
       if (a.rally) a.rally.navigate = navigator(g)
     }

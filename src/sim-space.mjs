@@ -1,3 +1,4 @@
+import { hold } from './cargo-layout.mjs'
 import { bounds, obstacles } from './world-layout.mjs'
 
 export const clamp = (n, low, high) => Math.min(high, Math.max(low, n))
@@ -69,6 +70,7 @@ export function createSpace(obstacles, x0 = 0, z0 = 0) {
   return { boxes, cells: partition(boxes), road }
 }
 const base = createSpace(obstacles)
+const cargoMap = createSpace(hold)
 
 // No mutable map state is shared by two matches. The local cache isn't part
 // of snapshots, and is rebuilt only on construction or destruction.
@@ -78,7 +80,7 @@ function space(g) {
   if (g?.phase === 'metro' && g.metro?.space) return g.metro.space
   if (!g?.destructibles?.length) return g?.baseSpace ?? base
   if (g._space && g._space.version === g.coverVersion) return g._space
-  const extra = g.destructibles.filter((b) => b.hp > 0 && !b.open).map(footprint)
+  const extra = g.destructibles.filter((b) => b.hp > 0 && !b.open).map((b) => ({ ...footprint(b), panel: b }))
   const origin = g.baseSpace ?? base
   const road = origin.road.slice()
   block(road, extra)
@@ -89,13 +91,16 @@ function space(g) {
 }
 
 export function move(body, dx, dz, cabin, g) {
-  if (cabin && !g?.flight) {
-    body.x = clamp(body.x + dx, -2.6, 2.6)
-    body.z = clamp(body.z + dz, -8, 8)
+  const map = cabin && !g?.flight ? cargoMap : space(g)
+  const r = body.radius
+  if (map.solid) {
+    const n = Math.max(1, Math.ceil(Math.max(Math.abs(dx), Math.abs(dz)) / 0.19))
+    for (let i = 0; i < n; i++) {
+      if (!map.solid(body.x + dx / n, body.z, r)) body.x += dx / n
+      if (!map.solid(body.x, body.z + dz / n, r)) body.z += dz / n
+    }
     return
   }
-  const map = space(g)
-  const r = body.radius
   const limit = bounds - r
   // Blast impulses and vehicles must not tunnel through glass.
   const steps = Math.max(1, Math.ceil(Math.max(Math.abs(dx), Math.abs(dz)) / 0.24))
@@ -130,7 +135,7 @@ function entry(a, dx, dz, from, to, p, left, right, back, front, height) {
   return enter
 }
 
-export function clear(a, b, startHeight, endHeight, padding = 0, g) {
+export function clear(a, b, startHeight, endHeight, padding = 0, g, occupant) {
   if (g?.phase === 'heights' && !g.heights.local && (startHeight || endHeight))
     return g.heights.sight(a, b, startHeight, endHeight, padding)
   const dx = b.x - a.x,
@@ -139,12 +144,24 @@ export function clear(a, b, startHeight, endHeight, padding = 0, g) {
     maxX = Math.max(a.x, b.x) + padding
   const minZ = Math.min(a.z, b.z) - padding,
     maxZ = Math.max(a.z, b.z) + padding
-  const map = space(g)
+  const map = g?.phase === 'plane' && !g.flight ? cargoMap : space(g)
+  if (map.visible) return map.visible(a, b, startHeight, endHeight, padding)
   const nearby =
     Math.max(Math.abs(dx), Math.abs(dz)) + padding < 2
       ? (map.cells[bucket(a.x) + bucket(a.z) * stride] ?? map.boxes)
       : map.boxes
   for (const box of nearby) {
+    // The target's own seat is represented by a full rectangular prism.
+    // Keep every other backrest, wall and stretcher in the sight test.
+    if (
+      occupant &&
+      box.height <= 1.55 &&
+      occupant.x > box.left &&
+      occupant.x < box.right &&
+      occupant.z > box.back &&
+      occupant.z < box.front
+    )
+      continue
     if (
       box.left >= maxX ||
       box.right <= minX ||
@@ -201,13 +218,18 @@ export function traceCover(g, a, b, from, to, padding = 0) {
     y: from + (to - from) * nearest,
     z: a.z + (b.z - a.z) * nearest,
   }
-  if (clear(a, impact, from, impact.y, padding)) return { cover, impact }
+  // Vérifier la paroi fixe du secteur traversé, sans tester de nouveau le
+  // panneau dynamique qu’on vient justement de toucher.
+  const walls = g.baseSpace ? { baseSpace: g.baseSpace } : undefined
+  if (clear(a, impact, from, impact.y, padding, walls)) return { cover, impact }
 }
 
 // Search expanding square rings, retaining the nearest Euclidean cell. This
 // avoids rescanning every street when a spawn happens to lie inside a building.
 export function street(x, z, g) {
-  const road = space(g).road
+  const map = space(g)
+  if (map.street) return map.street(x, z)
+  const road = map.road
   const cx = Math.round(clamp(x, -bounds, bounds)),
     cz = Math.round(clamp(z, -bounds, bounds))
   if (road[index(cx, cz)]) return { x: cx, z: cz }
@@ -278,6 +300,7 @@ export function walkingSpace(g) {
 // One reverse flood per shared target. A broken or built barrier invalidates
 // the field immediately, even for an otherwise stationary goal.
 export function navigator(match) {
+  if (match?.baseSpace?.navigate) return match.baseSpace.navigate()
   const next = new Int32Array(size),
     queue = new Int32Array(size)
   let goal = -1,
@@ -316,4 +339,17 @@ export function navigator(match) {
     }
     return waypoint
   }
+}
+
+// Short parabolic effects only need the collision buckets intersecting
+// their flight. Keep a reference to movable panels, never cache a player.
+export function nearbySurfaces(g, x, z, range) {
+  const map = g.phase === 'plane' && !g.flight ? cargoMap : space(g)
+  if (!map.cells) return []
+  const set = new Set()
+  for (let j = Math.max(0, bucket(z - range)); j <= Math.min(stride - 1, bucket(z + range)); j++) {
+    for (let i = Math.max(0, bucket(x - range)); i <= Math.min(stride - 1, bucket(x + range)); i++)
+      for (const b of map.cells[j * stride + i] ?? []) set.add(b)
+  }
+  return [...set]
 }

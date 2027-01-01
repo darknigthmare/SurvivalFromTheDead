@@ -1,0 +1,51 @@
+# Un projet séparé sur chaque machine. Aucun port publié par défaut.
+services:
+  massilia:
+    image: "${MASSILIA_IMAGE:-massilia-pair:local}"
+    build:
+      context: ../dist-coop
+      dockerfile: ../deploy/Dockerfile
+    command: ["${JOUEURS:-4}", "${MASSILIA_MODE:---service}"]
+    environment:
+      MASSILIA_ORIGIN: "https://${MASSILIA_HOST:?Nom DNS public de cet hôte}"
+      MASSILIA_PEER: "https://${MASSILIA_PARTNER:?Nom DNS public du pair}"
+      MASSILIA_LEDGER: /var/lib/registre
+      MASSILIA_CERT: /run/tls/fullchain.pem
+      MASSILIA_KEY: /run/tls/privkey.pem
+      NODE_EXTRA_CA_CERTS: /run/tls/ca.pem
+    init: true
+    volumes:
+      - type: bind
+        source: "${MASSILIA_LOCAL:?Dossier local réservé à cet hôte}"
+        target: /var/lib/massilia
+        bind: {create_host_path: false}
+      - type: bind
+        source: "${MASSILIA_SHARED:?Volume POSIX partagé}"
+        target: /var/lib/registre
+        bind: {create_host_path: false}
+      - type: bind
+        source: "${MASSILIA_TLS:?Dossier privé des certificats PEM}"
+        target: /run/tls
+        read_only: true
+        bind: {create_host_path: false}
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - >-
+          const url=new URL(process.env.MASSILIA_ORIGIN);
+          require('https').get({hostname:'127.0.0.1',port:3000,servername:url.hostname,path:'/sante'},
+          r=>process.exit(r.statusCode===200?0:1)).on('error',()=>process.exit(1))
+      interval: 15s
+      timeout: 5s
+      start_period: 5s
+    # Après une bascule, l'opérateur désigne explicitement l’hôte à redémarrer.
+    restart: "no"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    logging:
+      options:
+        max-size: "2m"
+        max-file: "2"

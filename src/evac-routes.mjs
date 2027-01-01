@@ -1,14 +1,20 @@
+import { dispatchAction, lineStep, settle13 } from './dispatch.mjs'
+import { bulletin, blocked13, finish13, site13 } from './dispatch-layout.mjs'
 import { canExtract } from './mission.mjs'
 import { distance, clear } from './sim-space.mjs'
 import { spawnPack } from './sim-actors.mjs'
 import { readyForTransit } from './team-carry.mjs'
 
-import { convoy, floatplane, tools, routes, hasRoutes } from './evac-layout.mjs'
-export { convoy, floatplane, tools, routes }
+import { placeCrate } from './sim-supplies.mjs'
+import { stranded, convoy, floatplane, tools, routes, hasRoutes } from './evac-layout.mjs'
+export { stranded, convoy, floatplane, tools, routes }
 export const initialRoutes = () => ({ kit: false, technician: null, repair: 0, repaired: false })
 export const hold = 8,
   repairTime = 5
-export const specialExit = (g) => routes.find((e) => e.kind === g.extraction?.exit.kind)
+export const specialExit = (g) =>
+  g.extraction?.exit.kind === 'column'
+    ? finish13(site13(g))
+    : routes.find((e) => e.kind === g.extraction?.exit.kind)
 export function service(t) {
   const elapsed = (Math.round(t * 60000) / 60000) % 60
   const open = elapsed >= 12 && elapsed < 32
@@ -47,13 +53,14 @@ export function portAction(g, input) {
   if (
     !state ||
     g.phase !== 'ground' ||
-    !hasRoutes(g.mode) ||
+    !hasRoutes(g.operation === 'bunker' ? 'bunker' : g.mode) ||
     g.vehicle ||
     g.extraction ||
     g.mission.transmitting ||
     !p.hp
   )
     return false
+  if (dispatchAction(g, input)) return true
   const press = (text, action) => {
     g.prompt = { action: 'use', text }
     if (input.use) {
@@ -61,6 +68,17 @@ export function portAction(g, input) {
       else message(g, text)
     }
     return true
+  }
+  if (!state.salvaged && near(g, p, stranded, 3.2)) {
+    if (state.searcher != null) return press('Porte blindée · ' + Math.ceil(5 - state.search) + ' s')
+    if (p.carryPose) return press('Déposez le blessé pour forcer le fourgon')
+    return press('Forcer le fourgon · 5 s · Alarme', () => {
+      state.searcher = p.slot ?? 0
+      state.search = 0
+      g.noise = { ...stranded, until: g.time + 7 }
+      spawnPack(g, 4, stranded, 15)
+      message(g, 'Alarme · Tenez près du fourgon', 'build')
+    })
   }
   if (!state.kit && near(g, p, tools, 2.7)) {
     if (p.carryPose) return press('Déposez le blessé pour prendre le kit')
@@ -86,6 +104,7 @@ export function portAction(g, input) {
   const reason = lock(g)
   if (reason) return press(reason)
   if (exit === convoy) {
+    if (blocked13(site13(g))) return press(bulletin(g) ?? 'SEC-13 · Radio en attente')
     const arrival = service(g.phaseTime)
     if (!arrival.open) return press('Convoi dans ' + Math.ceil(arrival.wait) + ' s · Autre sortie H')
     if (!arrival.canBoard) return press('Départ imminent · Attendez le suivant ou rejoignez H')
@@ -122,7 +141,23 @@ function maintain(g, dt) {
 // extraction path never advances a contested or late reservation.
 export function stepRoutes(g, dt) {
   g.transport ??= initialRoutes()
+  lineStep(g, dt)
   maintain(g, dt)
+  const state = g.transport
+  if (state.searcher != null) {
+    const p = g.squad ? g.squad[state.searcher] : g.player
+    if (!p?.hp || p.carryPose || g.extraction || !near(g, p, stranded, 3.2)) {
+      state.searcher = null
+      state.search = 0
+      message(g, 'Fouille interrompue')
+    } else if ((state.search += dt) >= 5 - 1e-8) {
+      state.searcher = null
+      state.salvaged = true
+      placeCrate(g, 'medical', { x: -107, z: 65 })
+      placeCrate(g, 'treasure', { x: -107, z: 67 })
+      message(g, 'Fourgon ouvert · Soins et valeurs disponibles', 'loot')
+    }
+  }
   const e = specialExit(g)
   if (!e) return
   const cancel = (text) => {
@@ -151,12 +186,20 @@ export function stepRoutes(g, dt) {
   if (trip.progress < 1 - 1e-8) return 'waiting'
   trip.progress = 1
   if (g.squad) g.rescues += people.filter((p) => p.carriedBy != null).length
+  if (e.kind === 'column') settle13(g)
   return 'departed'
 }
 
 export function routeGoal(g) {
   const s = g.transport
-  if (!s || g.phase !== 'ground' || !hasRoutes(g.mode) || g.player.down || g.mission.transmitting) return
+  if (
+    !s ||
+    g.phase !== 'ground' ||
+    !hasRoutes(g.operation === 'bunker' ? 'bunker' : g.mode) ||
+    g.player.down ||
+    g.mission.transmitting
+  )
+    return
   const arrival = service(g.phaseTime)
   const exit = specialExit(g)
   if (exit) {
@@ -173,6 +216,8 @@ export function routeGoal(g) {
     )
   }
   if (g.extraction) return
+  const alert = bulletin(g)
+  if (alert) return alert
   if (s.technician != null) return 'Moteur · ' + Math.floor(s.repair * 100) + ' % · Protégez la réparation'
   if (!canExtract(g)) return
   if (around(g, convoy, 35))

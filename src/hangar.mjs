@@ -1,3 +1,4 @@
+import { gunIds, weapons } from './armory.mjs'
 // Les positions des cloisons et du mobilier servent aussi au rendu de l'annexe.
 export const bulkheads = [
   [35, -7.5, 0.22, 5],
@@ -108,9 +109,8 @@ export function hubStation(g, input) {
     message(down ? 'Dortoir à gauche · Garage à droite · Commandement au fond' : 'Embarquement à droite')
   } else if (job === 'ready') p.ready = !p.ready
   else if (job === 'arm') {
-    const names = ['rifle', 'smg', 'shotgun']
-    p.choice = names[(names.indexOf(p.choice) + 1) % 3]
-    message('Arme au départ · ' + ['FA-47', 'Vesper 9', 'Bastion 12'][names.indexOf(p.choice)])
+    p.choice = gunIds[(gunIds.indexOf(p.choice) + 1) % gunIds.length]
+    message('Arme au départ · ' + weapons[p.choice].name)
   } else if (job === 'trophy') {
     const b = g.post.base
     message(b.runs + ' sorties · ' + b.watches + ' défenses · ' + b.stock + ' matériaux')

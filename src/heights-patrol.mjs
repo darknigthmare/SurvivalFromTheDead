@@ -1,3 +1,5 @@
+import { remainsExpired } from './combat-remains.mjs'
+import { recoverFooting, stumble } from './infected-injury.mjs'
 import { floorMap, lineOfSight } from './heights-space.mjs'
 import { location, rise, side, run } from './heights-layout.mjs'
 import { distance, navigator, move, clamp } from './sim-space.mjs'
@@ -21,7 +23,7 @@ function strike(g, a, people) {
   if (a.cooldown > 0) return
   for (const p of people) {
     if (!p.hp || Math.abs(a.y - p.y) > 1 || distance(a, p) > a.radius + 1.31) continue
-    if (!lineOfSight(a, p, a.y + 1.12, p.y + 1.12)) continue
+    if (!lineOfSight(a, p, a.y + 1.12, p.y + 1.12, 0, g.heights.damage)) continue
     a.attack = 1
     a.cooldown = 1.48
     wound(g, a, p, a.damage)
@@ -36,6 +38,18 @@ const landing = run / 2 + 1.15
 function climb(g, a, people, dt) {
   const f = a.flight
   const forward = Math.sign(f.end - f.begin)
+  const descent = f.to < f.from
+  if (
+    descent &&
+    !f.tripped &&
+    (a.limp || a.lost & 12) &&
+    !a.crawling &&
+    Math.abs(a.z - f.begin) > 1.15 + run * 0.34
+  ) {
+    f.tripped = true
+    stumble(g, a, (a.injuries?.legL || 0) > (a.injuries?.legR || 0) ? -1 : 1, true)
+  }
+  if (a.stumble && recoverFooting(g, a)) return
   const speed = Math.min(a.pace, 3.8) * 0.89
   a.z += forward * Math.min(speed * dt, Math.abs(f.end - a.z))
   const t = clamp((Math.abs(a.z - f.begin) - 1.15) / run, 0, 1)
@@ -59,6 +73,10 @@ function reach(g, a, p, dt) {
   if (!site) return
   const heading = side(a.floor)
   const next = a.floor + Math.sign(p.floor - a.floor)
+  if (site.id === 'estate' && g.heights.damage?.stairs && Math.min(next, a.floor) === 0) {
+    a.speed = 0
+    return
+  }
   const goal = { x: site.x + heading * (next - a.floor) * 1.17, z: site.z + heading * landing }
   if (distance(a, goal) < 0.105) {
     a.flight = { x: goal.x, begin: goal.z, end: site.z - heading * landing, from: a.floor, to: next }
@@ -67,7 +85,7 @@ function reach(g, a, p, dt) {
   }
   const h = g.heights
   h.floor = a.floor
-  h.space = floorMap(a.floor, site, true)
+  h.space = floorMap(a.floor, site, true, h.damage)
   const key = site.id + '-' + a.floor + '>' + next
   const waypoint = path(g, key)(a, goal, g.time)
   const d = distance(waypoint, a)
@@ -101,7 +119,7 @@ function pursuit(g, a, people) {
       p.stairs ||
       a.trail > g.time ||
       a.target === p ||
-      (g.noise?.until > g.time && distance(g.noise, a) < 35) ||
+      (g.noise?.until > g.time && distance(g.noise, a) < 35 * (g.noise.radius ?? 1)) ||
       (p.speed > 1 && d < (p.speed > 5 ? 21 : 13))
     if (disturbed) {
       range = d
@@ -128,9 +146,7 @@ export function patrol(g, dt) {
     const a = actors[i]
     if (a.dead) {
       animate(a, dt)
-      a.dead = Math.min(1, a.dead + dt * 0.86)
-      a.sinceDeath = (a.sinceDeath ?? 0) + dt
-      if (a.sinceDeath > 2.6) actors.splice(i, 1)
+      if (remainsExpired(g, a, dt)) actors.splice(i, 1)
       continue
     }
     if (a.flight) {
@@ -166,7 +182,7 @@ export function patrol(g, dt) {
     const floor = p.floor ?? 0
     const offset = floor * rise
     h.floor = floor
-    h.space = floorMap(floor, location(p), true)
+    h.space = floorMap(floor, location(p), true, h.damage)
     g.actors = group.actors
     if (squad) g.squad = party
     g.player = p

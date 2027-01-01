@@ -3,6 +3,7 @@
 export const rise = 3.24
 export const extent = 104
 export const run = 7
+export const treadCount = 18
 export const portals = [
   { x: -4, z: 109.31, yaw: Math.PI, entry: { x: -6, z: 103.5 }, name: 'A7 · Bellevue' },
   { x: 109.31, z: 46, yaw: -Math.PI / 2, entry: { x: 6, z: -103.5 }, name: 'A7 · Les Pins' },
@@ -144,7 +145,7 @@ function structure(site) {
       put('plant', 1.16 * (basement ? 1 : side(floor)), 0, 2.21, 6.788, roof ? 1.38 : 2.57)
     if (!roof) {
       const f = side(floor)
-      const count = 18
+      const count = treadCount
       for (let i = 0; i < count; i++) {
         const t = (i + 0.5) / count
         slab(

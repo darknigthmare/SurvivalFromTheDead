@@ -1,6 +1,7 @@
 import { Mesh, MeshStandardMaterial } from 'three'
 import { Surface, nylon, camo, metal, surfaceMap } from './models-surface.mjs'
 import { finishes } from './models-tailoring.mjs'
+import { transfer } from './models-reach.mjs'
 import { liftWrist } from './models-motion.mjs'
 
 const sides = [-1, 1]
@@ -74,19 +75,21 @@ export function patientSupport(actor) {
 // All three networked models have the same yaw and time, with the two
 // carriers at ±1.15 m. Shared springs keep wrists and handles in phase.
 export function transport(b, pose, time, breath, lift) {
-  b.receiver.scale.setScalar(0.0001)
+  b.receiver?.scale.setScalar(0.0001)
   if (pose === 'front' || pose === 'rear') {
     const front = pose === 'front'
-    b.chest.rotation.x = -0.113 + 0.014 * breath
+    b.chest.rotation.x = -0.113 + 0.014 * breath + 0.46 * transfer(time, 6)
+    b.chest.rotation.z += 0.62 * transfer(time, 8)
+    b.chest.rotation.y += 0.38 * transfer(time, 7)
     b.head.rotation.x = 0.058
     if (front) b.pack.scale.z = 0.53
     for (const s of sides) liftWrist(b, s, s * 0.327, 0.836 + lift, front ? 0.038 : -0.035)
   } else if (pose === 'stretcher') {
-    b.pack.scale.setScalar(0.0001)
+    b.pack?.scale.setScalar(0.0001)
     b.hips.position.set(0, 0.965 + lift, -0.006)
     b.hips.rotation.set(Math.PI / 2, 0, 0)
     b.chest.rotation.set(0.019 * breath + 0.027, 0, 0.013)
-    b.head.rotation.set(0.053, -0.309, 0.053)
+    b.head.rotation.set(0.053 + 0.26 * transfer(time, 6), -0.309 + 0.08 * transfer(time, 0), 0.053)
     for (const s of sides) {
       b['leg' + s].rotation.set(0.105, 0, s * 0.014)
       b['knee' + s].rotation.set(-0.16, 0, 0)
@@ -100,14 +103,14 @@ export function transport(b, pose, time, breath, lift) {
     liftWrist(b, -1, -0.38, 1.39 + lift, 0.114)
     liftWrist(b, 1, 0.412, 1.418 + lift, 0.161)
   } else if (pose === 'shouldered') {
-    b.pack.scale.setScalar(0.0001)
+    b.pack?.scale.setScalar(0.0001)
     b.hips.position.set(-0.1, 1.559 + lift, 0.203)
     b.hips.quaternion.set(-0.5, -0.5, -0.5, 0.5)
     b.chest.rotation.set(-0.244 + 0.022 * breath, 0, 0.091)
     b.head.rotation.set(-0.375, 0.412, 0)
     for (const s of sides) {
       b['leg' + s].rotation.set(0.571 + s * 0.056, 0, 0.11 * s)
-      b['knee' + s].rotation.set(0.78 + 0.083 * s, 0, 0)
+      b['knee' + s].rotation.set(-0.78 + 0.083 * s, 0, 0)
       b['ankle' + s].rotation.set(-0.265, 0.13 * s, 0)
       liftWrist(b, s, 0.558 + s * 0.139, 0.963 + lift, 0.228 + 0.159 * s)
     }

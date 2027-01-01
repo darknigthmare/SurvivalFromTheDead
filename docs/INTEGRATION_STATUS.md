@@ -1,6 +1,6 @@
 # État de l’intégration
 
-## Massilia 0.8
+## Massilia 0.11
 
 Le [guide du jeu](../README.md) et les [contrôles reproductibles](MASSILIA.md) concernent le client livré depuis `index.html`. Il utilise `src/simulation.mjs` pour la soute, le largage, les combats et les issues. Le mode Siège fait le lien avec les groupes de `src/horde-aggregate.mjs`. La progression et la réserve sont conservées dans le navigateur.
 
@@ -10,7 +10,9 @@ La ligne M2 fonctionne en groupe et en solo. Les Hautes-Terres sont accessibles 
 
 Les modules `identity` et `outpost` gèrent respectivement l’ancien sac perdu dans les trois secteurs et l’économie coopérative. Le module `acoustics` filtre les sons du moteur Web Audio. Les guides [Hautes-Terres](HAUTEURS.md), [Escouade](ESCOUADE.md), [Personnages](PERSONNAGES.md) et [Hébergement](HEBERGEMENT.md) permettent de reproduire les contrôles.
 
-Le client solo propose trois avions et onze modes. Les [vols](VOL.md) alternatifs, les escortes du réseau d’urgence, l’Infecté et la Guerre de factions sont des opérations solo. Les [nouveaux transports](SORTIES.md) et les [migrations](SURVIE.md) servent également à la simulation réseau. Les 100 connexions du test de charge se répartissent en 25 parties indépendantes.
+Les quinze modes solo proposent trois vols. Le [saut HALO](VOL.md), l’[armurerie](ARMES.md), les [opérations à quatre](OPERATIONS-COOP.md) et [Last Republic](PARIS.md) sont intégrés dans le client. Les anciens essais répartissaient les 100 connexions en 25 parties indépendantes. [Dernière vedette](DERNIERE-VEDETTE.md) ajoute des paliers de 16 à 100 connexions simulées dans un seul salon. Le format reste expérimental.
+
+[Terre 1:1](TERRE.md) relie le SDK Earth Centralisations et les extraits OSM à la préparation des données. La géométrie, les collisions, le globe et les cartes restent disponibles hors ligne. Le SDK privé reste externe. Le [journal](CARRIERES.md) conserve carrières, dépôts et indices entre les opérations.
 
 ## Prototype historique
 

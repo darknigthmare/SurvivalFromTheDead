@@ -1,3 +1,5 @@
+import { pilotAction, pilotRadio, pilotTarget } from './pilot.mjs'
+import { tunnelMap, runGoal, brakeAction, brakeStep } from './metro-tunnel.mjs'
 import { returnInfected } from './identity.mjs'
 import { movement, combat, distraction } from './simulation.mjs'
 import {
@@ -18,9 +20,9 @@ import {
 } from './metro-layout.mjs'
 import { createSpace, distance, clear, street, walkingSpace, navigator } from './sim-space.mjs'
 import { canExtract } from './mission.mjs'
-import { placeCrate, collect, equip, infect, treatPlayer, ration } from './sim-supplies.mjs'
-import { describe } from './scavenger-raid.mjs'
-import { loot, settle } from './match.mjs'
+import { placeCrate, infect, treatPlayer, ration } from './sim-supplies.mjs'
+import { pickup as lootCache } from './salvage.mjs'
+import { settle } from './match.mjs'
 import { spawn, updateActors, wound } from './sim-actors.mjs'
 import { advanceTrauma, antidote } from './medical.mjs'
 
@@ -31,7 +33,13 @@ const through = createSpace(throughSolids, terminal.x, -6)
 // ni dans l'état persistant en cas de migration de l'hôte.
 export function restoreMetroSpace(metro) {
   if (!metro) return metro
-  const value = metro.aboard ? (metro.linked ? through : coach) : floor
+  const value = metro.brake?.open
+    ? tunnelMap(metro.linked)
+    : metro.aboard
+      ? metro.linked
+        ? through
+        : coach
+      : floor
   if (metro.space !== value) Object.defineProperty(metro, 'space', { value, configurable: true })
   return metro
 }
@@ -131,6 +139,7 @@ export function descend(g, stop) {
     power: false,
     shockUntil: 0,
   }
+  if(g.transport?.dispatch?.powered)destination.power=true
   restoreMetroSpace(destination)
   destination.clock = g.time
   const surface = {}
@@ -169,27 +178,6 @@ function finish(g, outcome) {
   g.prompt = null
 }
 
-function lootCache(g, c) {
-  const { cash, items } = collect(g, c, g.raid.bag)
-  const rewards = []
-  if (cash) {
-    g.player.loot += cash
-    loot(g.match, 'local', cash)
-    rewards.push('+' + cash + ' CR')
-    if (c.kind === 'medical') {
-      ++g.player.trauma.doses
-      rewards.push('Antidote')
-    }
-  }
-  if (Object.keys(items).length) rewards.push(describe({ items }))
-  equip(g.player, g.raid.bag)
-  if (c.identity && rewards.length) {
-    g.recoveredIdentity = true
-    rewards.unshift('Ancien sac')
-  }
-  message(g, rewards.join(' · ') || 'Sac plein', rewards.length ? 'loot' : 'message')
-}
-
 function lock(g) {
   if (g.mode === 'rescue' && !canExtract(g)) return 'Secourez le contact au port'
   if (g.mode === 'endless' && !canExtract(g)) return 'Tenez jusqu’à la vague 4 au port'
@@ -209,11 +197,14 @@ export function metroGoal(g) {
   if (p.down) return (p.carryPose ? 'Transport en cours' : 'À terre') + ' · ' + Math.ceil(p.down) + ' s'
   if (g.extraction) {
     if (m.aboard) {
+      if (m.brake) return runGoal(g)
       if (g.extraction.progress >= 1 && g.mates?.some((a) => a.disconnected))
         return 'Rame en attente · Liaison perdue'
       if (g.extraction.progress >= 1 && g.mates?.some((a) => a.down)) return 'Secourez les blessés de la rame'
       const location = !m.linked
-        ? 'Défendez la rame · Sas à l’arrière'
+        ? m.emergencyUsed
+          ? 'Défendez la rame · Sas à l’arrière'
+          : 'Défendez la rame · Frein à l’avant'
         : p.x < terminal.x + rearOffset / 2
           ? 'Voiture 02 · Fret'
           : 'Sas ouvert · Voiture 02'
@@ -228,6 +219,11 @@ export function metroGoal(g) {
     return left > 0
       ? 'Tenez le quai · Rame dans ' + left + ' s'
       : 'Embarquement · ' + Math.ceil(8 * (1 - g.extraction.progress)) + ' s'
+  }
+  const onboard = pilotTarget(g)
+  if (onboard && (p.x < -38 || g.pilot.played) && !g.pilot.choice) {
+    if (g.pilot.played && m.power) return 'Vol 07 · Joliette-Basse · R diffuser ou S sceller'
+    return 'Vol 07 · ' + onboard.code + ' ' + onboard.name + ' · ' + Math.ceil(distance(p, onboard)) + ' m'
   }
   if (p.z > 16.2) {
     if (!m.backup) return 'Joliette-Basse · Groupe de secours · ' + Math.ceil(distance(p, joliette)) + ' m'
@@ -255,6 +251,7 @@ function branch(g) {
 }
 export function enterTrain(g) {
   const m = g.metro
+  m.station = { actors: g.actors, crates: g.crates, horde: g.horde, wave: g.wave, noise: null, decoy: null }
   m.aboard = true
   m.boardedAt = m.clock
   restoreMetroSpace(m)
@@ -267,6 +264,7 @@ export function enterTrain(g) {
 }
 function aboard(g, input, transport) {
   const m = g.metro
+  if (brakeAction(g, input)) return
   if (!m.linked && near(g, gangway, 2.1)) {
     if (!input.use) return prompt(g, 'Déverrouiller le sas · Fret voiture 02')
     m.linked = true
@@ -315,6 +313,7 @@ export function actions(g, input, transport = false) {
     }
     return
   }
+  if (!g.squad && pilotAction(g, input)) return
   const bag = !g.squad && g.crates.find((c) => c.identity && near(g, c, 1.55))
   if (bag) return input.use ? lootCache(g, bag) : prompt(g, 'Reprendre mon ancien sac')
   if (!g.squad)
@@ -426,7 +425,7 @@ export function stepMetro(g, input, dt) {
     return true
   }
   if (input.antidote) antidote(g, p)
-  if (input.heal) treatPlayer(g)
+  treatPlayer(g, input, dt)
   if (input.ration) ration(g)
   movement(g, m.aboard && input.jump ? { ...input, jump: false } : input, dt)
   if (g.decoy && g.time >= g.decoy.until) g.decoy = null
@@ -437,12 +436,17 @@ export function stepMetro(g, input, dt) {
     finish(g, 'dead')
     return true
   }
+  pilotRadio(g)
   actions(g, input)
   if (g.phase !== 'metro') return true
   metroFight(g, input, dt)
   updateActors(g, dt)
   if (!p.hp) finish(g, 'dead')
   else if (g.extraction) {
+    if (brakeStep(g, dt, restoreMetroSpace, ascend)) {
+      if (!p.hp) finish(g, 'dead')
+      return true
+    }
     const amount = (m.clock - g.extraction.opens) / 8
     g.extraction.progress = Math.min(1, Math.max(0, amount))
     if (!m.aboard && amount >= 0 && service(m.clock).doors >= 0.95) boardAlone(g)

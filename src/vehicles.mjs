@@ -1,3 +1,9 @@
+import { callPatrol } from './relay-aftermath.mjs'
+import { restoreEntrances } from './yard-memory.mjs'
+import { pump, site13 } from './dispatch-layout.mjs'
+import { issueParcels } from './refuge-return.mjs'
+import { repairStock, restoreMotor } from './work-orders.mjs'
+import { perks } from './careers.mjs'
 import { bounds, districts } from './world-layout.mjs'
 import { clamp, distance, clear, street, move } from './sim-space.mjs'
 import { coverAt, damageCover } from './sim-cover.mjs'
@@ -81,17 +87,31 @@ export function parking() {
 function service(g, v, repair) {
   if (Math.abs(v.v) > 0.2) return notify(g, 'Immobilisez le véhicule')
   const item = repair ? 'repair' : 'tank'
-  if (repair ? [v.hp, v.engine, v.tank, ...v.wheels].every((n) => n === 100) : v.fuel >= 100)
+  if (repair ? !v.panes && !v.burn && [v.hp, v.engine, v.tank, ...v.wheels].every((n) => n === 100) : v.fuel >= 100)
     return notify(g, repair ? 'Véhicule intact' : 'Réservoir plein')
-  if (!g[item] && !consume(g.raid.bag, 'parts', 2)) return notify(g, 'Il faut 2 pièces')
-  g[item] = false
+  const s = site13(g)
+  if (!repair && g.phase === 'ground' && s?.powered && distance(v, pump) < 4.25 && s.fuel > 0) {
+    const dose = Math.min(s.fuel, 100 - v.fuel)
+    s.fuel -= dose
+    v.fuel += dose
+    return notify(g, 'Pompe P · +' + Math.round(dose) + ' · Réserve ' + Math.floor(s.fuel), 'build')
+  }
+  if (repair && restoreMotor(g, v)) return
+  const spare = !repair && g.spare13
+  if (spare) g.spare13 = false
+  else {
+    if (!g[item] && !consume(g.raid.bag, 'parts', 2)) return notify(g, 'Il faut 2 pièces')
+    g[item] = g[item] === 2 ? true : false
+  }
   if (repair) {
     for (const key of ['hp', 'engine', 'tank']) v[key] = Math.min(100, v[key] + 60)
+    v.burn=v.leak=v.wreck=v.glassHit=null
+    v.puncture=v.panes=0
     v.wheels.fill(100)
     v.tires = 100
     v.contact = null
   } else v.fuel = Math.min(100, v.fuel + 60)
-  notify(g, repair ? 'Véhicule réparé' : 'Pompe de secours activée', 'build')
+  notify(g, repair ? 'Véhicule réparé' : spare ? 'Bidon d’Inès utilisé' : 'Pompe de secours activée', 'build')
 }
 
 // L'adhérence agit sur l'accélération, le freinage et le lacet. La vitesse
@@ -152,6 +172,10 @@ function collision(g, v, speed) {
 }
 
 function drive(g, v, input, dt) {
+  if (v.box?.opened && (input.forward || Math.abs(v.v) > 0.15)) {
+    v.box.opened = false
+    v.box.at = g.time
+  }
   const p = g.player
   if (input.reload || input.melee) service(g, v, input.reload)
   const previous = { x: v.x, z: v.z, yaw: v.yaw }
@@ -203,7 +227,13 @@ function control(g, input, dt) {
   if (p.role === 'gunner') p.aim += (Number(Boolean(input.aim && !p.reload)) - p.aim) * Math.min(1, dt * 15)
   syncCrew(g, v)
   if (Math.abs(v.v) <= 2) {
-    const note = !v.hp || !v.engine ? ' · Moteur HS' : !v.fuel ? ' · Réservoir vide' : ''
+    const note = !v.fuel
+      ? ' · Réservoir vide'
+      : repairStock(g) && p.role === 'driver'
+        ? ' · Kit atelier disponible'
+        : !v.hp || !v.engine
+          ? ' · Moteur HS'
+          : ''
     g.prompt = { action: 'use', text: 'Descendre' + note }
     if (g.squad && Math.abs(v.v) <= 0.2) {
       const request = v.request
@@ -246,7 +276,12 @@ function simulate(g, input, dt) {
     for (const d of districts) {
       if (Math.abs(d.x - p.x) >= d.w / 2 || Math.abs(d.z - p.z) >= d.d / 2 || visited.includes(d.id)) continue
       visited.push(d.id)
-      notify(g, d.name + ' · Secteur reconnu', 'message', p)
+      notify(
+        g,
+        d.name + (g.depots?.includes(d.id) ? ' · Dépôt de secours' : ' · Secteur reconnu'),
+        'message',
+        p,
+      )
     }
   }
   for (const v of g.vehicles) {
@@ -262,26 +297,35 @@ function simulate(g, input, dt) {
   }
 }
 
-export function fieldHooks(base = {}) {
+export function fieldHooks(base = {}, battle) {
   return {
     init(g) {
+      restoreEntrances(base, g)
       g.parkingVersion = 0
       g.driven = 0
       g.visited = []
       g.vehicles = []
       g.vehicle = null
       initRider(g.player)
-      if (g.mode === 'hardcore' || g.mode === 'coop') return
+      if (['hardcore', 'coop', 'infected', 'zero'].includes(g.mode)) return
+      g.depots = Object.keys(base.routes ?? {}).filter((id) => base.routes[id] === 2)
       g.repair = g.tank = base.garage
       g.duty = base.duty
       if (base.arsenal) g.player.reserve += g.player.ammo
       if (g.duty === 'quartermaster') add(g.raid.bag, 'parts', 4)
+      perks(g, base)
+      issueParcels(g)
     },
     land(g) {
+      callPatrol(g, battle)
       const bodies = g.squad ?? [g.player]
       g.vehicles = parking().filter((v) => !bodies.some((p) => !p.left && overlaps(v, p, 0.6)))
       for (const d of districts) {
         const loc = street(d.x, d.z, g)
+        if (g.depots?.includes(d.id)) {
+          const second = street(d.x + 4, d.z - 4, g)
+          placeCrate(g, d.id === 'hospital' ? 'medical' : d.id === 'police' ? 'ammo' : 'supply', second)
+        }
         placeCrate(g, { hospital: 'medical', police: 'ammo', market: 'supply', metro: 'treasure' }[d.id], loc)
       }
     },

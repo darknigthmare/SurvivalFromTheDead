@@ -14,6 +14,12 @@ const notices = libraries
     (name) =>
       name + '\n' + readFileSync(new URL('./node_modules/' + name + '/LICENSE', import.meta.url), 'utf8'),
   )
+  .concat(readFileSync(new URL('./src/art/asphalt-credit.txt',import.meta.url),'utf8'))
+  .concat(readFileSync(new URL('./src/art/cloth-credit.txt', import.meta.url), 'utf8'))
+  .concat(readFileSync(new URL('./src/art/fair-motion.txt', import.meta.url), 'utf8'))
+  .concat(
+    'Cartographie des secteurs © OpenStreetMap contributors · https://www.openstreetmap.org/copyright · Open Database License 1.0 · https://opendatacommons.org/licenses/odbl/1-0/ · Base téléchargeable dans Mode de jeu → Terre 1:1. Globe Natural Earth, domaine public.',
+  )
   .join('\n\n')
 
 // Le build reste statique. Le serveur de développement et la prévisualisation

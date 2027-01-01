@@ -164,7 +164,8 @@ test('un sauvetage est compté uniquement après l’arrivée à la porte', () =
   position(g, 0, 9)
   tick(g, {}, 600)
   assert.equal(g.flight.saved, 4)
-  assert.equal(g.actors.length, 2)
+  // An empty row is no longer a spawn point after evacuation.
+  assert.equal(g.actors.length, 0)
   g.player.hp = 0
   tick(g)
   assert.equal(g.phase, 'end')
@@ -270,6 +271,8 @@ test('les passagers se lèvent du lit ou du siège et conservent un regard indé
 test('un tir au thorax rencontre les dossiers, les têtes au-dessus restent exposées', () => {
   const g = createGame({ flight: 'civil', seed: 0 })
   const a = g.actors[0]
+  tick(g, {}, 275)
+  assert.ok(!a.rest)
   position(g, 1.42, stations[0])
   Object.assign(a, { x: 1.42, z: stations[1] })
   const low = Math.atan(-1.04 / (stations[0] - stations[1]))
@@ -284,7 +287,14 @@ test('trajet jouable sous dépressurisation avec les commandes seules, quatre bl
     const g = createGame({ seed, flight: 'aid' }),
       f = g.flight,
       p = g.player
-    tick(g, { fire: true, aim: true }, 47)
+    // The patient is prone and can be shot in place, below the old eye-level shot.
+    const a = g.actors[0]
+    for (let i = 0; i < 47 && a.hp; i++) {
+      p.yaw = Math.atan2(p.x - a.x, p.z - a.z)
+      p.pitch = Math.atan2(a.y + a.height * 0.59 - 1.6, distance(a, p))
+      tick(g, { fire: true, aim: true })
+    }
+    p.yaw = p.pitch = 0
     assert.equal(p.kills, 1)
     function walkTo(z) {
       for (let i = 0; p.z > z + 0.05 && i < 122; i++)

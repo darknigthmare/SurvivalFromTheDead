@@ -50,7 +50,7 @@ for (const crate of pallets) clinic.push({ ...crate, w: 1.2, d: 1.103, h: 1.343 
 export const flights = {
   cargo: [
     'Cargo',
-    `${cargoDuration} s pour rejoindre la rampe et fouiller la caisse. En escouade, tout le groupe part en cargo.`,
+    `${cargoDuration} s pour appeler la tour depuis le cockpit, fouiller la caisse et rejoindre la rampe. Deux corps sont déjà à bord.`,
   ],
   civil: [
     'Vol civil',
@@ -58,6 +58,6 @@ export const flights = {
   ],
   aid: [
     'Humanitaire',
-    `Aster 07 · ${aidDuration} s pour libérer les blessés et larguer trois colis. Retrouvez les caisses au sol après le saut.`,
+    `Aster 07 · ${aidDuration} s pour libérer les blessés et larguer trois colis. Retrouvez les caisses au sol. En Survie classique, Signal perdu ou de nuit, escortez le premier blessé évacué jusqu’à Saint-Roch.`,
   ],
 }

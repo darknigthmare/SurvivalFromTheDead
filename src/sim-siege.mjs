@@ -1,3 +1,4 @@
+import { eyeLine } from './stance.mjs'
 import { activate, createPopulation, deactivate } from './horde-aggregate.mjs'
 import { random, spawn } from './sim-actors.mjs'
 import { infected, waveKind } from './infected.mjs'
@@ -51,7 +52,7 @@ function hidden(g, pos, minRange) {
     const d = distance(p, pos)
     if (d < minRange) return false
     const forward = (p.x - pos.x) * Math.sin(p.yaw) + (p.z - pos.z) * Math.cos(p.yaw)
-    return forward < -0.08 * d || !clear(p, pos, p.y + 1.6, 2.1, 0)
+    return forward < -0.08 * d || !clear(p, pos, p.y + eyeLine(p), 2.1, 0)
   }
   return g.squad ? g.squad.every(unseen) : unseen(g.player)
 }
@@ -75,7 +76,7 @@ function retire(g) {
 
 function march(g, b) {
   const decoy = g.decoy && g.time - g.decoy.start > 0.6 && distance(b, g.decoy) < 38
-  const noise = g.noise?.until > g.time && distance(b, g.noise) < 55
+  const noise = g.noise?.until > g.time && distance(b, g.noise) < 55 * (g.noise.radius ?? 1)
   const focus = decoy ? g.decoy : noise ? g.noise : g.player
   if (distance(b, focus) < 20) return
   const waypoint = (decoy ? g.decoy.navigate : g.navigate)(b, focus, g.time)

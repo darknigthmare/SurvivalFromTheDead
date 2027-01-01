@@ -1,3 +1,5 @@
+import { casesOf } from './aster-record.mjs'
+import { followRoad } from './pursuit.mjs'
 import { returnInfected } from './identity.mjs'
 import { clear, distance, navigator } from './sim-space.mjs'
 import { cacheSpots, hostiles, portals } from './heights-layout.mjs'
@@ -147,6 +149,7 @@ function cross(g, e, people) {
   const convoy = (g.vehicles ?? []).filter((v) => people.some((p) => p.vehicleId === v.id))
   const places = arrival(g, destination, e, people, convoy, up)
   if (!places) return message(g, 'Sortie A7 encombrée · Essayez l’autre accès')
+  followRoad(g, e, up)
   if (g.squad) releasePatients(g)
   for (const v of convoy) {
     g.vehicles.splice(g.vehicles.indexOf(v), 1)
@@ -220,6 +223,15 @@ export function roadGate(g, input = {}) {
     return false
   const e = portals.find((s) => distance(p, up ? s : s.entry) < (g.vehicle ? 6.28 : 3.63))
   if (!e) return false
+  if (
+    up &&
+    g.sos?.team &&
+    casesOf(g).some(s => s.ally.car != null &&
+      g.squad.some((q) => !q.left && q.vehicleId === s.ally.car))
+  ) {
+    g.prompt = { action: 'use', text: 'Déchargez le patient d’Aster avant l’A7' }
+    return true
+  }
   const team = crew(g),
     origin = up ? e : e.entry
   const count = team.filter((member) => ready(g, member, origin)).length

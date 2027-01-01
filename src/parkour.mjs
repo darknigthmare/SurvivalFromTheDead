@@ -1,3 +1,5 @@
+import { terraces, ropeEnd } from './terraces.mjs'
+import { edge as lipWidth } from './glide.mjs'
 import { bounds, obstacles } from './world-layout.mjs'
 import { clamp, clear, walkingSpace } from './sim-space.mjs'
 
@@ -6,6 +8,15 @@ import { clamp, clear, walkingSpace } from './sim-space.mjs'
 const surfaces = obstacles.filter(
   (b) => ['cargo', 'crate', 'barrier', 'car'].includes(b.kind) && b.h >= 0.65 && b.h <= 2.65,
 )
+// Préserver les anciens indices de surfaces lors de la reprise du serveur.
+const lowCount = surfaces.length
+surfaces.push(...terraces.map(({ box }) => box))
+export function onTerrace(p, id) {
+  const b = terraces[id - 1]
+  p.parkour = { ...roof(b.box), terrace: id }
+  p.vy = p.speed = 0
+  p.y = b.box.h
+}
 const ease = (t) => t * t * (3 - 2 * t)
 const step = (u, a, b) => ease(clamp((u - a) / (b - a), 0, 1))
 const at = (p, dx, dz, d) => ({ x: p.x + d * dx, z: p.z + d * dz })
@@ -34,7 +45,8 @@ function start(g, input) {
   const map = walkingSpace(g)
   let hit,
     edge = Infinity
-  for (const b of surfaces) {
+  for (let i = 0; i < lowCount; i++) {
+    const b = surfaces[i]
     for (const axis of ['x', 'z']) {
       const x = axis === 'x',
         dir = x ? dx : dz
@@ -101,10 +113,41 @@ function walkRoof(g, a, input, dx, dz, dt) {
   const sprint =
     input.sprint && !input.aim && !input.fire && input.forward > 0 && !p.exhausted && !p.trauma?.fracture
   if (clear(p, q, b.h, b.h, r, map)) {
-    if (inside(b, q)) {
+    if (inside(b, q, a.terrace ? -lipWidth : 0)) {
       p.x = q.x
       p.z = q.z
       p.speed = Math.hypot(dx, dz) / dt
+    } else if (a.terrace) {
+      const deck = terraces[a.terrace - 1]
+      const line = deck.lines.find(
+        (l) => Math.hypot(p.x - l.x, p.z - l.z) < 1.39 && l.dx * dx + l.dz * dz > 0,
+      )
+      if (line) {
+        const end = ropeEnd(line)
+        if (free(g, end, r + 0.04)) {
+          p.parkour = {
+            ...a,
+            kind: 'drop',
+            busy: true,
+            t: 0,
+            line,
+            duration: 0.42 + b.h / 5.3,
+            begin: { x: p.x, z: p.z },
+            end,
+          }
+          g.events?.push({ type: 'jump', slot: p.slot })
+        } else {
+          if (!(a.notice > g.time)) {
+            a.notice = g.time + 2
+            g.events?.push({ type: 'message', text: 'Rappel bloqué · Essayez l’autre ligne', slot: p.slot })
+          }
+        }
+      } else {
+        // Glisser le long de la rive plutôt que de s'accrocher en diagonale.
+        if (inside(b, { x: q.x, z: p.z }, -lipWidth)) p.x = q.x
+        if (inside(b, { x: p.x, z: q.z }, -lipWidth)) p.z = q.z
+        p.speed = Math.hypot(dx, dz) / dt
+      }
     } else {
       const alongX = Math.abs(q.x - b.x) > b.w / 2
       const end = { ...q }
@@ -144,13 +187,21 @@ function cross(g, a, dt) {
   p.aim = (p.aim || 0) * Math.max(0, 1 - dt * 18)
   p.sprint = (p.sprint || 0) * Math.max(0, 1 - dt * 14)
   const run = drop ? 0 : step(t, 0, 0.209)
-  const stride = drop ? step(t, 0, 0.34) : climb ? step(t, 0.61, 0.963) : step(t, 0.304, 0.734)
+  const stride = a.terrace
+    ? step(a.t * a.duration, 0, 0.39)
+    : drop
+      ? step(t, 0, 0.34)
+      : climb
+        ? step(t, 0.61, 0.963)
+        : step(t, 0.304, 0.734)
   const originX = begin.x + ((approach?.x ?? begin.x) - begin.x) * run
   const originZ = begin.z + ((approach?.z ?? begin.z) - begin.z) * run
   const x = originX + (end.x - originX) * stride,
     z = originZ + (end.z - originZ) * stride
   let y
-  if (drop) {
+  if (a.terrace) {
+    y = top * (1 - step(t * a.duration, 0.41, a.duration))
+  } else if (drop) {
     y = Math.max(0, top - 7 * Math.max(0, t * a.duration - 0.15) ** 2)
   } else if (climb) {
     const grab = top - 1.727
@@ -173,7 +224,7 @@ function cross(g, a, dt) {
   const onTop = safe ? climb : drop
   p.y = onTop ? top : 0
   p.vy = p.speed = 0
-  p.parkour = onTop ? roof(b) : null
+  p.parkour = onTop ? { ...roof(b), ...(a.terrace ? { terrace: a.terrace } : {}) } : null
 }
 
 // Returns true only while this module owns displacement. Failed attempts

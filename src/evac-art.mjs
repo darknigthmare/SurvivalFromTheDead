@@ -2,7 +2,9 @@ import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { batch } from './world-batch.mjs'
 import { paint } from './cabin-finish.mjs'
-import { convoy, floatplane, tools, hasRoutes } from './evac-layout.mjs'
+import { stranded, convoy, floatplane, tools, hasRoutes } from './evac-layout.mjs'
+import { equipment } from './dispatch-art.mjs'
+import { blocked13, site13 } from './dispatch-layout.mjs'
 import { service } from './evac-routes.mjs'
 
 const source = new URL('./art/evac.glb', import.meta.url).href
@@ -229,9 +231,14 @@ function trucks(parent, economy, parts) {
   }
   const m = new T.Matrix4()
   let previousOffset
-  return (elapsed, flash) => {
-    const offset =
-      elapsed < 12 ? (12 - elapsed) ** 1.68 * 1.52 : elapsed > 32 ? -((elapsed - 32) ** 1.72) * 1.22 : 0
+  return (elapsed, flash, rescue) => {
+    const offset = rescue
+      ? rescue.truck - 76.08
+      : elapsed < 12
+        ? (12 - elapsed) ** 1.68 * 1.52
+        : elapsed > 32
+          ? -((elapsed - 32) ** 1.72) * 1.22
+          : 0
     fleet.visible = offset > -138
     if (!fleet.visible) return
     if (previousOffset !== offset) {
@@ -240,7 +247,11 @@ function trucks(parent, economy, parts) {
       wheels.instanceMatrix.needsUpdate = true
       previousOffset = offset
     }
-    door.position.x = 0.925 * clamp((elapsed - 12) * 2) * clamp((32 - elapsed) * 2)
+    door.position.x = rescue
+      ? rescue.stage === 'run'
+        ? 0
+        : 0.925
+      : 0.925 * clamp((elapsed - 12) * 2) * clamp((32 - elapsed) * 2)
     bulb.material.color.set(flash && Math.sin(elapsed * 8.15) > 0.28 ? 0xfffdb1 : 0xff7816)
   }
 }
@@ -266,22 +277,65 @@ export function routeScenery(city, textures, economy) {
     prop = parts('Helice')
   plane.add(prop)
   yard.add(plane)
+  const wrecks = new T.Group()
+  city.add(wrecks)
+  const door = parts('Porte')
+  for (const [z, yaw, roll] of [
+    [stranded.z, Math.PI / 2, 0.055],
+    [stranded.z - 10.2, Math.PI / 2, -0.124],
+  ]) {
+    const van = parts('Calanques')
+    van.position.set(-110.35, -0.171, z)
+    van.rotation.set(roll, yaw, 0.026, 'YXZ')
+    van.traverse((object) => {
+      if (!object.isMesh) return
+      object.material.color.multiplyScalar(0.45)
+    })
+    for (const side of [-1, 1])
+      for (const x of [-2.96, -1.47, 2.69]) {
+        if (x > 0 && side === 1) continue
+        const wheel = parts('Pneu')
+        wheel.position.set(x, 0.589, side * 1.045)
+        van.add(wheel)
+      }
+    van.add(z === stranded.z ? door : parts('Porte'))
+    wrecks.add(van)
+  }
+  const register = board(yard, -108.98, 3.16, stranded.z, Math.PI / 2, 4.76, 0.92, 'F')
   const motor = kit(yard, textures)
   const announce = road(yard, textures)
   const repair = dock(yard, textures)
   const drive = trucks(yard, economy, parts)
+  const dispatch = equipment(yard, textures, board, circle)
   return (game, settings) => {
     if (game.phase === 'end') return
-    yard.visible = hasRoutes(game.mode)
+    yard.visible = !game.duel && hasRoutes(game.operation === 'bunker' ? 'bunker' : game.mode)
     if (!yard.visible) return
+    dispatch(game)
+    const distress = blocked13(site13(game)) ? site13(game) : null
     const { time, phaseTime, transport } = game
     const { elapsed, wait, left, open, canBoard } = service(phaseTime)
+    const forcing = transport?.searcher != null
+    door.position.x = transport?.salvaged ? 1.14 : 0
+    register(
+      'SECOURS   /   13',
+      transport?.salvaged
+        ? 'FOURGON OUVERT'
+        : forcing
+          ? 'ALARME   ' + Math.ceil(5 - transport.search) + ' s'
+          : 'PORTE BLOQUÉE',
+      !!transport?.salvaged,
+    )
     motor.visible = !transport?.kit
     announce(
-      'CONVOI EST',
-      open
-        ? (canBoard ? 'DÉPART  ' : 'FERMETURE  ') + Math.ceil(left) + ' s'
-        : 'ARRIVÉE  ' + Math.ceil(wait) + ' s',
+      distress ? 'DÉTACHEMENT 13' : 'CONVOI EST',
+      distress
+        ? distress.route
+          ? 'DÉTOUR ' + (distress.route === 'S' ? 'SUD' : 'NORD')
+          : 'EN PANNE · RADIO 13'
+        : open
+          ? (canBoard ? 'DÉPART  ' : 'FERMETURE  ') + Math.ceil(left) + ' s'
+          : 'ARRIVÉE  ' + Math.ceil(wait) + ' s',
       canBoard,
     )
     repair(
@@ -295,7 +349,7 @@ export function routeScenery(city, textures, economy) {
             : 'KIT  K  REQUIS',
       transport?.repaired,
     )
-    drive(elapsed, settings?.flashes)
+    drive(elapsed, settings?.flashes, distress)
     plane.position.set(59.18, -2.015 + 0.044 * Math.sin(time * 0.96), -88.92)
     plane.rotation.set(0.013 * Math.cos(0.61 * time), -0.32, 0.019 * Math.sin(0.85 * time), 'YXZ')
     prop.rotation.x = transport?.repaired ? time * 28 : 0.63

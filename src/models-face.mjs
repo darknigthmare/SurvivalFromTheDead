@@ -1,6 +1,6 @@
 import { optics, reflections } from './models-optics.mjs'
 import { limbBit } from './combat-limbs.mjs'
-import { Vector3, Vector4 } from 'three'
+import { Vector2, Vector3, Vector4 } from 'three'
 import { skin } from './models-surface.mjs'
 import { pulse, ramp } from './models-motion.mjs'
 
@@ -107,11 +107,16 @@ export function expression(b, time, seed, strain, hurt, alarm, breath, sleep) {
 // Localized discolouration and skin sheen. Bind-space coordinates follow
 // deformation of the wounded region. No decals, screen-space masks or
 // per-frame changes to the shared geometry are needed.
-export function skinResponse(material, human, passenger = false) {
+export function skinResponse(material, human, passenger = false, serial = 0, kind) {
   const gaze = new Vector4(0, 0, 0, passenger ? 1 : 0)
   const stain = new Vector4(0, 0, 0, 0)
   const complexion = human ? 0 : 1
+  const skinSeed = 1 + ((serial * 13 + kind.length * 7) % 89) * 0.173
+  const torn = { value: new Vector2() }
+  const decay = { value: human || passenger ? 0 : skinSeed }
   material.onBeforeCompile = (shader) => {
+    shader.uniforms.decaySeed = decay
+    shader.uniforms.torn = torn
     shader.uniforms.gaze = { value: gaze }
     shader.uniforms.contactMark = { value: stain }
     shader.uniforms.exposedFace = { value: complexion }
@@ -122,14 +127,23 @@ export function skinResponse(material, human, passenger = false) {
         '#include <begin_vertex>\nrestPosition=position;',
       )
     shader.fragmentShader =
-      'varying vec3 restPosition;\nuniform vec4 contactMark;\nuniform vec4 gaze;\nuniform float exposedFace;\n' +
+      'varying vec3 restPosition;\nuniform vec4 contactMark;\nuniform vec4 gaze;\nuniform float exposedFace;\nuniform float decaySeed;\nuniform vec2 torn;\n' +
       shader.fragmentShader
         .replace(
           '#include <roughnessmap_fragment>',
           `#include <roughnessmap_fragment>
-      float thread=texelRoughness.r-.502;
+      float thread=texelRoughness.a-.502;
       diffuseColor.rgb*=1.+thread*.56;
       vec3 tissue=restPosition;
+      if(torn.x+torn.y>0. && tissue.z<-.031 && tissue.z>-.293 && tissue.y<1.46 && abs(tissue.x)<.204){
+        float r=min(torn.x>.5?length((tissue.xy-vec2(-.014,1.074))/vec2(.132,.101)):3.,
+                    torn.y>.5?length((tissue.xy-vec2(.055,1.30))/vec2(.102,.116)):3.);
+        r+=.051*sin(275.*tissue.x)*sin(301.*tissue.y)+.034*cos(421.*tissue.y+114.*tissue.z);
+        if(r<.89)discard;
+        float rim=1.-smoothstep(.88,1.39,r);
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.11,.009,.006)*(1.+thread),rim);
+        roughnessFactor=mix(roughnessFactor,.38,rim);
+      }
       float faceZone=exposedFace*smoothstep(1.48,1.54,tissue.y)*(1.-smoothstep(1.671,1.71,tissue.y))
         *(1.-smoothstep(-.116,-.057,tissue.z));
       if(faceZone>.01){
@@ -159,16 +173,45 @@ export function skinResponse(material, human, passenger = false) {
         .replace(
           '#include <opaque_fragment>',
           `
+        // Thin, backlit skin at the rims of the nose, ears and jaw.
+        float pinna=smoothstep(.072,.095,abs(tissue.x))*smoothstep(1.528,1.561,tissue.y)*(1.-smoothstep(1.63,1.678,tissue.y));
         float skinEdge=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),2.);
         outgoingLight+=faceZone*diffuseColor.rgb*vec3(.163,.088,.054)*skinEdge;
+        outgoingLight+=pinna*skinEdge*diffuseColor.rgb*vec3(.31,.091,.055);
+        outgoingLight+=faceZone*vec3(.011,.009,.009)*smoothstep(.13,.93,normal.z);
         ${reflections}
         #include <opaque_fragment>`,
         )
   }
-  return (impact, trauma, pain, hit, lost = 0, time = 0, closure = 0) => {
-    gaze.z = closure
+  return (
+    impact,
+    trauma,
+    pain,
+    hit,
+    lost = 0,
+    time = 0,
+    closure = 0,
+    disease = 0,
+    vital,
+    exposed = 0,
+    gore = true,
+  ) => {
+    torn.value.set(gore && exposed & 32 ? 1 : 0, gore && exposed & 64 ? 1 : 0)
+    decay.value = gore && ((!human && !passenger) || disease > 0) ? skinSeed : 0
+    if (passenger) {
+      gaze.w = 1 - disease
+    }
+    gaze.z = Math.min(1, closure)
     gaze.x = 0.944 * Math.tanh(3.21 * Math.sin(time * 1.15)) + 0.263 * Math.sin(7.7 * time)
     gaze.y = 0.28 * Math.cos(time * 2.22) + 0.221 * Math.sin(time * 7.4)
+    if (vital) {
+      gaze.x = gaze.x * (1 - 0.63 * Math.abs(vital.focus)) + vital.look
+      gaze.y += vital.tilt
+    }
+    if (!gore) {
+      stain.w = 0
+      return
+    }
     const part = impact?.region,
       side = impact?.side === -1 ? -1 : 1
     const strength = Math.max(pain, hit, ramp(trauma?.bruise || 0), ramp(trauma?.bleed || 0))

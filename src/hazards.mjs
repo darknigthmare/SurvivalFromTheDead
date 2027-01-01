@@ -11,6 +11,9 @@ export const basins = [
   { x: 33, z: 78, w: 28, d: 9 },
 ]
 export function floodAt(g, x, z) {
+  const s = g.transport?.dispatch
+  if (g.phase === 'ground' && s && !s.powered && Math.abs(x-114)<5 && z>89 && z<109)
+    return Math.max(g.flood??0,Math.min(.92,s.clock*.08))
   if (!g.flood) return 0
   for (const b of basins) {
     const u = b.w / 2 - Math.abs(x - b.x),

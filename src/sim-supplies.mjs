@@ -1,3 +1,4 @@
+import { treatmentStep, dressWound } from './treatment.mjs'
 import { refresh } from './survival.mjs'
 import { bandage } from './medical.mjs'
 import { advanceInfection, infectionStage } from './infection.mjs'
@@ -12,6 +13,7 @@ export function placeCrate(g, kind, loc, variant = 0) {
   const { bag } = makeCrate(options[variant % options.length])
   const cash = kind === 'treasure' ? 80 : 25
   g.crates.push({ id: ++g.nextId, kind, x: loc.x, z: loc.z, bag, cash })
+  if (g.earth && g.baseSpace.ground) g.crates.at(-1).y = g.baseSpace.ground(loc.x, loc.z)
 }
 
 // A plate is spent once equipped. Spare plates stay in the bag until needed.
@@ -22,9 +24,11 @@ export function equip(body, bag) {
 // Currency does not weigh anything. Emptying the wallet must not delete
 // a remaining stack, or let the next scavenger collect the credits again.
 export function collect(g, crate, bag) {
+  if (!g.crates.includes(crate)) return { cash: 0, items: {} }
   const cash = crate.cash
   crate.cash = 0
   const items = takeLoot(crate.bag, bag)
+  if (cash || Object.keys(items).length) crate.rev = (crate.rev ?? 0) + 1
   if (empty(crate.bag)) g.crates.splice(g.crates.indexOf(crate), 1)
   return { cash, items }
 }
@@ -40,7 +44,7 @@ export function dropPack(g, rival) {
   const cash = rival.loot
   rival.loot = 0
   if (cash || !empty(bag)) {
-    g.crates.push({ id: ++g.nextId, kind: 'treasure', x: rival.x, z: rival.z, bag, cash })
+    g.crates.push({ id: ++g.nextId, kind: 'treasure', fallen: true, x: rival.x, z: rival.z, bag, cash })
   }
 }
 
@@ -51,6 +55,7 @@ export function scavenge(g, rival) {
     range = 10
   const free = rival.bag.capacity - weight(rival.bag)
   for (const crate of g.crates) {
+    if(crate.bearer!=null)continue
     const d = distance(rival, crate)
     if (d >= range || !clear(rival, crate, 0, 0, rival.radius, g)) continue
     if (!crate.cash && !Object.keys(crate.bag.items).some((id) => catalog[id].mass <= free + 1e-9)) continue
@@ -86,9 +91,16 @@ export function infect(g, options) {
   if (after === 'turned') p.hp = 0
 }
 
-export function treatPlayer(g) {
+export function treatPlayer(g, input, dt) {
+  // Appel direct pour les soins scriptés. Les commandes de partie passent par l'horloge.
+  if (!input) return applyTreatment(g)
   const p = g.player
-  if (p.hp === 100 && !p.infection && !p.trauma?.bleed && !p.trauma?.fracture && !p.trauma?.arm) {
+  if (!input.heal && !input.tablet && !p.treatment) return
+  treatmentStep(g, input, dt, p.medkits || g.raid.bag.items.medkit, (side) => applyTreatment(g, side))
+}
+function applyTreatment(g, side) {
+  const p = g.player
+  if (p.hp === 100 && !p.infection && !p.trauma?.bleed && !p.trauma?.fracture && !p.trauma?.arm && !p.trauma?.digit) {
     g.events.push({ type: 'message', text: 'Santé maximale' })
     return
   }
@@ -106,11 +118,14 @@ export function treatPlayer(g) {
     g.events.push({ type: 'message', text: 'Aucun soin disponible' })
     return
   }
-  bandage(p)
+  if (side == null) bandage(p)
+  else dressWound(p, side)
   p.hp = Math.min(100, p.hp + 55)
   const infected = p.infection > 0
   infect(g, { treatment: g.duty === 'medic' ? 70 : 55 })
-  g.events.push({ type: 'heal', text: infected ? 'Infection traitée' : 'Soin appliqué' })
+  if (side == null && p.trauma)
+    p.trauma.procedure = { phase: g.phase, kind: 'patch', at: g.time, duration: 1.45, side: p.impact?.side || -1 }
+  g.events.push({ type: 'heal', completed: side != null, text: infected ? 'Infection traitée' : 'Soin appliqué' })
 }
 
 export function ration(g) {

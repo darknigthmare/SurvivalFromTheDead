@@ -1,8 +1,10 @@
+import { renderParking, parkingPaint } from './earth-motorpool.mjs'
 import { prepareEvac } from './evac-art.mjs'
 import { ambulanceShell, ambulanceEquipment } from './ambulance-art.mjs'
 import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { shadow } from './models-geometry.mjs'
+import { interior, luggage } from './vehicle-interior.mjs'
 import { vehicleEffects } from './vehicle-effects.mjs'
 import { vehiclePose } from './vehicle-smoothing.mjs'
 import { clear, clamp, distance } from './sim-space.mjs'
@@ -21,30 +23,47 @@ export async function prepareFleet() {
 }
 // Une seule matière par coque, avec peinture éraflée à l'endroit touché,
 // noircissement du capot, coulure à l'arrière et feux stop.
-function coachwork(body, economy) {
+function coachwork(body, economy, kind) {
+  const panes = { value: 0 },
+    van = kind === 'ambulance'
+  const windowShader = `
+  float px=panelPos.x, pz=panelPos.z;
+  float pane=abs(px)>.66 && abs(pz-.55)<1.40 ?
+    step(.0,px)+2.*step(.47,pz):4.+step(.0,pz);
+  bool broken=mod(floor(shattered/exp2(pane)),2.)>.5;
+  float shard=fract(sin(dot(floor(panelPos.xz*53.),vec2(23.01,7.83)))*591.42);
+  bool belt=panelPos.y>${van ? '1.27' : '1.01'} && panelPos.y<${van ? '1.96' : '1.41'};
+  if(broken && belt && ${van ? 'pz<-.72' : 'true'} && (abs(px)>.59 || abs(pz-.64)>1.02)) {
+    if(panelPos.y>${van ? '1.3' : '1.04'}+shard*.078) discard;
+    diffuseColor.rgb=vec3(.39,.61,.66);
+  }
+  `
   const scar = new T.Vector4(0, 0, 0, 0),
     parts = new T.Vector4(0, 0, 0, 0)
   body.side = T.FrontSide
   body.envMapIntensity = 1.6
-  if (!economy)
-    body.onBeforeCompile = (shader) => {
-      shader.uniforms.panelDamage = { value: parts }
-      shader.uniforms.panelHit = { value: scar }
-      const declarations = 'varying vec3 panelPos; uniform vec4 panelHit; uniform vec4 panelDamage;\n'
-      shader.vertexShader =
-        declarations +
-        shader.vertexShader.replace(
-          '#include <begin_vertex>',
-          `#include <begin_vertex>
+  body.customProgramCacheKey = () => 'vehicle19' + kind + economy
+  body.onBeforeCompile = (shader) => {
+    shader.uniforms.shattered = panes
+    shader.uniforms.panelDamage = { value: parts }
+    shader.uniforms.panelHit = { value: scar }
+    const declarations =
+      'uniform float shattered; varying vec3 panelPos; uniform vec4 panelHit; uniform vec4 panelDamage;\n'
+    shader.vertexShader =
+      declarations +
+      shader.vertexShader.replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
      panelPos=position;
      float dent=1.-smoothstep(.0,.44,distance(position,panelHit.xyz));
      transformed-=normal*dent*panelHit.w*.088;`,
-        )
-      shader.fragmentShader =
-        declarations +
-        shader.fragmentShader.replace(
-          '#include <color_fragment>',
-          `#include <color_fragment>
+      )
+    shader.fragmentShader =
+      declarations +
+      shader.fragmentShader.replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>
+     ${windowShader}
      vec3 cell=floor(panelPos*vec3(240.,160.,190.));
      float seed=fract(sin(dot(mod(cell,71.),vec3(4.241,13.07,5.51)))*2241.274);
      float dirt=1.-smoothstep(.05,.71,panelPos.y+seed*.26);
@@ -59,11 +78,12 @@ function coachwork(body, economy) {
      float tail=step(2.139,panelPos.z)*step(abs(abs(panelPos.x)-.738),.128)*step(abs(panelPos.y-.791),.106);
      float bikeLamp=panelDamage.w*step(.74,panelPos.z)*step(abs(panelPos.y-.94),.055);
      totalEmissiveRadiance+=vec3(2.2,.045,.009)*max(tail,bikeLamp)*panelDamage.z;`,
-        )
-    }
+      )
+  }
   return (v, scale) => {
     body.color.setScalar(0.54 + 0.006 * v.hp)
-    if (economy) return
+    panes.value = v.panes || 0
+    if (v.parked) body.color.multiply(new T.Color(parkingPaint[v.paint]))
     if (v.contact && !v.contact.friendly) {
       const { x, y, z } = v.contact
       scar.set(x / scale.x, y / scale.y, z / scale.z, Math.min(1, 0.34 + (100 - v.hp) * 0.016))
@@ -86,7 +106,7 @@ export function instantiateVehicle(v, economy, source = cache) {
   const root = new T.Group()
   const shell = v.kind === 'ambulance' ? ambulanceShell() : source.getObjectByName(v.kind).clone()
   const body = (shell.material = shell.material.clone())
-  const paint = coachwork(body, economy)
+  const paint = coachwork(body, economy, v.kind)
   shell.traverse((part) => {
     part.castShadow = !economy
     part.receiveShadow = true
@@ -107,9 +127,11 @@ export function instantiateVehicle(v, economy, source = cache) {
   root.add(shell, shadow(v.radius * 3, v.length * 1.3))
   const clinic = v.clinic ? ambulanceEquipment(shell, v) : null
   const effects = vehicleEffects(root, v, economy)
+  const boot = v.parked ? null : luggage(root, v)
   root.userData.dispose = () => {
     clinic?.dispose()
     effects.dispose()
+    boot?.dispose()
     body.dispose()
   }
   root.userData.update = (g, settings, camera) => {
@@ -117,8 +139,13 @@ export function instantiateVehicle(v, economy, source = cache) {
     const bike = v.kind === 'bike'
     root.position.set(pose.x, 0, pose.z)
     root.rotation.set(0, pose.yaw, bike ? -v.turning * clamp(v.v / 36, -0.22, 0.22) : 0, 'YXZ')
+    if (v.parked) {
+      root.position.y = v.y + 0.048
+      root.rotation.x = Math.atan(v.slope)
+      root.rotation.z = Math.atan(v.bank)
+    }
     for (const { pivot, wheel, index, height, front } of axles) {
-      const pressure = 0.74 + 0.0026 * v.wheels[index]
+      const pressure = 0.68 + 0.0032 * v.wheels[index]
       pivot.position.y = height * pressure
       pivot.scale.y = pressure
       pivot.rotation.y = front ? -v.turning * 0.39 : 0
@@ -134,11 +161,33 @@ export function instantiateVehicle(v, economy, source = cache) {
     paint(v, shell.scale)
     clinic?.update(g, settings)
     effects.update(g, settings, camera)
+    boot?.update(g)
   }
   return root
 }
 
 export function renderFleet(client, g, active) {
+  if (cache && g.phase === 'earth') {
+    if (g.manhattan && g.manhattan.room !== 'street') return
+    renderParking(client, g, active, cache)
+    if (!g.earth?.damage) return
+    for (const v of Object.values(g.earth.damage)) {
+      if (distance(g.player, v) > (client.economy ? 83 : 135)) continue
+      const anchor = g.baseSpace?.parking?.cars[v.id]
+      if (!anchor) continue
+      active.add(anchor)
+      let obj = client.models.get(anchor)
+      if (!obj) {
+        const copy = { ...v }
+        obj = instantiateVehicle(copy, client.economy)
+        obj.userData.parked = copy
+        client.scene.add(obj)
+        client.models.set(anchor, obj)
+      } else Object.assign(obj.userData.parked, v)
+      obj.userData.update(g, client.settings, client.camera)
+    }
+    return
+  }
   if (!cache || (g.phase !== 'ground' && g.phase !== 'heights')) return
   for (const v of g.vehicles || []) {
     if (v !== g.vehicle && distance(g.player, v) > (client.economy ? 52 : 85)) continue
@@ -149,6 +198,7 @@ export function renderFleet(client, g, active) {
       client.scene.add(obj)
       client.models.set(v, obj)
     }
+    obj.visible = !(g.vehicle === v && interior(g, client.settings))
     obj.userData.update(g, client.settings, client.camera)
   }
 }

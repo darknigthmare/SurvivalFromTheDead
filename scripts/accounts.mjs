@@ -1,10 +1,11 @@
-import { createHash, randomUUID } from 'node:crypto'
+import { randomUUID } from 'node:crypto'
 import { mkdirSync, existsSync, readFileSync, writeFileSync, renameSync, copyFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { catalog, add } from '../src/scavenger-inventory.mjs'
+import { marketAt } from './market.mjs'
 const names = ['games', 'evacs', 'kills', 'credits', 'trains']
-function parse(raw) {
+export function parseAccount(raw) {
   const value = JSON.parse(raw)
   if (
     value.version !== 1 ||
@@ -27,17 +28,19 @@ function parse(raw) {
     throw Error('Casier invalide')
   return value
 }
-export function accountsAt(dir) {
+export function accountsAt(dir, now, store) {
+  const parse = parseAccount
   mkdirSync(dir, { recursive: true, mode: 0o700 })
   // Les références privées sont envoyées uniquement au serveur de jeu choisi.
   // Elles ne figurent ni dans les noms de fichier ni dans les trames de simulation.
-  function open(token) {
-    if (typeof token !== 'string' || !/^[a-f0-9]{64}$/.test(token)) return
-    const hash = createHash('sha256').update(token).digest('hex')
+  function byHash(hash) {
     const path = join(dir, hash + '.json')
     const id = hash.slice(0, 8).toUpperCase()
     function load() {
-      if (!existsSync(path) && !existsSync(path + '.bak'))
+      market.recover()
+      const raw = store?.get(hash + '.json')
+      if (store && raw !== undefined) return parse(raw)
+      if (store || (!existsSync(path) && !existsSync(path + '.bak')))
         return {
           version: 1,
           games: 0,
@@ -56,7 +59,7 @@ export function accountsAt(dir) {
       }
     }
     function summary() {
-      const { last, locker, receipts, issue, ...stats } = load()
+      const { last, locker, receipts, issue, issued, orders, ...stats } = load()
       const items = {}
       for (const { item, n } of locker) items[item] = (items[item] || 0) + n
       return { ...stats, id, items }
@@ -65,6 +68,7 @@ export function accountsAt(dir) {
       const tmp = join(dir, randomUUID() + '.tmp')
       const text = JSON.stringify({ ...data, restored: undefined })
       parse(text)
+      if (store) return store.set(hash + '.json', text)
       writeFileSync(tmp, text, { mode: 0o600, flag: 'wx', flush: true })
       if (!state.restored && existsSync(path)) copyFileSync(path, path + '.bak')
       renameSync(tmp, path)
@@ -74,7 +78,8 @@ export function accountsAt(dir) {
     function issue(matchId, choice, p) {
       if (typeof choice !== 'string' || (choice !== 'deposit' && !Object.hasOwn(catalog, choice))) return
       const state = load()
-      if (state.receipts.includes(matchId) || state.issue === matchId) return
+      if (state.receipts.includes(matchId) || state.issue === matchId || state.issued?.includes(matchId))
+        return
       const stack = state.locker.find((e) => e.item === choice)
       p.locker = true
       if (!stack) return
@@ -83,6 +88,7 @@ export function accountsAt(dir) {
       if (!add(bag, choice, n)) return
       stack.n -= n
       state.locker = state.locker.filter((e) => e.n)
+      if (store) state.issued = [...(state.issued ?? []), matchId]
       state.issue = matchId
       persist(state, state)
       p.raid.bag.items = bag.items
@@ -92,12 +98,14 @@ export function accountsAt(dir) {
       const state = load()
       if (!game.outcome || state.receipts.includes(matchId)) return summary()
       const win = game.outcome === 'extracted' && !p.left
+      const champion = game.outcome === 'victory' && !p.left
       const locker = state.locker.slice()
       if (win && p.locker)
         for (const [item, n] of Object.entries(p.raid.bag.items)) {
           if (n > 0) locker.push({ id: randomUUID(), item, n })
         }
       const data = {
+        ...state,
         version: 1,
         locker,
         receipts: [...state.receipts, matchId],
@@ -105,13 +113,15 @@ export function accountsAt(dir) {
         games: state.games + 1,
         evacs: state.evacs + Number(win),
         kills: state.kills + p.infectedKills,
-        credits: state.credits + (win ? p.loot + 50 : 0),
+        credits: state.credits + (win ? p.loot + 50 : champion ? p.loot + 200 : 0),
+        wins: (state.wins ?? 0) + Number(champion),
         trains: state.trains + Number(win && game.extraction?.exit?.kind === 'train'),
       }
       persist(data, state)
       return summary()
     }
-    return { id: hash, summary, issue, settle }
+    return { id: hash, summary, issue, settle, load }
   }
-  return { open }
+  const market = marketAt(dir, byHash, parse, now, store)
+  return store ? { ...market, byHash } : market
 }

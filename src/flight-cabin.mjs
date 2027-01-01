@@ -1,9 +1,12 @@
+import { ventilation } from './flight-vent-art.mjs'
+import { cabinBags } from './cabin-baggage.mjs'
+import { doorTravel, releaseArm, releaseAngle } from './air-contact.mjs'
 import { clinicArt } from './flight-aid-art.mjs'
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { batch } from './world-batch.mjs'
 import { rows, seatX, stations } from './flight-layout.mjs'
-import { signage, upholstery, airspace, animatedSign } from './flight-media.mjs'
+import { signage, upholstery, animatedSign } from './flight-media.mjs'
 import { flightEffects } from './flight-effects.mjs'
 
 const sides = [-1, 1]
@@ -308,8 +311,8 @@ function deckAndGalleys(b) {
       }
       box(x, 0.846, z + s * 0.913, 1.322, 0.052, 0.143, linen)
     }
-    card(b, 0, 1.641, z + s * 0.204, 0.847, 0.156, s === 1 ? 14 : 9, s === 1 ? 0 : Math.PI)
-    card(b, 0, 1.162, z + s * 0.204, 0.578, 0.129, 8, s === 1 ? 0 : Math.PI)
+    card(b, 0, s === 1 ? 1.641 : 1.971, z + s * 0.204, 0.847, 0.156, s === 1 ? 14 : 9, s === 1 ? 0 : Math.PI)
+    card(b, 0, s === 1 ? 1.162 : 0.931, z + s * 0.204, 0.578, 0.129, 8, s === 1 ? 0 : Math.PI)
     box(0.446 * s, 1.086, z + s * 0.256, 0.204, 0.039, 0.046, trim)
     for (const [height, index] of [
       [2.334, 9],
@@ -326,7 +329,7 @@ function deckAndGalleys(b) {
   }
 }
 
-function door(parent, textures, map, station, which) {
+export function door(parent, textures, map, station, which) {
   const group = new T.Group()
   parent.add(group)
   const b = batch(group, textures)
@@ -342,7 +345,18 @@ function door(parent, textures, map, station, which) {
   p.box(0, 0.52, 0.064, 1.139, 0.489, 0.162, trim)
   p.box(0, 0.514, 0.148, 1.041, 0.409, 0.022, linen)
   p.box(0.319, 1.085, 0.087, 0.205, 0.32, 0.034, dark)
-  p.box(0.319, 1.085, 0.119, 0.043, 0.251, 0.057, 0xcc572d)
+  const lever = new T.Group()
+  lever.position.set(0.319, 1.042, 0.214)
+  panel.add(lever)
+  const handle = batch(lever, textures)
+  handle.beam(0, 0, -0.1, 0, 0, 0, 0.087, ink, 0.087, '', true)
+  handle.box(0, releaseArm / 2, 0, 0.046, releaseArm, 0.039, 0xcc572d)
+  handle.beam(-0.06, releaseArm, 0, 0.06, releaseArm, 0, 0.051, 0xec6d29, 0.051, '', true)
+  handle.flush()
+  const grip = new T.Object3D()
+  grip.name = 'release-' + which
+  grip.position.y = releaseArm
+  lever.add(grip)
   card(p, 0, 0.528, 0.163, 0.767, 0.143, 13)
   p.flush()
   for (const s of sides) {
@@ -366,7 +380,9 @@ function door(parent, textures, map, station, which) {
     const blocked = which === 'jam' && !f.opened
     const rupture = which === 'rupture'
     panel.visible = which === 'service' || blocked || (rupture && !f.hole)
-    panel.position.y = blocked ? -f.crank * 2.35 : 0
+    const travel = blocked ? (f.panel ?? f.crank) : 0
+    panel.position.y = -doorTravel(travel)
+    lever.rotation.z = releaseAngle(travel)
     label.userData.select(
       rupture ? (f.hole ? 10 : 12) : which === 'service' ? 12 : blocked ? 4 : station ? 2 : 3,
     )
@@ -376,8 +392,7 @@ function door(parent, textures, map, station, which) {
 
 export function civilCabin(parent, textures, night, economy) {
   const placards = signage(),
-    carpet = upholstery(),
-    clouds = airspace(parent, night)
+    carpet = upholstery()
   const b = batch(parent, { ...textures, placards, carpet })
   cabinWall(parent, b)
   deckAndGalleys(b)
@@ -390,15 +405,9 @@ export function civilCabin(parent, textures, night, economy) {
   const doors = ['jam', 'rupture', 'exit', 'service'].map((which, i) =>
     door(parent, { ...textures, placards }, placards, i >> 1, which),
   )
-  const wing = batch(parent, textures)
-  for (const s of sides) {
-    wing.box(s * 8.6, -1.23, 1.03, 13.153, 0.219, 3.83, 0x92979c, -s * 0.241)
-    for (const i of [1, 2, 3])
-      wing.box(s * (2.283 + 3.46 * i), -1.11, 1.078 + i * 0.801, 0.038, 0.012, 3.84, trim, -s * 0.241)
-    wing.box(s * 15.3, -0.531, 2.64, 0.177, 1.514, 2.104, 0x345863, 0, 0, -s * 0.31)
-  }
-  wing.flush()
+  const vent = ventilation(parent, textures)
   const effects = flightEffects(parent, night, economy)
+  const luggage = cabinBags(parent, textures)
   return (g, settings) => {
     const f = g.flight
     economyCabin.visible = !f.aid
@@ -414,8 +423,9 @@ export function civilCabin(parent, textures, night, economy) {
       fabric.flush()
       madeSeats = true
     }
+    vent(g)
+    luggage(g)
     for (const update of doors) update(f)
-    clouds(g)
     effects(g, settings)
   }
 }

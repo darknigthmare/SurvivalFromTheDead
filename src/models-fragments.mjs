@@ -1,5 +1,15 @@
 import { foot } from './models-motion.mjs'
-import { BufferGeometry, Mesh, Vector3, Quaternion, Matrix4 } from 'three'
+import {
+  IcosahedronGeometry,
+  MeshStandardMaterial,
+  Color,
+  Float32BufferAttribute,
+  BufferGeometry,
+  Mesh,
+  Vector3,
+  Quaternion,
+  Matrix4,
+} from 'three'
 import { limbBit, headBit } from './combat-limbs.mjs'
 import { clear } from './sim-space.mjs'
 
@@ -8,6 +18,34 @@ import { clear } from './sim-space.mjs'
 // Geometry of a different walker sharing this rig must never be edited.
 const tables = new WeakMap()
 const parts = ['elbow-1', 'elbow1', 'knee-1', 'knee1', 'head']
+// Close the exposed joint on the retained skeleton. Nested colours and
+// an irregular outline share one indexed LOD-independent material.
+const tissue = new MeshStandardMaterial({ roughness: 0.36, vertexColors: true })
+let cap
+function crossSection(joint, bit) {
+  if (!cap) {
+    cap = new IcosahedronGeometry(1, 2)
+    const p = cap.attributes.position,
+      colours = []
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i),
+        z = p.getZ(i)
+      const n = Math.sin(9 * x + 2 * z) * Math.cos(14 * z)
+      const r = 1 + 0.083 * n
+      p.setXYZ(i, x * r, p.getY(i) * (0.53 + 0.22 * n), z * r)
+      colours.push(
+        ...new Color(Math.hypot(x, z) < 0.24 ? 0xb48c6a : n > 0.23 ? 0x8c1f17 : 0x510906).toArray(),
+      )
+    }
+    cap.setAttribute('color', new Float32BufferAttribute(colours, 3))
+    cap.computeVertexNormals()
+  }
+  const end = new Mesh(cap, tissue)
+  end.name = 'section-' + bit
+  end.scale.setScalar(bit === 16 ? 0.066 : bit > 2 ? 0.063 : 0.048)
+  joint.add(end)
+  return end
+}
 function split(source, mask, only = false) {
   let table = tables.get(source)
   if (!table) tables.set(source, (table = new Map()))
@@ -45,6 +83,11 @@ function launch(actor, source, b, material, bit, time, impact, world) {
     : leg
       ? new Vector3(side * 0.091, 0.235, -0.018)
       : new Vector3(side * 0.252, 0.878, -0.062)
+  if (!head && !leg) {
+    const from = source.userData.joints.find((j) => j.name === bone)
+    const to = source.userData.joints.find((j) => j.name === 'hand' + side)
+    centre.copy(from).lerp(to, 0.63)
+  }
   const geometry = split(source, bit, true)
   const part = new Mesh(geometry, material)
   part.name = 'fragment-' + bone
@@ -56,7 +99,10 @@ function launch(actor, source, b, material, bit, time, impact, world) {
   let current = b[bone]
   const origin = centre.clone()
   const joint = source.userData.joints.find((j) => j.name === bone)
-  origin.sub(new Vector3(joint.x, joint.y, joint.z))
+  const cut = crossSection(part, bit)
+  cut.position.copy(joint)
+  cut.quaternion.setFromUnitVectors(new Vector3(0, 1, 0), centre.clone().sub(cut.position).normalize())
+  origin.sub(cut.position)
   const start = new Quaternion()
   while (current.isBone) {
     origin.applyQuaternion(current.quaternion).add(current.position)
@@ -99,9 +145,10 @@ function launch(actor, source, b, material, bit, time, impact, world) {
   actor.add(part)
   return {
     part,
-    step(now) {
+    step(now, dead) {
       const t = Math.max(0, now - time)
-      if (t > 2.12) {
+      if (dead && t > landed + 0.33 && part.userData.resting) return true
+      if (t > 2.12 && !dead) {
         actor.remove(part)
         return false
       }
@@ -118,6 +165,7 @@ function launch(actor, source, b, material, bit, time, impact, world) {
       pose.compose(pos, spin, actor.scale)
       part.matrix.copy(actor.matrix).invert().multiply(pose).multiply(offset)
       part.matrixWorldNeedsUpdate = true
+      part.userData.resting = t > landed + 0.33
       return true
     },
   }
@@ -126,11 +174,17 @@ function launch(actor, source, b, material, bit, time, impact, world) {
 export function fragments(actor, mesh, far, b, lod) {
   const nearSource = mesh.geometry,
     farSource = far.geometry
-  const active = []
+  const active = [],
+    ends = []
   let previous = 0
-  return (time, lost, sever, severAt, impact, world) => {
+  return (time, lost, sever, severAt, impact, world, dead) => {
     if (!lost && !previous && !active.length) return
     if (lost !== previous) {
+      for (let i = 0; i < parts.length; i++) {
+        const bit = 1 << i
+        if (lost & bit) ends[i] ??= crossSection(b[parts[i]], bit)
+        if (ends[i]) ends[i].visible = !!(lost & bit)
+      }
       if (lost & sever && !(previous & sever) && time - severAt < 0.45 && lod.getCurrentLevel() === 0) {
         const part = launch(actor, nearSource, b, far.material, sever, severAt, impact, world)
         if (part) active.push(part)
@@ -144,7 +198,7 @@ export function fragments(actor, mesh, far, b, lod) {
       previous = lost
     }
     if (active.length) actor.updateMatrix()
-    for (let i = active.length - 1; i >= 0; i--) if (!active[i].step(time)) active.splice(i, 1)
+    for (let i = active.length - 1; i >= 0; i--) if (!active[i].step(time, dead)) active.splice(i, 1)
   }
 }
 

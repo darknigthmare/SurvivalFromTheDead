@@ -1,7 +1,20 @@
 import { $, icon } from './brand.mjs'
 import { clamp } from './sim-space.mjs'
 
-const taps = ['use', 'jump', 'heal', 'reload', 'melee', 'ration', 'decoy', 'build', 'antidote', 'carry']
+const taps = [
+  'use',
+  'jump',
+  'heal',
+  'reload',
+  'melee',
+  'ration',
+  'decoy',
+  'build',
+  'antidote',
+  'tablet',
+  'aid',
+  'carry',
+]
 export class Controls {
   constructor(canvas, settings, pause) {
     this.settings = settings
@@ -20,17 +33,33 @@ export class Controls {
           ['use', 'Hand', 'Interagir'],
           ['melee', 'Swords', 'Frapper'],
           ['heal', 'Cross', 'Soin'],
+          ['aid', 'Cross', 'Comprimer la plaie du coéquipier'],
           ['reload', 'RotateCw', 'Recharger'],
           ['map', 'Map', 'Carte'],
           ['view', 'Eye', 'Changer de vue'],
           ['bag', 'Package', 'Sac'],
+          ['leanLeft', 'ArrowLeft', 'Se pencher à gauche'],
+          ['leanRight', 'ArrowLeft', 'Se pencher à droite'],
+          ['listen', 'Volume2', 'Écouter la balise'],
+          ['crouch', 'ArrowDown', 'S’accroupir ou se relever'],
+          ['inspect', 'Radio', 'Consulter le terminal'],
           ['torch', 'Flashlight', 'Lampe tactique'],
         ]
           .map(([k, i, l]) => `<button data-control="${k}" aria-label="${l}">${icon(i)}</button>`)
           .join('')
+    this.aid = touch.querySelector("[data-control='aid']")
+    if (this.aid) this.aid.hidden = true
     const handle = (a, flag) => {
       if (flag) {
+        if (a === 'crouch') this.crouch = !this.crouch
+        if (a === 'sprint' || a === 'jump') this.crouch = false
         if (a === 'map' || a === 'bag') return pause(a)
+        if (a === 'inspect' && settings.diegetic) this.inspect = !this.inspect
+        if (a === 'use' && this.inspect && settings.diegetic) {
+          this.cycle = true
+          return
+        }
+        if (['aim', 'fire', 'reload', 'heal', 'tablet', 'antidote', 'aid', 'melee'].includes(a)) this.inspect = false
         if (a === 'view') settings.third = !settings.third
         if (a === 'torch') this.torch = !this.torch
         if (taps.includes(a)) this.press[a] = true
@@ -77,6 +106,7 @@ export class Controls {
     canvas.addEventListener('mousedown', (e) => {
       if (!this.active) return
       if (!this.locked) this.lock()
+      this.inspect = false
       if (e.button === 0) {
         this.hold.fire = true
         this.press.fire = true
@@ -144,6 +174,7 @@ export class Controls {
     this.player.pitch = clamp(this.player.pitch - y * factor, -1.47, 1.47)
   }
   clear() {
+    this.inspect = this.cycle = this.crouch = false
     this.active = false
     this.press = {}
     this.hold = {}
@@ -167,6 +198,8 @@ export class Controls {
       forward: down('forward') - down('back') + this.axis[1],
       right: down('right') - down('left') + this.axis[0],
       sprint: this.hold.sprint,
+      lean: down('leanRight') - down('leanLeft'),
+      crouch: this.crouch && !this.hold.sprint,
       aim: this.hold.aim,
       fire: this.hold.fire,
       ...this.press,

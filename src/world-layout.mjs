@@ -1,5 +1,6 @@
+import { expandPort, pad } from './outer-port.mjs'
 // Plan en mètres. Même empreinte pour les collisions, la carte et les décors 3D.
-export const bounds = 110
+export const bounds = 200
 export const bunker = { x: -41, z: -41.4, kind: 'bunker', name: 'Douanes' }
 export const relays = [
   { x: -32, z: -60, site: 'Fret ouest' },
@@ -11,6 +12,7 @@ export const exits = [
   { x: 51, z: 40, name: 'Digue Est' },
   { x: -50, z: 23, name: 'Place du Fort' },
   { x: 0, z: -76, name: 'Embarcadère', kind: 'boat' },
+  pad,
 ]
 
 export const obstacles = []
@@ -306,3 +308,4 @@ export const districts = [
     ['desk', 8, 7.5, 4.8, 1.08, 1.28],
   ]),
 ]
+expandPort(obstacles)

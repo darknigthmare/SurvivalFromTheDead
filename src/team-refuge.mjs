@@ -1,4 +1,4 @@
-import { weapons } from './simulation.mjs'
+import { weapons, tuned } from './armory.mjs'
 import { visitStep } from './refuge.mjs'
 import { tasks, visitors } from './hangar.mjs'
 import { add } from './scavenger-inventory.mjs'
@@ -35,8 +35,9 @@ export function gather(g) {
   )
 }
 function equip(p) {
-  const mag = weapons[p.choice].mag
-  p.reserve = mag * 4 + Math.max(0, p.reserve - 4 * weapons[p.gun].mag)
+  const mag = tuned(p.choice, p.mods).mag
+  const bonus = p.ammo + p.reserve - weapons[p.gun].mag * 5
+  p.reserve = weapons[p.choice].mag * 5 - mag + Math.max(0, bonus)
   p.ammo = mag
   p.gun = p.choice
   const bag = p.raid.bag
