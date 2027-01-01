@@ -16,6 +16,8 @@ Massilia 0.17 propose **16 modes solo et 54 contrats**. Les expéditions se joue
 
 **Sur Terre**, explorez les douze commerces du West Village ou les 800 m de côté de Monaco. À Manhattan en escouade, proposez une rue avec **M** puis chaque membre choisit de la suivre. [Bilan des quarante chantiers](docs/MASSILIA17.md) · [Dix priorités](docs/ROADMAP.md)
 
+**Pour mesurer le rendu**, `npm run build:bench` génère le fichier autonome `dist-bench/scripts/bench.html`. Il rejoue la foule de 112 infectés ou un travelling de douze mètres et produit un relevé JSON. [Protocole et interprétation](docs/RENDU.md)
+
 ## Fonctionnalités de la 0.16
 
 **Lors d’une fouille**, utilisez **B** près d’une caisse pour inspecter les objets, déposer une pile ou prendre une seule trousse. **E** garde la prise rapide. Un [guide du butin](docs/BUTIN.md) détaille les masses et les métiers.

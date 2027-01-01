@@ -1,3 +1,4 @@
+import { tile } from '../src/earth-space.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createTeam, teamStep, snapshot } from '../src/team.mjs'
@@ -61,12 +62,40 @@ test('Escouade · G reste facultatif, horodaté, autorisé et répliqué après 
   assert.equal(rendezvous(g, g.squad[1], { act: 'accept', seq: 0 }), false)
   teamStep(g, [{}, { beacon: { act: 'accept', seq: 1 } }])
   assert.deepEqual(snapshot(g, 1).earth.mark.accepted, [0, 1])
+  const agree = { beacon: { act: 'accept', seq: 1 } }
+  teamStep(g, [{}, {}, agree, agree])
+  assert.deepEqual(snapshot(g, 2).earth.mark.accepted, [0, 1, 2, 3])
   g = decode(encode({ id: 'm17', g })).g
   assert.equal(ownMark({ ...g, player: g.squad[1] }).x, g.earth.mark.x)
   assert.equal(rendezvous(g, g.squad[1], { act: 'leave', seq: 1 }), false)
   g.time += 1
   assert.equal(rendezvous(g, g.squad[1], { act: 'leave', seq: 1 }), true)
-  assert.deepEqual(g.earth.mark.accepted, [0])
+  assert.deepEqual(g.earth.mark.accepted, [0, 2, 3])
+  // Locate a walkable XYZ boundary without relying on fixed building IDs.
+  const map = g.baseSpace
+  let pair
+  for (let z = -220; z < 220 && !pair; z += 6)
+    for (let x = -220; x < 218; x += 4) {
+      const a = { x, z },
+        b = { x: x + 4, z }
+      if (
+        tile(map.city, a) !== tile(map.city, b) &&
+        map.visible(a, b, 0, 0, 0.58) &&
+        Math.hypot(map.street(x, z).x - x, map.street(x, z).z - z) < 1
+      ) {
+        pair = [a, b]
+        break
+      }
+    }
+  assert.ok(pair)
+  const member = g.squad[2],
+    goal = ownMark({ ...g, player: member })
+  Object.assign(member, pair[0], { yaw: -Math.PI / 2 })
+  for (let i = 0; i < 100 && tile(map.city, member) === tile(map.city, pair[0]); i++)
+    teamStep(g, [{}, {}, { forward: 1, yaw: -Math.PI / 2 }])
+  assert.equal(tile(map.city, member), tile(map.city, pair[1]))
+  assert.deepEqual(ownMark({ ...g, player: member }), goal)
+  assert.equal(ownMark({ ...g, player: g.squad[1] }), undefined)
   assert.ok(rendezvous(g, g.squad[0], { act: 'clear', seq: 1 }))
   assert.equal(g.earth.mark, undefined)
   assert.equal(g.earth.seq, 2)

@@ -84,14 +84,14 @@ Chaque ligne décrit ce qui est disponible dans la version. Les fiches associée
 ## Les dix objectifs de la version précédente
 
 1. Le [débarquement](TRAVERSEE.md) anime le raccord aux deux quais sur 3,8 s et peut être interrompu. La collision à terre prend effet dès l’accostage. Le binôme SOS est visuel, la reprise du portage est manuelle.
-2. Le repère G à Manhattan est proposé, accepté ou quitté par joueur. La reprise conserve les accords. Le parcours à travers plusieurs tuiles avec quatre navigateurs reste à éprouver en ligne.
+2. Le repère G à Manhattan est proposé, accepté ou quitté par joueur. La reprise conserve les accords. La simulation enregistre les quatre accords, puis un membre renonce. Un autre traverse une limite de tuile XYZ à pied et garde sa destination. Une vérification sur quatre postes physiques reste à mener.
 3. Le relief de Monaco accueille 145 tronçons d’escalier. Cinq volées, dont deux dans l’extension, sont parcourues dans les deux sens.
 4. La prise suit l’article et la caisse. L’inventaire change à la validation. Le geste groupé montre un objet du lot.
 5. Les poses du gant compriment la matière. Les nouvelles prises filmées de mains gantées n’ont pas été réalisées.
 6. La brume de l’atelier tient compte des deux rideaux mobiles, avec une commande de qualité.
 7. Le résultat du Poste central débloque La relève ou Les noms manquants. Le refuge mémorise le nombre d’alliés survivants. L’extraction unique du rapport verse 75 crédits.
 8. Le convoi garde ses passagers, son alimentation et sa déviation à travers une relève testée en local.
-9. Aucun GPU physique disponible dans ce cloud pour la campagne sur trois cartes.
+9. [Le banc autonome](RENDU.md) mesure les scènes de foule et de travelling hors ligne et exporte les séries pour comparaison. Aucun GPU physique disponible dans ce cloud pour la campagne sur trois cartes.
 10. Les paliers de 45 minutes sur deux hôtes indépendants nécessitent une infrastructure distante autorisée. [Protocole](HEBERGEMENT-PAIRE.md)
 
 ## Vérification
@@ -115,6 +115,8 @@ node scripts/ferry-pair.mjs secours
 node scripts/ferry-pair.mjs secours --transfert
 node scripts/profile-crowd.mjs
 node scripts/profile-crowd.mjs --render --software
+npm run build:bench
+npm run smoke:bench
 ```
 
 Les contrôles de niveau utilisent Level Design Master `027a641` pour les accès, repères, itinéraires alternatifs et vérifications à pied. La lecture technique se fonde sur NextGen Contextual Tech 1.9 et les méthodes de profilage disponibles. Les tests de mouvement emploient des poses contrôlées. Ni des performances sur carte graphique de jeu, ni une validation artistique photoréaliste ne peuvent être déduites des captures logicielles.
