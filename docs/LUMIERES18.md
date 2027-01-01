@@ -25,7 +25,7 @@ Le moteur parcourt les axes routiers locaux en mètres. Il prend en compte la la
 | Monte-Carlo | 794 | 386 |
 | Utrecht, colonnes chargées autour de l’abscisse 0 | 601 | 580 |
 
-Les comptes portent sur les emplacements du décor de la version 0.18. Ils excluent les appliques, les lampes d’intérieur et les balises. Le décompte d’Utrecht varie avec les colonnes en mémoire. Aucun relevé réel de l’éclairage public ou de l’occupation des logements n’est utilisé.
+Les comptes portent sur les emplacements du décor de la version 0.18. Avec le [prolongement vers le port Hercule](HORIZONS19.md) en 0.19, le calcul sur l’ensemble de Monaco produit 1 684 mâts et 816 emplacements de mobilier. Ils excluent les appliques, les lampes d’intérieur et les balises. Le décompte d’Utrecht varie avec les colonnes en mémoire. Aucun relevé réel de l’éclairage public ou de l’occupation des logements n’est utilisé.
 
 - Les mâts sont séparés d’au moins 12 m. Les trois hauteurs de 3,26 m, 5,12 m et 6,70 m correspondent aux chemins, rues et grandes voies du jeu.
 - Une carte d’éclairement d’un échantillon par mètre dépose les couleurs sur le sol et le bas des façades. Un test de visibilité limite le passage à travers les murs. L’altitude locale limite la projection en pente. Les plafonds ne reçoivent pas la projection du sol.

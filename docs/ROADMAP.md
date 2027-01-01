@@ -1,6 +1,25 @@
 # Feuille de route et critères de validation
 
-## Dix priorités après Massilia 0.18
+## Dix priorités après Massilia 0.19
+
+[État de la livraison](MASSILIA19.md) · [Bible](GAME_BIBLE.md) · [Horizons](HORIZONS19.md)
+
+Les points 4 à 8 de la liste précédente sont jouables. Les mesures sur plusieurs GPU, la reprise après une coupure Internet réelle et la répétition par des joueurs indépendants restent à réaliser.
+
+| N° | Amélioration proposée | Essai décisif |
+| --- | --- | --- |
+| 1 | Donner un temps de vol aux tirs en simulation | Chronométrer l’impact sur cible mobile à 10, 50 et 150 m, puis comparer serveur et deux postes. |
+| 2 | Adapter les chutes aux marches | Mesurer les contacts du bassin, des épaules et des chevilles d’un corps dans les escaliers de Monaco. |
+| 3 | Ajouter des replis sous voile | Tester les rafales, les huit toits et une zone de secours avec les trois réglages d’ouverture. |
+| 4 | Faire vieillir les restes | Conserver les blessures tout en faisant évoluer les tissus selon l’exposition, le temps et la pluie. |
+| 5 | Offrir une intervention sur le retour des infectés | Permettre à un équipier de signaler le réveil imminent et d’utiliser un antidote au coût vérifiable. |
+| 6 | Mieux saisir les instruments de soin | Contrôler les contacts du pouce et de l’index sur chaque outil et poser l’attelle sur la jambe visible. |
+| 7 | Étendre le réseau des rues | Relier la pression aux pompes et les enseignes aux tableaux, avec une alerte quand un groupe coupe sa propre voie de sortie. |
+| 8 | Passer du quai au quartier suivant | Charger une tuile adjacente avant le dernier virage et comparer hauteurs, collisions et navigation à quatre. |
+| 9 | Mesurer les matériaux et la pluie | Comparer les reflets et le 95e centile du temps d’image sur trois GPU physiques, avec 112 acteurs. |
+| 10 | Éprouver le service distant | Tenir 45 minutes sur deux hôtes WSS, puis vérifier les places, les plis et les patients après une interruption. |
+
+## Historique des dix priorités après Massilia 0.18
 
 [État de la livraison](MASSILIA18.md) · [Bible](GAME_BIBLE.md) · [Rues](TERRE.md) · [Appuis](APPUIS18.md)
 

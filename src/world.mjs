@@ -155,8 +155,8 @@ export function createWorld(scene, { night = false, economy = false } = {}) {
     sewers.visible = !!game?.paris?.below
     const earth = regions.show(
       game?.earth?.id ??
-        (phase === 'plane' && game?.operation === 'nyc'
-          ? 'nyc'
+        (phase === 'plane' && ['nyc', 'monaco'].includes(game?.operation)
+          ? game.operation
           : phase === 'plane' && game?.mode === 'earth'
             ? game.sector
             : null),

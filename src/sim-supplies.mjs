@@ -95,12 +95,12 @@ export function treatPlayer(g, input, dt) {
   // Appel direct pour les soins scriptés. Les commandes de partie passent par l'horloge.
   if (!input) return applyTreatment(g)
   const p = g.player
-  if (!input.heal && !p.treatment) return
+  if (!input.heal && !input.tablet && !p.treatment) return
   treatmentStep(g, input, dt, p.medkits || g.raid.bag.items.medkit, (side) => applyTreatment(g, side))
 }
 function applyTreatment(g, side) {
   const p = g.player
-  if (p.hp === 100 && !p.infection && !p.trauma?.bleed && !p.trauma?.fracture && !p.trauma?.arm) {
+  if (p.hp === 100 && !p.infection && !p.trauma?.bleed && !p.trauma?.fracture && !p.trauma?.arm && !p.trauma?.digit) {
     g.events.push({ type: 'message', text: 'Santé maximale' })
     return
   }
@@ -123,7 +123,9 @@ function applyTreatment(g, side) {
   p.hp = Math.min(100, p.hp + 55)
   const infected = p.infection > 0
   infect(g, { treatment: g.duty === 'medic' ? 70 : 55 })
-  g.events.push({ type: 'heal', text: infected ? 'Infection traitée' : 'Soin appliqué' })
+  if (side == null && p.trauma)
+    p.trauma.procedure = { phase: g.phase, kind: 'patch', at: g.time, duration: 1.45, side: p.impact?.side || -1 }
+  g.events.push({ type: 'heal', completed: side != null, text: infected ? 'Infection traitée' : 'Soin appliqué' })
 }
 
 export function ration(g) {

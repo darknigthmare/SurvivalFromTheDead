@@ -90,11 +90,25 @@ export function traceVehicle(g, p, end, eye, to) {
   let nearest = Infinity,
     vehicle
   for (const v of g.vehicles ?? []) {
-    if (p.vehicleId === v.id) continue
+    if (!v.parked && p.vehicleId === v.id) continue
+    const base = v.parked
+      ? (q) =>
+          v.y +
+          0.048 +
+          v.slope * ((q.x - v.x) * v.dx + (q.z - v.z) * v.dz) +
+          v.bank * ((q.z - v.z) * v.dx - (q.x - v.x) * v.dz)
+      : () => 0
     const origin = local(v, p),
       target = local(v, end)
     for (const box of volumes[v.kind]) {
-      const t = clip(origin, target.x - origin.x, target.z - origin.z, eye, to - eye, box)
+      const t = clip(
+        origin,
+        target.x - origin.x,
+        target.z - origin.z,
+        eye - base(p),
+        to - eye + base(p) - base(end),
+        box,
+      )
       if (t >= nearest) continue
       nearest = t
       vehicle = v
@@ -107,6 +121,14 @@ export function traceVehicle(g, p, end, eye, to) {
     z: p.z + (end.z - p.z) * nearest,
   }
   // Les vitrages, caisses, murs et autres couverts conservent leur priorité.
+  if (vehicle.parked) {
+    // The Earth collision mask includes this vehicle in its walking grid.
+    const d = distance(p, impact),
+      t = Math.max(0, 1 - 1.08 / Math.max(0.001, d))
+    const edge = { x: p.x + (impact.x - p.x) * t, z: p.z + (impact.z - p.z) * t }
+    if (!clear(p, edge, eye, eye + (impact.y - eye) * t, 0, g)) return
+    return { vehicle, impact }
+  }
   if (clear(p, impact, eye, impact.y, 0, g)) return { vehicle, impact }
 }
 
@@ -128,7 +150,22 @@ export function impact(g, v, source, amount, cause = 'strike') {
     y <= 2 * w.radius &&
     Math.abs(Math.abs(x) - w.side) < w.width + 0.09 &&
     Math.abs(Math.abs(z) - w.offset) <= w.radius + 0.05
-  const part = wheel ? 'tires' : z < -v.length * 0.205 ? 'engine' : z > v.length * 0.24 ? 'tank' : 'hp'
+  const sideWindow = Math.abs(x) > 0.78 * v.radius
+  const glass =
+    shot &&
+    v.kind !== 'bike' &&
+    y >= (v.kind === 'ambulance' ? 1.31 : 1.04) &&
+    y < (v.kind === 'ambulance' ? 1.97 : 1.49) &&
+    (v.kind === 'ambulance' ? z < -0.71 : Math.abs(z - 0.35) < 1.86)
+  const part = glass
+    ? 'glass'
+    : wheel
+      ? 'tires'
+      : z < -v.length * 0.205
+        ? 'engine'
+        : z > v.length * 0.24
+          ? 'tank'
+          : 'hp'
   const index = (z > 0 ? 1 : 0) * (w.side ? 2 : 1) + Number(w.side > 0 && x > 0)
   const prev = wheel ? v.wheels[index] : v[part]
   const hitPoint = point(v, x, z)
@@ -137,19 +174,44 @@ export function impact(g, v, source, amount, cause = 'strike') {
   v.contact = { x, y, z, at: g.time, part, area, friendly: Boolean(friendly) }
   // En escouade les tirs alliés s'arrêtent sur la coque sans blesser l'équipage.
   if (!v.hp || friendly) return
+  if (glass) {
+    // The shot still transfers a fraction of its energy to the frame.
+    v.hp = Math.max(0, v.hp - Math.max(1, Math.round(amount * 0.13)))
+    if (!v.hp) v.engine = 0
+    const pane = sideWindow ? (x > 0 ? 1 : 0) + (z > 0.47 ? 2 : 0) : z > 0 ? 5 : 4
+    if (!((v.panes ?? 0) & (1 << pane))) {
+      v.panes = (v.panes ?? 0) | (1 << pane)
+      v.glassHit = { x, y, z, at: g.time }
+      g.events.push({ type: 'break', kind: 'glass', ...hitPoint, y: y + (v.y ?? 0) })
+    }
+    return
+  }
   const scale = shot ? (v.kind === 'truck' ? 0.49 : v.kind === 'bike' ? 1.1 : 0.88) : 1
   const force = Math.max(1, Math.round(amount * scale))
   const hull = shot ? Math.ceil(force * (part === 'hp' ? 0.6 : 0.24)) : force
   const oldHp = v.hp
   v.hp = Math.max(0, v.hp - hull)
   if (wheel) {
-    v.wheels[index] = Math.max(0, prev - Math.round(force * 2.35))
+    if (shot && prev > 0) {
+      v.puncture = (v.puncture ?? 0) | (1 << index)
+      v.leak = { index, at: g.time, x, y, z }
+    }
+    v.wheels[index] = Math.max(0, prev - Math.round(force * (shot ? 0.65 : 2.35)))
     v.tires = Math.round(v.wheels.reduce((sum, hp) => sum + hp, 0) / v.wheels.length)
   } else if (part !== 'hp') {
     v[part] = Math.max(0, v[part] - Math.round(force * 1.35))
   }
   const now = wheel ? v.wheels[index] : v[part]
   if (!v.hp) v.engine = 0
+  if (
+    !v.burn &&
+    !v.wreck &&
+    v.fuel > 0 &&
+    ((part === 'tank' && !v.tank) || (!v.hp && v.tank < 60) || (!v.engine && v.tank < 20))
+  ) {
+    v.burn = { start: g.time, until: g.time + 5.2, slot: g.player.slot ?? 0 }
+    g.events.push({ type: 'message', text: 'Fuite en feu · Éloignez-vous ou réparez à l’arrêt' })
+  }
   if (!v.hp || (!now && prev) || (now < 60 && prev >= 60) || (v.hp <= 25 && oldHp > 25)) {
     const text = !v.hp
       ? 'Coque détruite · Réparez à l’arrêt'

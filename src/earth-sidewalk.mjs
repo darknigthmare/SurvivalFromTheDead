@@ -17,7 +17,7 @@ function standard(b, lit, p, key) {
   b.beam(x, H - 0.8, z, X, H + 0.083, Z, 0.056, iron)
   b.beam(x, H + 0.071, z, X, H + 0.084, Z, 0.084, iron)
   b.box(X, H + 0.073, Z, 0.38, 0.16, head, 0x31383e, a)
-  lit.box(X, H - 0.023, Z, 0.328, 0.04, head - 0.078, light.color, a)
+  // The lens is a separate, breakable instance in street-utilities-art.
   if (seed % 4 === 0) {
     // Weathered evacuation placard on the inside of a roadside mast.
     b.box(x + sign * dz * 0.106, y + 1.66, z - sign * dx * 0.106, 0.356, 0.462, 0.056, 0xd3c7ac, a)

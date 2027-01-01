@@ -1,3 +1,4 @@
+import { startFall, strikeRemains, abdomen, thorax } from './combat-remains.mjs'
 import { deflect, recordInjury } from './infected-injury.mjs'
 import { dent, protectedZone } from './combat-armor.mjs'
 import { interruptStrike } from './infected-attack.mjs'
@@ -16,7 +17,7 @@ export function aimAt(source, target) {
 
 export function wound(g, source, target, amount, headshot = false, impact) {
   const p = g.player
-  if (target.hp <= 0) return
+  if (target.hp <= 0) return strikeRemains(g, source, target, amount, impact)
   if (source?.side && target.side && ['live', 'warning'].includes(g.duel?.pact?.state)) return
   if (g.duel && target.side && (source?.side === target.side || g.time < target.protection)) return
   if (g.war && source?.side && source.side === target.side) return
@@ -86,7 +87,13 @@ export function wound(g, source, target, amount, headshot = false, impact) {
   const original = target.lost
   impactWound(g, source, target, amount, headshot, impact)
   if (source === p && impact && amount > 0 && infected[target.kind]) hitLimb(g, target, impact, amount)
-  if (infected[target.kind] && amount > 0) recordInjury(g, target, amount)
+  if (infected[target.kind] && amount > 0) {
+    recordInjury(g, target, amount)
+    if (impact && target.impact?.region === 'torso' && !target.plates && amount >= 28) {
+      const part = (impact.y - target.y) / target.height < 0.63 ? abdomen : thorax
+      target.opened = (target.opened ?? 0) | part
+    }
+  }
   interruptStrike(target, amount, headshot, plated, target.lost !== original)
   target.hp = Math.max(0, target.hp - amount)
   if (g.duel && target === p && source?.side && target.side !== source.side) {
@@ -109,8 +116,7 @@ export function wound(g, source, target, amount, headshot = false, impact) {
   if (target.memory) dropIdentity(g, target)
   target.strikeTarget = null
   target.windup = target.recover = target.stagger = 0
-  target.dead = 0.01
-  target.speed = 0
+  startFall(g, target, source, headshot)
   target.dash = target.scream = target.climb = 0
   if (target.vault) {
     // A fallen climber stays on the roof or drops back to the pavement.
@@ -127,7 +133,7 @@ export function wound(g, source, target, amount, headshot = false, impact) {
     if (g.siege && target.enlisted) eliminate(g.siege, 1)
     if (target.sector && g.front) eliminate(g.front, 1)
   }
-  if (source === p) {
+  if (source === p && !target.turned) {
     ++p.kills
     if (rival) ++p.rivalKills
     else ++p.infectedKills

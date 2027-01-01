@@ -1,3 +1,4 @@
+import { casesOf, records } from './aster-record.mjs'
 import { knownDispatches, recordDispatches } from './earth-records.mjs'
 import { readBattle, debrief } from './relay-aftermath.mjs'
 import { AUTO, rescueHeight } from './deployment.mjs'
@@ -206,6 +207,7 @@ export const initialBindings = {
   listen: 'KeyO',
   build: 'KeyX',
   antidote: 'KeyJ',
+  tablet: 'Digit4',
   carry: 'KeyK',
   aid: 'KeyN',
   speak: 'KeyY',
@@ -225,6 +227,7 @@ export function profile(data = {}) {
     duels: 0,
     aidCrew: 0,
     admissions: 0,
+    ward: [],
     abandoned: 0,
     carePack: false,
     halo: true,
@@ -327,6 +330,7 @@ export function profile(data = {}) {
     if (typeof p[k] === 'boolean' && k in data) p[k] = data[k] === true
   }
   recount(p)
+  p.ward = records(data.ward)
   p.mods = readMods(data.mods)
   p.plans = readPlans(data.plans)
   p.intel = channels.map((c) => c.index).filter((i) => Array.isArray(data.intel) && data.intel.includes(i))
@@ -360,6 +364,7 @@ export function profile(data = {}) {
     'torch',
     'build',
     'antidote',
+    'tablet',
     'aid',
     'carry',
     'speak',
@@ -372,7 +377,7 @@ export function profile(data = {}) {
   ]) {
     const i = Object.keys(initialBindings).indexOf(action)
     if (!s.keys?.[action] && keys.some((v, j) => v === keys[i] && j !== i))
-      keys[i] = Array.from('LJKNUIOXQWERTYASDFGHZCVB', (letter) => 'Key' + letter).find(
+      keys[i] = [...Array.from('LJKNUIOXQWERTYASDFGHZCVBM', (letter) => 'Key' + letter), ...Array.from('1234567890', digit => 'Digit' + digit)].find(
         (code) => !keys.includes(code),
       )
   }
@@ -433,12 +438,16 @@ export function record(p, g) {
   debrief(p, g)
   const won = g.outcome === 'victory',
     evac = g.outcome === 'extracted'
-  if (g.sos?.transfer) {
-    if (g.sos.phase === 'saved') {
+  const admitted = []
+  for (const s of casesOf(g)) {
+    if (!s.transfer) continue
+    if (s.phase === 'saved') {
+      admitted.push({id:s.ally?.id,litter:s.transfer.litter})
       ++p.admissions
       p.carePack = true
     } else ++p.abandoned
   }
+  if (admitted.length) p.ward = records(admitted)
   let recovered, archive
   if (g.mode === 'endless') p.bestWave = Math.max(p.bestWave, g.portWave ?? 0)
   if (evac && g.sos?.phase === 'saved' && channels[g.sos.index]) {

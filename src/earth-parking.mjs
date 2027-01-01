@@ -127,6 +127,12 @@ export function bootUse(g, input) {
     (c) => distance(c.boot, p) < 1.76 && clear(p, c.boot, 0, 0, 0.05, g),
   )
   if (!near || q.boots?.includes(near.id)) return false
+  const damaged=q.damage?.[near.id]
+  if (damaged?.wreck) return false
+  if (damaged?.burn) {
+    g.prompt={ action:'use',text:'Coffre en feu · Éloignez-vous' }
+    return true
+  }
   const noisy = near.armed && !q.recovered.includes('B')
   const label = near.truck ? 'Fourgon' : 'Break'
   const reward = near.truck ? 26 : 14

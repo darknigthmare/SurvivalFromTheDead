@@ -78,7 +78,8 @@ async function start(n, dir) {
         size: n,
         weapon: 'rifle',
         mods: { rifle: '11201' },
-        flight: i === 0 ? 'civil' : dir,
+        flight: i === 0 ? 'civil' : dir === 'monaco' ? 'cargo' : dir,
+        operation: dir === 'monaco' && i ? 'monaco' : 'port',
       }),
     )
   }
@@ -103,6 +104,25 @@ try {
     }
     await stop()
     console.log('Vote, embarquement et accessoires ·', phase)
+  }
+  await start(4, 'monaco')
+  const insert = setInterval(() => {
+    for (const c of clients)
+      if (c.frame?.phase === 'plane' && c.readyState === 1)
+        c.send(JSON.stringify({ type: 'input', sprint: true, forward: 1, jump: true, yaw: 0 }))
+  }, 60)
+  try {
+    await until(() => clients.every((c) => c.frame.phase === 'earth'))
+    for (const c of clients) {
+      assert.equal(c.frame.operation, 'monaco')
+      assert.equal(c.frame.mates.length, 3)
+      assert.equal(c.frame.earth.posts[3].name, 'Port Hercule')
+      assert.ok(Math.abs(c.frame.earth.altitude - c.frame.player.y - 90) < 0.06)
+    }
+    console.log('Vote, déploiement et altitude · Monaco à quatre')
+  } finally {
+    clearInterval(insert)
+    await stop()
   }
   const access = await start(8, 'pvp')
   const timer = setInterval(() => {

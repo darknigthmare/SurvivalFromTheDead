@@ -111,7 +111,7 @@ export function promote(p, g) {
       if (++b.routes[id] === 2) updates.push(sectors[id] + ' · Dépôt de secours ouvert')
     }
     const qualifies = {
-      medic: g.player.trauma?.treated || visited.has('hospital') || g.sos?.phase === 'saved',
+      medic: g.player.trauma?.treated || visited.has('hospital') || g.sos?.phase === 'saved' || g.sos?.second?.phase === 'saved',
       mechanic: g.driven >= 100,
       quartermaster: g.player.loot >= 120 || visited.has('market'),
     }

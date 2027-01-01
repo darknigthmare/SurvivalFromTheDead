@@ -220,7 +220,7 @@ function outskirts(b, random) {
       pipe(x, 0.4, i, 0.36, 0.8, metal)
       beam(x, 6.2, i, x - s * 1.5, 7.3, i, 0.12, metal)
       box(x - s * 1.7, 7.3, i, 1.1, 0.24, 0.46, metal)
-      box(x - s * 1.7, 7.15, i, 0.94, 0.06, 0.36, 0xffd797, 0, 0, 0, 'lit')
+      // Street utility instances render the individual powered lenses.
       if (i < 52) {
         beam(x, 6.61, i, x, 6.03, i + 12, 0.035, ink)
         beam(x, 6.03, i + 12, x, 6.61, i + 24, 0.035, ink)

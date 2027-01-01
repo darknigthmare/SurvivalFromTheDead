@@ -1,6 +1,7 @@
 import { cities, site } from './earth-space.mjs'
 import { terraces, portLanding } from './terraces.mjs'
 import { drawMap } from './map.mjs'
+import { ease } from './cabin-join.mjs'
 import { INTRO } from './halo.mjs'
 import { rescueHeight } from './deployment.mjs'
 const ink = '#091013dc',
@@ -16,7 +17,7 @@ export function flightHud(g, { c, w, h, x, edge, small, label, rect, key, mobile
         ? 'TOKYO  /  VOIE 3'
         : op === 'nyc'
           ? 'NEW YORK  /  MANHATTAN'
-          : op === 'earth'
+          : op === 'earth' || op === 'monaco'
             ? 'TERRE  /  ' + cities[site(g.sector)].city.toUpperCase()
             : op === 'alps'
               ? 'HAUTES-ALPES'
@@ -24,16 +25,21 @@ export function flightHud(g, { c, w, h, x, edge, small, label, rect, key, mobile
                 ? 'PARIS  /  RIVE GAUCHE'
                 : 'PORT DE MASSILIA'
     const code = g.flight?.aid ? 'ASTER 07' : g.flight ? 'ML 218' : 'AC-130J   ·   CARGO 07'
-    const bar = Math.min(64, 0.091 * h),
+    const letterbox = ease(g.intro/1.26)
+    c.save()
+    c.globalAlpha *= letterbox
+    const bar = Math.min(64, 0.091 * h)*letterbox,
       low = h - bar
     rect(0, 0, w, bar, '#050a0d')
     rect(0, low, w, bar, '#050a0d')
+    c.globalAlpha *= ease((g.intro-0.52)/0.82)
     rect(left, low - 68, 3, 44, amber)
     label(code + '    /    2 350 M', left + 14, low - 59, 14, amber)
     label(dest, left + 14, low - 34, small ? 21 : 27, paper)
     label('NEX-13    /    APPROCHE', left, bar / 2, 13, paper)
     label((mobile ? 'Saut' : key('jump')) + '    Passer', right, low + bar / 2, 14, paper, 'right')
     rect(0, h - 2, w * (1 - g.intro / INTRO), 2, amber)
+    c.restore()
     if (settings.motion) {
       const fade = Math.max(0, 1 - Math.abs(g.intro - 2.42) * 9)
       if (fade) rect(0, 0, w, h, 'rgba(4,8,11,' + fade + ')')

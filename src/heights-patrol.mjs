@@ -1,3 +1,4 @@
+import { remainsExpired } from './combat-remains.mjs'
 import { recoverFooting, stumble } from './infected-injury.mjs'
 import { floorMap, lineOfSight } from './heights-space.mjs'
 import { location, rise, side, run } from './heights-layout.mjs'
@@ -145,9 +146,7 @@ export function patrol(g, dt) {
     const a = actors[i]
     if (a.dead) {
       animate(a, dt)
-      a.dead = Math.min(1, a.dead + dt * 0.86)
-      a.sinceDeath = (a.sinceDeath ?? 0) + dt
-      if (a.sinceDeath > 2.6) actors.splice(i, 1)
+      if (remainsExpired(g, a, dt)) actors.splice(i, 1)
       continue
     }
     if (a.flight) {

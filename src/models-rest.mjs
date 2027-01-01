@@ -154,3 +154,35 @@ export function assistPose(b, assist, slot, t) {
     elbow.quaternion.slerp(jointB, 1 - w)
   }
 }
+
+// Les coordonnées cibles restent dans le repère du corps, même en rotation.
+export function selfCarePose(b, { kind, progress: t, side }) {
+  const w = smooth(Math.min(t * 8, (1 - t) * 9))
+  const armSide = side || -1
+  const dose = kind === 'tablet' ? smooth((t - 0.41) / 0.4) * (1 - smooth((t - 0.8) / 0.19)) : 0
+  const orbit = kind === 'arm' || kind === 'bleed' ? smooth((t - 0.14) / 0.64) * Math.PI * 4.5 : 0
+  const pressure = kind === 'finger' ? Math.sin(Math.PI * t) * 0.042 : 0
+  const brace = Number(kind === 'fracture')
+  pose(b.chest, w, -0.22 - 0.31 * brace, -armSide * 0.11)
+  pose(b.head, w, -0.57 + 0.63 * dose)
+  b.receiver.scale.setScalar(Math.max(0.0001, 1 - 5 * w))
+  for (const s of sides) {
+    const helper = s !== armSide
+    const arm = b['arm' + s],
+      elbow = b['elbow' + s]
+    pose(arm, w, 1.08, 0, s * 0.14)
+    pose(elbow, w, 0.77, 0, -s * 0.59)
+    pose(b['hand' + s], w, -0.1 + (helper ? 0.13 * Math.sin(orbit) : 0), -0.27 * s)
+    jointA.copy(arm.quaternion)
+    jointB.copy(elbow.quaternion)
+    liftWrist(
+      b,
+      s,
+      s * (helper ? -0.013 + pressure + 0.076 * Math.sin(orbit) : 0.064),
+      1.16 - 0.24 * brace + (helper ? 0.087 * Math.cos(orbit) + 0.325 * dose : 0),
+      -0.392 + (helper ? 0.115 + 0.068 * Math.sin(orbit) + 0.108 * dose : 0),
+    )
+    arm.quaternion.slerp(jointA, 1 - w)
+    elbow.quaternion.slerp(jointB, 1 - w)
+  }
+}

@@ -414,6 +414,7 @@ export function filterAction(g, input) {
     input.melee ||
     input.jump ||
     input.heal ||
+    input.tablet ||
     input.use ||
     input.forward ||
     input.right ||

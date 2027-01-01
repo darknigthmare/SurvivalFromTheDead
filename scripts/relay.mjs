@@ -1,3 +1,6 @@
+import { validWard } from '../src/aster-record.mjs'
+import { validCouriers } from '../src/manhattan-couriers.mjs'
+import { restoreMonaco } from '../src/monaco-team.mjs'
 import { restoreDispatch } from '../src/dispatch.mjs'
 import { validCrossing } from '../src/crossing-team.mjs'
 import { validateTokyo, restoreTokyo } from '../src/tokyo-team.mjs'
@@ -77,7 +80,7 @@ export function decode(text) {
       'earth',
       'tokyo',
     ].includes(g.phase) ||
-    (g.phase === 'earth' && (g.operation !== 'nyc' || !g.manhattan)) ||
+    (g.phase === 'earth' && (g.operation === 'monaco' ? g.earth?.id !== 'monaco' : (g.operation !== 'nyc' || !g.manhattan))) ||
     (g.operation != null && operationName(g.operation) !== g.operation) ||
     (g.assault && g.operation && g.operation !== 'port') ||
     (g.phase === 'heights' && !g.heights?.city) ||
@@ -91,7 +94,9 @@ export function decode(text) {
     !Array.isArray(g.actors) ||
     !Array.isArray(g.vehicles) ||
     !validateTokyo(g) ||
+    !validWard(g) ||
     !validCrossing(g) ||
+    !validCouriers(g) ||
     !restoreDispatch(g) ||
     !g.squad.every(
       (p, i) =>
@@ -114,6 +119,7 @@ export function decode(text) {
   restoreAlpine(g)
   restoreParis(g)
   restoreManhattan(g)
+  restoreMonaco(g)
   restoreTokyo(g)
   g.navigate = navigator(g)
   const metro = g.metro ?? g.subway

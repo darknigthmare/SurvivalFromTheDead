@@ -1,3 +1,4 @@
+import { ease } from './cabin-join.mjs'
 import { hearingText } from './cabin-acoustics.mjs'
 import { rescueHeight } from './deployment.mjs'
 import { listenTo } from './direction-finder.mjs'
@@ -362,7 +363,13 @@ export class Receiver {
     this.scene.add(this.group, key, new T.HemisphereLight(0xd6e8ff, 0x443832, 1.65))
   }
   draw({ game: g, settings: s, renderer, hud, controls, sound }) {
+    if(g.intro&&g.phase==='plane')this.boarding=g
     if (!fieldDisplay(g, s)) return
+    if(this.boarding===g){
+      this.boarding=undefined
+      this.liftStart=g.time
+    } else if (this.game!==g)this.liftStart=undefined
+    const reveal=s.motion&&g.phase==='plane'&&this.liftStart!=null ? ease((g.time-this.liftStart)/.47) : 1
     const p = g.player
     if (g !== this.game) {
       this.game = g
@@ -415,7 +422,7 @@ export class Receiver {
     root.position.set(
       mix(-w / 2 + 199 * size, w * 0.008, u) + size * bob * 2,
       mix(top ? h / 2 - (121 - 99 * off) * size : -h / 2 + (85 - 134 * off) * size, u * h * 0.01, u) +
-        size * bob * 3,
+        size * bob * 3 + (top?1:-1)*size*215*(1-reveal),
       0,
     )
     const camera = this.camera

@@ -23,7 +23,7 @@ export function flightPath(g) {
   const kind = g?.flight?.kind ?? 'cargo'
   const t = clamp((g?.phaseTime ?? 0) / (g?.flight?.duration ?? 24), 0, 1)
   const south =
-    op === 'alps' ? 68 : op === 'tokyo' || op === 'paris' || op === 'nyc' || op === 'earth' ? 69 : 0
+    op === 'alps' ? 68 : op === 'tokyo' || op === 'paris' || op === 'nyc' || op === 'monaco' || op === 'earth' ? 69 : 0
   const dir = kind === 'cargo' ? 1 : -1
   const altitude = g?.halo ? Math.round(2350 - 310 * t) : 60
   // Correlate the side of the civil relief turn with the wind corridor.

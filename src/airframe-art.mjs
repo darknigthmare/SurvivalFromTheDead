@@ -1,3 +1,4 @@
+import { approachEyes } from './cabin-join.mjs'
 import { hercules } from './hercules-art.mjs'
 import { aircraftMotion, releaseTime } from './exit-path.mjs'
 import * as T from 'three'
@@ -349,17 +350,7 @@ export function cameraFlight(g, camera) {
     camera.rotateZ(-0.072 + t * 0.029)
     camera.fov = g.flight ? 46 : 42 + Math.min(7, t * 4.4)
   } else {
-    // Deuxième plan dans le même volume que le joueur, raccord sur le regard.
-    const u = g.intro / 2.42,
-      s = u * u * (3 - 2 * u),
-      p = g.player
-    camera.position.set(
-      p.x * (1 - s) + (g.flight ? 0.21 : 0.39) * s,
-      1.6 + 0.48 * s,
-      p.z - (g.flight ? 5 : 6.5) * s,
-    )
-    camera.rotation.set(p.pitch - 0.12 * s, p.yaw + (g.flight ? -0.27 : 0.195) * s, 0.057 * s, 'YXZ')
-    camera.fov = camera.fov * (1 - s) + 57 * s
+    approachEyes(g,camera)
   }
   camera.updateProjectionMatrix()
 }

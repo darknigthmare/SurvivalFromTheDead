@@ -1,3 +1,4 @@
+import { asterReport, wardBoard } from './aster-record.mjs'
 import {battleJournal} from './relay-aftermath.mjs'
 import { journal } from './careers.mjs'
 import { cities as earthCities, site } from './earth-space.mjs'
@@ -100,6 +101,7 @@ const labels = {
   speak: 'Voix de proximité',
   radio: 'Radio de l’escouade',
   antidote: 'Antidote NEX-13',
+  tablet: 'Prendre un antalgique',
 }
 const keyName = (c) =>
   ({ KeyW: 'Z / W', KeyA: 'Q / A', Space: 'Espace', ShiftLeft: 'Maj', ShiftRight: 'Maj D.' })[c] ||
@@ -216,7 +218,7 @@ const pages = {
     <label class="row" id="voteFlight">Vote pour le vol<select id="teamFlight">${Object.entries(flights)
       .map(([id, f]) => `<option value="${id}" ${p.flight === id ? 'selected' : ''}>${f[0]}</option>`)
       .join('')}</select></label>
-    <label class="row" id="voteOperation">Vote pour la destination<select id="teamOperation"><option value="port">Port de Massilia</option><option value="bunker">Douanes · Bunker</option><option value="alps">Alpes · White Death</option><option value="paris">Paris · Last Republic</option><option value="nyc">New York · Manhattan</option><option value="tokyo">Tokyo · Ligne de nuit</option></select></label>
+    <label class="row" id="voteOperation">Vote pour la destination<select id="teamOperation"><option value="port">Port de Massilia</option><option value="bunker">Douanes · Bunker</option><option value="alps">Alpes · White Death</option><option value="paris">Paris · Last Republic</option><option value="nyc">New York · Manhattan</option><option value="monaco">Monaco · Port Hercule</option><option value="tokyo">Tokyo · Ligne de nuit</option></select></label>
     <label class="row">Saut du groupe · choix du premier arrivé<select id="teamJump"><option value="halo">HALO</option><option value="express" ${p.halo ? '' : 'selected'}>Express · 6 s</option></select></label>
     ${altitudeChoice()}
     <small id="formatHelp"></small>
@@ -244,13 +246,14 @@ const pages = {
   bag: () => `<div class="row"><b>${weight(game.raid.bag).toFixed(1)} / 15 kg</b>${balance(game.player.loot)}</div>
     ${packHeader(game)}
     ${game.post ? '<small>' + postText(game.post) + '</small>' : ''}
-    ${game.net || (game.sos?.transfer && game.sos.phase === 'escort') ? button('carry', !game.net ? 'Transférer le blessé · Ambulance' : game.player.carryPose ? 'Déposer le blessé' : 'Porter un blessé ou aider un porteur', 'secondary', !!game.vehicle || !game.player.hp) : ''}
+    ${game.net || (game.sos?.transfer && (game.sos.phase === 'escort' || game.sos.second?.phase === 'escort')) ? button('carry', !game.net ? 'Transférer le blessé · Ambulance' : game.player.carryPose ? 'Déposer le blessé' : 'Porter un blessé ou aider un porteur', 'secondary', !!game.vehicle || !game.player.hp) : ''}
     ${inventory(game.raid.bag)}
+    ${button('tablet', 'Antalgique × ' + (game.player.trauma?.tablets ?? 0) + ' · 15 PV et 20 s de répit', 'secondary', !game.player.trauma?.tablets || !!game.player.trauma.relief)}
     ${button('antidote', 'Antidote · ' + (game.player.trauma?.doses ? game.player.trauma.doses + ' dose(s)' : '1 soin + 2 pièces'), 'secondary', !!game.player.trauma?.immune)}
     <p>Les objets de ce sac et les crédits rejoindront la réserve si vous survivez. Les munitions et protections sont utilisées automatiquement.</p>
     ${game.phase === 'ground' ? button('build', 'Fabriquer une barricade · 3 pièces', 'secondary', !!game.vehicle || !(game.raid.bag.items.parts >= 3)) : ''}
     ${button('decoy', 'Lancer un leurre · 2 pièces', 'secondary', !['ground', 'metro', 'heights', 'alps', 'bunker', 'paris', 'earth', 'tokyo'].includes(game.phase) || !(game.raid.bag.items.parts >= 2) || !!game.decoy)}
-    <small>Antidote · Protège du NEX-13 pendant 45 s. Les soins traitent aussi les fractures et les hémorragies.</small>
+    <small>Antidote · Protège du NEX-13 pendant 45 s. À couvert, Soin traite aussi les fractures, les saignements et les doigts luxés. Un antalgique atténue la gêne au rechargement.</small>
     ${button('ration', 'Se ravitailler', 'secondary', !(game.raid.bag.items.food || game.raid.bag.items.water))}
     ${button('resume', 'Reprendre', 'primary')}`,
   channels: () => channelPanel(p, button),
@@ -297,7 +300,7 @@ const pages = {
   base: () => `<div class="row"><h3>Réserve</h3>${balance(p.credits)}</div>
     ${battleJournal(p.battle)}
     ${returnBoard(p.witness)}
-    ${p.admissions || p.abandoned ? `<article class="recording"><small>SAINT-ROCH  /  ASTER 07</small><p>${p.admissions} admissions · ${p.abandoned} transferts interrompus</p>${p.carePack ? '<p>La garde vous offre un soin pour la prochaine sortie solo standard.</p>' : ''}</article>` : ''}
+    ${p.admissions || p.abandoned ? `<article class="recording"><small>SAINT-ROCH  /  ASTER 07</small><p>${p.admissions} admissions · ${p.abandoned} transferts interrompus</p>${wardBoard(p)}${p.carePack ? '<p>La garde vous offre un soin pour la prochaine sortie solo standard.</p>' : ''}</article>` : ''}
     ${visiting() ? button('resume', 'Continuer la visite', 'primary') : button('visit', 'Explorer le refuge  ' + icon('ChevronsRight'), 'primary')}
     <div class="stats">${stat('Sorties', p.games)}${stat('Extractions', p.evacs)}${stat('Victoires', p.wins)}${stat('Éliminations', p.infected + p.rivals)}</div>
     ${button('journal', icon('NotebookText') + ' Carrières, quartiers et insignes')}
@@ -482,7 +485,7 @@ const pages = {
       )
       .join('') + button('controls', 'Commandes'),
   map: () =>
-    `<canvas id="tactical" width="720" height="720"></canvas><p>${game?.manhattan ? 'A dispensaire, B immeuble, C station. Récupérez A et B. Rejoignez X dans la rue ou Y au fond de la station. Les issues 1 et 2 ramènent à la rue. Après sauvetage sur invitation, les accès 3 (A) et 4 (B) empruntent les issues de la précédente équipe.' : game?.tokyo || (!game && p.mode === 'tokyo') ? 'Interphone I puis diesel G ou fusible F et sous-station B. Orientez l’aiguillage A. En cas de panne, réarmez L. Montez au feu vert X. À bord, verrou D puis R vers le refuge ou S vers le triage. En équipe, rejoignez X à pied, votez chacun en rame. Égalité en faveur du refuge. Réunissez-vous en Y. Suivez la balise de quartier. Les détours C et M apportent soins ou munitions. Tenez Z pendant huit secondes.' : game?.earth || (!game && p.mode === 'earth') ? ((game?.earth?.id ?? p.sector) === 'utrecht' ? 'T0 puis E au vélo. Avancez pour pédaler, reculez pour freiner, sautez pour garer. ' : (game?.earth?.id ?? p.sector) === 'monaco' ? 'Les courbes indiquent le dénivelé. Cherchez les escaliers entre les rues. ' : '') + 'Deux postes requis. A donne deux soins, B réduit les renforts, C attire les infectés. Maintenez X pendant huit secondes. © OpenStreetMap contributors · ODbL 1.0 · openstreetmap.org/copyright' : game?.paris || (!game && p.mode === 'paris') ? 'P et S conduisent à la Seine. Au nord, activez R puis rejoignez N ou revenez vers B. J signale le récepteur de Jules. Recalez O ou alimentez E avec D. U indique les souterrains et L le standard d’écoute. B indique la vedette.' : game?.alps || (!game && p.mode === 'alps') ? 'N indique Noor, R le registre. F alimente la télécabine T. H reste accessible. Les braseros + vous réchauffent.' : game?.phase === 'bunker' ? 'G alimente le laboratoire L. Fouillez les archives P en chemin. Avec le dossier, rejoignez X avant la fermeture ou empruntez le déversoir Y. Évitez les zones rayées sous les dalles fissurées.' : game?.duel?.ferry ? 'VEDETTE signale le ponton au nord. Interagissez pour réserver une place. Une sortie du quai, une coupure ou une mise à terre libère la place. Seuls les occupants confirmés au départ gardent leur sac.' : game?.sos?.team && game.sos.phase !== 'saved' && game.phase === 'ground' ? 'SOS signale le patient d’Aster puis le hall de Saint-Roch. La commande de portage permet de soulever le blessé, de déployer le brancard à deux et de charger ou décharger à l’arrière d’une ambulance arrêtée. Un accompagnant reste au hall pendant cinq secondes.' : game?.duel ? 'POSTE indique le carrefour. Il faut 35 points pour gagner.' : game?.flight ? (game.flight.aid ? 'Approchez des lits et des colis. Lancez l’action et restez à côté jusqu’à la fin du décompte. Les triangles signalent les sorties ouvertes.' : 'Repérez les sorties 1 et 2, libérez les passagers et évitez les foyers NEX-13. Les triangles indiquent les issues utilisables.') : game?.phase === 'heights' ? 'Fouillez le hameau, la ferme et le poste militaire. Les triangles signalent les escaliers et H les points d’évacuation. À Bellevue, ! signale la façade à ouvrir. Le treuil T remplace les marches détruites. Le port reste accessible aux portes de l’A7.' : game?.phase === 'metro' ? 'P donne accès à la bande du vol 07 après les trois archives. Rétablissez le courant au poste central et rejoignez Saint-Roch. F indique le frein d’urgence. Tenez la visée pendant le freinage pour éviter le choc.' : p.mode === 'factions' ? 'Prenez le poste central avec les Remnants ou éliminez Black Meridian.' : p.mode === 'infected' ? 'Rejoignez la horde et traquez les sept survivants.' : p.mode === 'royale' ? 'Évacuation verrouillée. Restez le dernier en vie.' : 'H en vert indique une piste pour l’hélicoptère. B en bleu indique le bateau. Le losange ambre indique l’épave ou le relais. Le S marque le sas des douanes quand il est accessible. V signale un véhicule et M une entrée du métro. R indique la radio du poste partagé. D signale votre ancien personnage infecté ou son sac. F signale le fourgon abandonné à fouiller, C désigne le convoi, A l’hydravion et K son kit de réparation. SOS indique le contact ou sa destination. Sur la rocade extérieure, choisissez au poste O, E ou S entre dépôt, éclairage et soins. Deux lignes sont nécessaires au Dépôt Sud. En atelier, diagnostiquez au repère 1 de votre secteur puis apportez deux pièces au repère 2. Branchez le kit au repère + ou réparez un véhicule à l’arrêt avec la commande de rechargement. Les traits rouges sur les ateliers marquent les portes fermées. En solo, le V près du bateau permet de piloter la vedette vers la balise orange quand elle apparaît. Sur l’A7, rassemblez l’équipe sur la même porte. Freinez puis interagissez pour traverser en véhicule.'}</p>`,
+    `<canvas id="tactical" width="720" height="720"></canvas><p>${game?.manhattan ? 'R indique un coursier. Rapportez son pli au poste de même lettre. A dispensaire, B immeuble, C station. Récupérez A et B. Rejoignez X dans la rue ou Y au fond de la station. Les issues 1 et 2 ramènent à la rue. Après sauvetage sur invitation, les accès 3 (A) et 4 (B) empruntent les issues de la précédente équipe.' : game?.tokyo || (!game && p.mode === 'tokyo') ? 'Interphone I puis diesel G ou fusible F et sous-station B. Orientez l’aiguillage A. En cas de panne, réarmez L. Montez au feu vert X. À bord, verrou D puis R vers le refuge ou S vers le triage. En équipe, rejoignez X à pied, votez chacun en rame. Égalité en faveur du refuge. Réunissez-vous en Y. Suivez la balise de quartier. Les détours C et M apportent soins ou munitions. Tenez Z pendant huit secondes.' : game?.earth || (!game && p.mode === 'earth') ? ((game?.earth?.id ?? p.sector) === 'utrecht' ? 'T0 puis E au vélo. Avancez pour pédaler, reculez pour freiner, sautez pour garer. ' : (game?.earth?.id ?? p.sector) === 'monaco' ? 'Les courbes indiquent le dénivelé. Cherchez les escaliers entre les rues. ' : '') + 'Deux postes requis. A donne deux soins, B réduit les renforts, C attire les infectés. Maintenez X pendant huit secondes. © OpenStreetMap contributors · ODbL 1.0 · openstreetmap.org/copyright' : game?.paris || (!game && p.mode === 'paris') ? 'P et S conduisent à la Seine. Au nord, activez R puis rejoignez N ou revenez vers B. J signale le récepteur de Jules. Recalez O ou alimentez E avec D. U indique les souterrains et L le standard d’écoute. B indique la vedette.' : game?.alps || (!game && p.mode === 'alps') ? 'N indique Noor, R le registre. F alimente la télécabine T. H reste accessible. Les braseros + vous réchauffent.' : game?.phase === 'bunker' ? 'G alimente le laboratoire L. Fouillez les archives P en chemin. Avec le dossier, rejoignez X avant la fermeture ou empruntez le déversoir Y. Évitez les zones rayées sous les dalles fissurées.' : game?.duel?.ferry ? 'VEDETTE signale le ponton au nord. Interagissez pour réserver une place. Une sortie du quai, une coupure ou une mise à terre libère la place. Seuls les occupants confirmés au départ gardent leur sac.' : game?.sos?.team && game.sos.phase !== 'saved' && game.phase === 'ground' ? 'SOS signale le patient d’Aster puis le hall de Saint-Roch. La commande de portage permet de soulever le blessé, de déployer le brancard à deux et de charger ou décharger à l’arrière d’une ambulance arrêtée. Un accompagnant reste au hall pendant cinq secondes.' : game?.duel ? 'POSTE indique le carrefour. Il faut 35 points pour gagner.' : game?.flight ? (game.flight.aid ? 'Approchez des lits et des colis. Lancez l’action et restez à côté jusqu’à la fin du décompte. Les triangles signalent les sorties ouvertes.' : 'Repérez les sorties 1 et 2, libérez les passagers et évitez les foyers NEX-13. Les triangles indiquent les issues utilisables.') : game?.phase === 'heights' ? 'Fouillez le hameau, la ferme et le poste militaire. Les triangles signalent les escaliers et H les points d’évacuation. À Bellevue, ! signale la façade à ouvrir. Le treuil T remplace les marches détruites. Le port reste accessible aux portes de l’A7.' : game?.phase === 'metro' ? 'P donne accès à la bande du vol 07 après les trois archives. Rétablissez le courant au poste central et rejoignez Saint-Roch. F indique le frein d’urgence. Tenez la visée pendant le freinage pour éviter le choc.' : p.mode === 'factions' ? 'Prenez le poste central avec les Remnants ou éliminez Black Meridian.' : p.mode === 'infected' ? 'Rejoignez la horde et traquez les sept survivants.' : p.mode === 'royale' ? 'Évacuation verrouillée. Restez le dernier en vie.' : 'H en vert indique une piste pour l’hélicoptère. B en bleu indique le bateau. Le losange ambre indique l’épave ou le relais. Le S marque le sas des douanes quand il est accessible. V signale un véhicule et M une entrée du métro. R indique la radio du poste partagé. D signale votre ancien personnage infecté ou son sac. F signale le fourgon abandonné à fouiller, C désigne le convoi, A l’hydravion et K son kit de réparation. SOS indique le contact ou sa destination. Sur la rocade extérieure, choisissez au poste O, E ou S entre dépôt, éclairage et soins. Deux lignes sont nécessaires au Dépôt Sud. En atelier, diagnostiquez au repère 1 de votre secteur puis apportez deux pièces au repère 2. Branchez le kit au repère + ou réparez un véhicule à l’arrêt avec la commande de rechargement. Les traits rouges sur les ateliers marquent les portes fermées. En solo, le V près du bateau permet de piloter la vedette vers la balise orange quand elle apparaît. Sur l’A7, rassemblez l’équipe sur la même porte. Freinez puis interagissez pour traverser en véhicule.'}</p>`,
   pause: () =>
     (game.net ? '<p>La partie continue en ligne.</p>' : '') +
     button('resume', 'Reprendre', 'primary') +
@@ -523,7 +526,7 @@ const pages = {
       ${flightResult(game.flightReport, game.halo && game.player.descent)}
       ${game.post ? '<p>' + postText(game.post) + (game.post.status === 'safe' ? ' · Radio sécurisée' : '') + '</p>' : ''}
       ${p.memory ? `<p>Dead Identity · ${p.memory.survived ?? 0} s de survie. Repérez D sur la carte lors de votre prochaine sortie classique. Les points dorés retracent vos derniers pas au port. Éliminez votre double infecté et rapportez son sac.</p>` : ''}
-      ${game.sos?.transfer ? `<article class="recording"><small>Saint-Roch  /  Lit ${game.sos.transfer.litter}</small><h3>${game.sos.transfer.name}</h3><p>${game.sos.phase === 'saved' ? 'Admission confirmée. Un soin vous attend au refuge.' : 'Transfert interrompu. Le patient reste sans nouvelles.'}</p></article>` : ''}
+      ${asterReport(game)}
       ${!game.sos?.transfer && game.sos?.phase === 'saved' && game.outcome === 'extracted' ? `<article class="recording"><small>${channels[game.sos.index].faction}</small><h3>${channels[game.sos.index].title}</h3><p>${channels[game.sos.index].report}</p></article>` : ''}
       ${result.progress?.map((text) => `<p>${text}</p>`).join('') ?? ''}
       ${game.earth ? `<p>${earthCities[game.earth.id].city} · ${game.earth.recovered.join(' / ') || 'Aucun poste'} · Réseau ${p.network}/4 · Plis remis ${p.dispatches.length}/12</p>` : ''}
@@ -609,7 +612,7 @@ function open(name) {
           ? 'Deux cargos, deux camps. Rejoignez l’embarcadère au nord. Interagissez pour réserver votre place et tenez 16 s. Quitter la zone ou tomber libère la place. Au-delà de huit joueurs, le format reste expérimental.'
           : duel
             ? 'Même format sur tous les postes. Camps alternés par ordre d’arrivée. Cargo puis combat à pied. Tenez le carrefour 35 points, +3 par adversaire à terre. Vos objets restent au refuge.'
-            : 'Le vol et la destination sont élus séparément. En cas d’égalité, le premier vote concerné l’emporte. Avec Aster 07 et le port, transportez le premier patient évacué jusqu’à Saint-Roch.'
+            : 'Le vol et la destination sont élus séparément. En cas d’égalité, le premier vote concerné l’emporte. Avec Aster 07 et le port, transportez les deux premiers patients évacués jusqu’à Saint-Roch.'
     }
     size.onchange = format.onchange = update
     update()
@@ -770,6 +773,7 @@ async function deploy(visit = false, matchmaking = null, watch = false, resuming
             alps: 'Alpes',
             paris: 'Paris',
             nyc: 'Manhattan',
+            monaco: 'Port Hercule',
             tokyo: 'Tokyo',
           }[operation]
           if (page === 'waiting')
@@ -961,6 +965,7 @@ function action(value) {
     }
     case 'carry':
     case 'build':
+    case 'tablet':
     case 'antidote':
     case 'ration':
     case 'decoy':

@@ -1,3 +1,4 @@
+import { flyMonaco, monacoLanded, monacoUse, teamMonacoStep, monacoFrame } from './monaco-team.mjs'
 import { readBeacon, rendezvous } from './earth-beacon.mjs'
 import { stepCrossing, readyToLaunch, pierAction } from './crossing.mjs'
 import { shipOrders } from './crossing-team.mjs'
@@ -62,6 +63,7 @@ import {
 } from './team-carry.mjs'
 import { filterAction, syncCarry } from './field-actions.mjs'
 import { previewCase, readSelection, salvage } from './salvage.mjs'
+import { streetTick } from './street-damage.mjs'
 import { fieldHooks } from './vehicles.mjs'
 import { initRider, reconcileSeats, vehicleFor } from './vehicle-seats.mjs'
 import { distance, clamp, street, navigator } from './sim-space.mjs'
@@ -79,6 +81,7 @@ const taps = [
   'ration',
   'decoy',
   'antidote',
+  'tablet',
   'carry',
   'build',
 ]
@@ -113,7 +116,8 @@ export function createTeam(
   const g = createGame({ mode: 'coop', weapon: weapons[0], seed, hooks: fieldHooks() })
   g.assault = !!assault
   g.operation = assault || weapons.length > 4 ? 'port' : operationName(operation)
-  if (g.operation === 'nyc') g.sector = 'nyc'
+  if (g.operation === 'nyc' || g.operation === 'monaco') g.sector = g.operation
+  if (g.operation === 'monaco') g.earthNight = true
   if (atCustoms(g)) {
     g.weather.rain = 1
     setStructures(g, true)
@@ -197,12 +201,13 @@ function onFoot(g, p, input, previousYaw) {
   if (phase === 'heights' && p.carryPose !== 'rear') followStairs(g, carried ? {} : input, dt)
   if (phase === 'metro') electricity(g)
   if (phase === 'alps') altitudeStep(g, carried ? {} : input, dt)
-  if (p.hp && phase === 'ground' && carried && p.carrySlot === -1 && pierAction(g, input)) return
+  if (p.hp && phase === 'ground' && carried && p.carrySlot < 0 && pierAction(g, input)) return
   if (!p.hp || p.carryPose === 'rear') return
   if (!carried && revive(g, p, input, dt)) return
   if (!g.prompt || carried) {
     if (phase === 'bunker') inspectBunker(g, input, carried)
     else if (phase === 'tokyo') lineUse(g, input, dt, pickup, carried)
+    else if (phase === 'earth' && g.operation === 'monaco') monacoUse(g, input, pickup, carried)
     else if (phase === 'earth') manhattanUse(g, input, pickup, carried)
     else if (phase === 'paris') parisUse(g, input, pickup, carried)
     else if (phase === 'alps') alpineUse(g, input, carried)
@@ -258,6 +263,7 @@ function launch(g) {
   }
   if (g.operation === 'tokyo') flyTokyoTeam(g)
   if (g.operation === 'nyc') flyManhattan(g)
+  if (g.operation === 'monaco') flyMonaco(g)
   if (g.operation === 'paris') flyParis(g)
   if (g.operation === 'alps') flyTeamAlps(g)
   for (const p of g.squad) if (!p.left) prepareJump(g, p, p.x)
@@ -301,7 +307,8 @@ function descend(g, inputs, team) {
     g.navigate = navigator(g)
   }
   if (g.phase === 'tokyo') lineLanded(g)
-  if (g.phase === 'earth') manhattanLanded(g)
+  if (g.phase === 'earth' && g.operation === 'monaco') monacoLanded(g)
+  else if (g.phase === 'earth') manhattanLanded(g)
   if (g.phase === 'alps') teamLanded(g)
   select(g, leader)
   if (g.assault && g.phase === 'ground') startVersus(g)
@@ -420,6 +427,7 @@ export function teamStep(g, commands = []) {
     return
   g.time += dt
   g.phaseTime += dt
+  streetTick(g,dt)
   const team = g.squad.filter(alive)
   roadPulse(g)
   if (g.duel)
@@ -544,6 +552,7 @@ export function teamStep(g, commands = []) {
   select(g, survivor)
   if (g.phase === 'bunker') return teamBunkerStep(g, dt)
   if (g.phase === 'tokyo') return teamTokyoStep(g, dt)
+  if (g.phase === 'earth' && g.operation === 'monaco') return teamMonacoStep(g, dt)
   if (g.phase === 'earth') return teamManhattanStep(g, dt)
   if (g.phase === 'paris') return teamParisStep(g, dt)
   if (g.phase === 'alps') return teamAlpsStep(g, dt)
@@ -567,7 +576,7 @@ export function teamStep(g, commands = []) {
 
 // État de rendu uniquement. Ne pas sérialiser le graphe de navigation ou les cibles IA.
 const actorKeys =
-  'id kind hp x y z floor yaw speed crouch lean attack dead hit plates scars dash climb sleep scream height radius limp impact lost severAt sever windup recover stagger latent crawl alert brace rest rise handle converted litter trauma seatOrigin listen fever injuries stumble deflect suspicion tracking ram'.split(
+  'id kind hp x y z floor yaw speed crouch lean attack dead hit plates scars dash climb sleep scream height radius limp impact lost severAt sever fall turned revival opened windup recover stagger latent crawl alert brace rest rise handle converted litter trauma seatOrigin listen fever injuries stumble deflect suspicion tracking ram'.split(
     ' ',
   )
 const actorState = (a) => {
@@ -677,6 +686,7 @@ export function snapshot(g, slot, cache, events = g.events) {
     alps: alpineView(g, p),
     paris: parisView(g.paris),
     ...nyFrame(g),
+    ...monacoFrame(g, p),
     ...tokyoFrame(g, p),
     crossing: g.crossing ?? null,
     muster: g.muster ?? null,
@@ -695,6 +705,7 @@ export function snapshot(g, slot, cache, events = g.events) {
     pursuit: pursuitView(g),
     sos: g.sos?.team ? g.sos : null,
     medevac: !!g.medevac,
+    services:g.services,
     vehicles: g.vehicles,
     parkingVersion: g.parkingVersion,
     driven: p.driven,

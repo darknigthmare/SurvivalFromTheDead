@@ -4,7 +4,7 @@ import { consume } from './scavenger-raid.mjs'
 import { clamp } from './sim-space.mjs'
 
 export function traumaState() {
-  return { bleed: 0, fracture: 0, arm: 0, bruise: 0, doses: 0, immune: 0 }
+  return { bleed: 0, fracture: 0, arm: 0, bruise: 0, doses: 0, immune: 0, tablets: 1, relief: 0, digit: 0 }
 }
 function report(g, p, text, type = 'message') {
   g.events.push({ type, text, slot: p.slot })
@@ -51,8 +51,16 @@ export function impactWound(g, source, target, amount, headshot, impact) {
     const x = impact
       ? (impact.x - target.x) * Math.cos(target.yaw) - (impact.z - target.z) * Math.sin(target.yaw)
       : -side
-    hurtArm(target, x < 0 ? -1 : 1)
-    report(g, target, 'Bras ' + (x < 0 ? 'gauche' : 'droit') + ' touché · Rechargement ralenti')
+    // Une atteinte distale ou un second choc sur le même bras peut
+    // déboîter l’index. Ne pas écraser la blessure du côté opposé.
+    const hand = x < 0 ? -1 : 1
+    if ((!t.digit || t.digit === hand) && ((impact && y < 0.565) || (t.armSide === hand && t.bruise > 0))) {
+      t.digit = hand
+      report(g, target, 'Index ' + (hand < 0 ? 'gauche' : 'droit') + ' luxé · Soin à couvert')
+    } else {
+      hurtArm(target, hand)
+      report(g, target, 'Bras ' + (x < 0 ? 'gauche' : 'droit') + ' touché · Rechargement ralenti')
+    }
   }
   if (amount >= 18 || (amount >= 10 && region === 'torso' && t.bruise > 0)) {
     if (!t.bleed) report(g, target, 'Hémorragie · Utilisez un soin')
@@ -75,6 +83,12 @@ export function advanceTrauma(g, p, dt) {
     if (!t.leftArm || !t.rightArm) t.armSide = t.leftArm ? -1 : t.rightArm ? 1 : 0
   }
   if (t.bleed <= dt) t.bleedSide = 0
+  if (t.relief > 0) t.relief = Math.max(0, t.relief - dt)
+  if (
+    t.procedure &&
+    (!p.hp || g.time - t.procedure.at >= t.procedure.duration || t.procedure.phase !== g.phase)
+  )
+    delete t.procedure
   if (!p.hp) p.treatment = null
   for (const key of ['bleed', 'fracture', 'arm', 'immune', 'bruise']) t[key] = Math.max(0, t[key] - dt)
 }
@@ -86,6 +100,7 @@ export function bandage(p) {
       arm: 0,
       bleedSide: 0,
       armSide: 0,
+      digit: 0,
       leftArm: 0,
       rightArm: 0,
       fracture: 0,
@@ -113,6 +128,7 @@ export function antidote(g, p) {
   p.infection = 0
   t.immune = 45
   t.treated = true
+  t.procedure = { phase: g.phase, kind: 'injection', at: g.time, duration: 1.76, side: -1 }
   report(g, p, 'Antidote injecté · Immunité 45 s', 'heal')
   return true
 }

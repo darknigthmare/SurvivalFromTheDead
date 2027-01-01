@@ -190,7 +190,7 @@ export function attachManifest(target, g, onCommit, motion = true) {
  </div>
  <div class="pick-line pick-head"><span>Objet</span><span>Caisse</span><span>Déposer / Prendre</span><span>Sac</span><span></span></div>
  ${rows}
- ${c.cash ? `<label class="cash-pick"><input type="checkbox" name="wallet"> Prendre ${c.cash} CR ${c.kind === 'medical' ? 'et une dose d’antidote' : ''}</label>` : ''}
+ ${c.cash ? `<label class="cash-pick"><input type="checkbox" name="wallet"> Prendre ${c.cash} CR ${c.kind === 'medical' ? 'avec antidote et comprimé' : ''}</label>` : ''}
  <div class="pick-live" aria-live="polite"></div>
  <small class="pick-help">${note(g)}</small>
  <div class="pick-commands">

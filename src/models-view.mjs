@@ -244,7 +244,7 @@ export function animateView({
     const lift = parkour?.kind === 'drop' ? 0 : ramp(t, 0, 0.148) * (1 - ramp(t, 0.684, 1))
     const brace = lift * rest
     const forward = pulse(t, 0, vault ? 0.183 : 0.289, vault ? 0.705 : 0.811) * brace
-    const strain = ramp(trauma?.arm || 0) * rest
+    const strain = ramp(trauma?.arm || (trauma?.digit ? 1 : 0)) * rest * (trauma?.relief ? 0.18 : 1)
     gun.position.y -= 0.151 * brace + 0.019 * strain
     gun.position.x += 0.041 * brace
     gun.rotation.x -= 0.356 * brace + 0.016 * strain

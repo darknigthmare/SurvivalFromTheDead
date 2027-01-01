@@ -1,7 +1,7 @@
 // Le format et le vol sont indépendants du vote de destination.
 // Les anciens salons et les duels utilisent toujours le port.
 export const operationName = (value) =>
-  ['bunker', 'alps', 'paris', 'nyc', 'tokyo'].includes(value) ? value : 'port'
+  ['bunker', 'alps', 'paris', 'nyc', 'monaco', 'tokyo'].includes(value) ? value : 'port'
 export const atCustoms = (g) => g?.mode === 'bunker' || (g?.mode === 'coop' && g.operation === 'bunker')
 export function operationVote(seats, assault = false) {
   if (assault) return 'port'

@@ -1,3 +1,4 @@
+import { remainsExpired, rising } from './combat-remains.mjs'
 import { wander } from './earth-roam.mjs'
 import { rivalShot } from './shot-path.mjs'
 import { gripLoss, recoverFooting, crossPane } from './infected-injury.mjs'
@@ -372,12 +373,10 @@ export function updateActors(g, dt) {
     a.hit = Math.max(0, a.hit - dt * 5)
     a.attack = Math.max(0, a.attack - dt * 3)
     if (a.dead) {
-      a.dead = Math.min(1, a.dead + (dt * 72) / 84)
-      a.sinceDeath = (a.sinceDeath ?? 0) + dt
-      if (a.y > 0 && !g.alps && !g.earth) a.y = Math.max(a.landing ?? 0, a.y - 9.81 * a.sinceDeath * dt)
-      if (a.sinceDeath > 2.6) g.actors.splice(i, 1)
+      if (remainsExpired(g, a, dt)) g.actors.splice(i, 1)
       continue
     }
+    if (rising(a, dt)) continue
     // Keep distant actors and injuries at their world coordinates without
     // paging abandoned streets back into the player's collision cache.
     if (

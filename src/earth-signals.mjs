@@ -41,7 +41,22 @@ export function equipCourier(actor, body) {
     dispose?.()
   }
   actor.userData.courierSignal = (a, t) => {
-    letter.visible = !a.taken
-    lamp.emissiveIntensity = a.taken ? 0.12 : 1.75 + 0.76 * Math.sin(t * 3 + a.id)
+    letter.visible = a.satchel ?? !a.taken
+    if (a.exchange != null) {
+      // The bag moves round the shoulder, then reaches the midpoint between hands.
+      const k = a.exchange
+      letter.position.set(0.22 * Math.sin(k * Math.PI), 0.321 - 0.055 * k, 0.241 - 0.721 * k)
+      letter.rotation.set(k * 0.4, k * Math.PI * 2, k * 0.22)
+      for (const side of [-1, 1]) {
+        const arm = actor.getObjectByName('arm' + side)
+        const elbow = actor.getObjectByName('elbow' + side)
+        if (arm && elbow && k > 0) {
+          arm.rotation.x += (1.04 - arm.rotation.x) * k
+          elbow.rotation.x += (0.56 - elbow.rotation.x) * k
+          elbow.rotation.z += (-side * 0.48 - elbow.rotation.z) * k
+        }
+      }
+    }
+    lamp.emissiveIntensity = !letter.visible ? 0.12 : 1.75 + 0.76 * Math.sin(t * 3 + a.id)
   }
 }

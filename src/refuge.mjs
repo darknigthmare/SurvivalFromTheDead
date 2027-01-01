@@ -1,3 +1,4 @@
+import { records } from './aster-record.mjs'
 import { reportShot, shotEnd } from './shot-path.mjs'
 import { drillStep } from './dodge.mjs'
 import { pilotDesk } from './pilot.mjs'
@@ -71,6 +72,7 @@ export function createVisit(profile) {
     hits: 0,
   }
   if (profile?.base) g.base = profile.base
+  if (profile?.ward?.length) g.ward = records(profile.ward)
   if (profile?.witness) g.returnLog = profile.witness
   if (profile !== null) equipRange(g, profile)
   return g
@@ -146,7 +148,8 @@ export function visitStep(g, input, dt) {
   if (!g.prep && !g.watch && !g.prompt)
     for (const [sx, sz, page, text] of stations) {
       if (Math.hypot(sx - p.x, sz - p.z) > 2.35) continue
-      g.prompt = { action: 'use', text }
+      const roster = page === 'base' && g.ward?.length ? 'Dossiers · ' + g.ward.map(r => r.name).join(' et ') + ' · Renforts' : text
+      g.prompt = { action: 'use', text:roster }
       if (input.use) g.events.push({ type: 'station', page })
       break
     }

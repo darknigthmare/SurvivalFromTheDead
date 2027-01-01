@@ -1,3 +1,4 @@
+import { validStreetState } from './street-damage.mjs'
 import { localLife } from './earth-locals.mjs'
 import { rosters, codes } from './earth-records.mjs'
 import { attachCycle, validCycle } from './earth-cycle.mjs'
@@ -61,6 +62,7 @@ function read(storage) {
   const point = (o) =>
     o && Number.isFinite(o.x) && o.x >= -5380 && o.x <= 246 && Number.isFinite(o.z) && Math.abs(o.z) <= 246
   const q = s?.earth
+  if(!validStreetState(q))return
   if (
     q?.locals !== undefined &&
     (!Array.isArray(q.locals) ||

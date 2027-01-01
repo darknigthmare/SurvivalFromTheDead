@@ -49,7 +49,7 @@ export function ownMark(g) {
   if (
     g?.phase !== 'earth' ||
     ((g.net || g.manhattan) &&
-      (g.manhattan?.room !== 'street' || !g.earth?.mark?.accepted?.includes(g.player?.slot)))
+      ((g.operation !== 'monaco' && g.manhattan?.room !== 'street') || !g.earth?.mark?.accepted?.includes(g.player?.slot)))
   )
     return
   const m = g.earth?.mark,
@@ -66,7 +66,7 @@ export function ownMark(g) {
     return m
 }
 export function bindChart(canvas, g, engine, redraw, transmit) {
-  const multiplayer = !!g.net && g.manhattan?.room === 'street' && transmit
+  const multiplayer = !!g.net && (g.operation === 'monaco' || g.manhattan?.room === 'street') && transmit
   if (g?.phase !== 'earth' || !g.earth || ((g.net || g.manhattan) && !multiplayer)) return
   const seq = g.earth.seq ?? 0
   const proposal = g.earth.mark

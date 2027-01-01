@@ -20,7 +20,7 @@ export function rendezvous(g, p, raw) {
   if (
     !b ||
     g.phase !== 'earth' ||
-    g.manhattan?.room !== 'street' ||
+    (g.operation !== 'monaco' && g.manhattan?.room !== 'street') ||
     !p.hp ||
     p.disconnected ||
     p.left ||

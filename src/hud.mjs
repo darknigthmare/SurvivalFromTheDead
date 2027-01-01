@@ -603,6 +603,7 @@ export class HUD {
       tmt?.bleed ? 'Hémorragie' : null,
       tmt?.fracture ? 'Fracture' : null,
       tmt?.arm ? 'Bras touché' : null,
+      tmt?.digit ? 'Index ' + (tmt.digit < 0 ? 'gauche' : 'droit') + ' luxé' : null,
     ]
       .filter(Boolean)
       .join(' · ')

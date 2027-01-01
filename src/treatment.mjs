@@ -20,7 +20,16 @@ export function treatmentLabel(p) {
   }
   const a = p.treatment
   if (!a) return ''
-  const label = a.kind === 'arm' ? 'Bras ' + arm(a.side) : a.kind === 'bleed' ? 'Compression' : 'Attelle'
+  const label =
+    a.kind === 'finger'
+      ? 'Index ' + arm(a.side)
+      : a.kind === 'tablet'
+        ? 'Antalgique'
+        : a.kind === 'arm'
+          ? 'Bras ' + arm(a.side)
+          : a.kind === 'bleed'
+            ? 'Compression'
+            : 'Attelle'
   return label + ' · ' + Math.floor(a.progress * 100) + ' %'
 }
 export function treatmentAction(p, key) {
@@ -53,8 +62,17 @@ export function releaseAssist(g, p) {
 export function stopTreatment(g, p) {
   if (p.assist) releaseAssist(g, p)
   if (!p.treatment) return
+  const kind = p.treatment.kind
   p.treatment = null
-  notice(g, p, 'Soin interrompu · Trousse conservée')
+  notice(
+    g,
+    p,
+    kind === 'finger'
+      ? 'Index · Geste interrompu'
+      : kind === 'tablet'
+        ? 'Comprimé conservé'
+        : 'Soin interrompu · Trousse conservée',
+  )
 }
 
 export function hurtArm(p, side) {
@@ -81,8 +99,14 @@ export function treatmentStep(g, input, dt, hasSupply, apply) {
   const p = g.player,
     t = p.trauma
   let a = p.treatment
-  if (!input.heal && !a) return
-  if (!a && ((!t?.arm && !t?.fracture && !t?.bleed) || (g.vehicle?.hp && g.vehicle.clinic?.kits)))
+  if (!input.heal && !input.tablet && !a) return
+  if (p.assist || !p.hp) return
+  if (
+    !a &&
+    !input.tablet &&
+    !input.antidote &&
+    ((!t?.arm && !t?.fracture && !t?.bleed && !t?.digit) || (g.vehicle?.hp && g.vehicle.clinic?.kits))
+  )
     return apply()
   if (
     !p.hp ||
@@ -108,23 +132,36 @@ export function treatmentStep(g, input, dt, hasSupply, apply) {
     input.melee ||
     input.aim ||
     Math.hypot(input.forward || 0, input.right || 0) > 0.08 ||
-    (a && (input.heal || a.phase !== g.phase || Math.hypot(p.x - a.x, p.z - a.z) > 0.2))
+    (input.tablet && (input.heal || p.vehicleId != null || g.vehicle || g.phase === 'drop' || g.crossing)) ||
+    (a && (input.heal || input.tablet || a.phase !== g.phase || Math.hypot(p.x - a.x, p.z - a.z) > 0.2))
   ) {
     if (a) stopTreatment(g, p)
-    else if (input.heal) notice(g, p, 'Arrêtez-vous à couvert pour vous soigner')
+    else if (input.heal || input.tablet) notice(g, p, 'Arrêtez-vous à couvert pour vous soigner')
     return
   }
   // Le blessé reste exposé lors de la coupure. Aucune application sans joueur.
   if (p.disconnected) return
-  if (!hasSupply) {
+  const finger = a ? a.kind === 'finger' : !input.tablet && t.digit && !t.bleed
+  const tablet = a ? a.kind === 'tablet' : input.tablet
+  if (tablet && (!t.tablets || t.relief > 0 || (p.hp === 100 && !t.digit && !t.arm && !t.fracture))) {
+    p.treatment = null
+    notice(
+      g,
+      p,
+      !t.tablets ? 'Aucun comprimé disponible' : t.relief ? 'Antalgique encore actif' : 'Aucune douleur',
+    )
+    return
+  }
+  if (!hasSupply && !finger && !tablet) {
     p.treatment = null
     notice(g, p, 'Aucun soin disponible')
     return
   }
   if (!a) {
-    const kind = t.arm ? 'arm' : t.bleed ? 'bleed' : 'fracture'
-    const side = kind === 'arm' ? t.bleedSide || t.armSide || p.impact?.side || 1 : 0
-    const seconds = kind === 'arm' ? 2.4 : kind === 'bleed' ? 1.8 : 3.2
+    const kind = tablet ? 'tablet' : finger ? 'finger' : t.arm ? 'arm' : t.bleed ? 'bleed' : 'fracture'
+    const side = finger ? t.digit : kind === 'arm' ? t.bleedSide || t.armSide || p.impact?.side || 1 : 0
+    const seconds = { arm: 2.4, bleed: 1.8, fracture: 3.2, finger: 1.72, tablet: 1.42 }[kind]
+    delete t.procedure
     a = p.treatment = {
       kind,
       side,
@@ -137,11 +174,15 @@ export function treatmentStep(g, input, dt, hasSupply, apply) {
     notice(
       g,
       p,
-      kind === 'arm'
-        ? 'Comprimez le bras ' + arm(side)
-        : kind === 'bleed'
-          ? 'Compression en cours'
-          : 'Pose de l’attelle',
+      finger
+        ? 'Index ' + arm(side) + ' · Immobilisation'
+        : tablet
+          ? 'Antalgique · Ouvrir la plaquette'
+          : kind === 'arm'
+            ? 'Comprimez le bras ' + arm(side)
+            : kind === 'bleed'
+              ? 'Compression en cours'
+              : 'Pose de l’attelle',
     )
   }
   if (input.reload) {
@@ -157,11 +198,25 @@ export function treatmentStep(g, input, dt, hasSupply, apply) {
   if (
     (a.kind === 'arm' && (!t.arm || (sides(t) && !injured(t, a.side)))) ||
     (a.kind === 'bleed' && !t.bleed) ||
+    (finger && t.digit !== a.side) ||
     (a.kind === 'fracture' && !t.fracture)
   )
     return stopTreatment(g, p)
   a.progress = Math.min(1, a.progress + dt / a.duration)
   if (a.progress < 1 - 1e-8) return
   p.treatment = null
-  apply(a.side)
+  if (tablet) {
+    --t.tablets
+    t.relief = 20
+    p.hp = Math.min(100, p.hp + 15)
+    g.events.push({ type: 'heal', slot: p.slot, text: 'Antalgique · Geste soulagé 20 s', completed: true })
+  } else if (finger) {
+    t.digit = 0
+    g.events.push({
+      type: 'heal',
+      slot: p.slot,
+      text: 'Index ' + arm(a.side) + ' stabilisé',
+      completed: true,
+    })
+  } else apply(a.side)
 }

@@ -1,17 +1,21 @@
+import { casesOf, byBracelet } from './aster-record.mjs'
 import { clear, distance, street } from './sim-space.mjs'
 import { carryFromDeck, clearCarry } from './team-carry.mjs'
 import { who } from './aster-ambulance.mjs'
 
 const announce = (g, text) => g.events.push({ type: 'radio', text })
 export const carryingAster = (g, p) =>
-  p.carrySlot === -1 &&
+  p.carrySlot < 0 &&
   !!p.carryPose &&
-  g.sos?.team &&
-  g.sos.phase === 'escort' &&
-  [g.sos.ally.carriedBy, g.sos.ally.rearSlot].includes(p.slot)
+  casesOf(g).some(
+    (s) =>
+      s.team &&
+      s.phase === 'escort' &&
+      p.carrySlot === s.ally.slot &&
+      [s.ally.carriedBy, s.ally.rearSlot].includes(p.slot),
+  )
 
-export function escorted(g) {
-  const s = g.sos
+export function escorted(g, s = g.sos) {
   if (s?.phase !== 'escort' || !s.transfer) return
   const a = s.ally
   if (!a.hp || a.car != null || a.aboard) return
@@ -23,19 +27,20 @@ export function escorted(g) {
 }
 
 // Le manifeste garde seulement des identifiants. Le bracelet, les PV et le
-// soin utilisé restent sur le patient unique et sur l'ambulance concernée.
+// soin utilisé restent sur chaque patient et sur l'ambulance concernée.
 export function boardPatient(g) {
-  const porters = escorted(g)
-  if (!porters) return
-  const s = g.sos,
-    a = s.ally,
-    q = g.crossing
-  q.patient = { id: a.id, litter: s.transfer.litter, porters }
-  for (const slot of porters) clearCarry(g.squad[slot])
-  clearCarry(a)
-  Object.assign(a, { aboard: true, x: q.x, z: q.z, speed: 0, seated: 1 })
-  s.time = 0
-  announce(g, who(g, a) + ' · Brancard arrimé sur le pont avant')
+  for (const s of casesOf(g)) {
+    const porters = escorted(g, s)
+    if (!porters) continue
+    const a = s.ally,
+      q = g.crossing
+    q[q.patient ? 'secondPatient' : 'patient'] = { id: a.id, litter: s.transfer.litter, porters }
+    for (const slot of porters) clearCarry(g.squad[slot])
+    clearCarry(a)
+    Object.assign(a, { aboard: true, x: q.x, z: q.z, speed: 0, seated: 1 })
+    s.time = 0
+    announce(g, who(g, a) + ' · Brancard arrimé sur le pont avant')
+  }
 }
 
 export function dutyVolunteers(g, q, inputs) {
@@ -55,29 +60,28 @@ export function dutyVolunteers(g, q, inputs) {
   }
 }
 
-export function ashore(g, dock) {
-  const q = g.crossing,
-    s = g.sos
-  const a = q.patient ? s.ally : g.squad?.[q.wounded?.[0]]
+export function ashore(g, dock, passenger = g.crossing.patient) {
+  const q = g.crossing
+  const a = passenger ? byBracelet(g, passenger.id)?.ally : g.squad?.[q.wounded?.[0]]
   if (!a) return
-  if (q.patient) {
+  if (passenger) {
     // Libérer la place du pilote si l'équipe de brancardiers a réservé
     // d'autres postes. Le blessé reprend la place du premier porteur.
-    const front = g.squad?.[q.patient.porters[0]]
+    const front = g.squad?.[passenger.porters[0]]
     const spot =
       front && !front.left
         ? { x: front.x, z: front.z }
-        : street(dock.land.x + (g.squad ? 0 : 1.15), dock.land.z, g)
+        : street(dock.land.x + (g.squad ? 0 : passenger === q.secondPatient ? -1.15 : 1.15), dock.land.z, g)
     Object.assign(a, spot, { aboard: false, y: 0, vy: 0, speed: 0, yaw: Math.PI, seated: g.squad ? 1 : 0 })
     if (!g.squad) {
       announce(g, who(g, a) + ' reprend la marche vers Saint-Roch')
       return a
     }
   }
-  const porters = q.patient?.porters ?? q.porters
+  const porters = passenger?.porters ?? q.porters
   if (porters?.length) {
     const ok = carryFromDeck(g, a, porters)
-    if (!ok && q.patient) {
+    if (!ok && passenger) {
       for (const [dx, dz] of [
         [0, 1],
         [0, -1],
@@ -97,9 +101,10 @@ export function ashore(g, dock) {
 }
 
 export function validPassenger(g) {
-  const q = g.crossing,
-    s = g.sos
-  if (!q?.patient && s?.ally?.aboard) return false
+  const q = g.crossing
+  const travellers = [q?.patient, q?.secondPatient].filter(Boolean)
+  const count = casesOf(g).filter((s) => s.ally.aboard).length
+  if (travellers.length !== count || (!q?.patient && q?.secondPatient)) return false
   if (!q) return true
   const valid = (list) =>
     Array.isArray(list) &&
@@ -107,18 +112,32 @@ export function validPassenger(g) {
     new Set(list).size === list.length &&
     list.every((n) => q.manifest.includes(n))
   if (q.porters && (!valid(q.porters) || q.patient)) return false
-  if (!q.patient) return true
-  const a = s?.ally
-  return !!(
-    s?.team &&
-    s.phase === 'escort' &&
-    a?.aboard &&
-    a.car == null &&
-    !a.carryPose &&
-    a.id === q.patient.id &&
-    s.transfer?.litter === q.patient.litter &&
-    !g.vehicles.some((v) => v.clinic?.evacuee) &&
-    valid(q.patient.porters) &&
-    q.patient.porters.length > 0
-  )
+  const porters = new Set(),
+    ids = new Set(),
+    beds = new Set()
+  for (const seat of travellers) {
+    const s = byBracelet(g, seat.id),
+      a = s?.ally
+    if (
+      !s?.team ||
+      s.phase !== 'escort' ||
+      !a.aboard ||
+      a.car != null ||
+      a.carryPose ||
+      s.transfer.litter !== seat.litter ||
+      ids.has(seat.id) ||
+      beds.has(seat.litter) ||
+      g.vehicles.some((v) => v.clinic?.evacuee === seat.litter) ||
+      !valid(seat.porters) ||
+      !seat.porters.length
+    )
+      return false
+    ids.add(seat.id)
+    beds.add(seat.litter)
+    for (const slot of seat.porters) {
+      if (porters.has(slot)) return false
+      porters.add(slot)
+    }
+  }
+  return true
 }

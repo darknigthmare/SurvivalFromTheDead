@@ -53,7 +53,7 @@ export class Blood {
     if (this.stains.length > 128) this.stains.shift()
   }
   burst(g, e) {
-    if (!strikes[e.kind] || e.plated || ![e.x, e.y, e.z].every(Number.isFinite)) return
+    if ((!strikes[e.kind] && !(e.kind === 'rival' && e.remains)) || e.plated || ![e.x, e.y, e.z].every(Number.isFinite)) return
     if (this.phase !== g.phase) this.reset()
     this.phase = g.phase
     const { x, y, z } = e

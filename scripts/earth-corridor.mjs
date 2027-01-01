@@ -132,11 +132,11 @@ if (
 const relief = {
   sdk: base.sdk,
   source: 'SRTM 3″ · NASA/NGA · N43E007 · EGM96',
-  west: 7 + 498 / 1200,
-  north: 44 - 302 / 1200,
+  west: 7 + 478 / 1200,
+  north: 44 - 289 / 1200,
   step: 1 / 1200,
-  samples: Array.from({ length: 19 }, (_, j) =>
-    Array.from({ length: 21 }, (_, i) => hgt.readInt16BE(2 * ((302 + j) * 1201 + 498 + i))),
+  samples: Array.from({ length: 46 }, (_, j) =>
+    Array.from({ length: 61 }, (_, i) => hgt.readInt16BE(2 * ((289 + j) * 1201 + 478 + i))),
   ),
 }
 const monaco = new S.FloatingOrigin(centre(base.cities.monaco))

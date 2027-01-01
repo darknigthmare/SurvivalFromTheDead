@@ -36,6 +36,7 @@ const busy = (cmd) =>
     cmd.melee ||
     cmd.aim ||
     cmd.antidote ||
+    cmd.tablet ||
     cmd.ration ||
     cmd.heal ||
     cmd.carry ||

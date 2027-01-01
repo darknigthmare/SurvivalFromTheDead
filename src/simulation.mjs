@@ -1,4 +1,7 @@
+import { shotInStreet, streetTick } from './street-damage.mjs'
+import { cityUse } from './city-services.mjs'
 import { reportShot, shotEnd } from './shot-path.mjs'
+import { traceFallen } from './combat-remains.mjs'
 import { lowContact } from './combat-prone.mjs'
 import { shoreline } from './crossing-shore.mjs'
 import { pierAction, stepCrossing } from './crossing.mjs'
@@ -189,6 +192,7 @@ export function createGame({
   if (mods) fitMods(g.player, weapon, mods)
   if (g.mode === 'zero') {
     g.raid.bag.items = {}
+    g.player.trauma.tablets = 0
     Object.assign(g.player, { armor: 0, medkits: 0, ammo: 0, reserve: 0 })
   }
   hooks.init?.(g)
@@ -480,7 +484,18 @@ export function traceShot(g, yaw, pitch, gun, excluded) {
   let hit, headshot, impact
   let nearest = gun === weapons[g.weapon] ? tuned(g.weapon, p.mods).range : gun.range
   for (const a of g.actors) {
-    if (!a.hp) continue
+    if (!a.hp) {
+      const body = traceFallen(g, a, p, eye, sx, cz, slope, nearest)
+      if (!body) continue
+      const pt = body.impact
+      if (g.alps ? !alpineSight(g, p, pt, eye, pt.y) :
+        !clear(p, pt, eye, pt.y, 0, g.phase === 'ground' ? undefined : g, a)) continue
+      nearest = body.depth
+      hit = a
+      impact = pt
+      headshot = pt.part === 16
+      continue
+    }
     let x = p.x - a.x,
       z = p.z - a.z
     let depth = x * sx + z * cz
@@ -531,9 +546,13 @@ export function traceShot(g, yaw, pitch, gun, excluded) {
     impact = point
     headshot = head
   }
-  if (g.phase === 'ground' || g.phase === 'heights' || g.phase === 'bunker') {
+  if (g.phase === 'ground' || g.phase === 'heights' || g.phase === 'bunker'|| g.phase==='earth') {
     const end = { x: p.x - sx * nearest, z: p.z - cz * nearest }
-    const surface = traceSurface(g, p, end, eye, eye + slope * nearest, excluded)
+    const surface = g.phase==='earth'?null:traceSurface(g, p, end, eye, eye + slope * nearest, excluded)
+    if(g.phase==='earth'||g.phase==='ground'){
+      const object=shotInStreet(g,p,end,eye,eye+slope*nearest)
+      if(object && (!surface || distance(object.impact,p)<distance(surface.impact,p)))return object
+    }
     if (surface) return surface
   }
   if (hit) return { hit, impact, headshot }
@@ -555,6 +574,15 @@ function combat(g, input, dt) {
     p.reload = 0
     p.nextSleeve = null
     emit(g, 'melee')
+    if (p.pitch < -0.22) {
+      // Only a deliberate downward strike can select a body on the ground.
+      // Cover, vehicles and standing actors keep their usual precedence.
+      const contact = traceShot(g, p.yaw, p.pitch, { range: 2.45 })
+      if (contact?.hit?.dead && Math.abs(contact.hit.y - p.y) < 0.88) {
+        wound(g, p, contact.hit, 55, contact.headshot, contact.impact)
+        return
+      }
+    }
     let closest,
       reach = 2.5
     for (const a of g.actors) {
@@ -592,7 +620,7 @@ function combat(g, input, dt) {
   }
   if (p.haul || p.fabricating || stoppage(g, p, input, dt)) return
   if (p.reload) {
-    p.reload += dt / (gun.reload * (p.trauma?.arm ? 1.55 : 1))
+    p.reload += dt / (gun.reload * (p.trauma?.relief ? 1 : p.trauma?.digit ? 1.8 : p.trauma?.arm ? 1.55 : 1))
     if (p.reload >= 1) {
       seatMagazine(p, gun)
       p.reload = 0
@@ -642,6 +670,7 @@ function interact(g, input) {
   if (g.flight && (g.prompt || g.flight.consumed)) return
   g.prompt = null
   if (p.parkour?.busy || p.parkour?.terrace) return
+  if(g.phase==='ground'&&cityUse(g,input))return
   if (g.phase === 'plane' && cockpitAction(g, input)) return
   const oldBag =
     g.memory &&
@@ -802,6 +831,7 @@ export function step(g, input, dt) {
   const p = g.player
   g.time += dt
   g.phaseTime += dt
+  streetTick(g,dt)
   if (
     g.phase === 'ground' ||
     g.phase === 'alps' ||

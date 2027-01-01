@@ -76,6 +76,8 @@ export function restoreMotor(g, v) {
   if ([v.hp, v.engine, v.tank, ...v.wheels].every((n) => n === 100)) return false
   g.mission.jobs[source.mark] = { stage: 'vehicle', vehicle: v.id }
   v.hp = v.engine = v.tank = v.tires = 100
+  v.puncture=v.panes=0
+  v.burn=v.leak=v.wreck=v.glassHit=null
   v.wheels.fill(100)
   v.contact = null
   g.events.push({

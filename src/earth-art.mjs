@@ -1,3 +1,6 @@
+import { portHercule } from './earth-harbor-art.mjs'
+import { marine } from './earth-coast.mjs'
+import { horizon } from './horizon-art.mjs'
 import { openShop, rearExit } from './earth-shops-art.mjs'
 import * as T from 'three'
 import { canals } from './earth-cycle-art.mjs'
@@ -190,6 +193,8 @@ function build(parent, textures, key, economy) {
   parent.add(sun, ambient)
   const lighting = evening(parent, map, key, textures, sun, ambient, economy)
   const western = map.west ? map.west - 96 : -400
+  horizon(parent, textures, key, map, economy)
+  const water = map.ground ? portHercule(parent, b) : null
   if (map.ground) {
     hillside(b)
     reliefScene(parent, b)
@@ -231,20 +236,31 @@ function build(parent, textures, key, economy) {
         if (map.stream && yaw === 0) continue
         const X = map.stream && x < 0 ? map.west : x,
           Y = map.ground ? terrain(X, z) : 0
-        b.box(
-          X,
-          Y + (map.ground ? -0.8 : 0.7),
-          z,
-          7.99,
-          map.ground ? 4.4 : 1.4,
-          0.6,
-          0x776a57,
-          yaw,
-          0,
-          0,
-          'rough',
-        )
-        b.box(X, Y + 1.24, z, 7.98, 0.19, 0.63, 0xe09b45, yaw, 0, 0, 'caution')
+        if (map.ground && marine(X, z)) continue
+        // Discontinuous barriers keep the evacuation boundary readable without
+        // enclosing the approach in a solid orange rectangle.
+        const j = (i + r) / 8
+        const rail = grass || j % 5 === 1 || j % 5 === 4
+        const length = rail ? 7.95 : 7.61
+        const dx = Math.cos(yaw) * length * 0.5,
+          dz = -Math.sin(yaw) * length * 0.5
+        const ya = map.ground ? terrain(X - dx, z - dz) : Y
+        const yb = map.ground ? terrain(X + dx, z + dz) : Y
+        if (rail) {
+          for (const h of [0.49, 0.95])
+            b.beam(X - dx, ya + h, z - dz, X + dx, yb + h, z + dz, 0.09, grass ? 0x655638 : 0x858681)
+          for (const a of [-1, 0, 1]) {
+            const x = X + a * dx,
+              Z = z + a * dz
+            b.pipe(x, (map.ground ? terrain(x, Z) : 0) + 0.46, Z, 0.12, 1.15, 0x4f5652)
+          }
+        } else {
+          const slope = Math.atan2(yb - ya, length)
+          const run = Math.hypot(length, yb - ya)
+          b.box(X, (ya + yb) / 2 - 0.28, z, run, 2.24, 0.5, 0xa9a89f, yaw, 0, slope, 'rough')
+          if (j % 5 === 0)
+            b.box(X, (ya + yb) / 2 + 0.74, z, run * 0.81, 0.128, 0.53, 0xe5ca84, yaw, 0, slope, 'caution')
+        }
       }
     }
   const lamps = []
@@ -296,6 +312,7 @@ function build(parent, textures, key, economy) {
       )
     : block(parent, batch(parent, textures), textures, key, economy, map, city, lighting, posts)
   const update = (g) => {
+    water?.(g)
     select(g)
     for (const [i, l] of signals.entries()) {
       const taken = g.earth?.recovered.includes('ABC'[i])

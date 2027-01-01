@@ -1,3 +1,4 @@
+import { horizon } from './horizon-art.mjs'
 import { wardDistrict } from './tokyo-ward-art.mjs'
 import { leverAngle } from './reach-anchor.mjs'
 import { runningLine } from './tokyo-journey-art.mjs'
@@ -610,6 +611,7 @@ export function tokyoDistrict(scene, textures, economy) {
     if (!areas.has(key)) {
       const group = new T.Group()
       root.add(group)
+      if(key==='station')horizon(group,textures,'tokyo',{r:190},economy)
       const update =
         key === 'station'
           ? district(group, textures, economy)

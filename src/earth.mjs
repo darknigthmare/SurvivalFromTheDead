@@ -1,3 +1,5 @@
+import { assembly, divideReward } from './operations.mjs'
+import { cityUse } from './city-services.mjs'
 import { bootUse } from './earth-parking.mjs'
 import { localLife, updateStreets, deliver, relayUse } from './earth-locals.mjs'
 import { clear, distance, navigator } from './sim-space.mjs'
@@ -10,12 +12,14 @@ import { saveTrail } from './earth-save.mjs'
 import { datum } from './earth-altitude.mjs'
 import { earthSpace, site } from './earth-space.mjs'
 export function earthPosts(map) {
-  const pos = (u, v) => map.street(u * map.r, v * map.r)
+  const monaco = map.city?.city === 'Monaco'
+  const radius = monaco ? 400 : map.r
+  const pos = (u, v) => map.street(u * radius, v * radius)
   return [
     { ...pos(-0.72, 0.29), code: 'A', name: 'Dispensaire', reward: 85 },
     { ...pos(0.74, -0.08), code: 'B', name: 'Sirène', reward: 145 },
     { ...pos(-0.12, -0.79), code: 'C', name: 'Archives', reward: 210 },
-    { ...pos(0.6, 0.81), code: 'X', name: 'Évacuation', kind: 'earth' },
+    { ...(monaco ? map.street(334,553) : pos(0.6, 0.81)), code: 'X', name: monaco ? 'Port Hercule' : 'Évacuation', kind: 'earth' },
   ]
 }
 export function flyEarth(g) {
@@ -99,6 +103,7 @@ export function targetEarth(g) {
 export function earthGoal(g) {
   const q = g.earth,
     goal = targetEarth(g)
+  if (assembly(g.extraction)) return assembly(g.extraction)
   if (g.extraction) return 'Tenez la zone · ' + Math.ceil((1 - g.extraction.progress) * 8) + ' s'
   const heading = Math.round((Math.atan2(goal.x - g.player.x, g.player.z - goal.z) * 4) / Math.PI)
   const cardinal = ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'][(heading + 8) % 8]
@@ -191,9 +196,14 @@ export function stepEarth(g, input, dt, pickup, distraction) {
       g.events.push({ type: 'call' })
     } else {
       q.recovered.push(code)
-      p.loot += reward
-      loot(g.match, 'local', reward)
-      if (code === 'A') p.medkits += 2
+      if(g.operation === 'monaco' && g.squad){
+        divideReward(g,reward)
+        if(code==='A')for(const member of g.squad)if(!member.left)member.medkits++
+      } else {
+        p.loot += reward
+        loot(g.match, 'local', reward)
+        if (code === 'A') p.medkits += 2
+      }
       if (code === 'B' && q.alarm?.until > g.time) {
         if (g.noise?.until === q.alarm.until) g.noise = null
         q.alarm = null
@@ -205,7 +215,7 @@ export function stepEarth(g, input, dt, pickup, distraction) {
       }
       say(
         g,
-        { A: 'Deux soins récupérés', B: 'Sirène coupée', C: 'Archives · Signal intercepté' }[code] +
+        { A: g.squad ? 'Soins distribués' : 'Deux soins récupérés', B: 'Sirène coupée', C: 'Archives · Signal intercepté' }[code] +
           (q.recovered.length >= 2 ? ' · X disponible' : ' · Un poste restant'),
       )
       deliver(g, code)
@@ -220,5 +230,5 @@ export function stepEarth(g, input, dt, pickup, distraction) {
   if (crate) {
     if (input.use) pickup(g, crate)
     else g.prompt = { action: 'use', text: 'Récupérer le lot' }
-  } else if (!bootUse(g, input)) relayUse(g, input)
+  } else if (!bootUse(g, input) && !relayUse(g,input))cityUse(g,input)
 }

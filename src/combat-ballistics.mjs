@@ -1,3 +1,5 @@
+import { strikeService } from './city-services.mjs'
+import { parkedImpact } from './street-damage.mjs'
 import { traceCover, distance } from './sim-space.mjs'
 import { damageCover } from './sim-cover.mjs'
 import { wound } from './sim-damage.mjs'
@@ -38,8 +40,10 @@ export function projectile(g, trace, gun, yaw, pitch, aim) {
     if (!contact) return
     const { hit, headshot, cover, vehicle, impact } = contact
     const damage = Math.max(1, Math.round(power * gun.damage))
+    if(contact.fixture){strikeService(g,contact.fixture);return contact}
     if (vehicle) {
-      g.hooks.impact(g, vehicle, impact, damage, 'shot')
+      if(vehicle.parked) parkedImpact(g,vehicle,impact,damage)
+      else g.hooks.impact(g, vehicle, impact, damage, 'shot')
       return contact
     }
     if (!cover) {

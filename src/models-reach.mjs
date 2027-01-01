@@ -15,6 +15,14 @@ export function transfer(time, channel) {
   const cycle = (time * 1.35) % 2
   return gesture('weight', 1 - Math.abs(1 - cycle), channel)
 }
+export function procedure(p, g) {
+  if (p.assist) return { ...p.assist, giving: p.slot === p.assist.medic }
+  if (p.treatment) return p.treatment
+  const a = p.trauma?.procedure
+  if (!a || a.phase !== g.phase) return
+  const progress = (g.time - a.at) / a.duration
+  if (progress >= 0 && progress < 1) return { ...a, progress }
+}
 export function handAction(g, s, controls, act) {
   const p = g.player
   if (
@@ -39,8 +47,8 @@ export function handAction(g, s, controls, act) {
       medical: p.fabricating.id < 2,
     }
   }
-  if (p.treatment || p.assist) {
-    const treatment = p.assist ? { ...p.assist, giving: p.slot === p.assist.medic } : p.treatment
+  const treatment = procedure(p, g)
+  if (treatment) {
     const t = treatment.progress
     return {
       grabbing: Math.min(1, t * 8, (1 - t) * 9),

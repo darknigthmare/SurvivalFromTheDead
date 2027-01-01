@@ -1,3 +1,4 @@
+import { caseSlot } from './aster-record.mjs'
 import { pierMonitor } from './crossing-panel.mjs'
 import { sailPose } from './crossing-pose.mjs'
 import { crewDeck } from './crossing-crew-art.mjs'
@@ -262,7 +263,7 @@ export function landingWalker(g, body) {
   const a = g.mission.landing,
     dock = berths[a.berth],
     dt = g.time - a.time
-  const n = a.crew.findIndex((c) => c.slot === (body === g.sos?.ally ? -1 : (body.slot ?? 0)))
+  const n = a.crew.findIndex((c) => c.slot === caseSlot(g,body))
   const end = a.crew[n]
   if (
     !end ||

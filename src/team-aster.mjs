@@ -1,15 +1,24 @@
+import { activeCases } from './aster-record.mjs'
 import { rescuePoint } from './channels.mjs'
 import { behind, unload, who, rideWithPatient } from './aster-ambulance.mjs'
 export { who, transferToCar } from './aster-ambulance.mjs'
 import { clear, distance } from './sim-space.mjs'
 import { spawnPack } from './sim-actors.mjs'
 
-// Aster ne crée ni place réseau ni compte. -1 est réservé au bracelet.
-export const wardPatient = (g) =>
-  g.phase === 'ground' && g.sos?.team && g.sos.phase !== 'saved' ? g.sos.ally : null
+// Les bracelets -1 et -2 ne créent ni place réseau ni compte.
+export const wardCases = (g) => (g.phase === 'ground' && g.sos?.team ? activeCases(g) : [])
+export const wardPatient = (g, slot = -1) => wardCases(g).find((s) => s.ally.slot === slot)?.ally ?? null
 export function approachPatient(g, p, use = false) {
-  const a = wardPatient(g)
-  if (!a || p.vehicleId != null || p.carryPose || p.parkour?.busy) return
+  if (p.vehicleId != null || p.carryPose || p.parkour?.busy) return
+  const queue = wardCases(g).sort((a, b) => distance(p, a.ally) - distance(p, b.ally))
+  for (const s of queue) {
+    const picked = approachOne(g, p, use, s)
+    if (picked) return picked
+  }
+}
+function approachOne(g, p, use, s) {
+  const a = s.ally
+  if (a.aboard) return
   const name = who(g, a)
   if (a.car != null) {
     const v = g.vehicles.find((v) => v.id === a.car)
@@ -21,26 +30,29 @@ export function approachPatient(g, p, use = false) {
     return
   if (!use)
     return a.carryPose ? 'Aider J' + (a.carriedBy + 1) + ' · Brancard' : 'Porter ' + name + ' · Aster 07'
-  if (g.sos.phase !== 'escort') {
-    g.sos.phase = 'escort'
+  if (s.phase !== 'escort') {
+    s.phase = 'escort'
     g.events.push({ type: 'radio', text: 'Saint-Roch · Couvrez les porteurs jusqu’au hall' })
   }
   a.seated = 0
   return a
 }
 export function stepPatient(g, dt, release) {
-  const a = wardPatient(g)
-  if (!a) return
-  const s = g.sos
+  for (const s of wardCases(g)) stepCase(g, dt, release, s)
+}
+function stepCase(g, dt, release, s) {
+  const a = s.ally
+  if (a.aboard) return
   if (rideWithPatient(g, a)) return
   if (!a.carryPose) a.seated = 1
-  const end = rescuePoint(g)
+  const end = rescuePoint(g, s)
   if (s.phase !== 'escort' || distance(a, end) > 5 || !clear(a, end, 1, 1, 0, g)) {
     s.time = 0
     return
   }
-  const attendant = g.squad.find(
+  const attendant = [g.squad[a.carriedBy], ...g.squad].find(
     (q) =>
+      q &&
       !q.left &&
       q.hp &&
       !q.disconnected &&

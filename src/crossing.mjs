@@ -1,3 +1,4 @@
+import { casesOf, byBracelet, caseSlot } from './aster-record.mjs'
 import { boardPatient, escorted, ashore } from './crossing-medic.mjs'
 import { bookSeat, assemble, landCrew, postName } from './crossing-team.mjs'
 import { clamp, distance, clear, street } from './sim-space.mjs'
@@ -46,11 +47,11 @@ export function pierAction(g, input) {
     return true
   }
   if (g.sos?.transfer && input.carry) return false
-  const rider = escorted(g)
+  const rider = casesOf(g).filter(s => escorted(g,s)).map(s=>s.transfer.name).join(" et ")
   g.prompt = {
     action: 'use',
     text: rider
-      ? 'Embarquer avec ' + g.sos.transfer.name + ' · Balise +' + cargoValue
+      ? 'Embarquer avec ' + rider + ' · Balise +' + cargoValue
       : 'Piloter la vedette · Rapportez la balise · +' + cargoValue + ' au sac',
   }
   if (input.use) start(g)
@@ -161,6 +162,7 @@ function disembark(g, dock, complete) {
   // Trace d’arrivée répliquée, jamais utilisée pour décider des interactions.
   const crew = g.squad ? q.manifest.map((n) => g.squad[n]).filter((a) => !a.left) : [p]
   if (q.patient) crew.push(patient)
+  if (q.secondPatient) crew.push(ashore(g,dock,q.secondPatient))
   m.landing = {
     time: g.time,
     berth: berths.indexOf(dock),
@@ -173,7 +175,7 @@ function disembark(g, dock, complete) {
     towing: !complete,
     engine: q.engine,
     crew: crew.map((a) => ({
-      slot: a === g.sos?.ally ? -1 : (a.slot ?? 0),
+      slot: caseSlot(g,a),
       x: a.x,
       z: a.z,
       down: !!a.down,
@@ -199,7 +201,9 @@ function disembark(g, dock, complete) {
 }
 
 function aboard(g, q) {
-  if (q.patient) Object.assign(g.sos.ally, { x: q.x, z: q.z, yaw: q.yaw })
+  if (q.patient) for (const seat of [q.patient,q.secondPatient]) {
+    if (seat) Object.assign(byBracelet(g,seat.id).ally, { x: q.x, z: q.z, yaw: q.yaw })
+  }
   for (const p of g.squad ?? [g.player]) {
     if (p.left) continue
     Object.assign(p, { x: q.x, z: q.z, yaw: q.yaw, pitch: 0, y: 0, speed: 0 })

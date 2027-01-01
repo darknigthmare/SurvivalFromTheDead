@@ -532,7 +532,16 @@ function articulateGlove(hand, digits, z) {
     const fold = Math.sin(depth * 671 + x * 197) * 0.0011
     compression.setXYZ(i, -load * x * 0.069, load * ((-0.039 - y) * 0.066 + fold), load * depth * -0.032)
   }
-  geo.morphAttributes.position = [open, wrap, compression]
+  // The distal index is independent of the grasp. Only the dedicated
+  // treatment rig blends this shape while the injured hand is stabilised.
+  const finger = new THREE.BufferAttribute(new Float32Array(rest.count * 3), 3)
+  finger.name = 'index'
+  for (let k = digits[4]; k < digits[5]; ++k) {
+    const i = geo.index.getX(k)
+    const extension = THREE.MathUtils.smoothstep(rest.getX(i), -0.008, 0.044)
+    finger.setXYZ(i, -0.008 * extension, 0.035 * extension, -0.009 * extension)
+  }
+  geo.morphAttributes.position = [open, wrap, compression, finger]
   hand.updateMorphTargets()
 }
 

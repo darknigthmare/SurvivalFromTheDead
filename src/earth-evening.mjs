@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { serviceMask, serviceKey, supply } from './city-services.mjs'
 import { lightField } from './earth-light-plan.mjs'
 import { daylight } from './paris-river.mjs'
 
@@ -191,6 +192,14 @@ function bulbs(group, sources, uniforms) {
   const points = new T.Points(geo, material)
   points.name = 'Terre · diffusion locale'
   group.add(points)
+  return (dark) => {
+    const glow = geo.getAttribute('glow')
+    sources.forEach((s, i) => {
+      const a = s.kind === 'street' && dark.has(serviceKey(s)) ? 0 : 1
+      glow.setXYZ(i, a * colors[i * 3], a * colors[i * 3 + 1], a * colors[i * 3 + 2])
+    })
+    glow.needsUpdate = true
+  }
 }
 
 export function evening(parent, map, key, textures, sun, ambient, economy) {
@@ -209,7 +218,9 @@ export function evening(parent, map, key, textures, sun, ambient, economy) {
     darkStreets: { value: 0 },
     streetTime: { value: 0 },
   }
-  const sections = new Map()
+  const sections = new Map(),
+    glows = new Map()
+  let revision = -1
   const footprints = map.stream ? new WeakMap() : undefined
   const skyDay = sun.color.clone()
   const pool = Array.from({ length: economy ? 1 : 2 }, () => {
@@ -230,6 +241,7 @@ export function evening(parent, map, key, textures, sun, ambient, economy) {
     if (group !== parent)
       group.addEventListener('removed', () => {
         sections.delete(group)
+        glows.delete(group)
         dirty = true
       })
     for (const obj of group.children) {
@@ -245,7 +257,7 @@ export function evening(parent, map, key, textures, sun, ambient, economy) {
               : 'surface'
       receive(obj, uniforms, kind, key)
     }
-    if (sources.length) bulbs(group, sources, uniforms)
+    if (sources.length) glows.set(group, bulbs(group, sources, uniforms))
   }
   function update(g, signals = []) {
     const night = !!(g.earth?.night ?? g.earthNight)
@@ -268,9 +280,16 @@ export function evening(parent, map, key, textures, sun, ambient, economy) {
     }
     if (map.stream && g.phase === 'earth' && Math.abs(p.x - uniforms.streetGrid.value.x - width / 2) > 220)
       dirty = true
+    const current = g.phase === 'earth' ? (supply(g)?.version ?? 0) : -2
+    if (revision !== current) {
+      dirty = true
+      revision = current
+    }
     if (dirty) {
       const left = map.stream ? Math.round((g.phase === 'earth' ? p.x : 0) - width / 2) : -map.r
-      nearby = [...sections.values()].flat()
+      const dark = serviceMask(g)
+      nearby = [...sections.values()].flat().filter((l) => l.kind !== 'street' || !dark.has(serviceKey(l)))
+      for (const set of glows.values()) set(dark)
       uniforms.streetGrid.value.x = left
       lightField(map, nearby, left, width, pixels, footprints)
       field.needsUpdate = true

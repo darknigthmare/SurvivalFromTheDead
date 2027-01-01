@@ -1,3 +1,4 @@
+import { quayDistance, marine } from './earth-coast.mjs'
 import { terrain, ground, isStair, flights, span, gallery } from './earth-altitude.mjs'
 import { sign } from './paris-street.mjs'
 
@@ -6,11 +7,49 @@ const concrete = 0xa59478
 const iron = 0x333f40
 const top = (x, z, y = 0) => [x, terrain(x, z) + y, z]
 export function hillside(b) {
-  // Use one physical surface for all blocks. Wall foundations hide the
-  // transition from stepped shop thresholds to the sloping pavement.
-  for (let z = -475; z < 475; z += 5)
-    for (let x = -475; x < 475; x += 5) {
-      b.quad([top(x, z + 5), top(x + 5, z + 5), top(x + 5, z), top(x, z)], 0xfff9f0, 'paving', 1, 1)
+  // 5 m paving in the survey, 20 m outside. At the change of pitch the
+  // coarse edge uses all four fine intervals so no sky leaks between meshes.
+  const inside = (x, z) => Math.max(Math.abs(x), Math.abs(z)) <= 680
+  function square(x, z, d) {
+    const X = x + d / 2,
+      Z = z + d / 2
+    const dist = quayDistance(X, Z)
+    if (dist < d * 0.8 && d > 1.25) {
+      for (const i of [0, d / 2]) for (const j of [0, d / 2]) square(x + i, z + j, d / 2)
+      return
+    }
+    if (marine(X, Z)) return
+    const point = (u, v) => [u, Math.max(-88.2, terrain(u, v)), v]
+    const corners = [
+      [x, z + d],
+      [x + d, z + d],
+      [x + d, z],
+      [x, z],
+    ]
+    if (d === 20 && corners.some((p) => inside(...p))) {
+      const centre = point(X, Z)
+      for (let j = 0; j < 4; j++) {
+        const a = corners[j],
+          c = corners[(j + 1) % 4]
+        const pieces = inside(...a) && inside(...c) ? 4 : 1
+        const at = (i) => point(a[0] + ((c[0] - a[0]) * i) / pieces, a[1] + ((c[1] - a[1]) * i) / pieces)
+        for (let i = 0; i < pieces; i++)
+          b.quad([at(i), at(i + 1), centre, centre], 0xfff9f0, 'paving', 4 / pieces, 2)
+      }
+    } else
+      b.quad(
+        corners.map((p) => point(...p)),
+        0xfff9f0,
+        'paving',
+        d / 5,
+        d / 5,
+      )
+  }
+  for (let z = -1520; z < 1520; z += 20)
+    for (let x = -1520; x < 1520; x += 20) {
+      if (inside(x + 10, z + 10))
+        for (let i = 0; i < 20; i += 5) for (let j = 0; j < 20; j += 5) square(x + i, z + j, 5)
+      else square(x, z, 20)
     }
 }
 

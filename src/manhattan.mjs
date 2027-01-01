@@ -1,3 +1,5 @@
+import { startCouriers, courierUse, stepCouriers, courierGoal } from './manhattan-couriers.mjs'
+import { cityUse } from './city-services.mjs'
 import { dispatchEntries, archiveRescue, trailSide } from './manhattan-journal.mjs'
 import { clear, distance, navigator, street } from './sim-space.mjs'
 import { safeSpawn, spawn } from './sim-actors.mjs'
@@ -35,6 +37,7 @@ export function flyManhattan(g) {
 }
 export function manhattanLanded(g) {
   dispatchEntries(g)
+  startCouriers(g)
   for (const p of crew(g)) Object.assign(p, { ...street(p.x, p.z, g), y: 0, vy: 0, stamina: 100 })
   if (g.manhattan.log?.length) say(g, 'Remnants · Secours 3 vers A et 4 vers B ouverts. Carte mise à jour.')
   else say(g, 'Manhattan · Sérum au dispensaire A, indicatifs dans l’immeuble B. Traversez ensemble.')
@@ -79,6 +82,8 @@ export function manhattanGoal(g) {
       ? 'Regroupement · ' + gate.exit.code + ' · ' + gate.ready + '/' + gate.total
       : gate.exit.name + ' · ' + Math.ceil((1 - gate.progress) * (m.passage ? 1 : 8)) + ' s'
   if (m.task) return rooms[m.room].task + ' · ' + Math.floor(m.task.progress * 100) + ' %'
+  const dispatch = courierGoal(g)
+  if(dispatch) return dispatch
   if (open(g) && m.room === 'street') return 'X · Rue ou C · Station puis Y · Quai'
   const point = manhattanTarget(g)
   return (
@@ -210,7 +215,7 @@ export function manhattanUse(g, input, pickup, carried) {
     if (crate) {
       g.prompt = { action: 'use', text: 'Fouiller le lot' }
       if (input.use) pickup(g, crate)
-    }
+    } else if (!courierUse(g,input)) cityUse(g,input)
     return
   }
   const code = v.code
@@ -284,6 +289,7 @@ export function teamManhattanStep(g, dt) {
       }
     }
   }
+  stepCouriers(g,dt)
   const active = m.passage ?? g.extraction
   if (!active) return
   const people = crew(g)

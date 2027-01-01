@@ -1,4 +1,4 @@
-import { ambience } from './microclimate.mjs'
+import { ambience, drizzle } from './microclimate.mjs'
 // Original sound design. The noise buffer, oscillators and envelopes are generated
 // locally. Effects use audio time, while footsteps and alarms follow simulation time.
 import { engineMask } from './cabin-acoustics.mjs'
@@ -466,9 +466,18 @@ export class Sound {
         : game.extraction
           ? transport || 'evac'
           : phase
-    const raining = phase === 'tokyo' || (phase === 'ground' && game.weather?.rain > 0.2)
+    const raining = phase === 'tokyo' || drizzle(game) > 0.2
     const environment = ambience(game)
-    const covered = raining && environment?.surface === 'workshop' ? (environment.leak > 0.24 ? 1 : 2) : 0
+    const covered = raining && ['workshop','tile'].includes(environment?.surface) ? (environment.leak > 0.24 ? 1 : 2) : 0
+    if(time>=(this.nextSpray??0)||this.nextSpray>time+1){
+      this.nextSpray=time+.18
+      for(const q of (game.earth??game).services?.pipes??[]){
+        const dx=q.x-game.player.x,dz=q.z-game.player.z,d=Math.hypot(dx,dz)
+        if(d>22||q.until<=game.time||(game.earth??game).services.drained.includes(q.feed))continue
+        const pan=(dx*Math.cos(game.player.yaw)-dz*Math.sin(game.player.yaw))/(d+1)
+        this.voice('highpass',3600,1640,.19*(1-d/22)*Math.min(1,(q.until-game.time)/3),.4,.065,pan)
+      }
+    }
     if (this.scene !== scene || this.raining !== raining || this.covered !== covered) {
       this.covered = covered
       this.raining = raining

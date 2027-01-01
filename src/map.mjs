@@ -1,3 +1,4 @@
+import { activeCases } from './aster-record.mjs'
 import { patrolTarget } from './relay-aftermath.mjs'
 import { localTasks } from './work-orders.mjs'
 import { stations, connected, switchable, circuit, circuits, infirmary, treatedAt } from './outer-port.mjs'
@@ -150,15 +151,17 @@ export function drawMap(ctx, game, mode, size = ctx.canvas.width, mini = false, 
       ctx.fillText('R', radio.x, radio.z + 2)
     }
   }
-  const distress = game && rescuePoint(game)
-  if (distress) {
+  for (const s of activeCases(game)) {
+    const distress = rescuePoint(game,s)
+    if (!distress) continue
+    const label = game.sos.second && distress === s.ally ? 'SOS ' + s.transfer.litter : 'SOS'
     ctx.fillStyle = '#fff3c0'
     ctx.strokeStyle = '#201e1b'
     ctx.lineWidth = 1.8
-    ctx.strokeText('SOS', distress.x, distress.z + 2)
-    ctx.fillText('SOS', distress.x, distress.z + 2)
-    if (game.sos.phase === 'escort') {
-      const a = game.sos.ally
+    ctx.strokeText(label, distress.x, distress.z + 2)
+    ctx.fillText(label, distress.x, distress.z + 2)
+    if (s.phase === 'escort') {
+      const a = s.ally
       ctx.fillRect(a.x - 1.7, a.z - 1.7, 3.4, 3.4)
     }
   }

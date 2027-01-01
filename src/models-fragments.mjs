@@ -83,6 +83,11 @@ function launch(actor, source, b, material, bit, time, impact, world) {
     : leg
       ? new Vector3(side * 0.091, 0.235, -0.018)
       : new Vector3(side * 0.252, 0.878, -0.062)
+  if (!head && !leg) {
+    const from = source.userData.joints.find((j) => j.name === bone)
+    const to = source.userData.joints.find((j) => j.name === 'hand' + side)
+    centre.copy(from).lerp(to, 0.63)
+  }
   const geometry = split(source, bit, true)
   const part = new Mesh(geometry, material)
   part.name = 'fragment-' + bone
@@ -94,7 +99,10 @@ function launch(actor, source, b, material, bit, time, impact, world) {
   let current = b[bone]
   const origin = centre.clone()
   const joint = source.userData.joints.find((j) => j.name === bone)
-  origin.sub(new Vector3(joint.x, joint.y, joint.z))
+  const cut = crossSection(part, bit)
+  cut.position.copy(joint)
+  cut.quaternion.setFromUnitVectors(new Vector3(0, 1, 0), centre.clone().sub(cut.position).normalize())
+  origin.sub(cut.position)
   const start = new Quaternion()
   while (current.isBone) {
     origin.applyQuaternion(current.quaternion).add(current.position)
@@ -137,9 +145,10 @@ function launch(actor, source, b, material, bit, time, impact, world) {
   actor.add(part)
   return {
     part,
-    step(now) {
+    step(now, dead) {
       const t = Math.max(0, now - time)
-      if (t > 2.12) {
+      if (dead && t > landed + 0.33 && part.userData.resting) return true
+      if (t > 2.12 && !dead) {
         actor.remove(part)
         return false
       }
@@ -156,6 +165,7 @@ function launch(actor, source, b, material, bit, time, impact, world) {
       pose.compose(pos, spin, actor.scale)
       part.matrix.copy(actor.matrix).invert().multiply(pose).multiply(offset)
       part.matrixWorldNeedsUpdate = true
+      part.userData.resting = t > landed + 0.33
       return true
     },
   }
@@ -167,7 +177,7 @@ export function fragments(actor, mesh, far, b, lod) {
   const active = [],
     ends = []
   let previous = 0
-  return (time, lost, sever, severAt, impact, world) => {
+  return (time, lost, sever, severAt, impact, world, dead) => {
     if (!lost && !previous && !active.length) return
     if (lost !== previous) {
       for (let i = 0; i < parts.length; i++) {
@@ -188,7 +198,7 @@ export function fragments(actor, mesh, far, b, lod) {
       previous = lost
     }
     if (active.length) actor.updateMatrix()
-    for (let i = active.length - 1; i >= 0; i--) if (!active[i].step(time)) active.splice(i, 1)
+    for (let i = active.length - 1; i >= 0; i--) if (!active[i].step(time, dead)) active.splice(i, 1)
   }
 }
 

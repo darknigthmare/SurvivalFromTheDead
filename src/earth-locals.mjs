@@ -210,7 +210,7 @@ export function relayUse(g, input) {
   const [faction] = details[codes.indexOf(a.code)]
   if (!input.use) {
     g.prompt = { action: 'use', text: a.name + ' · ' + faction + ' · Pli pour ' + a.code }
-    return
+    return true
   }
   a.taken = true
   a.pause = 1.6
@@ -219,9 +219,10 @@ export function relayUse(g, input) {
     else if (a.code === 'B') p.reserve += 12
     else p.armor = Math.min(100, p.armor + 15)
   }
-  if (q.recovered.includes(a.code)) return deliver(g, a.code)
+  if (q.recovered.includes(a.code)) {deliver(g,a.code);return true}
   const perk = a.known ? { A: ' +1 soin.', B: ' +12 cartouches.', C: ' +15 de protection.' }[a.code] : ''
   radio(g, a.name + ' · Portez ' + details[codes.indexOf(a.code)][1] + ' à ' + a.code + '.' + perk)
+  return true
 }
 export function deliver(g, code) {
   const a = g.earth.locals?.find((a) => a.code === code && a.taken && !a.filed)

@@ -77,7 +77,7 @@ export function shotEnd(g, e, yaw, pitch, range, contact) {
       ? 4
       : contact.hit
         ? 3
-        : contact.vehicle || ['shutter', 'garage', 'barrel'].includes(contact.cover?.kind)
+        : contact.vehicle || contact.fixture || ['shutter', 'garage', 'barrel'].includes(contact.cover?.kind)
           ? 2
           : 1
     end(e, contact.impact, type)

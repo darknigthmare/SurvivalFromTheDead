@@ -1,4 +1,4 @@
-# Survival From The Dead — Bible de jeu 0.18
+# Survival From The Dead — Bible de jeu 0.19
 
 ## La promesse
 
@@ -6,11 +6,11 @@ Un cargo se dépressurise au-dessus de Massilia. La caisse de secours est encore
 
 Le projet vise un FPS/TPS photoréaliste mêlant survie, extraction et battle royale. Les trois décisions qui portent le jeu sont le moment du saut, la manière d’orienter la horde et le moment de partir. Chaque option doit avoir une conséquence visible dans le monde.
 
-**À jouer en 0.18** — [Première sortie et tirs](MASSILIA18.md) · [Saut HALO](HALO18.md) · [Appuis et neige](APPUIS18.md) · [Éclairage](LUMIERES18.md) · [Retour au refuge](REFUGE18.md) · [Traversée sanitaire](TRAVERSEE.md)
+**À jouer en 0.19** — [Première sortie](MASSILIA19.md) · [Corps et retour des rivaux](CORPS19.md) · [Soins et Aster 07](SOINS19.md) · [Coursiers en équipe](COURSIERS19.md) · [Monaco et horizons](HORIZONS19.md) · [Tirs](MASSILIA18.md) · [Saut HALO](HALO18.md) · [Appuis et neige](APPUIS18.md) · [Éclairage](LUMIERES18.md) · [Retour au refuge](REFUGE18.md) · [Traversée sanitaire](TRAVERSEE.md)
 
 **Autres parcours** — [L’incident à bord et les infectés](INFECTION17.md) · [Corps et poches](CORPS17.md) · [Convoi SEC-13](SECOURS17.md) · [Quarante chantiers et limites](MASSILIA17.md)
 
-**Version jouable** — Massilia 0.18 propose 16 modes solo et trois opérations d’équipe. Le port, les Hautes-Terres, le métro, les douanes, l’Aiguille Blanche, Tokyo et les deux rives de Paris et Manhattan accueillent des expéditions de deux à quatre. Le Carrefour et Dernière vedette opposent deux camps. Terre 1:1 ajoute quatre secteurs solo sur le globe. Le fichier autonome permet de jouer en solo. Les parties réseau utilisent le serveur Node.js. Les essais locaux de 45 minutes accélérées ont couvert 16, 32, 64 et 100 connexions WSS. La cible de 25 à 45 minutes sur Internet avec des joueurs en solo, duo ou escouade reste à éprouver.
+**Version jouable** — Massilia 0.19 propose 16 modes solo et des expéditions en équipe. Le port, les Hautes-Terres, le métro, les douanes, l’Aiguille Blanche, Tokyo, les deux rives de Paris, Manhattan et le port Hercule accueillent des expéditions de deux à quatre. Le Carrefour et Dernière vedette opposent deux camps. Terre 1:1 ajoute quatre secteurs solo sur le globe. Le fichier autonome permet de jouer en solo. Les parties réseau utilisent le serveur Node.js. Les essais locaux de 45 minutes accélérées ont couvert 16, 32, 64 et 100 connexions WSS. La cible de 25 à 45 minutes sur Internet avec des joueurs en solo, duo ou escouade reste à éprouver.
 
 ## Un départ, deux formes de réussite
 
@@ -303,18 +303,20 @@ La montre, la radio, la carte, le sac et les postes du refuge ancrent l’interf
 
 ## Périmètre actuel et suite de la conception
 
-| Chantier | Jouable ou vérifié dans Massilia 0.18 | Travail restant |
+| Chantier | Jouable ou vérifié dans Massilia 0.19 | Travail restant |
 | --- | --- | --- |
-| Vol contaminé | Cargo métrique, trois cabines jouables, ventilation et contagion par compartiment sur deux vols, appuis au réveil, turbulences et bagages, écoute directionnelle, suspentes attachées et seuil de secours individuel, huit toits. | Affiner l’évitement aux portes, les visages et la turbulence en conditions extrêmes. |
+| Vol contaminé | Raccord du regard et des mains en fin de film, cargo métrique, trois cabines jouables, ventilation et contagion par compartiment sur deux vols, appuis au réveil, turbulences et bagages, écoute directionnelle, suspentes attachées et seuil de secours individuel, huit toits. | Affiner l’évitement aux portes, les visages et la turbulence en conditions extrêmes. |
 | Pression régionale | Six axes, odeurs, météo, escaliers, débris, étages et galeries. [Patrouilles](PATROUILLES.md) d’une heure, deux reprises, crue et échanges hors champ. | Étendre les objectifs aux autres décors. Les conflits hors champ préservent les blessures sans dégâts à distance. |
-| Évacuations | Trois voitures puis Kiri ou Shio à pied à Tokyo, vedette de un à quatre et sept issues au port, deux déviations du convoi SEC-13, patient d’Aster de l’ambulance au quai, Dernière vedette à deux camps et Paris à deux rives. | Étendre le portage à plusieurs patients et coordonner le convoi à terre. |
+| Évacuations | Trois voitures puis Kiri ou Shio à pied à Tokyo, vedette de un à quatre et sept issues au port, deux déviations du convoi SEC-13, deux patients d’Aster jusqu’à l’infirmerie, Dernière vedette à deux camps et Paris à deux rives. | Coordonner le convoi à terre et relier les soins du refuge aux sorties suivantes. |
 | Survie et coopération | Corps en vue subjective, prise de caisse, chargeurs partiels, attelle, don en équipe, pansement latéralisé, compression en binôme, ambulance, civière, écoute seule et filtres individuels ou par camp. | Élargir les trêves du ponton et tester la modération en environnement distant. |
 | Refuge | Neuf insignes, trois carrières et quatre dépôts, marché privé, stand, école d’esquive et services d’Inès et Malik après extraction. | Partager les effets de quartier entre postes. |
 | Persistance | Rideaux des ateliers, derniers pas du porteur, accès de Manhattan, sauvegarde du vélo et des ponts, réserve locale, casier sur l’hôte, reçus de partie et assurance solo. | Tester le [registre POSIX](REGISTRE.md) sur hôtes distants et restaurer après perte du volume. |
 | Réseau | [Relève WSS](HEBERGEMENT-PAIRE.md) et reprise du journal après coupure, mesures jusqu’à 100 connexions dans un salon. | Domaine public, certificat et partie Internet de 45 minutes sous charge. |
 | Identité et histoire | Samia ou Lina au vol suivant et à la bataille du relais, ancien sac, sept témoins, trois bandes et trois chapitres sur Noor et Jules. | R7 relie les pertes au refuge et à une mission. Étendre ces réactions aux autres factions. |
-| Géographie | Quatre secteurs métriques reliés à [Earth Centralisations](TERRE.md), Monaco sur 800 m de côté, douze commerces dont six traversants à New York, éclairage, coursiers, 220 véhicules stationnés et rendez-vous WGS84 en équipe. | Étendre le relief de Monaco, la traversée d’Utrecht et les intérieurs de Manhattan à d’autres secteurs. |
-| Réalisme | Attaques articulées, latence, rampement, protection localisée, appuis alternés en pivot, empreintes dans la neige, gants articulés, projectiles visibles, [brouillard volumétrique et surfaces humides](RENDU.md). | Capture dédiée du rechargement et du portage, détails de très près, éclairage et mesures sur trois GPU physiques. |
+| Géographie | Quatre secteurs métriques reliés à [Earth Centralisations](TERRE.md), Monaco sur 1 200 m de côté, douze commerces dont six traversants à New York, éclairage, coursiers, 258 véhicules stationnés et rendez-vous WGS84 en équipe. | Étendre le relief de Monaco, la traversée d’Utrecht et les intérieurs de Manhattan à d’autres secteurs. |
+| Corps | Démembrement après la mort, blessures anatomiques et retour des rivaux IA avec séquelles. | Vérifier les contacts sur marches, les écarts entre clients et le vieillissement des restes. |
+| Rue | Circuits de lampadaires, bornes à pression, pneus, vitrages, fuite, incendie, explosion et traces de semelles. Trois binômes traversent les réserves de Manhattan en groupe. | Étendre les interactions aux autres décors. Contrôler les reflets sur trois cartes graphiques. |
+| Réalisme | Gestes de soin, attaques articulées, latence, rampement, protection localisée, appuis alternés en pivot, empreintes dans la neige, gants articulés, projectiles visibles, [brouillard volumétrique et surfaces humides](RENDU.md). | Capture dédiée du rechargement et du portage, détails de très près, éclairage et mesures sur trois GPU physiques. |
 
 **Retour au Poste central.** Le refuge enregistre la victoire ou la défaite et le nombre de compagnons de patrouille encore debout, sur trois. En Survie classique, suivez le carré **R7**. Après une victoire, rouvrez le canal au Poste central et défendez huit secondes l’antenne du Fret ouest. La sirène attire les infectés. Après une défaite, cherchez le registre à la Traverse du Fort, puis recopiez les noms au Poste central. Un bruit proche interrompt les cinq secondes de silence. Appuyez sur **E** à chaque appareil. Quitter le périmètre annule le geste. Après une mort on peut retenter la mission. L’extraction remet le rapport et verse 75 crédits une seule fois. La prochaine bataille remplace ce bilan.
 

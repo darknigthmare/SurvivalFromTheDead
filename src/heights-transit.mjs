@@ -1,3 +1,4 @@
+import { casesOf } from './aster-record.mjs'
 import { followRoad } from './pursuit.mjs'
 import { returnInfected } from './identity.mjs'
 import { clear, distance, navigator } from './sim-space.mjs'
@@ -225,8 +226,8 @@ export function roadGate(g, input = {}) {
   if (
     up &&
     g.sos?.team &&
-    g.sos.ally.car != null &&
-    g.squad.some((q) => !q.left && q.vehicleId === g.sos.ally.car)
+    casesOf(g).some(s => s.ally.car != null &&
+      g.squad.some((q) => !q.left && q.vehicleId === s.ally.car))
   ) {
     g.prompt = { action: 'use', text: 'Déchargez le patient d’Aster avant l’A7' }
     return true

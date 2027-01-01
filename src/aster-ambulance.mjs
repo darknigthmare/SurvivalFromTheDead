@@ -1,15 +1,17 @@
+import { caseFor } from './aster-record.mjs'
 import { clinicReady, loadingBay } from './ambulance.mjs'
 import { overlaps, local, point } from './vehicle-impact.mjs'
 import { clear, distance, street, walkingSpace } from './sim-space.mjs'
 
-export const who = (g, a) => (a === g.sos?.ally ? g.sos.transfer.name : 'J' + (a.slot + 1))
+export const who = (g, a) => caseFor(g, a)?.transfer?.name ?? 'J' + (a.slot + 1)
 export function transferToCar(g, v, a) {
-  if (!clinicReady(v) || a.car != null || a.aboard) return false
-  v.clinic.evacuee = g.sos.transfer.litter
+  const s = caseFor(g, a)
+  if (!s?.transfer || s.phase === 'saved' || !clinicReady(v) || a.car != null || a.aboard) return false
+  v.clinic.evacuee = s.transfer.litter
   --v.clinic.kits
   a.car = v.id
-  g.sos.phase = 'escort'
-  g.sos.ridden = true
+  s.phase = 'escort'
+  s.ridden = true
   g.events.push({ type: 'door', text: who(g, a) + ' à bord · Décharger à l’arrêt derrière l’ambulance' })
   return true
 }
@@ -28,7 +30,7 @@ export function unload(g, a, v, destination) {
 }
 
 export function rideWithPatient(g, a) {
-  const s = g.sos
+  const s = caseFor(g, a)
   if (a.car != null) {
     const v = g.vehicles.find((v) => v.id === a.car)
     if (!v?.hp) {
@@ -47,9 +49,8 @@ export function rideWithPatient(g, a) {
 
 // En solo, le rescapé d'Aster se déplace à pied entre les transports.
 // L'interaction normale reste disponible pour monter dans le véhicule.
-export function soloClinic(g, input) {
+export function soloClinic(g, input, s = g.sos) {
   const p = g.player,
-    s = g.sos,
     a = s.ally
   if (
     !g.vehicles?.length ||

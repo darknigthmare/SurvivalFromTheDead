@@ -148,7 +148,8 @@ function earned(g, c, cash, taken, given = {}) {
   if (cash) {
     if (c.kind === 'medical') {
       ++p.trauma.doses
-      rewards.push('1 antidote')
+      p.trauma.tablets = (p.trauma.tablets ?? 0) + 1
+      rewards.push('1 antidote et 1 comprimé')
     }
     p.loot += cash
     if (g.phase !== 'plane') loot(g.match, 'local', cash)

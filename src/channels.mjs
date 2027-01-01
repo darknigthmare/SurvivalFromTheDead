@@ -1,3 +1,4 @@
+import { activeCases, records } from './aster-record.mjs'
 import { clear, distance, move, navigator, street, walkingSpace } from './sim-space.mjs'
 import { exits } from './world-layout.mjs'
 import { spawnPack } from './sim-actors.mjs'
@@ -113,36 +114,43 @@ export function openChannel(g, index) {
 }
 const ward = { x: -54, z: 91, name: 'Saint-Roch' }
 const subject = (s) => (s.transfer ? s.transfer.name : channels[s.index].name)
-// Le premier bracelet sorti d’Aster est repris à l’atterrissage. La mission
+// Les deux premiers bracelets sortis d’Aster sont repris à l’atterrissage. La mission
 // reste facultative et ne change pas les conditions de victoire de la partie.
 export function hospitalTransfer(g) {
-  const patient = g.flightReport?.transfer
+  const patients = records([g.flightReport?.transfer, g.flightReport?.secondTransfer])
   const team = g.mode === 'coop' && !g.assault && g.operation === 'port'
-  if (!patient || (!team && !['classic', 'signal', 'horde'].includes(g.mode)) || g.sos) return
-  const { id, litter } = patient
-  const name = ['Lina', 'Marc', 'Inès', 'Samir'][litter - 1]
-  const where = street(g.player.x - 4, g.player.z + 6, walkingSpace(g))
-  g.sos = {
-    transfer: { name, litter },
-    ally: { id, kind: 'passenger', ...where, hp: 65, y: 0, yaw: 0, speed: 0, radius: 0.31 },
-    phase: 'search',
-    time: 0,
-    nextHit: 0,
+  if (!patients.length || (!team && !['classic', 'signal', 'horde'].includes(g.mode)) || g.sos) return
+  for (const [i, transfer] of patients.entries()) {
+    const { id, name } = transfer
+    const where = street(g.player.x + (i ? 4 : -4), g.player.z + 6, walkingSpace(g))
+    const s = {
+      transfer,
+      ally: { id, kind: 'passenger', ...where, hp: 65, y: 0, yaw: 0, speed: 0, radius: 0.31 },
+      phase: 'search',
+      time: 0,
+      nextHit: 0,
+    }
+    if (team) {
+      s.team = true
+      Object.assign(s.ally, { slot: -1 - i, vy: 0, down: 1, seated: 1, car: null })
+    }
+    if (i) g.sos.second = s
+    else g.sos = s
+    note(g, 'Aster 07 · ' + name + ' au repère SOS · ' + transfer.injury)
   }
-  if (team) {
-    g.sos.team = true
-    Object.assign(g.sos.ally, { slot: -1, vy: 0, down: 1, seated: 1, car: null })
-  }
-  note(g, 'Aster 07 · ' + name + ' au repère SOS · Transfert facultatif')
 }
-export function rescuePoint(g) {
-  const s = g.sos
+
+function nearby(g) {
+  return activeCases(g).sort((a, b) => distance(a.ally, g.player) - distance(b.ally, g.player))
+}
+export function rescuePoint(g, s = activeCases(g)[0]) {
   if (!s || g.phase !== 'ground' || s.phase === 'saved') return
   return s.phase === 'search' || s.ally.hp <= 0 ? s.ally : s.transfer ? ward : exits[channels[s.index].exit]
 }
 export function rescueGoal(g) {
-  const s = g.sos,
-    dest = rescuePoint(g)
+  const pending = nearby(g)
+  const s = pending.find((c) => c.team && c.ally.slot === g.player.carrySlot) ?? pending[0],
+    dest = rescuePoint(g, s)
   if (!dest) return ''
   const name = subject(s)
   const meters = Math.ceil(distance(g.player, dest)) + ' m'
@@ -166,9 +174,12 @@ export function rescueGoal(g) {
 }
 const note = (g, text) => g.events.push({ type: 'radio', text })
 export function helpContact(g, input) {
-  const s = g.sos
-  if (s?.team) return false
-  if (s?.transfer && !g.vehicle && soloClinic(g, input)) return true
+  if (g.sos?.team) return false
+  const pending = nearby(g)
+  if (!g.vehicle && pending.some((s) => s.transfer && soloClinic(g, input, s))) return true
+  return pending.some((s) => helpOne(g, input, s))
+}
+function helpOne(g, input, s) {
   if (
     !s ||
     s.phase === 'saved' ||
@@ -183,7 +194,7 @@ export function helpContact(g, input) {
     if (!input.use) g.prompt = { action: 'use', text: 'Escorter ' + name }
     else {
       s.phase = 'escort'
-      note(g, name + ' vous suit · Rejoignez ' + rescuePoint(g).name)
+      note(g, name + ' vous suit · Rejoignez ' + rescuePoint(g, s).name)
       s.nav = navigator(g)
       spawnPack(g, 3 + (s.index ?? 0), a, 15)
       g.noise = { x: a.x, z: a.z, until: g.time + 6 }
@@ -203,8 +214,9 @@ export function helpContact(g, input) {
   return true
 }
 export function followContact(g, dt) {
-  const s = g.sos
-  if (!s || s.phase === 'saved') return
+  for (const s of activeCases(g)) followOne(g, dt, s)
+}
+function followOne(g, dt, s) {
   const a = s.ally,
     p = g.player
   const range = distance(a, p)
@@ -216,7 +228,12 @@ export function followContact(g, dt) {
   }
   if (!a.hp) return
   if (range > 1.66) {
-    const to = s.nav(a, p, g.time)
+    const side = s === g.sos.second ? 1 : -1
+    const target =
+      g.sos.second && range < 7
+        ? { x: p.x + Math.cos(p.yaw) * side * 0.85, z: p.z - Math.sin(p.yaw) * side * 0.85 }
+        : p
+    const to = s.nav(a, target, g.time)
     if (to) {
       a.yaw = Math.atan2(a.x - to.x, a.z - to.z)
       a.speed = Math.min(range > 7 ? 6.8 : 4.75, distance(a, to) / dt)
@@ -239,7 +256,7 @@ export function followContact(g, dt) {
     }
   }
   a.hit = Math.max(0, (a.hit || 0) - dt)
-  const end = rescuePoint(g)
+  const end = rescuePoint(g, s)
   if (
     distance(p, end) > 5 ||
     distance(a, end) > 5 ||

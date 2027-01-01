@@ -1,3 +1,4 @@
+import { admissions } from './aster-desk.mjs'
 import { drillFloor } from './dodge-art.mjs'
 import { pilotArchive } from './pilot-art.mjs'
 import { annex } from './hangar-art.mjs'
@@ -718,6 +719,7 @@ export function createShelter(scene, fixtures, target) {
   const refreshBoard = workshop(root, maps, b)
   const supplies = shelterSupplies(root, maps)
   const archive = pilotArchive(root, maps)
+  const ward = admissions(root,maps)
   const exercise = drillFloor(root, maps)
   b.flush()
   finishMetal(room, maps)
@@ -798,6 +800,7 @@ export function createShelter(scene, fixtures, target) {
     refreshBoard(game?.base)
     supplies(game)
     archive(game)
+    ward(game)
     exercise(game)
     const series = game?.range?.series
     const refresh = previousSeries !== series || previousShots !== game?.shots

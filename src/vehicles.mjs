@@ -87,7 +87,7 @@ export function parking() {
 function service(g, v, repair) {
   if (Math.abs(v.v) > 0.2) return notify(g, 'Immobilisez le véhicule')
   const item = repair ? 'repair' : 'tank'
-  if (repair ? [v.hp, v.engine, v.tank, ...v.wheels].every((n) => n === 100) : v.fuel >= 100)
+  if (repair ? !v.panes && !v.burn && [v.hp, v.engine, v.tank, ...v.wheels].every((n) => n === 100) : v.fuel >= 100)
     return notify(g, repair ? 'Véhicule intact' : 'Réservoir plein')
   const s = site13(g)
   if (!repair && g.phase === 'ground' && s?.powered && distance(v, pump) < 4.25 && s.fuel > 0) {
@@ -105,6 +105,8 @@ function service(g, v, repair) {
   }
   if (repair) {
     for (const key of ['hp', 'engine', 'tank']) v[key] = Math.min(100, v[key] + 60)
+    v.burn=v.leak=v.wreck=v.glassHit=null
+    v.puncture=v.panes=0
     v.wheels.fill(100)
     v.tires = 100
     v.contact = null

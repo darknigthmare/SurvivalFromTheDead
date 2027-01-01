@@ -2,9 +2,21 @@
 
 Jeu de survie et d’extraction en 3D, en français. Préparez votre équipement au refuge, traversez la soute d’un cargo contaminé par le NEX-13 et sautez sur le port de Massilia. Les tirs attirent des hordes qui circulent entre les obstacles. Vous pouvez les détourner, les combattre ou prendre une autre rue. Aucun cercle de dégâts ne vous force à avancer.
 
-Massilia 0.18 propose **16 modes solo et 54 contrats**. Les expéditions se jouent à deux, trois ou quatre. Deux camps peuvent aussi se disputer le carrefour ou les places de la dernière vedette. Pour les ombres dynamiques et les reflets du ciel, choisissez **Paramètres → Qualité graphique → Haute**. Le photoréalisme et les parties longues à 100 restent des objectifs de la [bible du jeu](docs/GAME_BIBLE.md).
+Massilia 0.19 propose **16 modes solo et 54 contrats**. Les expéditions se jouent à deux, trois ou quatre. Deux camps peuvent aussi se disputer le carrefour ou les places de la dernière vedette. Pour les ombres dynamiques et les reflets du ciel, choisissez **Paramètres → Qualité graphique → Haute**. Le photoréalisme et les parties longues à 100 restent des objectifs de la [bible du jeu](docs/GAME_BIBLE.md).
 
-## Nouveautés de la 0.18
+## Nouveautés de la 0.19
+
+[Première sortie et vérifications](docs/MASSILIA19.md) · [Bible](docs/GAME_BIBLE.md) · [Prochaines priorités](docs/ROADMAP.md)
+
+**À bord**, laissez le film rejoindre votre regard. L’arme puis le récepteur remontent en vue subjective. Sur Aster 07, transportez les deux patients jusqu’à l’infirmerie de Saint-Roch. [Soins et commandes](docs/SOINS19.md) détaille **H**, **R**, **J**, **4** et **N**.
+
+**Au sol**, surveillez les [rivaux tombés](docs/CORPS19.md). Certains se relèvent et conservent leurs blessures. Les corps restent vulnérables après la mort. Les effets graphiques se désactivent dans les réglages.
+
+**Dans la rue**, tirez sur les roues, les vitres, les lampes ou une borne d’eau. Cherchez **⚡** sur la carte de Terre et activez un tableau avec **E**. La nuit, suivez les traces humides d’un rôdeur dans un commerce. Dans [Manhattan en équipe](docs/COURSIERS19.md), cherchez les sacoches des binômes.
+
+**À [Monaco](docs/HORIZONS19.md)**, rejoignez le port Hercule à pied. Le secteur de 1,44 km² est accessible en solo et en escouade. Les secteurs de Terre et la gare de Tokyo ont un horizon en plusieurs niveaux de détail.
+
+## Autres parcours de la 0.18
 
 **Dans la soute**, choisissez HALO. Sautez puis ouvrez avec **Espace**. Le secours intervient à 75 m par défaut. Regardez vers le haut pour voir les suspentes qui rejoignent la voile ou passez en vue extérieure avec **V**. [Saut et réglages](docs/HALO18.md)
 
@@ -24,7 +36,7 @@ Massilia 0.18 propose **16 modes solo et 54 contrats**. Les expéditions se joue
 
 **Après la Guerre de factions**, le bilan du Poste central s’affiche au refuge. Lancez une Survie classique et cherchez **R7** pour tenir l’antenne ou récupérer les noms de la patrouille. Le rapport vaut 75 crédits à l’extraction.
 
-**Sur Terre**, explorez les douze commerces du West Village ou les 800 m de côté de Monaco. À Manhattan en escouade, proposez une rue avec **M** puis chaque membre choisit de la suivre. [Bilan des quarante chantiers](docs/MASSILIA17.md) · [Dix priorités](docs/ROADMAP.md)
+**Sur Terre**, explorez les douze commerces du West Village ou les 1 200 m de côté de Monaco. À Manhattan en escouade, proposez une rue avec **M** puis chaque membre choisit de la suivre. [Bilan des quarante chantiers](docs/MASSILIA17.md) · [Dix priorités](docs/ROADMAP.md)
 
 **Pour mesurer le rendu**, `npm run build:bench` génère le fichier autonome `dist-bench/scripts/bench.html`. Il rejoue la foule de 112 infectés ou un travelling de douze mètres et produit un relevé JSON. [Protocole et interprétation](docs/RENDU.md)
 
@@ -54,7 +66,7 @@ Pour voir la houle, le brouillard volumétrique et les reflets de pluie à Tokyo
 
 **Au contact**, un tintement et des étincelles indiquent un tir absorbé. Changez d’angle pour viser le visage découvert, le flanc ou une jambe. La [borne d’esquive](docs/ESQUIVE.md) permet de travailler chaque famille au refuge.
 
-**En escouade**, approchez-vous d’un bras blessé. **N** commence ou annule la compression, **R** change de côté. La trousse est dépensée à la fin du geste. Le serveur et les clients doivent partager la version 0.18.
+**En escouade**, approchez-vous d’un bras blessé. **N** commence ou annule la compression, **R** change de côté. La trousse est dépensée à la fin du geste. Le serveur et les clients doivent partager la version 0.19.
 
 Les quartiers de Kiri et Shio font chacun 1 120 m de côté. Le choix en rame détermine lequel des deux s’ouvre après Y.
 
@@ -69,7 +81,7 @@ Les quartiers de Kiri et Shio font chacun 1 120 m de côté. Le choix en rame d�
 
 ## Jouer
 
-Pour essayer la 0.18, ouvrez le [site solo sur Vercel](https://survival-from-the-dead.vercel.app), le fichier HTML autonome ou la version locale ci-dessous. Pour jouer en équipe, utilisez [le serveur local](#jouer-à-plusieurs-sur-le-réseau-local).
+Pour essayer la 0.19, ouvrez le [site solo sur Vercel](https://survival-from-the-dead.vercel.app), le fichier HTML autonome ou la version locale ci-dessous. Pour jouer en équipe, utilisez [le serveur local](#jouer-à-plusieurs-sur-le-réseau-local).
 
 Utilisez un navigateur récent compatible **WebGL 2**, avec l’accélération graphique activée. Si vous avez téléchargé la distribution, décompressez l’archive et ouvrez `index.html`. Si le navigateur limite les fichiers locaux ou la sauvegarde, lancez la commande suivante dans le dossier décompressé, puis ouvrez [le jeu local](http://127.0.0.1:4173).
 
@@ -208,7 +220,7 @@ Le mode **Héberger et jouer** permet de jouer sur l’ordinateur qui fait tourn
 
 **Marché et compte** donne accès aux annonces, aux achats et à la liaison d’un deuxième appareil. Pour vendre, rapportez des ressources dans le casier de l’hôte. Un service Node.js avec reprise automatique et une [configuration Docker](docs/HEBERGEMENT.md) permettent de conserver le salon sur une machine allumée.
 
-Le lien est destiné au réseau de confiance. Le serveur HTTP n’ouvre aucun port sur le routeur. Les bilans d’équipe sont enregistrés dans `.massilia` sur l’hôte. L’identifiant privé nécessaire pour les retrouver est conservé dans le navigateur, par adresse de serveur. Une perte de connexion en jeu réserve le siège pendant 12 s. Une sortie sur invitation peut être reprise. Pendant le jeu, tapez **S** puis Entrée dans le terminal de l’hôte. Copiez le fichier `Relais.massilia` à côté des lanceurs dans une distribution 0.18 vierge sur le nouveau PC. Lancez `Reprendre.cmd` ou `sh Reprendre.command` puis partagez le nouveau lien et rejoignez dans le même ordre. Les bilans individuels restent sur le premier hôte. Le serveur doit encore compter au moins deux participants pour sauvegarder le groupe.
+Le lien est destiné au réseau de confiance. Le serveur HTTP n’ouvre aucun port sur le routeur. Les bilans d’équipe sont enregistrés dans `.massilia` sur l’hôte. L’identifiant privé nécessaire pour les retrouver est conservé dans le navigateur, par adresse de serveur. Une perte de connexion en jeu réserve le siège pendant 12 s. Une sortie sur invitation peut être reprise. Pendant le jeu, tapez **S** puis Entrée dans le terminal de l’hôte. Copiez le fichier `Relais.massilia` à côté des lanceurs dans une distribution 0.19 vierge sur le nouveau PC. Lancez `Reprendre.cmd` ou `sh Reprendre.command` puis partagez le nouveau lien et rejoignez dans le même ordre. Les bilans individuels restent sur le premier hôte. Le serveur doit encore compter au moins deux participants pour sauvegarder le groupe.
 
 Sur invitation, votez pour un projet du **Poste Nord** avant le départ. Rejoignez à pied le repère **R** et défendez la radio 22 secondes pour obtenir des matériaux et des munitions. Le poste évolue d’une partie à l’autre chez l’hôte. Le [guide d’équipe](docs/ESCOUADE.md) explique le portage des blessés, les attaques et le métro.
 
@@ -264,7 +276,7 @@ npm run serve:coop
 
 ## Publier sur Vercel
 
-Pour un déploiement depuis Git, importez le dépôt dans Vercel à sa racine. Sélectionnez une révision contenant Massilia. Tant que la PR n’est pas fusionnée, la version 0.18 se trouve sur la branche `feature/massilia-09`. Le fichier `vercel.json` configure `npm ci`, la compilation Vite et le dossier public `dist-web`. Le solo fonctionne en hébergement statique. Pour jouer en Escouade depuis Vercel, hébergez le serveur Node.js sur un service capable de maintenir les connexions WebSocket. Définissez `VITE_COOP_URL` avec son adresse complète `wss://…/escouade` avant de compiler le client et `COOP_ORIGIN` avec l’origine HTTPS exacte du site sur le serveur. Une nouvelle adresse de déploiement possède son propre stockage local.
+Pour un déploiement depuis Git, importez le dépôt dans Vercel à sa racine. Sélectionnez une révision contenant Massilia. Tant que la PR n’est pas fusionnée, la version 0.19 se trouve sur la branche `feature/massilia-09`. Le fichier `vercel.json` configure `npm ci`, la compilation Vite et le dossier public `dist-web`. Le solo fonctionne en hébergement statique. Pour jouer en Escouade depuis Vercel, hébergez le serveur Node.js sur un service capable de maintenir les connexions WebSocket. Définissez `VITE_COOP_URL` avec son adresse complète `wss://…/escouade` avant de compiler le client et `COOP_ORIGIN` avec l’origine HTTPS exacte du site sur le serveur. Une nouvelle adresse de déploiement possède son propre stockage local.
 
 Pour vérifier la version web avant publication, exécutez les deux commandes suivantes.
 

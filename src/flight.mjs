@@ -111,7 +111,11 @@ function escort(g, dt) {
     const door = doorway(f, a.goal)
     if (distance(a, door) < 0.29) {
       f.passengers.splice(i, 1)
-      if (f.aid) f.transfer ??= { id: a.id, litter: a.litter }
+      if (f.aid) {
+        const card = a.bracelet ?? { id: a.id, litter: a.litter }
+        if (!f.transfer) f.transfer = card
+        else if (f.transfer.id !== card.id) f.secondTransfer ??= card
+      }
       ++f.saved
       for (const p of g.squad ?? [g.player])
         if (!p.left) {
@@ -340,6 +344,7 @@ export function recordFlight(g, failed = false) {
     ...(f?.vent?.saved ? { isolations: f.vent.saved } : {}),
     ...(f?.diverted ? { diverted: f.diverted } : {}),
     ...(f?.transfer ? { transfer: { ...f.transfer } } : {}),
+    ...(f?.secondTransfer ? { secondTransfer: { ...f.secondTransfer } } : {}),
     supplies: f?.supplies.length ?? 0,
     manifest: [...(f?.supplies ?? [])],
     infected: f ? [...f.infected] : ['soute'],

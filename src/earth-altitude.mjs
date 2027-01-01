@@ -1,3 +1,4 @@
+import { coastalHeight } from './earth-coast.mjs'
 import relief from './art/earth-relief.json' with { type: 'json' }
 import atlas from './art/earth.json' with { type: 'json' }
 
@@ -22,7 +23,7 @@ export function elevation(lat, lon) {
   )
 }
 export function terrain(x, z) {
-  return elevation(city.lat + z * city.scale[1], city.lon + x * city.scale[0]) - datum
+  return coastalHeight(x, z, elevation(city.lat + z * city.scale[1], city.lon + x * city.scale[0])) - datum
 }
 function line(start, end, width) {
   const [x, z] = start,
@@ -55,7 +56,7 @@ for (const side of [-1, 1]) {
 }
 
 const cells = new Map()
-const index = (x, z) => Math.floor(x / 8) + 128 * Math.floor(z / 8)
+const index = (x, z) => Math.floor(x / 8) + 512 * Math.floor(z / 8)
 export const flights = []
 const stairSegments = new Set()
 function stairs(start, end, width) {
@@ -80,7 +81,7 @@ function stairs(start, end, width) {
       j <= Math.floor((Math.max(z, endZ) + pad) / 8);
       j++
     ) {
-      const n = i + 128 * j
+      const n = i + 512 * j
       if (!cells.has(n)) cells.set(n, [])
       cells.get(n).push(edge)
     }

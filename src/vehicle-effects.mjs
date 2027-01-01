@@ -127,17 +127,29 @@ export function vehicleEffects(root, v, economy) {
     plumes.setColorAt(plumes.count++, color.set(c))
   }
   function vapor(time, camera) {
-    const severity = Math.max(0, 1 - v.engine / 56)
+    const age = time - (v.leak?.at ?? -30)
+    const vent = v.leak && age >= 0 && age < 2.1
+    const severity = Math.max(v.burn ? 1 : 0, 1 - v.engine / 56)
     const splash = (v.water || 0) * Math.min(1, Math.abs(v.v) / 12)
-    plumes.visible = Boolean(severity || splash)
+    plumes.visible = Boolean(severity || splash || vent)
     if (!plumes.visible) return
     cameraAxis.copy(root.quaternion).invert().multiply(camera.quaternion)
     plumes.count = 0
     const count = economy ? 4 : 10
     for (let i = 0; i < count; i++) {
       const t = (time * 0.83 + i / count) % 1
+      if (vent) {
+        const jet = (time * 2.7 + i / count) % 1
+        puff(
+          v.leak.x * (1 + jet * 0.64),
+          v.leak.y + 0.09 * jet,
+          v.leak.z + 0.04 * Math.sin(i),
+          (0.07 + jet * 0.19) * (1 - jet) * (1 - age / 2.1),
+          0xe2e1cf,
+        )
+      }
       if (severity) {
-        const z = v.kind === 'bike' ? 0 : -v.length * 0.36
+        const z = v.burn ? v.length * 0.36 : v.kind === 'bike' ? 0 : -v.length * 0.36
         const x = Math.sin(17 * i + t * 3) * (0.16 + 0.27 * t)
         const h = truck ? 1.26 : 1
         puff(

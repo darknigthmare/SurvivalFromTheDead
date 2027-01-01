@@ -9,7 +9,7 @@ Le réglage **Départ au crépuscule** se mémorise avec le profil solo. Décoch
 | Quartier | Coursiers de A, B et C | Véhicules stationnés |
 | --- | --- | ---: |
 | New York | June, Dev, Carmen | 108 |
-| Monaco | Lou, Karim, Chiara | 52 |
+| Monaco | Lou, Karim, Chiara | 90 |
 | Berlin | Anja, Emil, Yusuf | 29 |
 | Utrecht | Lotte, Sem, Sanne | 31 |
 
@@ -26,7 +26,7 @@ Le globe utilise les positions cartésiennes des centres de déploiement sur l�
 | Secteur | Emprise | Anneaux de bâtiments | Voirie | Tuiles | A → B → X | B → C → X | A → C → B → X |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | West Village, New York | 492 × 492 m | 1 137 | 58 | 4 | 821 m | 1 095 m | 1 100 m |
-| Monte-Carlo, Monaco | 800 × 800 m | 1 254 | 486 | 9 | 1 605 m | 1 695 m | 1 950 m |
+| Monte-Carlo et port Hercule, Monaco | 1 200 × 1 200 m | 2 016 | 693 | 16 | 1 953 m | 2 044 m | 2 295 m |
 | Utrecht, depuis Wittevrouwen | 5 626 × 492 m | 11 568 | 3 776 segments | 32 | 926 m | 999 m | 1 144 m |
 | Großer Stern, Berlin | 256 × 256 m | 5 | 142 | 2 | 419 m | 486 m | 512 m |
 
@@ -82,7 +82,7 @@ Les axes des deux ponts proviennent des voies OpenStreetMap projetées. Les méc
 
 **Vélo.** `node --test tests/earth-cycle.test.mjs` simule les commandes à 30 Hz, sans adversaires, avec reprise à T3, retour par les mêmes relais, stationnement puis reprise à pied. La course parcourt 11 232 m en 1 128 s, soit 18 min 48 s. Elle traverse chaque pont une fois par sens. Les autres contrôles vérifient le freinage, la sauvegarde pendant la descente d’un pont, la détection d’un vélo garé sur le tablier et le guidage du GPS. Le contrôle des chevilles et des poignets à 30, 60 et 120 Hz porte sur les coordonnées du squelette animé en simulation.
 
-**Marche.** Le test de marche avec commandes simulées à 30 Hz parcourt 5 582 m jusqu’à T5 puis revient à T0, pour 11 168 m cumulés. Il reconstruit la partie à T3 avant de poursuivre, contrôle les collisions à chaque pas et finit par A, B et X. Il retire les adversaires pour mesurer le parcours. La ligne des chevrons comporte 763 points et mesure environ 5 643 m à l’aller. De légères différences viennent du rayon d’interaction et des raccourcis du navigateur.
+**Marche.** Le test de marche avec commandes simulées à 30 Hz parcourt 5 581 m jusqu’à T5 puis revient à T0, pour 11 168 m cumulés. Il reconstruit la partie à T3 avant de poursuivre, contrôle les collisions à chaque pas et finit par A, B et X. Il retire les adversaires pour mesurer le parcours. La ligne des chevrons comporte 764 points et mesure environ 5 645 m à l’aller. De légères différences viennent du rayon d’interaction et des raccourcis du navigateur.
 
 **Endurance avec les infectés.** `node scripts/earth-endurance.mjs` joue l’aller-retour entier avec les règles de survie et les adversaires présents, en simulant les commandes de course et de soin. Il conserve le même personnage, n’interrompt jamais la partie et relit le dernier point de reprise dans une seconde instance à la toute fin. À la graine 42, T5 est atteint en 971 secondes et le retour à T0 en 1 947 secondes de simulation, soit 32 min 27 s pour 11 167 m. Le personnage a consommé un soin. Il lui reste 99 points de vie et treize points d’armure avec 7 % d’infection. Le test vérifie les collisions et la reprise avec 40 infectés conservés. Le stockage en mémoire reçoit 217 écritures, séparément du test de navigateur qui contrôle le stockage local réel.
 
@@ -94,9 +94,11 @@ La grille de navigation à un mètre est commune aux colonnes, avec 1 763 211 ce
 
 ## Monaco en dénivelé
 
-Le terrain de Monte-Carlo utilise **399 mesures radar SRTM3** à trois secondes d’arc. À cette latitude, leur espacement est d’environ 67 m est-ouest et 93 m nord-sud. Les hauteurs se rapportent au géoïde EGM96. Le jeu soustrait 90 m pour centrer la scène puis rétablit ce décalage sur l’instrument d’altitude. Les courbes de la carte sont espacées de dix mètres. Les valeurs sont interpolées entre quatre voisins et reportées sur un maillage de cinq mètres. Le radar voit aussi des toits et des arbres. Il donne une pente générale, avec une précision insuffisante pour mesurer une marche ou une porte.
+Depuis la version 0.19, le départ à Monte-Carlo et la jetée du port Hercule utilisent un cadre commun. En solo ou à deux, trois ou quatre en escouade, activez deux des trois postes et rejoignez **X sur la jetée**. En équipe, lancez l’appel puis restez huit secondes tous ensemble dans un rayon de cinq mètres. [Parcours, contrôles et limites de l’horizon](HORIZONS19.md)
 
-Les 43 chemins OSM classés `steps` dans l’extrait élargi fournissent 145 tronçons utiles après découpage. Les marches suivent le tracé et le dénivelé interpolé. Les longues volées pentues ont un muret de soutènement côté amont et une rampe métallique de l’autre côté. Les collisions des garde-corps sont calculées le long de l’axe de chaque volée renforcée. Les autres rampes sont décoratives. Le sol, la visée, les sauts, les caisses et les déplacements des infectés utilisent ce relief.
+Le terrain de Monte-Carlo utilise **2 806 mesures radar SRTM3** à trois secondes d’arc. À cette latitude, leur espacement est d’environ 67 m est-ouest et 93 m nord-sud. Les hauteurs se rapportent au géoïde EGM96. Le jeu soustrait 90 m pour centrer la scène puis rétablit ce décalage sur l’instrument d’altitude. Les courbes de la carte sont espacées de dix mètres. Les valeurs sont interpolées entre quatre voisins et reportées sur un maillage de cinq mètres. Le radar voit aussi des toits et des arbres. Il donne une pente générale, avec une précision insuffisante pour mesurer une marche ou une porte.
+
+Les 43 chemins OSM classés `steps` du secteur central fournissent 152 tronçons utiles après découpage. Le littoral OSM délimite la zone navigable à pied. Le sol des quais est aménagé pour le jeu à 1,80 m au-dessus du plan d’eau, avec raccord progressif au relief sur 44 m. Les marches suivent le tracé et le dénivelé interpolé. Les longues volées pentues ont un muret de soutènement côté amont et une rampe métallique de l’autre côté. Les collisions des garde-corps sont calculées le long de l’axe de chaque volée renforcée. Les autres rampes sont décoratives. Le sol, la visée, les sauts, les caisses et les déplacements des infectés utilisent ce relief.
 
 Le passage couvert orange d’environ 30 m et le viaduc vert d’environ 23 m sont **deux ouvrages de secours fictifs** construits sur des rues existantes. L’extrait jouable ne contient aucun tunnel routier complet suffisamment documenté. La galerie protège les flancs et bloque les lignes de tir au plafond. Le tablier du viaduc surélève la chaussée de 1,82 m au sommet. Les garde-corps empêchent d’en couper les côtés. Les deux ouvrages et cinq escaliers sont parcourus dans les deux sens dans `tests/earth-relief.test.mjs`.
 
@@ -117,7 +119,7 @@ Les dix points ci-dessous contrôlent l’orientation du raster et la conversion
 
 ## Raccord avec Earth Centralisations
 
-Pour la 0.18, les données ont été contrôlées sur la branche principale d’[Earth Centralisations, SDK 0.1.0](https://github.com/darknigthmare/earth-centralisations/tree/53651bb6ad7a5ea70e412458ddf376cabe88b800/sdk), révision `53651bb6ad7a5ea70e412458ddf376cabe88b800`. Les 223 tests du SDK passent. Le générateur exige cette révision et un répertoire SDK propre. L’ancienne référence `dc3b0cd` provenait de la [proposition nº 6](https://github.com/darknigthmare/earth-centralisations/pull/6). L’adaptateur `scripts/earth-sdk.mjs` résout maintenant l’inverse par itérations sur la projection du SDK, hauteur ellipsoïdale comprise. Le code privé reste dans son dépôt. Le jeu fonctionne hors connexion avec les résultats calculés à la compilation. Les lots géographiques du dépôt central ne sont pas tous incorporés à Massilia.
+Pour la 0.19, les données ont été contrôlées sur la branche principale d’[Earth Centralisations, SDK 0.1.0](https://github.com/darknigthmare/earth-centralisations/tree/53651bb6ad7a5ea70e412458ddf376cabe88b800/sdk), révision `53651bb6ad7a5ea70e412458ddf376cabe88b800`. Les 223 tests du SDK passent. Le générateur exige cette révision et un répertoire SDK propre. L’ancienne référence `dc3b0cd` provenait de la [proposition nº 6](https://github.com/darknigthmare/earth-centralisations/pull/6). L’adaptateur `scripts/earth-sdk.mjs` résout maintenant l’inverse par itérations sur la projection du SDK, hauteur ellipsoïdale comprise. Le code privé reste dans son dépôt. Le jeu fonctionne hors connexion avec les résultats calculés à la compilation. Les lots géographiques du dépôt central ne sont pas tous incorporés à Massilia.
 
 **Repère personnel.** Dans une rue du mode Terre solo, ouvrez **M**, cliquez sur la carte ou entrez la latitude puis la longitude en degrés décimaux et choisissez **Viser**. Le jeu place le repère sur une cellule de rue accessible et affiche ses coordonnées, le cap et la distance directe. **I** déplie le récepteur, **G** désigne la fréquence GPS dans sa liste. Les obstacles peuvent imposer un détour. La saisie hors secteur conserve le repère. **Effacer** rend la main au suivi automatique. Le jeu n’interroge pas la position réelle du navigateur.
 
@@ -134,7 +136,7 @@ La hauteur des sauts est compressée pour le rendu. Cette version ne propose ni 
 - [Berlin](https://raw.githubusercontent.com/graphhopper/graphhopper/894fdb3264eef62726a3e5d808422ba3fd94d431/core/files/berlin-siegessaeule.osm.gz) via GraphHopper.
 - Globe généré à partir de [Natural Earth, terres 110m](https://raw.githubusercontent.com/nvkelso/natural-earth-vector/ca96624a56bd078437bca8184e78163e5039ad19/geojson/ne_110m_land.geojson), domaine public. Seuls les contours arrondis sont conservés dans `src/art/land.json`.
 
-Les altitudes de `src/art/earth-relief.json` proviennent des lignes 302 à 320 et colonnes 498 à 518 de [N43E007.hgt](https://raw.githubusercontent.com/CNES/cars/0bfcdf0491a6fbb286606ab21399d65c921792dd/tests/data/input/phr_paca/srtm/N43E007.hgt), modèle public SRTM de la NASA et de la NGA. La copie de la tuile et ses [métadonnées](https://raw.githubusercontent.com/CNES/cars/0bfcdf0491a6fbb286606ab21399d65c921792dd/tests/data/input/phr_paca/srtm/N43E007.omd) sont conservées dans les données de test de [CARS, CNES](https://github.com/CNES/cars/tree/0bfcdf0491a6fbb286606ab21399d65c921792dd), projet sous [Apache 2.0](https://github.com/CNES/cars/blob/0bfcdf0491a6fbb286606ab21399d65c921792dd/LICENSE). Seuls des échantillons de la tuile radar du domaine public sont repris. L’empreinte SHA-256 de la tuile source est `10266c1825e5961f68ac06887276694c95627dcca38793547889691a6acf658c`.
+Les altitudes de `src/art/earth-relief.json` proviennent des lignes 289 à 334 et colonnes 478 à 538 de [N43E007.hgt](https://raw.githubusercontent.com/CNES/cars/0bfcdf0491a6fbb286606ab21399d65c921792dd/tests/data/input/phr_paca/srtm/N43E007.hgt), modèle public SRTM de la NASA et de la NGA. La copie de la tuile et ses [métadonnées](https://raw.githubusercontent.com/CNES/cars/0bfcdf0491a6fbb286606ab21399d65c921792dd/tests/data/input/phr_paca/srtm/N43E007.omd) sont conservées dans les données de test de [CARS, CNES](https://github.com/CNES/cars/tree/0bfcdf0491a6fbb286606ab21399d65c921792dd), projet sous [Apache 2.0](https://github.com/CNES/cars/blob/0bfcdf0491a6fbb286606ab21399d65c921792dd/LICENSE). Seuls des échantillons de la tuile radar du domaine public sont repris. L’empreinte SHA-256 de la tuile source est `10266c1825e5961f68ac06887276694c95627dcca38793547889691a6acf658c`.
 
 ## Régénération
 

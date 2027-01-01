@@ -52,6 +52,46 @@ for (const [site, c] of Object.entries(cities)) {
       if (!closed || segment.some(([x, z]) => Math.max(Math.abs(x), Math.abs(z)) <= c.extent + 64)) flush()
       return segments
     })
+  if (c.sea) {
+    c.water = clip([[0, c.sea]], true)
+    delete c.sea
+    if (c.water[0]?.[1].length < 150 || !c.water.length) throw Error('Côte de Monaco tronquée')
+  }
+  // Visual-only outer blocks, projected in the same frame and quantised to metres.
+  // Align each envelope to the longest wall instead of a world-aligned grid.
+  if (site === 'monaco' || site === 'nyc') {
+    c.skyline = []
+    for (const [levels, pts] of c.houses) {
+      const row = pts.map(([lon, lat]) => frame.project({ lat, lon }))
+      const dist = Math.min(...row.map(({ x, z }) => Math.max(Math.abs(x), Math.abs(z))))
+      if (dist <= c.extent + 64 || dist > c.extent + 365) continue
+      let length = 0,
+        co = 1,
+        si = 0
+      for (let j = 1; j < row.length; j++) {
+        const dx = row[j].x - row[j - 1].x,
+          dz = row[j].z - row[j - 1].z,
+          d = Math.hypot(dx, dz)
+        if (d > length) {
+          length = d
+          co = dx / d
+          si = dz / d
+        }
+      }
+      const xs = row.map((p) => p.x * co + p.z * si),
+        zs = row.map((p) => p.z * co - p.x * si)
+      const w = Math.max(...xs) - Math.min(...xs),
+        d = Math.max(...zs) - Math.min(...zs)
+      if (Math.min(w, d) < 3 || Math.max(w, d) > 130) continue
+      const x = Math.min(...xs) + w / 2,
+        z = Math.min(...zs) + d / 2
+      c.skyline.push(
+        [x * co - z * si, x * si + z * co, w * 0.93, d * 0.93, Math.atan2(-si, co) * 100, levels].map(
+          Math.round,
+        ),
+      )
+    }
+  }
   c.houses = clip(c.houses, true)
   c.roads = clip(c.roads, false)
   c.links = Object.fromEntries(

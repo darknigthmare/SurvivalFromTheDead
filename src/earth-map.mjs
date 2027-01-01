@@ -1,3 +1,4 @@
+import { districtsAt, switched, supply } from './city-services.mjs'
 import { chartCentre, ownMark } from './earth-control.mjs'
 import { bridges } from './earth-cycle.mjs'
 import { earthSpace, coordinates, tile } from './earth-space.mjs'
@@ -223,9 +224,17 @@ export function drawEarth(c, g, size, mini, colors, sector) {
     (!mini || Math.abs(q.bike.z - p.z) < d)
   )
     dot(q.bike, '#b3ff96', mini ? 8 : 14, 'V')
+  if (p)
+    for (const zone of districtsAt(g))
+      for (const b of zone.panels) {
+        if (Math.abs(b.x - centre) <= d && (!mini || Math.hypot(p.x - b.x, p.z - b.z) < 50))
+          dot(b, switched(supply(g), b) ? colors.mint : '#e08b54', mini ? 7 : 11, '⚡' + (b.circuit + 1))
+      }
   for (const a of q?.locals ?? []) {
-    if (a.taken || Math.abs(a.x - centre) > d || (mini && (!p || Math.hypot(p.x-a.x,p.z-a.z)>45))) continue
-    dot(a, a.known ? colors.mint : '#ffd182', mini ? 7 : 12, 'R')
+    if (a.courier && !a.satchel) continue
+    if (a.taken || Math.abs(a.x - centre) > d || (mini && (!p || Math.hypot(p.x - a.x, p.z - a.z) > 45)))
+      continue
+    dot(a, a.known ? colors.mint : '#ffd182', mini ? 7 : 12, a.courier ? 'R' + a.code : 'R')
   }
   if (!mini) for (const shop of map.shops ?? []) dot(shop.cache, '#b3ff96', 9, '+')
   const mark = ownMark(g)

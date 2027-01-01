@@ -26,6 +26,11 @@ export function localRoom(g, p = g?.player, range = 0) {
   if (!b || p.y > b.h) return
   return b
 }
+export function drizzle(g) {
+  if(g?.phase==='earth' && (!g.manhattan || g.manhattan.room==='street'))
+    return g.earth?.rain ?? (g.earth?.night ? .54+.19*Math.sin(g.time*.037) : 0)
+  return g?.phase==='ground'&&!g.crossing ? g.weather?.rain??0 : 0
+}
 export function ambience(g) {
   const room = localRoom(g)
   if (room) {
@@ -40,6 +45,8 @@ export function ambience(g) {
   }
   if (g?.phase === 'earth' && shopAt(g))
     return { surface: 'tile', wet: 0, leak: 0.18, echo: 0.24, reflection: 0.028 }
+  if (g?.phase==='earth' && drizzle(g)>0)
+    return {surface:'road',wet:drizzle(g),leak:1,echo:.095,reflection:.062}
   if (g?.phase === 'plane') return { surface: 'aluminium', wet: 0, echo: 0.23, reflection: 0.015 }
   if (g?.phase === 'alps') return { surface: 'snow', wet: 0, echo: 0.04, reflection: 0.09 }
   if (g?.phase === 'ground')

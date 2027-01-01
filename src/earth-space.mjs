@@ -62,6 +62,8 @@ export function earthSpace(key) {
       }
     }
   }
+  // Water stops navigation but never a shot above the waterline.
+  if (monaco) for (const [, ring] of city.water) raster(ring, 128 - 90)
   city.houses.forEach(([l, p], i) => {
     const roof = monaco ? Math.max(...p.map((v) => terrain(...v))) : 0
     raster(p, Math.ceil(heightOf(l, i) + roof + (monaco ? 128 : 0)))
@@ -125,7 +127,21 @@ export function earthSpace(key) {
     for (const shop of shops) for (const [k, h] of shop.ceilings) ceiling.set(k, h)
     reachable()
   }
-  parking = parkStreets(city, road, index, monaco ? ground : null, [], shops)
+  parking = parkStreets(
+    city,
+    road,
+    index,
+    monaco ? ground : null,
+    monaco
+      ? [
+          [-288, 116],
+          [296, -32],
+          [-48, -316],
+          [334, 553],
+        ]
+      : [],
+    shops,
+  )
   const street = (x, z) => {
     const bounded = (v) => Math.max(1 - r, Math.min(r - 1, Math.round(v)))
     const X = bounded(x),
@@ -203,7 +219,12 @@ export function earthSpace(key) {
     }
   }
   const map = { city, parking, shops, street, visible, navigate, solid, road, r, boxes: [], cells: [] }
-  if (monaco) map.ground = ground
+  if (monaco) {
+    // Public coordinates are in local metres. Only the internal height mask
+    // encodes elevations below the datum with a +128 offset.
+    map.ground = ground
+    map.solid = (x, z, pad = 0, h = 0) => solid(x, z, pad, h ? h + 128 : 0)
+  }
   cache.set(key, map)
   return map
 }

@@ -11,6 +11,7 @@ const taps = [
   'decoy',
   'build',
   'antidote',
+  'tablet',
   'aid',
   'carry',
 ]
@@ -58,7 +59,7 @@ export class Controls {
           this.cycle = true
           return
         }
-        if (['aim', 'fire', 'reload', 'heal', 'aid', 'melee'].includes(a)) this.inspect = false
+        if (['aim', 'fire', 'reload', 'heal', 'tablet', 'antidote', 'aid', 'melee'].includes(a)) this.inspect = false
         if (a === 'view') settings.third = !settings.third
         if (a === 'torch') this.torch = !this.torch
         if (taps.includes(a)) this.press[a] = true

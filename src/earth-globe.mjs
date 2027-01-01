@@ -159,7 +159,7 @@ export function attachGlobe(p) {
       id === 'utrecht'
         ? 'À pied ou à vélo, suivez les flèches orange sur 5,2 km et revenez au vert. T0 ou la sortie ouest lance la traversée et remplace la précédente. Vélo à T0.'
         : id === 'monaco'
-          ? 'Deux postes puis X. Escaliers et passage couvert sur les hauteurs de Monte-Carlo. Le relief provient du radar SRTM, les ouvrages de secours sont fictifs.'
+          ? 'Deux postes puis X au port Hercule. Descendez de Monte-Carlo vers la jetée sud-est. Relief SRTM, quais aménagés pour le jeu.'
           : 'Activez deux postes sur trois puis rejoignez X. Le dispensaire A offre des soins, B coupe la sirène et les archives C attirent les infectés.'
     const button = document.querySelector('.atlas .primary')
     button.dataset.action = 'sector-' + id

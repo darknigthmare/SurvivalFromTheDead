@@ -1,3 +1,4 @@
+import { activeCases, caseFor } from './aster-record.mjs'
 import { cityBirds } from './earth-flight-art.mjs'
 import {armPose, displaySlots} from './grasp.mjs'
 import {wear,selfView,burdenRig} from './operator.mjs'
@@ -38,16 +39,18 @@ import { tuned, zoomFov } from './armory.mjs'
 import { Controls } from './input.mjs'
 import { Tracers } from './tracers.mjs'
 import { Effects } from './effects.mjs'
-import { handAction } from './models-reach.mjs'
+import { handAction, procedure } from './models-reach.mjs'
 import { Receiver } from './terminal.mjs'
 import { HUD } from './hud.mjs'
 import { equipCourier } from './earth-signals.mjs'
 import { markMedic } from './dispatch-signs.mjs'
 import { interior, eyes, driverCompartment } from './vehicle-interior.mjs'
+import { urbanProps } from './street-utilities-art.mjs'
 import { renderFleet, chaseCamera } from './fleet-art.mjs'
 import { createHazardArt } from './hazard-art.mjs'
 import { hidden, qualityLevel } from './visibility.mjs'
 import { createDestruction } from './destruction-art.mjs'
+import { handover } from './cabin-join.mjs'
 import { step } from './simulation.mjs'
 import { clear, clamp } from './sim-space.mjs'
 
@@ -88,7 +91,7 @@ export class GameClient {
     this.flash = new T.PointLight(0xff9842, 0, 6, 2)
     this.scene.add(this.lamp, this.lamp.target, this.flash)
     this.effects = new Effects(this.scene)
-    this.camera = new T.PerspectiveCamera(72, 1, 0.025, 550)
+    this.camera = new T.PerspectiveCamera(72, 1, 0.025, 825)
     this.gunScene = new T.Scene()
     this.gunCamera = new T.PerspectiveCamera(72, 1, 0.025, 5)
     this.keylight = new T.DirectionalLight(0xffcf95, 2.4)
@@ -135,6 +138,8 @@ export class GameClient {
     this.looting = null
     this.nextScent = 0
     this.game = g
+    this.lastFilm = 0
+    this.cutAt = undefined
     this.nextContact = 0
     this.docked = false
     this.hud = new HUD($('#hud'), this.settings, this.controls.mobile)
@@ -256,7 +261,7 @@ export class GameClient {
           return this.station(e.page)
         }
         if (
-          (e.type === 'loot' || e.type === 'heal' || e.type === 'build') &&
+          (e.type === 'loot' || (e.type === 'heal' && !e.completed) || e.type === 'build') &&
           (e.slot == null || e.slot === g.player.slot)
         ) {
           if (e.type === 'loot' && e.crate) this.looting = { time: g.time, phase: g.phase }
@@ -365,6 +370,7 @@ export class GameClient {
     }
     const film = g.phase === 'plane' && g.intro > 0
     if (film && s.motion) cameraFlight(g, camera)
+    const transfer = handover(this,g,s,performance.now())
     this.skydive(g, camera, s, h)
     const driving = interior(g,s)
     if (driving) eyes(g,camera)
@@ -438,6 +444,7 @@ export class GameClient {
     }
     const active = new Set()
     renderFleet(this, g, active)
+    urbanProps(this,g,active)
     cityBirds(this, g, active)
     const renderNow = g.net ? performance.now() : 0
     const packed = this.economy && g.actors.length > 38
@@ -445,7 +452,7 @@ export class GameClient {
       active.add(body)
       model.visible = true
       const sample = renderNow && strikes[body.kind] ? displayPose(body, renderNow) : null
-      const shore = onPier && (playable || g.mates?.includes(body) || body === g.sos?.ally) ? landingWalker(g, body) : null
+      const shore = onPier && (playable || g.mates?.includes(body) || caseFor(g, body)) ? landingWalker(g, body) : null
       const pos = shore ?? sample ?? body
       const poseTime = sample?.time ?? g.time
       if (
@@ -494,6 +501,7 @@ export class GameClient {
       model.userData.animate({
         time: poseTime,
         ...(playable ? hand : body.gesture13),
+        treatment: playable ? hand.treatment : s.motion && body.trauma ? procedure(body,g) : undefined,
         focused: body === focus,
         manifest: body.bag||body.rev||body===focus ? displaySlots(g,this.gesture,body,(nearbyLoot && nearbyLoot.id === body.id) ? nearbyLoot : (body.bag && body.rev && Math.hypot(body.x-p.x, body.z-p.z)<7 ? caseManifest(body):null)) : null,
         opened:
@@ -539,10 +547,16 @@ export class GameClient {
         flashes: s.flashes,
         riding: body.ridingBike || (playable && g.vehicle?.kind === 'bike'),
         world: g,
-        footfall: g.phase === 'alps' ? this.world.footfall : undefined,
+        footfall: g.phase === 'alps' ? this.world.footfall : this.streetFeet,
         trauma: body.trauma,
         parkour: body.parkour,
         impact: body.impact,
+        fall: body.fall,
+        turned: body.turned,
+        revival: body.revival,
+        woundMask: body.opened,
+        gore: s.gore !== false,
+        nearby: (body.x-p.x)**2 + (body.z-p.z)**2 < (this.economy ? 10 : 16)**2,
         lost: s.gore === false ? 0 : body.lost,
         severAt: body.severAt,
         sever: body.sever,
@@ -585,10 +599,10 @@ export class GameClient {
     const extras =
       (g.alps?.noor ? [...(g.mates ?? []), g.alps.noor] : null) ||
       (g.flight?.passengers ? [...(g.mates ?? []), ...g.flight.passengers] : null) ||
-      (g.phase === 'ground' && g.sos && g.sos.phase !== 'saved' && g.sos.ally.car == null && !g.sos.ally.aboard
-        ? [...(g.mates ?? []), g.sos.ally]
+      (g.phase === 'ground' && g.sos
+        ? [...(g.mates ?? []), ...activeCases(g).map(s => s.ally).filter(a => a.car == null && !a.aboard)]
         : g.mates)
-    const support = g.phase === 'ground' ? g.transport?.dispatch?.people : g.phase === 'earth' ? g.earth?.locals : null
+    const support = g.phase === 'ground' ? g.transport?.dispatch?.people : g.phase === 'earth' && (!g.manhattan || g.manhattan.room==='street') ? g.earth?.locals : null
     const others = support ? [...(extras ?? []), ...support.filter(a=>!a.boarded&&!a.lost)] : extras
     for (const actor of others ? [...g.actors, ...others] : g.actors) {
       if (
@@ -611,7 +625,7 @@ export class GameClient {
       if (!this.models.has(actor)) {
         const noor = actor === g.alps?.noor
         const mesh = createActor(
-          actor.converted ? 'passenger' : actor.kind,
+          actor.turned ? 'rival' : actor.converted ? 'passenger' : actor.kind,
           noor ? 2 : actor.id,
           actor.gun && !this.visit ? tuned(actor.gun, actor.mods) : undefined,
         )
@@ -622,8 +636,8 @@ export class GameClient {
         this.models.set(actor, mesh)
       }
       this.models.get(actor).userData.markMedic?.(actor)
-      this.models.get(actor).userData.courierSignal?.(actor, g.time)
       update(actor, this.models.get(actor))
+      this.models.get(actor).userData.courierSignal?.(actor, g.time)
       if (actor.gun && actor.slot != null && !this.visit && actor.kind==='player' && Math.hypot(p.x-actor.x,p.z-actor.z)<15) {
         const mesh=this.models.get(actor)
         ;(mesh.userData.fittings??=wear(mesh))(actor,null,false,tuned(actor.gun,actor.mods),g.time)
@@ -739,7 +753,7 @@ export class GameClient {
       !boarding &&
       !g.earth?.bike?.mounted &&
       !g.railFilm &&
-      !film &&
+      (!film || transfer.lift < 1) &&
       !showSelf &&
       (!g.vehicle || p.role === 'gunner') &&
       !p.down &&
@@ -773,6 +787,14 @@ export class GameClient {
     else if (this.controls.hold.listen && !g.turned && !g.intro && !g.warming && !g.ferryFilm && !g.railFilm)
       listenTo(this, g, readField(g, s), this.sound, true)
     else this.nextPing = 0
+    if (transfer.cut>0) {
+      const canvas=$('#hud'), ctx=canvas.getContext('2d')
+      ctx.save()
+      ctx.resetTransform()
+      ctx.fillStyle='rgba(6,9,13,'+transfer.cut*0.94+')'
+      ctx.fillRect(0,0,canvas.width,canvas.height)
+      ctx.restore()
+    }
     this.counter.hidden = !s.diagnostics
     if (s.diagnostics) {
       const now = performance.now()

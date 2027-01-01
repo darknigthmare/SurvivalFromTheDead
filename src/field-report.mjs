@@ -266,11 +266,13 @@ function alerts(g) {
   const p = g.player,
     t = p.trauma
   if (p.assist || p.treatment) return treatmentLabel(p)
+  if (t?.digit && !t.bleed) return 'Index ' + (t.digit < 0 ? 'gauche' : 'droit') + ' luxé'
   if (t?.arm && t.leftArm && t.rightArm) return 'Deux bras touchés' + (t.bleed ? ' · Hémorragie' : '')
   if (t?.arm && t.armSide)
     return (t.armSide < 0 ? 'Bras gauche' : 'Bras droit') + (t.bleed ? ' · Hémorragie' : ' · Touché')
   if (t?.bleed || t?.fracture || t?.arm)
     return t.bleed ? 'Hémorragie' : t.fracture ? 'Fracture' : 'Bras touché'
+  if (t?.relief) return 'Antalgique ' + Math.ceil(t.relief) + ' s'
   if (t?.immune) return 'Immunité ' + Math.ceil(t.immune) + ' s'
   if (p.infection) return 'NEX-13   ' + Math.ceil(p.infection) + ' %'
   if (g.phase === 'ground' && floodAt(g, p.x, p.z) > 0.1) return 'Zone inondée'

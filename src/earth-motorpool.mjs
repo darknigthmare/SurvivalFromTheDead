@@ -18,7 +18,7 @@ function streetside(source) {
   paint.side = T.FrontSide
   return { geometry, paint }
 }
-const tint = [0xa39c89, 0xe7e9e9, 0x939597, 0x829bb2, 0xdfb2a1]
+export const parkingPaint = [0xa39c89, 0xe7e9e9, 0x939597, 0x829bb2, 0xdfb2a1]
 const cap = 48
 export function renderParking(client, g, active, source) {
   const lot = g.baseSpace?.parking
@@ -83,11 +83,14 @@ function parked(source) {
       car.rotation.set(Math.atan(v.slope), v.yaw, Math.atan(v.bank), 'YXZ')
       car.updateMatrix()
       const shell = fleet[Number(v.truck)]
-      shell.setMatrixAt(shell.count, car.matrix)
-      shell.setColorAt(shell.count++, color.setHex(tint[v.paint]))
+      // Damaged vehicles are promoted to individual animated vehicles.
+      if(!g.earth.damage?.[v.id]){
+        shell.setMatrixAt(shell.count, car.matrix)
+        shell.setColorAt(shell.count++, color.setHex(parkingPaint[v.paint]))
+      }
       draw(contact, 0, 0.027, 0, 3.8 * v.w, 2.77 * v.l, 1, -Math.PI / 2)
       const alarm = g.earth.alarm?.id === v.id && g.earth.alarm.until > g.time
-      const armed = v.armed && !g.earth.boots?.includes(v.id) && !g.earth.recovered.includes('B')
+      const armed = !g.earth.damage?.[v.id]?.wreck && v.armed && !g.earth.boots?.includes(v.id) && !g.earth.recovered.includes('B')
       if (alarm ? g.time % 1 < 0.52 : armed && (g.time + v.id * 0.57) % 3.2 < 0.35) {
         for (const sign of [-1, 1]) {
           lamps.setColorAt(lamps.count, color.setHex(alarm ? 0xff7f1e : 0xd43a1b))

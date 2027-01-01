@@ -1,3 +1,4 @@
+import { restoreMonaco } from './monaco-team.mjs'
 import { linkPose } from './infected-view.mjs'
 import { restoreTokyo } from './tokyo-team.mjs'
 import { restoreManhattan } from './manhattan.mjs'
@@ -68,18 +69,25 @@ export function applyFrame(game, state) {
     restoreCabin(world.flight)
     world.flight.passengers = mergeById(game.flight?.passengers, world.flight.passengers)
   }
-  if (world.sos?.team && game.sos?.team) world.sos.ally = Object.assign(game.sos.ally, world.sos.ally)
+  if (world.manhattan && world.earth?.locals)
+    world.earth.locals = mergeById(game.earth?.locals, world.earth.locals)
+  if (world.sos?.team && game.sos?.team) {
+    if (world.sos.ally.id === game.sos.ally.id) world.sos.ally = Object.assign(game.sos.ally, world.sos.ally)
+    const b = world.sos.second
+    if (b && b.ally.id === game.sos.second?.ally.id) b.ally = Object.assign(game.sos.second.ally,b.ally)
+  }
   if (world.alps?.noor && game.alps?.noor) world.alps.noor = Object.assign(game.alps.noor, world.alps.noor)
   if (world.vault) world.baseSpace = vaultSpace(world.vault)
   else if (world.tokyo) restoreTokyo(world)
   else if (world.manhattan) restoreManhattan(world)
+  else if (world.operation === 'monaco' && world.earth) restoreMonaco(world)
   else if (world.paris) restoreParis(world)
   else if (world.alps) world.baseSpace = alpineSpace()
   else if (game.vault || game.alps || game.paris) world.baseSpace = undefined
   if (game.phase !== world.phase || game.baseSpace !== world.baseSpace) game._space = null
   if (world.metro) restoreMetroSpace(world.metro)
   if (world.heights) restoreHeights(world.heights, player)
-  if (extraction && !world.paris && !world.manhattan && !world.tokyo) {
+  if (extraction && !world.paris && !world.earth && !world.tokyo) {
     extraction.exit = world.vault
       ? shafts.find((e) => e.kind === extraction.exit.kind)
       : world.alps
@@ -179,6 +187,7 @@ export function joinSquad(selection, status, ready, failed, finished, sound) {
         'melee',
         'ration',
         'antidote',
+        'tablet',
         'carry',
         'build',
         'fire',
