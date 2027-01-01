@@ -1,7 +1,7 @@
 import { surfaceChannels } from './surface-channels.mjs'
 import { outerRoads } from './outer-port.mjs'
 import * as T from 'three'
-import { surface } from './port-media.mjs'
+import { asphaltTile, surface } from './port-media.mjs'
 import { bounds, exits, obstacles, shore } from './world-layout.mjs'
 
 export function randomSource(seed = 2027) {
@@ -391,6 +391,7 @@ export function textureSet(random, night) {
 export function roadSurface(night, random, economy = false) {
   const map = groundArt(night, random)
   const aggregate =
+    (!economy ? asphaltTile() : null) ??
     surface(1, 0) ??
     paint(64, 64, (c) => {
       rect(c, '#777777', 0, 0, 64, 64)
@@ -431,7 +432,7 @@ export function roadSurface(night, random, economy = false) {
         '#include <roughnessmap_fragment>',
         `
       #include <roughnessmap_fragment>
-      roughnessFactor=mix(clamp(.54+.24*roughnessFactor+.18*aggregate-damp*.22,.47,.97),.17,wet);
+      roughnessFactor=mix(clamp(.43+.46*roughnessFactor+.17*aggregate-damp*.22,.47,.97),.17,wet);
     `,
       )
   }

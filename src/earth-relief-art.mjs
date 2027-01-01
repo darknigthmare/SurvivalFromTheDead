@@ -8,8 +8,8 @@ const top = (x, z, y = 0) => [x, terrain(x, z) + y, z]
 export function hillside(b) {
   // Use one physical surface for all blocks. Wall foundations hide the
   // transition from stepped shop thresholds to the sloping pavement.
-  for (let z = -330; z < 330; z += 5)
-    for (let x = -330; x < 330; x += 5) {
+  for (let z = -475; z < 475; z += 5)
+    for (let x = -475; x < 475; x += 5) {
       b.quad([top(x, z + 5), top(x + 5, z + 5), top(x + 5, z), top(x, z)], 0xfff9f0, 'paving', 1, 1)
     }
 }

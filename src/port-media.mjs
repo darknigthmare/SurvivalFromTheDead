@@ -6,9 +6,11 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 const files = [
   new URL('./art/port-surfaces.webp', import.meta.url).href,
   new URL('./art/port-sky.webp', import.meta.url).href,
+  new URL('./art/asphalt_02_diff_1k.jpg', import.meta.url).href,
+  new URL('./art/asphalt_02_rough_1k.jpg', import.meta.url).href,
 ]
 const scannerURL = new URL('./art/scanner.glb', import.meta.url).href
-let loading, atlas, panorama, scanner
+let loading, atlas, panorama, asphalt, rough, scanner
 export async function preparePort() {
   if (!loading)
     loading = Promise.all([
@@ -21,7 +23,7 @@ export async function preparePort() {
       new GLTFLoader().loadAsync(scannerURL),
     ])
   try {
-    ;[atlas, panorama, scanner] = await loading
+    ;[atlas, panorama, asphalt, rough, scanner] = await loading
   } catch (error) {
     loading = null
     throw error
@@ -42,6 +44,18 @@ export function scanUnit() {
 }
 
 // A gutter keeps the four materials independent down to the last mip.
+export function asphaltTile() {
+  if (!asphalt || !rough) return null
+  const tex = new T.Texture(asphalt)
+  tex.wrapS = tex.wrapT = T.RepeatWrapping
+  tex.colorSpace = T.SRGBColorSpace
+  tex.anisotropy = 6
+  tex.name = 'Asphalt 02 · Rob Tuytel'
+  tex.needsUpdate = true
+  tex.userData.specimen = rough
+  return tex
+}
+
 export function surface(column, row) {
   if (!atlas) return null
   const side = atlas.width / 2

@@ -49,3 +49,11 @@ Le contrôle WebGL utilise Chromium et les états transmis par le serveur. Défi
 - Un scénario distinct laisse circuler les colonnes, lance un SOS puis reprend un relais en cours de remorquage. Le total de 408 infectés de secteur reste stable entre réserve, individus actifs et éliminés. Les identifiants revenus en réserve ne sont jamais actifs en même temps.
 - Deux connexions WebSocket locales reprennent une partie avec la balise déjà chargée. La seconde coupe au quai puis revient avec son billet. La livraison attend son retour. Après évacuation et relecture du reçu, les profils neufs conservent 98 et 97 CR, prime ordinaire de 50 CR comprise.
 - Le [banc WSS à deux hôtes](HEBERGEMENT-PAIRE.md) mesure les grands salons de Dernière vedette. Cette épreuve est distincte du pilotage coopératif à quatre et ne mesure pas sa qualité sur Internet.
+
+## 0.17 · De la proue au quai
+
+Au ponton ou au quai est, ralentissez sous **4 nœuds** puis utilisez l’action d’accostage. Laissez les commandes au repos pour suivre la manœuvre. La coque s’aligne sur la passerelle, la caméra suit l’équipage puis retrouve votre vue normale en **3,8 secondes**. La reprise du mouvement ou de la visée, le tir et la proximité d’un assaillant à moins de 5,5 m écourtent le plan. Le réglage sans mouvements de caméra le désactive.
+
+Après un SOS, deux coéquipiers valides peuvent apparaître aux extrémités du brancard pendant le débarquement d’un blessé. Ce geste fait partie de la mise en scène. Une fois au sol, reprenez le portage avec les commandes habituelles. Aucun équipier ne s’engage automatiquement à porter et aucun soin n’est offert.
+
+L’hôte attribue le fret et place les joueurs à terre dès l’accostage. Il transmet l’heure, la pose finale et les places confirmées. Les clients animent le trajet sur la passerelle sans la rendre pilotable. Les positions de collision sont déjà celles du quai. Les assaillants poursuivent leur simulation, les blessures et les dégâts restent actifs. En cas de retour réseau tardif, seul le temps restant du plan peut être affiché. Les tests de raccord dans `tests/crossing-landing.test.mjs` mesurent la continuité sur les deux quais, la reprise de visée et les rôles d’un équipage de secours à trois.

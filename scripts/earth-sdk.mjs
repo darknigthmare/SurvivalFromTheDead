@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
-export const sdkRevision = 'd6145252c1ff959b6eec6388dbcc552ed7696b29'
+export const sdkRevision = '97ed975d917e9463d4d70cadc5ea8e3deafb58bf'
 
 export async function sdkAt(dir, revision = sdkRevision) {
   const cwd = resolve(dir, 'earth')

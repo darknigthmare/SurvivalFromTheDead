@@ -1,3 +1,4 @@
+import { recoverFooting } from './infected-injury.mjs'
 import { crossfire, relayPoint, investigate, hiddenRunoff, migrate } from './regional-alerts.mjs'
 import { clamp, clear, distance, walkingSpace } from './sim-space.mjs'
 import { districts, bounds } from './world-layout.mjs'
@@ -121,6 +122,23 @@ function drift(g, level, zone, secondary = false) {
         people.some((p) => distance(a, p) < 47 || location(p) === site))
     )
       continue
+    // Combat commitments only make sense in contact. An absent survivor
+    // must not remain the target of an attack, nor should an old impulse
+    // fire again on re-entry. Keep the actual body and its injury state.
+    if (!column && !secondary) {
+      a.target = a.waypoint = a.obstruction = a.strikeTarget = null
+      a.windup = a.attack = a.recover = a.stagger = a.hit = 0
+      a.pushX = a.pushZ = a.speed = a.think = 0
+      delete a.ram
+      delete a.deflect
+      if (a.lastSeen?.until <= g.time) delete a.lastSeen
+      if (a.inquiry?.until <= g.time) delete a.inquiry
+      if (a.stumble && recoverFooting(g, a)) continue
+      if (a.crawling && a.kneeHeight) {
+        a.crawl = 1
+        a.height = a.kneeHeight * 0.41
+      }
+    }
     const map = floor ? { baseSpace: floorMap(floor, site, true, damage) } : base
     const at = floor ? [] : entrances[zone]
     const seed = typeof a.id === 'number' ? a.id : 1
@@ -140,7 +158,7 @@ function drift(g, level, zone, secondary = false) {
     const speed = column
       ? 0.47 * (outside ? 1 - 0.16 * climate.rain : 1)
       : (duel?.pace ?? Math.min(0.78, (a.pace ?? 1.4) * (focus ? 0.52 : 0.19)))
-    const step = speed * (1 - 0.46 * water) * (a.limp ? 0.68 : 1)
+    const step = speed * (1 - 0.46 * water) * (a.crawling ? 0.39 : a.limp ? 0.68 : 1)
     for (const turn of [0, 1.32, -1.32]) {
       const dx = Math.sin(angle + turn) * step,
         dz = Math.cos(angle + turn) * step

@@ -181,7 +181,7 @@ export function doorAction(g, input) {
   c.open = !c.open
   c.changed = g.time
   ++g.coverVersion
-  g.events.push({ type: 'door', x: c.x, z: c.z })
+  g.events.push({ type: 'door', x: c.x, z: c.z, shutter:{opening:c.open,slot:p.slot,wide:c.w>c.d} })
   g.noise = { x: c.x, z: c.z, until: g.time + 3, source: 'rideau' }
   return true
 }

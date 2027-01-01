@@ -52,6 +52,7 @@ export function readyToLaunch(g) {
   if (g.muster) assemble(g, pilot, !!canSail(g), start)
 }
 function start(g) {
+  delete g.mission.landing
   const p = g.player
   g.crossing = {
     x: 0,
@@ -147,6 +148,21 @@ function disembark(g, dock, complete) {
     }
   }
   if (g.squad) landCrew(g, dock, reward, cargoValue)
+  // Trace d’arrivée répliquée, jamais utilisée pour décider des interactions.
+  const crew = g.squad ? q.manifest.map((n) => g.squad[n]).filter((a) => !a.left) : [p]
+  m.landing = {
+    time: g.time,
+    berth: berths.indexOf(dock),
+    x: q.x,
+    z: q.z,
+    yaw: q.yaw,
+    speed: q.speed,
+    turn: q.turn,
+    stations: q.stations?.slice(),
+    towing: !complete,
+    engine: q.engine,
+    crew: crew.map((a) => ({ slot: a.slot ?? 0, x: a.x, z: a.z, down: !!a.down })),
+  }
   // Les poursuivants conservent leur position réelle et reprennent
   // l'acquisition normale après l'accostage.
   for (const a of g.actors)

@@ -93,6 +93,31 @@ export function crossingObjects(city, boat, textures) {
   pack.box(0, 0.84, -3.22, 0.93, 0.58, 0.72, orange, 0, 0, 0, 'steel')
   for (const s of [-1, 1]) pack.box(s * 0.321, 0.84, -3.22, 0.08, 0.59, 0.757, ink)
   pack.box(0, 0.98, -3.611, 0.38, 0.16, 0.03, 0xffcf88, 0, 0, 0, 'lit')
+  // Passerelles articulées et balisage antidérapant au niveau de la proue.
+  for (const dock of berths) {
+    const length = dock === berths[1] ? 3.65 : 12.5
+    for (let i = 0; i < length / 0.26; i++) {
+      const t = i * 0.26
+      b.box(
+        dock.x,
+        -1.34 + 0.109 * t,
+        -93.45 + t,
+        3.54,
+        0.12,
+        0.258,
+        i % 8 === 0 ? orange : 0x73695c,
+        0,
+        -0.109,
+        0,
+        'steel',
+      )
+    }
+    for (const side of [-1, 1]) {
+      const sx = dock.x + side * 1.72
+      for (let i = 0; i <= length; i += 1.46) b.pipe(sx, -0.85 + i * 0.109, -93.45 + i, 0.066, 1, ink)
+      b.beam(sx, -0.35, -93.45, sx, -0.35 + 0.109 * length, -93.45 + length, 0.057, 0xe29d4f)
+    }
+  }
   b.flush()
   radio.flush()
   pack.flush()
@@ -109,9 +134,10 @@ export function crossingObjects(city, boat, textures) {
     refresh(g)
     if (q?.manifest) deck ??= crewDeck(boat, marks, textures)
     deck?.(q, time)
-    marks.visible = !!q || canSail(g)
+    const landing = landingHull(g)
+    marks.visible = !!q || !!landing || canSail(g)
     cargo.visible = q?.stage === 'in'
-    buoy.visible = !cargo.visible
+    buoy.visible = !cargo.visible && !landing
     let x = blackBox.x,
       z = blackBox.z
     // A free-floating marker is pushed away at fender contact.
@@ -163,4 +189,106 @@ export function crossingCamera(q, camera, motion, slot) {
   const yaw = q.yaw + (watch ? 0.4 * side : mechanic ? -0.28 : 0)
   camera.position.set(q.x + Math.sin(yaw) * follow, mechanic ? 2.95 : 6.15, q.z + Math.cos(yaw) * follow)
   camera.rotation.set(mechanic ? -0.424 : -0.37, yaw, motion ? q.turn * q.speed * 0.00121 : 0, 'YXZ')
+}
+
+const arrived = new WeakMap()
+const ease = (t) => ((t = Math.min(1, Math.max(0, t))), t * t * (3 - 2 * t))
+const mix = (a, b, t) => a + (b - a) * t
+const duration = 3.8
+export function landingHull(g) {
+  const a = g?.mission?.landing
+  if (!a || g.crossing || g.phase !== 'ground' || g.extraction || g.vehicle || g.turned) return null
+  const dock = berths[a.berth],
+    elapsed = g.time - a.time
+  if (!dock || !(elapsed >= 0 && elapsed < duration + 1) || !(Math.hypot(a.x - dock.x, a.z - dock.z) < 12))
+    return null
+  const t = ease(elapsed / 0.93)
+  return {
+    ...a,
+    x: mix(a.x, dock.x, t),
+    z: mix(a.z, -96, t),
+    yaw: a.yaw + Math.atan2(Math.sin(Math.PI - a.yaw), Math.cos(Math.PI - a.yaw)) * t,
+    speed: a.speed * (1 - t),
+    turn: a.turn * (1 - t),
+  }
+}
+
+// A shore action always wins over the shot. Once interrupted it cannot replay
+// on release, even if the host sends the same marker in another snapshot.
+export function landingCamera(g, camera, s) {
+  const hull = landingHull(g)
+  if (!hull || s.motion === false || arrived.get(g) === hull.time) return false
+  const dt = g.time - hull.time,
+    p = g.player
+  const end = hull.crew?.find((a) => a.slot === (p.slot ?? 0))
+  if (
+    dt >= duration ||
+    !end ||
+    p.recoil > 0.01 ||
+    p.aim > 0.01 ||
+    p.speed > 0.12 ||
+    p.carryPose ||
+    p.hit > 0 ||
+    p.y > 0.08 ||
+    Math.hypot(p.x - end.x, p.z - end.z) > 0.15 ||
+    Math.abs(p.pitch) > 0.05 ||
+    Math.cos(p.yaw) > -0.997 ||
+    g.actors.some((a) => !a.dead && Math.hypot(a.x - p.x, a.z - p.z) < 5.5 && a.hp > 0)
+  ) {
+    arrived.set(g, hull.time)
+    return false
+  }
+  const pos = camera.position.clone(),
+    rot = camera.quaternion.clone()
+  crossingCamera(g.mission.landing, camera, s.motion, p.slot)
+  const t = ease(dt / duration)
+  camera.position.lerp(pos, t)
+  camera.position.y += Math.sin(t * Math.PI) * 2.8
+  // Le regard suit les équipiers jusqu’à la rupture de pente. Rendre
+  // exactement l’axe FPS/TPS lorsque l’œil rejoint le joueur.
+  const runner = landingWalker(g, p)
+  camera.quaternion.slerp(rot, t)
+  if (runner) {
+    const base = camera.quaternion.clone()
+    camera.lookAt(runner.x, runner.y + 1.25, runner.z)
+    const follow = ease(dt / 0.94) * (1 - ease((dt - 1.97) / 1.15))
+    camera.quaternion.slerp(base, 1 - follow)
+  }
+  return true
+}
+
+export function landingWalker(g, body) {
+  const a = g.mission.landing,
+    dock = berths[a.berth],
+    dt = g.time - a.time
+  const n = a.crew.findIndex((c) => c.slot === (body.slot ?? 0))
+  const end = a.crew[n]
+  if (!end || body.carryPose || body.speed > 0.12 || Math.hypot(body.x - end.x, body.z - end.z) > 0.15)
+    return null
+  const casualty = a.crew.find((c) => c.down)
+  const pair = casualty && a.crew.filter((c) => !c.down).slice(0, 2)
+  const role =
+    pair?.length === 2
+      ? end === casualty
+        ? 'stretcher'
+        : pair[0] === end
+          ? 'front'
+          : pair[1] === end
+            ? 'rear'
+            : null
+      : null
+  const lane = role || a.crew.length === 1 ? 0 : n % 2 ? 0.72 : -0.72
+  const gap = role === 'front' ? 1.15 : role === 'rear' ? -1.15 : role ? 0 : -Math.floor(n / 2) * 1.24
+  const t = Math.max(0, Math.min(1, (dt - 0.55) / (duration - 0.72)))
+  const hull = landingHull(g)
+  const bend = ease((t - 0.45) / 0.55)
+  const sourceX = hull.x + lane - Math.sin(hull.yaw) * 4.3
+  const sourceZ = hull.z - Math.cos(hull.yaw) * 4.3
+  const target = role ? casualty : end
+  const yaw = Math.PI + Math.atan2((target.x - dock.x - lane) * 4 * bend * (1 - bend), 6)
+  const release = role ? ease((t - 0.75) / 0.25) : 0
+  const x = mix(mix(sourceX, target.x, bend) - gap * Math.sin(yaw), end.x, release)
+  const z = mix(mix(sourceZ, target.z, t) - gap * Math.cos(yaw), end.z, release)
+  const y = Math.min(0, -1.08 + Math.max(0, z + 91.7) * 0.105)
+  return { x, y, z, yaw, speed: t > 0 && t < 1 ? 5.4 : 0, carry: t < 0.81 ? role : null }
 }

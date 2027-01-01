@@ -60,7 +60,7 @@ export function surfaceChannels(key, base) {
   let pair = baked.get(base)
   if (!pair) {
     const image = base.image
-    const scale = Math.min(1, 512 / Math.max(image.width, image.height))
+    const scale = Math.min(1, (base.userData.specimen ? 1024 : 512) / Math.max(image.width, image.height))
     const w = Math.round(image.width * scale),
       h = Math.round(image.height * scale)
     const canvas = document.createElement('canvas')
@@ -71,6 +71,11 @@ export function surfaceChannels(key, base) {
     c.scale(1, -1)
     c.drawImage(image, 0, 0, w, h)
     const data = c.getImageData(0, 0, w, h).data
+    let measured
+    if (base.userData.specimen) {
+      c.drawImage(base.userData.specimen, 0, 0, w, h)
+      measured = c.getImageData(0, 0, w, h).data
+    }
     const metal = key === 'steel' || key === 'deck'
     const rough = { steel: 131, deck: 144, tile: 91, road: 216, facade: 202, fabric: 222 }[key] ?? 212
     for (let i = 0; i < data.length; i += 4) {
@@ -81,7 +86,7 @@ export function surfaceChannels(key, base) {
       const value = red * 0.22 + data[i + 1] * 0.7 + blue * 0.08
       const oxide = Math.max(0, Math.min(1, (red - blue - 9) * 0.028))
       data[i] = value
-      data[i + 1] = rough + 0.32 * (130 - value) + (metal ? 58 * oxide : 0)
+      data[i + 1] = measured ? measured[i] : rough + 0.32 * (130 - value) + (metal ? 58 * oxide : 0)
       data[i + 2] = metal ? (1 - oxide) * (34 + value * 0.72) : 0
     }
     pair = bakeChannels(data, w, h, 0, metal ? 1.37 : 0.84)

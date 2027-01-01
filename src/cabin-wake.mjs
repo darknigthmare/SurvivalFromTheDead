@@ -95,9 +95,9 @@ export function turnPatient(g, section) {
   passengers.splice(i, 1)
   if (g.flight.task?.target === guest) g.flight.task = null
   actor.hp = Math.max(1, Math.round(actor.hp * Math.min(1, guest.hp / 100)))
-  const { impact, trauma, litter } = guest
+  const { impact, trauma, litter, fever } = guest
   for (const key of Object.keys(guest)) delete guest[key]
-  Object.assign(guest, actor, { converted: true, impact, trauma, litter })
+  Object.assign(guest, actor, { converted: true, impact, trauma, litter, fever })
   g.actors[g.actors.indexOf(actor)] = guest
   return guest
 }

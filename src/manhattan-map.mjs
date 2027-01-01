@@ -86,6 +86,22 @@ export function drawManhattan(c, g, size, mini, palette) {
   for (const a of g.actors)
     if (a.hp && !a.sleep && Math.hypot(a.x - p.x, a.z - p.z) < 28) dot(a, danger, mini ? 2 : 4)
   for (const a of g.crates) dot(a, mint, mini ? 1.8 : 3)
+  if (outside && !mini) for (const shop of g.baseSpace.shops ?? []) dot(shop.cache, mint, 9, '+')
+  const mark = g.earth.mark
+  if (outside && mark) {
+    if (mark.accepted.includes(p.slot)) {
+      c.save()
+      c.setLineDash([6, 5])
+      c.strokeStyle = '#76ddff'
+      c.lineWidth = 2
+      c.beginPath()
+      c.moveTo(x(p.x), z(p.z))
+      c.lineTo(x(mark.x), z(mark.z))
+      c.stroke()
+      c.restore()
+    }
+    dot(mark, '#76ddff', mini ? 8 : 16, 'G', true)
+  }
   const points = stationsOf(g)
   for (const v of points) {
     const active = v.code === goal?.code,

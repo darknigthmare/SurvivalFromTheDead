@@ -8,6 +8,7 @@ export function focusedCase(g, p = g.player, reach = 2.6) {
   const sin = Math.sin(p.yaw || 0),
     cos = Math.cos(p.yaw || 0)
   for (const c of g.crates) {
+    if (c.bearer != null) continue
     const d = distance(p, c)
     if (d >= reach) continue
     const forward = (sin * (p.x - c.x) + cos * (p.z - c.z)) / Math.max(0.01, d)

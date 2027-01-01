@@ -1,3 +1,5 @@
+import { supplyCord } from './service-cable.mjs'
+import { streetWater } from './microclimate.mjs'
 import { connected } from './outer-port.mjs'
 import { poweredDistrict } from './outer-workshops.mjs'
 import { tokyoDistrict } from './tokyo-art.mjs'
@@ -93,6 +95,7 @@ export function createWorld(scene, { night = false, economy = false } = {}) {
   const wreck = wreckSite(city, economy)
   const mission = missionSite(city, textures)
   const shower = precipitation(city, economy)
+  const cord = economy ? null : supplyCord(city)
   const dryFog = haze.color.clone(),
     drySun = sun.color.clone(),
     wetFog = new T.Color(night ? 0x324359 : 0x81949e),
@@ -128,6 +131,7 @@ export function createWorld(scene, { night = false, economy = false } = {}) {
         }
     }
     below = null
+    cord?.(game)
     frame.update(game)
     cloudBanks.update(game, settings)
     const departing = phase === 'drop' && game.insert?.exit && releaseTime(game) <= 0.54
@@ -366,7 +370,7 @@ export function createWorld(scene, { night = false, economy = false } = {}) {
         streets ??= createFailure(shoring, textures, awnings)
         streets(game, settings)
       }
-      district?.(time, rain, game?.player)
+      district?.(time, streetWater(game?.weather), game?.player)
       service(game)
       shower(time, rain, night, flash)
       boat(time, extraction, game)

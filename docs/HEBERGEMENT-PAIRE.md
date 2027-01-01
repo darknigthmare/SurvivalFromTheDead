@@ -167,7 +167,7 @@ COOP_PACKAGE=dist-coop node scripts/ferry-pair.mjs 100 --wall=300
 
 ### Deux machines de qualification distantes
 
-1. Réservez deux hôtes de test de même version 0.16 aux noms DNS contrôlés, un registre de test dédié et des dossiers locaux neufs. Suivez [l’installation sur deux machines](#installation-sur-deux-machines-de-confiance). Aucun autre participant ne doit rejoindre les salons. Choisissez le même nombre de places sur les deux hôtes et gardez accès à la commande de relève du principal.
+1. Réservez deux hôtes de test de même version 0.17 aux noms DNS contrôlés, un registre de test dédié et des dossiers locaux neufs. Suivez [l’installation sur deux machines](#installation-sur-deux-machines-de-confiance). Aucun autre participant ne doit rejoindre les salons. Choisissez le même nombre de places sur les deux hôtes et gardez accès à la commande de relève du principal.
 2. Sur un troisième poste équipé de Node.js, placez l’invitation complète du principal dans un fichier privé. Remplacez `secours.invalid` par l’origine HTTPS vérifiée du secours, avec le port si nécessaire, sans barre finale. Le programme contrôle les réponses HTTPS, les rôles, le jumelage et la disponibilité du registre. Seule l’origine attendue peut recevoir les billets.
 
 ```sh

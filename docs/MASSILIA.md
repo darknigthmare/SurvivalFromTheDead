@@ -1,3 +1,5 @@
+[Consulter la livraison 0.17 et ses quarante chantiers](MASSILIA17.md)
+
 # Massilia 0.16 · Du cargo au poste central
 
 **Démarrage.** Choisissez **Paramètres → Qualité graphique → Haute**, activez le brouillard volumétrique puis lancez **Survie classique → Cargo → HALO**. Au premier roulis, observez les bras et les valises. À la rampe, sautez avec **Espace** puis ouvrez la voile avec la même touche. Au sol, utilisez **B** devant une caisse pour trier son contenu. Au nord du port, cherchez **V** au ponton.

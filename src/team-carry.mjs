@@ -16,7 +16,7 @@ export function clearCarry(p) {
 }
 
 const patient = (p) => p.carryPose === 'stretcher' || p.carryPose === 'shouldered'
-export const readyForTransit = (p) => !p.disconnected && p.vehicleId == null && (p.hp > 0 || patient(p))
+export const readyForTransit = (p) => !p.haul && !p.disconnected && p.vehicleId == null && (p.hp > 0 || patient(p))
 
 function resting(p, g) {
   return (

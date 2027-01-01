@@ -1,3 +1,4 @@
+import { gripLoad } from './grasp.mjs'
 import { compression } from './models-dressing.mjs'
 import { gesture } from './models-reach.mjs'
 import { Vector3 } from 'three'
@@ -31,6 +32,7 @@ export function animateView({
   belt,
   rightHand,
 }) {
+  const payload = gripLoad(hand, gripZ)
   let dress
   const spec = gun.userData.spec
   const pistol = spec.family === 'pistol'
@@ -90,6 +92,11 @@ export function animateView({
     sightScale = 1,
     grabbing = 0,
     gripPoint,
+    parcel,
+    inspection,
+    clearing = 0,
+    stoppage = false,
+    fabricating,
     phase = 0,
     medical = false,
     treatment,
@@ -254,6 +261,25 @@ export function animateView({
       gun.rotation.x += vertical
       gun.rotation.y += horizontal
     }
+    const glance = ramp(-pitch, 0.64, 1.42) * rest * (1 - hold) * (1 - grabbing)
+    gun.position.x += 0.173 * glance
+    gun.position.y -= 0.108 * glance
+    gun.rotation.x -= 0.106 * glance
+    gun.rotation.y -= 0.246 * glance
+    gun.rotation.z -= 0.283 * glance
+    const review = inspection
+      ? ramp(time - inspection.at, 0, 0.4) * (1 - ramp(time - inspection.at, 1.23, 1.72)) * rest
+      : 0
+    const action = inspection?.selector ? review : 0
+    const jam = pulse(clearing, 0, 0.51, 1)
+    const breathRate = Math.max(0, (survival?.fatigue ?? 0) - 0.25)
+    gun.position.y += rest * Math.sin(time * (3 + breathRate * 2)) * breathRate * 0.009
+    gun.position.x -= review * 0.094
+    gun.position.y += review * 0.041 + 0.037 * jam
+    gun.position.z -= review * 0.123
+    gun.rotation.y += review * (0.694 + 0.29 * Math.sin(time * 3)) + 0.274 * jam
+    gun.rotation.z += review * (-0.639 + 0.17 * Math.cos(time * 4)) - 0.88 * jam
+    gun.rotation.x += review * 0.255 + 0.108 * jam
     const lower = Math.max(grabbing, reader)
     if (treatment || dress) {
       if (!dress) dress = compression(gun, hand, support, dressing, gripZ)
@@ -364,6 +390,17 @@ export function animateView({
         (medical ? 0.32 : gripPoint ? 0.66 * (1 - grabbing) : 0.94 - 0.58 * pulse(phase, 0.37, 0.55, 0.88))
       if (gripPoint) hand.morphTargetInfluences[1] = ramp(grabbing, 0.29, 1)
     }
+    if (clearing || action) {
+      target.set(
+        action ? -0.064 : -0.039,
+        action ? -0.009 : 0.018,
+        action ? gripZ - 0.036 : 0.087 + jam * 0.094,
+      )
+      contact.lerp(target, Math.max(action, jam))
+      hand.rotation.x -= 0.562 * Math.max(action, jam)
+      hand.morphTargetInfluences[1] = Math.max(action, jam)
+    }
+    payload(parcel, grabbing, feed)
     hand.position.copy(contact).sub(pivot.copy(palm).applyQuaternion(hand.quaternion))
     target.copy(wrist).applyQuaternion(hand.quaternion).add(hand.position)
     support.rotation.set(
@@ -382,6 +419,11 @@ export function animateView({
       bolt.position.z = Math.max(
         0.041 * Number(ammo === 0) * (1 - ramp(reload, 0.68, 0.754)),
         bolt.position.z * 0.54,
+      )
+    if (stoppage)
+      bolt.position.z = Math.max(
+        bolt.position.z,
+        (pistol ? 0.025 : 0.051) * (1 - ramp(clearing, 0.56, 0.882)) + 0.071 * jam,
       )
     if (rightHand) {
       // Index outside the trigger guard when carrying, reloading or reaching.

@@ -10,6 +10,7 @@ import { tokyoGoal } from './tokyo.mjs'
 import { manhattanGoal } from './manhattan.mjs'
 import { ownMark } from './earth-control.mjs'
 import { earthGoal } from './earth.mjs'
+import { alternate13,battery,cabinet,lineGoal,site13 } from './dispatch-layout.mjs'
 import { routeGoal } from './evac-routes.mjs'
 import { rescueGoal } from './channels.mjs'
 import { parisGoal } from './paris.mjs'
@@ -163,6 +164,7 @@ function primary(g) {
   if (g.duel?.ferry) return exits[3]
   if (g.duel || g.war) return (g.duel ?? g.war).position
   if (rescuePoint(g)) return rescuePoint(g)
+  if (site13(g) && lineGoal(g)) return lineGoal(g)
   if (atCustoms(g) && g.mission.transmitted) return bunker
   if (signalMode(g) || (g.mission.recovered && !g.mission.transmitted)) return objective(g)
   return exits.filter((e) => canExtract(g, e)).sort((a, b) => distance(a, p) - distance(b, p))[0]
@@ -189,6 +191,9 @@ export function frequencies(g) {
   if (g.phase === 'ground' && !g.duel && !g.war)
     for (const [i, point] of exits.entries())
       if (canExtract(g, point)) list.push({ id: 'ex' + i, point, name: point.name })
+  const radio13=lineGoal(g)
+  if(radio13)list.push({id:'13',point:radio13,name:'13 · '+radio13.name})
+  if(alternate13(g))for(const point of [cabinet,battery])list.push({id:point.name,point,name:point.name})
   if (canSail(g)) list.push({ id: 'vedette', point: pilot, name: pilot.name })
   if (switchable(g)) {
     for(const t of localTasks(g))list.push({id:'job'+t.mark,point:t.point,name:t.point.name})

@@ -629,7 +629,26 @@ export function rig(kind, v, distant = false, equipped = false, airborne = false
     arms(g, chest, s, human, uniform, shellTone(kind, v) ?? clothes, stripe, kind, airborne)
   const shape = g.build()
   if (kind !== 'passenger') weathering(shape, human, v)
-  return skinBody(shape, human)
+  const dressed = skinBody(shape, human)
+  // Vary the soft contour of the ribcage and abdomen, without scaling
+  // the skeleton, weapons or collision envelope. Match both LODs.
+  if (!uniform) {
+    const contour = dressed.attributes.position
+    const waist = [-0.087, 0.122, 0.056, -0.035][v]
+    const shoulder = [0.066, -0.037, 0.048, -0.068][v]
+    for (let i = 0; i < contour.count; i++) {
+      const x = contour.getX(i),
+        y = contour.getY(i),
+        z = contour.getZ(i)
+      if (y < 0.77 || y > 1.49 || Math.abs(x) > 0.31) continue
+      const weight = Math.min(1, (0.31 - Math.abs(x)) / 0.109, (y - 0.77) / 0.09, (1.49 - y) / 0.085)
+      const curve = Math.max(0, Math.min(1, (y - 1.11) / 0.231))
+      const bulk = weight * (waist * (1 - curve) + shoulder * curve)
+      contour.setXYZ(i, x * (1 + bulk * 0.69), y, z * (1 + bulk))
+    }
+    dressed.computeBoundingSphere()
+  }
+  return dressed
 }
 
 // Soft transitions are local to the anatomical joint; webbing, soles and hard

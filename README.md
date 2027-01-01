@@ -2,9 +2,21 @@
 
 Jeu de survie et d’extraction en 3D, en français. Préparez votre équipement au refuge, traversez la soute d’un cargo contaminé par le NEX-13 et sautez sur le port de Massilia. Les tirs attirent des hordes qui circulent entre les obstacles. Vous pouvez les détourner, les combattre ou prendre une autre rue. Aucun cercle de dégâts ne vous force à avancer.
 
-Massilia 0.16 propose **16 modes solo et 54 contrats**. Les expéditions se jouent à deux, trois ou quatre. Deux camps peuvent aussi se disputer le carrefour ou les places de la dernière vedette. Pour les ombres dynamiques et les reflets du ciel, choisissez **Paramètres → Qualité graphique → Haute**. Le photoréalisme et les parties longues à 100 restent des objectifs de la [bible du jeu](docs/GAME_BIBLE.md).
+Massilia 0.17 propose **16 modes solo et 54 contrats**. Les expéditions se jouent à deux, trois ou quatre. Deux camps peuvent aussi se disputer le carrefour ou les places de la dernière vedette. Pour les ombres dynamiques et les reflets du ciel, choisissez **Paramètres → Qualité graphique → Haute**. Le photoréalisme et les parties longues à 100 restent des objectifs de la [bible du jeu](docs/GAME_BIBLE.md).
 
-## Nouveautés de la 0.16
+## Nouveautés de la 0.17
+
+**En vol**, prenez ML 218 ou Aster 07. Retournez-vous vers la poignée rouge de ventilation. Le voyant et le plan de cabine annoncent la prochaine poussée. Maintenez votre position après l’action **E**. La [fiche des infectés](docs/INFECTION17.md) explique la contagion, les blessures et les prises d’appui.
+
+**Au port**, regardez vos chaussures en vue subjective. **B** ouvre le sac en temps réel en Survie classique. Prenez un seul objet, déplacez une caisse et inspectez un chargeur entamé. Les [gestes et fabrications](docs/CORPS17.md) détaillent le soin des membres et l’entraide.
+
+**Pour secourir Inès et Malik**, suivez **13** sur la carte, au nord du convoi C. Optez pour l’aiguillage du radoub ou le treuil du barrage. **V** en voiture permet de contrôler le chargement dans le rétroviseur. [Parcours SEC-13](docs/SECOURS17.md)
+
+**Après la Guerre de factions**, le bilan du Poste central s’affiche au refuge. Lancez une Survie classique et cherchez **R7** pour tenir l’antenne ou récupérer les noms de la patrouille. Le rapport vaut 75 crédits à l’extraction.
+
+**Sur Terre**, explorez les douze commerces du West Village ou les 800 m de côté de Monaco. À Manhattan en escouade, proposez une rue avec **M** puis chaque membre choisit de la suivre. [Bilan des quarante chantiers](docs/MASSILIA17.md) · [Dix priorités](docs/ROADMAP.md)
+
+## Fonctionnalités de la 0.16
 
 **Lors d’une fouille**, utilisez **B** près d’une caisse pour inspecter les objets, déposer une pile ou prendre une seule trousse. **E** garde la prise rapide. Un [guide du butin](docs/BUTIN.md) détaille les masses et les métiers.
 
@@ -14,7 +26,7 @@ Massilia 0.16 propose **16 modes solo et 54 contrats**. Les expéditions se joue
 
 **Au nord du port**, rejoignez le repère **V** au ponton. En solo ou à deux, trois ou quatre, confirmez avec **E** pour embarquer. Éloignez la horde du point d’accostage. [Rôles, panne et retour à quai](docs/TRAVERSEE.md).
 
-**Dans Terre 1:1**, posez un repère sur la carte **M** ou saisissez des coordonnées WGS84. Le canal **G** du récepteur guide vers la rue retenue. La [liaison avec Earth Centralisations](docs/TERRE.md) est calée sur la révision `d614525`.
+**Dans Terre 1:1**, posez un repère sur la carte **M** ou saisissez des coordonnées WGS84. Le canal **G** du récepteur guide vers la rue retenue. La [liaison avec Earth Centralisations](docs/TERRE.md) est calée sur la révision `97ed975`.
 
 **En Factions solo**, tenez deux secondes au relais à pied. La décision prise au Fort débloque un appel à [Samia ou Lina](docs/PILOTE.md).
 
@@ -30,7 +42,7 @@ Pour voir la houle, le brouillard volumétrique et les reflets de pluie à Tokyo
 
 **Au contact**, un tintement et des étincelles indiquent un tir absorbé. Changez d’angle pour viser le visage découvert, le flanc ou une jambe. La [borne d’esquive](docs/ESQUIVE.md) permet de travailler chaque famille au refuge.
 
-**En escouade**, approchez-vous d’un bras blessé. **N** commence ou annule la compression, **R** change de côté. La trousse est dépensée à la fin du geste. Le serveur et les clients doivent partager la version 0.16.
+**En escouade**, approchez-vous d’un bras blessé. **N** commence ou annule la compression, **R** change de côté. La trousse est dépensée à la fin du geste. Le serveur et les clients doivent partager la version 0.17.
 
 Les quartiers de Kiri et Shio font chacun 1 120 m de côté. Le choix en rame détermine lequel des deux s’ouvre après Y.
 
@@ -45,7 +57,7 @@ Les quartiers de Kiri et Shio font chacun 1 120 m de côté. Le choix en rame d�
 
 ## Jouer
 
-Pour essayer la 0.16, ouvrez le HTML autonome ou lancez la version locale ci-dessous. Lors de la validation, le [site solo Vercel](https://survival-from-the-dead.vercel.app) servait encore la 0.14 après épuisement du quota quotidien de déploiements. Pour jouer en équipe, utilisez [le serveur local](#jouer-à-plusieurs-sur-le-réseau-local).
+Pour essayer la 0.17, ouvrez le [site solo sur Vercel](https://survival-from-the-dead.vercel.app), le fichier HTML autonome ou la version locale ci-dessous. Le déploiement de production de la 0.17 contient les 67 fichiers de la compilation web. Pour jouer en équipe, utilisez [le serveur local](#jouer-à-plusieurs-sur-le-réseau-local).
 
 Utilisez un navigateur récent compatible **WebGL 2**, avec l’accélération graphique activée. Si vous avez téléchargé la distribution, décompressez l’archive et ouvrez `index.html`. Si le navigateur limite les fichiers locaux ou la sauvegarde, lancez la commande suivante dans le dossier décompressé, puis ouvrez [le jeu local](http://127.0.0.1:4173).
 
@@ -79,7 +91,7 @@ Pour appeler le bateau, dépassez le Quai Nord et poursuivez jusqu’à la balis
 | Escouade · PvP | Contrôler le carrefour ou neutraliser des adversaires. Viser 35 points. |
 | Escouade · Expédition | Sauter ensemble et défendre la même sortie pendant 8 secondes. |
 
-### Explorer la 0.16
+### Explorer la 0.17
 
 - **I** déplie le [récepteur de terrain](docs/DIEGESE.md). **E** change la balise tant que le récepteur est déplié. Rabattez-le avec **I** pour utiliser les objets. **L** permet d’avancer accroupi. Retrouvez le HUD classique en décochant **Instruments embarqués** dans les paramètres.
 - Dans **[Neon Graveyard](docs/TOKYO.md)**, rejoignez l’interphone du parvis. Amorcez le générateur et réparez la panne ou allez chercher le fusible de la clinique. Les sirènes, les fils de couleur et les feux du quai permettent de jouer sans radar.
@@ -184,7 +196,7 @@ Le mode **Héberger et jouer** permet de jouer sur l’ordinateur qui fait tourn
 
 **Marché et compte** donne accès aux annonces, aux achats et à la liaison d’un deuxième appareil. Pour vendre, rapportez des ressources dans le casier de l’hôte. Un service Node.js avec reprise automatique et une [configuration Docker](docs/HEBERGEMENT.md) permettent de conserver le salon sur une machine allumée.
 
-Le lien est destiné au réseau de confiance. Le serveur HTTP n’ouvre aucun port sur le routeur. Les bilans d’équipe sont enregistrés dans `.massilia` sur l’hôte. L’identifiant privé nécessaire pour les retrouver est conservé dans le navigateur, par adresse de serveur. Une perte de connexion en jeu réserve le siège pendant 12 s. Une sortie sur invitation peut être reprise. Pendant le jeu, tapez **S** puis Entrée dans le terminal de l’hôte. Copiez le fichier `Relais.massilia` à côté des lanceurs dans une distribution 0.16 vierge sur le nouveau PC. Lancez `Reprendre.cmd` ou `sh Reprendre.command` puis partagez le nouveau lien et rejoignez dans le même ordre. Les bilans individuels restent sur le premier hôte. Le serveur doit encore compter au moins deux participants pour sauvegarder le groupe.
+Le lien est destiné au réseau de confiance. Le serveur HTTP n’ouvre aucun port sur le routeur. Les bilans d’équipe sont enregistrés dans `.massilia` sur l’hôte. L’identifiant privé nécessaire pour les retrouver est conservé dans le navigateur, par adresse de serveur. Une perte de connexion en jeu réserve le siège pendant 12 s. Une sortie sur invitation peut être reprise. Pendant le jeu, tapez **S** puis Entrée dans le terminal de l’hôte. Copiez le fichier `Relais.massilia` à côté des lanceurs dans une distribution 0.17 vierge sur le nouveau PC. Lancez `Reprendre.cmd` ou `sh Reprendre.command` puis partagez le nouveau lien et rejoignez dans le même ordre. Les bilans individuels restent sur le premier hôte. Le serveur doit encore compter au moins deux participants pour sauvegarder le groupe.
 
 Sur invitation, votez pour un projet du **Poste Nord** avant le départ. Rejoignez à pied le repère **R** et défendez la radio 22 secondes pour obtenir des matériaux et des munitions. Le poste évolue d’une partie à l’autre chez l’hôte. Le [guide d’équipe](docs/ESCOUADE.md) explique le portage des blessés, les attaques et le métro.
 
@@ -240,7 +252,7 @@ npm run serve:coop
 
 ## Publier sur Vercel
 
-Pour un déploiement depuis Git, importez le dépôt dans Vercel à sa racine. Sélectionnez une révision contenant Massilia. Tant que la PR n’est pas fusionnée, la version 0.16 se trouve sur la branche `feature/massilia-09`. Le fichier `vercel.json` configure `npm ci`, la compilation Vite et le dossier public `dist-web`. Le solo fonctionne en hébergement statique. Pour jouer en Escouade depuis Vercel, hébergez le serveur Node.js sur un service capable de maintenir les connexions WebSocket. Définissez `VITE_COOP_URL` avec son adresse complète `wss://…/escouade` avant de compiler le client et `COOP_ORIGIN` avec l’origine HTTPS exacte du site sur le serveur. Une nouvelle adresse de déploiement possède son propre stockage local.
+Pour un déploiement depuis Git, importez le dépôt dans Vercel à sa racine. Sélectionnez une révision contenant Massilia. Tant que la PR n’est pas fusionnée, la version 0.17 se trouve sur la branche `feature/massilia-09`. Le fichier `vercel.json` configure `npm ci`, la compilation Vite et le dossier public `dist-web`. Le solo fonctionne en hébergement statique. Pour jouer en Escouade depuis Vercel, hébergez le serveur Node.js sur un service capable de maintenir les connexions WebSocket. Définissez `VITE_COOP_URL` avec son adresse complète `wss://…/escouade` avant de compiler le client et `COOP_ORIGIN` avec l’origine HTTPS exacte du site sur le serveur. Une nouvelle adresse de déploiement possède son propre stockage local.
 
 Pour vérifier la version web avant publication, exécutez les deux commandes suivantes.
 

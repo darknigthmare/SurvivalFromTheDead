@@ -1,3 +1,4 @@
+import { readBeacon, rendezvous } from './earth-beacon.mjs'
 import { stepCrossing, readyToLaunch } from './crossing.mjs'
 import { shipOrders } from './crossing-team.mjs'
 import { shoreline } from './crossing-shore.mjs'
@@ -59,6 +60,7 @@ import {
   checkCarriers,
   revive,
 } from './team-carry.mjs'
+import { filterAction, syncCarry } from './field-actions.mjs'
 import { previewCase, readSelection, salvage } from './salvage.mjs'
 import { fieldHooks } from './vehicles.mjs'
 import { initRider, reconcileSeats, vehicleFor } from './vehicle-seats.mjs'
@@ -94,6 +96,8 @@ export function readCommand(input, prev = {}) {
   if (Number.isFinite(input.yaw)) clean.yaw = input.yaw % (2 * Math.PI)
   if (Number.isFinite(input.pitch)) clean.pitch = clamp(input.pitch, -1.47, 1.47)
   for (const key of taps) clean[key] = prev?.[key] === true || input[key] === true
+  const beacon = readBeacon(prev?.beacon) ?? readBeacon(input.beacon)
+  if (beacon) clean.beacon = beacon
   const order = readSelection(prev?.salvage) ?? readSelection(input.salvage)
   if (order) clean.salvage = order
   return clean
@@ -321,6 +325,8 @@ function rescue(g) {
 }
 function markDown(g) {
   for (const p of g.squad) {
+    if (p.haul && (!p.hp || p.left || p.disconnected)) syncCarry(g, p)
+    if (!p.hp) p.fabricating = null
     if (p.hp || p.left || p.down) continue
     if (p.parkour?.busy) {
       const landing = p.parkour.kind === 'drop' ? p.parkour.end : p.parkour.begin
@@ -465,10 +471,12 @@ export function teamStep(g, commands = []) {
       advanceTrauma(g, p, dt)
     if (p.infection) infect(g, { seconds: dt })
     if (!p.hp) continue
+    if (input.beacon) rendezvous(g, p, input.beacon)
     if (input.salvage) {
-      salvage(g,input.salvage)
+      salvage(g, input.salvage)
       input = {}
     }
+    input = filterAction(g, input)
     const personal = g.events.length
     if (input.antidote) antidote(g, p)
     treatPlayer(g, input, dt)
@@ -558,7 +566,7 @@ export function teamStep(g, commands = []) {
 
 // État de rendu uniquement. Ne pas sérialiser le graphe de navigation ou les cibles IA.
 const actorKeys =
-  'id kind hp x y z floor yaw speed crouch lean attack dead hit plates scars dash climb sleep scream height radius limp impact lost severAt sever windup recover stagger latent crawl alert brace rest rise handle converted litter trauma seatOrigin listen'.split(
+  'id kind hp x y z floor yaw speed crouch lean attack dead hit plates scars dash climb sleep scream height radius limp impact lost severAt sever windup recover stagger latent crawl alert brace rest rise handle converted litter trauma seatOrigin listen fever injuries stumble deflect suspicion tracking ram'.split(
     ' ',
   )
 const actorState = (a) => {
@@ -615,6 +623,17 @@ export function snapshot(g, slot, cache, events = g.events) {
         vy: a.vy,
         jumpHeight: a.jumpHeight,
         gun: a.gun,
+        ...(!g.duel ? { haul: a.haul ?? null, handover: a.handover ?? null } : {}),
+        ...(!g.duel
+          ? {
+              reserve: a.reserve,
+              armor: a.armor,
+              loadFlags: ['medkit', 'water', 'parts'].reduce(
+                (m, k, i) => m | (a.raid?.bag.items[k] ? 1 << i : 0),
+                0,
+              ),
+            }
+          : {}),
         mods: equippedMods(a),
         parkour: a.parkour ?? null,
         trauma: a.trauma,
@@ -712,7 +731,8 @@ export function snapshot(g, slot, cache, events = g.events) {
     crates: g.crates
       .filter((c) => distance(c, p) <= 112)
       .map(
-        project(cache?.crates, ({ id, kind, x, y, z, floor, flight, yaw, rev }) => ({
+        project(cache?.crates, ({ id, kind, x, y, z, floor, flight, yaw, rev, bearer }) => ({
+          ...(bearer !== undefined ? { bearer } : {}),
           id,
           kind,
           x,
@@ -721,7 +741,7 @@ export function snapshot(g, slot, cache, events = g.events) {
           floor,
           ...(yaw ? { yaw } : {}),
           ...(flight ? { flight } : {}),
-          ...(rev ? {rev} : {}),
+          ...(rev ? { rev } : {}),
         })),
       ),
     player: {
@@ -730,7 +750,7 @@ export function snapshot(g, slot, cache, events = g.events) {
       y: p.role === 'gunner' ? vehicleFor(g, p).gunHeight - 1.6 : p.y,
       parkour: p.parkour ?? null,
     },
-    search: previewCase(g,p),
+    search: previewCase(g, p),
     prompt: p.prompt,
     weapon: p.gun,
     ...loungeState(g, p),

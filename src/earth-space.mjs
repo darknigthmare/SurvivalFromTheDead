@@ -1,3 +1,4 @@
+import { fitShops } from './earth-shops.mjs'
 import data from './art/earth.json' with { type: 'json' }
 import west from './art/earth-west.json' with { type: 'json' }
 import { corridorSpace } from './earth-stream.mjs'
@@ -68,12 +69,15 @@ export function earthSpace(key) {
     for (const [h, ring] of barriers) {
       raster(ring, Math.ceil(Math.max(...ring.map((v) => ground(...v))) + 128 + h))
     }
+  const shops = [],
+    ceiling = new Map()
+  const blocked = (id, h) => mask[id] > h || (h >= 3.2 && ceiling.get(id) > h)
   const solid = (x, z, pad = 0, h = 0) => {
     if (Math.max(Math.abs(x), Math.abs(z)) + pad >= r) return true
     if (monaco && stairBlock(x, z, pad, h)) return true
-    if (!pad) return mask[cell(x, z)] > h
+    if (!pad) return blocked(cell(x, z), h)
     for (const dx of [-pad, 0, pad])
-      for (const dz of [-pad, 0, pad]) if (mask[cell(x + dx, z + dz)] > h) return true
+      for (const dz of [-pad, 0, pad]) if (blocked(cell(x + dx, z + dz), h)) return true
     return false
   }
   const index = (x, z) => Math.round(z + r) * w + Math.round(x + r)
@@ -82,32 +86,42 @@ export function earthSpace(key) {
     queue = new Int32Array(n),
     colors = new Int32Array(n)
   const steps = [1, -1, w, -w]
-  for (let i = 0; i < n; i++) {
-    const { x, z } = point(i)
-    if (!solid(x, z, 0.58)) road[i] = 1
-  }
-  let best = 0,
-    group = 0
-  for (let k = 0; k < n; k++) {
-    if (!road[k] || colors[k]) continue
-    let count = 1
-    colors[k] = k + 1
-    queue[0] = k
-    for (let j = 0; j < count; j++) {
-      const i = queue[j]
-      for (const d of steps)
-        if (road[i + d] && !colors[i + d]) {
-          colors[i + d] = k + 1
-          queue[count++] = i + d
-        }
+  function reachable() {
+    colors.fill(0)
+    road.fill(0)
+    for (let i = 0; i < n; i++) {
+      const { x, z } = point(i)
+      if (!solid(x, z, 0.58)) road[i] = 1
     }
-    if (count > best) {
-      best = count
-      group = k + 1
+    let best = 0,
+      group = 0
+    for (let k = 0; k < n; k++) {
+      if (!road[k] || colors[k]) continue
+      let count = 1
+      colors[k] = k + 1
+      queue[0] = k
+      for (let j = 0; j < count; j++) {
+        const i = queue[j]
+        for (const d of steps)
+          if (road[i + d] && !colors[i + d]) {
+            colors[i + d] = k + 1
+            queue[count++] = i + d
+          }
+      }
+      if (count > best) {
+        best = count
+        group = k + 1
+      }
     }
+    if (best < n * 0.07) throw Error('Secteur impraticable')
+    for (let i = 0; i < n; i++) road[i] = Number(colors[i] === group)
   }
-  if (best < n * 0.07) throw Error('Secteur impraticable')
-  for (let i = 0; i < n; i++) road[i] = Number(colors[i] === group)
+  reachable()
+  if (key === 'nyc') {
+    shops.push(...fitShops(city, mask, cell, r, (x, z) => road[index(x, z)]))
+    for (const shop of shops) for (const [k, h] of shop.ceilings) ceiling.set(k, h)
+    reachable()
+  }
   const street = (x, z) => {
     const bounded = (v) => Math.max(1 - r, Math.min(r - 1, Math.round(v)))
     const X = bounded(x),
@@ -184,7 +198,7 @@ export function earthSpace(key) {
       return dest
     }
   }
-  const map = { city, street, visible, navigate, solid, road, r, boxes: [], cells: [] }
+  const map = { city, shops, street, visible, navigate, solid, road, r, boxes: [], cells: [] }
   if (monaco) map.ground = ground
   cache.set(key, map)
   return map

@@ -1,3 +1,6 @@
+import { callPatrol } from './relay-aftermath.mjs'
+import { restoreEntrances } from './yard-memory.mjs'
+import { pump, site13 } from './dispatch-layout.mjs'
 import { repairStock, restoreMotor } from './work-orders.mjs'
 import { perks } from './careers.mjs'
 import { bounds, districts } from './world-layout.mjs'
@@ -85,7 +88,14 @@ function service(g, v, repair) {
   const item = repair ? 'repair' : 'tank'
   if (repair ? [v.hp, v.engine, v.tank, ...v.wheels].every((n) => n === 100) : v.fuel >= 100)
     return notify(g, repair ? 'Véhicule intact' : 'Réservoir plein')
-  if(repair&&restoreMotor(g,v))return
+  const s = site13(g)
+  if (!repair && g.phase === 'ground' && s?.powered && distance(v, pump) < 4.25 && s.fuel > 0) {
+    const dose = Math.min(s.fuel, 100 - v.fuel)
+    s.fuel -= dose
+    v.fuel += dose
+    return notify(g, 'Pompe P · +' + Math.round(dose) + ' · Réserve ' + Math.floor(s.fuel), 'build')
+  }
+  if (repair && restoreMotor(g, v)) return
   if (!g[item] && !consume(g.raid.bag, 'parts', 2)) return notify(g, 'Il faut 2 pièces')
   g[item] = g[item] === 2 ? true : false
   if (repair) {
@@ -155,6 +165,10 @@ function collision(g, v, speed) {
 }
 
 function drive(g, v, input, dt) {
+  if (v.box?.opened && (input.forward || Math.abs(v.v) > 0.15)) {
+    v.box.opened = false
+    v.box.at = g.time
+  }
   const p = g.player
   if (input.reload || input.melee) service(g, v, input.reload)
   const previous = { x: v.x, z: v.z, yaw: v.yaw }
@@ -206,7 +220,13 @@ function control(g, input, dt) {
   if (p.role === 'gunner') p.aim += (Number(Boolean(input.aim && !p.reload)) - p.aim) * Math.min(1, dt * 15)
   syncCrew(g, v)
   if (Math.abs(v.v) <= 2) {
-    const note = !v.fuel ? ' · Réservoir vide' : repairStock(g)&&p.role==='driver'?' · Kit atelier disponible':!v.hp || !v.engine ? ' · Moteur HS' : ''
+    const note = !v.fuel
+      ? ' · Réservoir vide'
+      : repairStock(g) && p.role === 'driver'
+        ? ' · Kit atelier disponible'
+        : !v.hp || !v.engine
+          ? ' · Moteur HS'
+          : ''
     g.prompt = { action: 'use', text: 'Descendre' + note }
     if (g.squad && Math.abs(v.v) <= 0.2) {
       const request = v.request
@@ -270,9 +290,10 @@ function simulate(g, input, dt) {
   }
 }
 
-export function fieldHooks(base = {}) {
+export function fieldHooks(base = {}, battle) {
   return {
     init(g) {
+      restoreEntrances(base, g)
       g.parkingVersion = 0
       g.driven = 0
       g.visited = []
@@ -288,6 +309,7 @@ export function fieldHooks(base = {}) {
       perks(g, base)
     },
     land(g) {
+      callPatrol(g, battle)
       const bodies = g.squad ?? [g.player]
       g.vehicles = parking().filter((v) => !bodies.some((p) => !p.left && overlaps(v, p, 0.6)))
       for (const d of districts) {

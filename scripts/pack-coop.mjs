@@ -19,7 +19,7 @@ for (const path of ['dist-web', 'node_modules/ws']) {
 const windows = [
   '@echo off',
   'cd /d "%~dp0"',
-  'echo MASSILIA 0.16 - HEBERGER ET JOUER',
+  'echo MASSILIA 0.17 - HEBERGER ET JOUER',
   'choice /c 23468 /n /m "Nombre de joueurs [2,3,4 ou 6,8 en PvP] : "',
   'set /a N=%errorlevel%+1',
   'if "%N%"=="6" set N=8',
@@ -36,7 +36,7 @@ await writeFile(folder + '/Jouer.cmd', windows.join('\r\n'))
 const resumeWindows = [
   windows[0],
   windows[1],
-  'echo MASSILIA 0.16 - REPRISE',
+  'echo MASSILIA 0.17 - REPRISE',
   ...windows.slice(7).map((line) => line.replace('--listen %N%', '--resume')),
 ]
 await writeFile(folder + '/Reprendre.cmd', resumeWindows.join('\r\n'))
@@ -64,7 +64,7 @@ exec node scripts/serve.mjs --listen "$size"
 await writeFile(folder + '/Jouer.command', unix, { mode: 0o755 })
 await writeFile(
   folder + '/LIRE-MOI.txt',
-  `SURVIVAL FROM THE DEAD    /    MASSILIA 0.16    /    HÉBERGER ET JOUER
+  `SURVIVAL FROM THE DEAD    /    MASSILIA 0.17    /    HÉBERGER ET JOUER
 
 I déplie le terminal. E change la balise sur le terminal ouvert.
 Rabattez-le avec I puis utilisez E pour agir. L active la marche accroupie.
@@ -154,7 +154,7 @@ L’équipement solo reste dans le navigateur.
 CHANGER DE PC HÔTE OU REPRENDRE
 Pendant la partie sur invitation, dans la fenêtre du serveur, tapez S puis Entrée.
 Le serveur s’arrête. Conservez le fichier Relais.massilia ou copiez-le à côté du
-lanceur sur le nouveau PC, dans une nouvelle extraction du paquet 0.16. Lancez
+lanceur sur le nouveau PC, dans une nouvelle extraction du paquet 0.17. Lancez
 Reprendre.cmd ou sh Reprendre.command et partagez la nouvelle invitation.
 Rejoignez dans le même ordre pour retrouver vos places. Il faut au moins deux
 joueurs. Le dernier point automatique date normalement de moins de 5 s de jeu.

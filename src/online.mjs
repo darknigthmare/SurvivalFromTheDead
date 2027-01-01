@@ -9,6 +9,7 @@ import { shafts } from './bunker-layout.mjs'
 import { alpineSpace } from './alps.mjs'
 import { stations } from './alps-layout.mjs'
 import { restoreCabin } from './flight.mjs'
+import { routes13 } from './dispatch-layout.mjs'
 import { routes } from './evac-routes.mjs'
 import { restoreHeights } from './heights-space.mjs'
 import { landings } from './heights-layout.mjs'
@@ -38,6 +39,8 @@ function mergeById(old = [], fresh, from, to) {
 export function applyFrame(game, state) {
   const { player, actors, mates, crates, events, extraction, vehicles: fleet = [], ...world } = state
   const vehicles = receiveFleet(game.vehicles, fleet)
+  const medics = world.transport?.dispatch
+  if (medics) medics.people = mergeById(game.transport?.dispatch?.people, medics.people)
   if (world.crossing) receiveVessel(game.crossing, world.crossing)
   if (
     game.phase === world.phase &&
@@ -85,7 +88,9 @@ export function applyFrame(game, state) {
           ? terminal
           : extraction.exit.kind === 'bunker'
             ? bunker
-            : (world.heights ? landings : [...exits, ...routes]).find((e) => e.name === extraction.exit.name)
+            : (world.heights ? landings : [...exits, ...routes, ...routes13]).find(
+                (e) => e.name === extraction.exit.name,
+              )
   }
   Object.assign(game, world, {
     player: Object.assign(game.player || {}, player),
@@ -179,6 +184,7 @@ export function joinSquad(selection, status, ready, failed, finished, sound) {
         'fire',
       ])
         if (input[k]) queue[k] = true
+      if (input.beacon) queue.beacon = input.beacon
       if (input.salvage) queue.salvage = input.salvage
       const now = performance.now()
       if (now < next || socket.readyState !== WebSocket.OPEN) return

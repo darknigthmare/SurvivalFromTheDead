@@ -46,13 +46,14 @@ import { exits, bounds } from './world-layout.mjs'
 import { clamp, clear, distance, move, navigator, street, traceCover, walkingSpace } from './sim-space.mjs'
 import { random, safeSpawn, spawn, spawnPack, updateActors, wound } from './sim-actors.mjs'
 import { consume, createRaid, supplyAmmo } from './scavenger-raid.mjs'
+import { filterAction, syncCarry, seatMagazine, shotWear, stoppage } from './field-actions.mjs'
 import { pickup, salvage } from './salvage.mjs'
 import { equip, infect, placeCrate, ration, treatPlayer } from './sim-supplies.mjs'
 import { createSiege, startSiege, stepSiege } from './sim-siege.mjs'
 import { initCover, damageCover, buildCover } from './sim-cover.mjs'
 import { initMission, missionStep, missionInteract, canExtract } from './mission.mjs'
 
-import { returnInfected, readIdentity, tracksIdentity } from './identity.mjs'
+import { rememberStep, returnInfected, readIdentity, tracksIdentity } from './identity.mjs'
 
 export const PLANE_TIME = cargoDuration
 export const DROP_TIME = 6
@@ -85,6 +86,7 @@ export function createGame({
   raid,
   archive = 0,
   memory = null,
+  witness = null,
   channel = 0,
   hooks = {},
   actorBudget = mode === 'siege' ? 72 : 40,
@@ -100,6 +102,7 @@ export function createGame({
     weapon,
     hooks,
     channel,
+    witness,
     memory: tracksIdentity(mode) ? readIdentity(memory) : null,
     actorBudget: Number.isFinite(actorBudget) ? clamp(Math.round(actorBudget), 16, 112) : 40,
     seed: seed >>> 0,
@@ -375,6 +378,7 @@ function finish(g, outcome) {
 
 function movement(g, input, dt) {
   movePlayer(g, input, dt)
+  if (g.player.haul) syncCarry(g, g.player)
   peek(g, input, dt)
 }
 function movePlayer(g, input, dt) {
@@ -389,6 +393,7 @@ function movePlayer(g, input, dt) {
   const lowered = stance(g, p, input, dt)
   let speed = (sprint ? 7.4 : input.aim ? 2.5 : 4.5) * (1 - 0.59 * lowered)
   if (p.trauma?.fracture) speed *= 0.72
+  if (p.haul) speed *= 0.49
   if (g.phase === 'drop' && !g.halo && g.cockpit?.channel === 'guide') speed *= 1.32
   if (g.phase === 'ground' && g.flood && !p.y) speed *= 1 - 0.38 * floodAt(g, p.x, p.z)
   if (g.phase === 'ground' && !p.y) {
@@ -541,6 +546,7 @@ function combat(g, input, dt) {
     reveal(g, p)
     p.melee = 0.001
     p.reload = 0
+    p.nextSleeve = null
     emit(g, 'melee')
     let closest,
       reach = 2.5
@@ -577,12 +583,11 @@ function combat(g, input, dt) {
     if (closest) wound(g, p, closest, 55)
     return
   }
+  if (p.haul || p.fabricating || stoppage(g, p, input, dt)) return
   if (p.reload) {
     p.reload += dt / (gun.reload * (p.trauma?.arm ? 1.55 : 1))
     if (p.reload >= 1) {
-      const amount = Math.min(gun.mag - p.ammo, p.reserve)
-      p.ammo += amount
-      p.reserve -= amount
+      seatMagazine(p, gun)
       p.reload = 0
     }
     return
@@ -605,6 +610,7 @@ function combat(g, input, dt) {
   }
   reveal(g, p)
   discharge(p, gun, held, g.time, credit)
+  shotWear(g, p, gun)
   g.noise = { x: p.x, z: p.z, until: g.time + gun.noise, radius: gun.radius }
   emit(g, 'shot')
   pattern(g, gun, input.aim, (yaw, pitch) => projectile(g, traceShot, gun, yaw, pitch, input.aim))
@@ -612,6 +618,17 @@ function combat(g, input, dt) {
 
 function interact(g, input) {
   const p = g.player
+  if (p.haul) {
+    g.prompt = { action: 'use', text: 'Déposer la caisse' }
+    return
+  }
+  if (p.fabricating) {
+    g.prompt = {
+      action: 'use',
+      text: 'Interrompre · ' + Math.max(0.1, p.fabricating.end - g.time).toFixed(1) + ' s',
+    }
+    return
+  }
   if (g.flight && (g.prompt || g.flight.consumed)) return
   g.prompt = null
   if (p.parkour?.busy || p.parkour?.terrace) return
@@ -750,6 +767,7 @@ function distraction(g) {
 export function step(g, input, dt) {
   if (g.phase === 'end' || dt <= 0) return
   if (rollFilm(g, [input], dt)) return
+  rememberStep(g)
   if (g.turned) {
     g.time += dt
     g.phaseTime += dt
@@ -766,6 +784,7 @@ export function step(g, input, dt) {
     salvage(g, input.salvage)
     input = {}
   }
+  input = filterAction(g, input)
   roadPulse(g)
   if (stepHeights(g, input, dt)) return
   if (stepMetro(g, input, dt)) return

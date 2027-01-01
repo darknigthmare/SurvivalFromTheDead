@@ -1,3 +1,4 @@
+import {fatigueOverlay} from './operator.mjs'
 import { previewCase, nameOf } from './salvage.mjs'
 import { treatmentAction, treatmentLabel } from './treatment.mjs'
 import { crossingHud } from './crossing-hud.mjs'
@@ -595,6 +596,9 @@ export class HUD {
       label(heal + ' × ' + meds + '     [' + key('bag') + '] ' + capacity, edge, h - edge - 64, size - 3)
     else label('+ ' + meds + '  ·  ' + capacity, edge, h - edge - 58, size - 2, mint)
     const tmt = p.trauma
+    fatigueOverlay(p,c,w,h,t,this.settings.motion)
+    if(p.stoppage)label(p.clearing?'DÉBLOCAGE':'INCIDENT  ·  '+(this.mobile?'RECHARGER':'['+key('reload')+']'),x,h*.59,size,danger,'center',true)
+    else if(p.inspection&&g.time-p.inspection.at<1.66)label(p.ammo+' / '+gun.mag+'   ·   ÉTAT  '+Math.ceil(100-(p.fouling||0))+' %',x,h*.31,size,mint,'center',true)
     const wounds = [
       tmt?.bleed ? 'Hémorragie' : null,
       tmt?.fracture ? 'Fracture' : null,

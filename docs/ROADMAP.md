@@ -1,6 +1,23 @@
 # Feuille de route et critères de validation
 
-## Dix priorités après Massilia 0.16
+## Dix priorités après Massilia 0.17
+
+[Bilan des quarante chantiers](MASSILIA17.md) · [Bible](GAME_BIBLE.md) · [Terre](TERRE.md) · [Rendu](RENDU.md)
+
+| N° | Étape | Critère de vérification |
+| --- | --- | --- |
+| 1 | Supprimer le glissement lors des pivots | Sur sol, rampe et escalier, mesurer le dérapage en centimètres du pied porteur et de la paume à 30, 60 et 120 Hz pendant les virages, les collisions et les reculs. Publier les cas extrêmes. |
+| 2 | Tourner des prises de référence autorisées | Filmer une prise de trousse, un changement de chargeur et une pose de brancard. Comparer les contacts, l’écrasement du cuir et le transfert de poids à trois focales. Conserver les accords de diffusion. |
+| 3 | Faire intervenir les rescapés au refuge | Donner à Inès et Malik chacun une scène et un service dépendant des places réellement sauvées. Tester les quatre combinaisons et la relève en pleine évacuation. |
+| 4 | Rendre le portage continu entre les véhicules | Sortir un blessé de l’ambulance, franchir le ponton et embarquer à deux. Interrompre la manœuvre à mi-course, déconnecter un porteur, reprendre sans dupliquer l’équipement. |
+| 5 | Donner une vraie profondeur aux boutiques | Ajouter trois types d’arrière-boutiques avec issues de secours, lignes de vue et éclairage propres. Vérifier la navigation de la horde et les douze passages existants avec une civière. |
+| 6 | Relier la navigation à des secteurs contigus | Élargir Monaco vers le port avec relevés sous licence et référentiel vertical vérifié. Faire franchir la limite par quatre joueurs, une balise et une patrouille sans rupture d’altitude. |
+| 7 | Rendre la météo locale | Accumuler neige et traces sur les Alpes, ruissellement aux descentes d’eau du port et bourrasques dans les branches. Contrôler les abris étage par étage et l’absence de particules dans la cabine. |
+| 8 | Qualifier les matériaux en gros plan | Acquérir des séries 2K et 4K cohérentes pour peau, textile et acier. Comparer couleur, normales, rugosité, occlusion et reflets aux références neutres, puis vérifier le coût mémoire et les licences. |
+| 9 | Évaluer WebGPU sur trois cartes | Rejouer le même trajet de 112 acteurs sur GPU intégré, milieu de gamme et haut de gamme. Comparer WebGL 2 et une première passe WebGPU, mémoire vidéo, temps GPU et 95e centile. Conserver le repli WebGL. |
+| 10 | Valider le service public | Sur deux hôtes autorisés, tenir 45 minutes à chacun des paliers 16, 32, 64 et 100. Couper un hôte pendant SEC-13, vérifier les GPS et rapprocher chaque reçu du registre partagé. |
+
+## Archive des objectifs de la 0.16
 
 | N° | Étape | Critère de vérification |
 | --- | --- | --- |

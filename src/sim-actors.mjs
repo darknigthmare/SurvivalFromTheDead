@@ -1,3 +1,4 @@
+import { gripLoss, recoverFooting, crossPane } from './infected-injury.mjs'
 import { cargoFloor } from './air-contact.mjs'
 import { watchYards } from './outer-port-action.mjs'
 import { notices, settle, sidestep, approachSpeed } from './infected-motion.mjs'
@@ -197,8 +198,14 @@ function decide(g, a) {
 
   a.waypoint = null
   if (!a.target && !rival && orders(g, a)) return
-  if (!a.target && !inFlight && d < 11 && !rival && (alerted || d < acquisition) &&
-    (!quietRetreat(p) || heard || directed || a.lastSeen?.until > g.time)) {
+  if (
+    !a.target &&
+    !inFlight &&
+    d < 11 &&
+    !rival &&
+    (alerted || d < acquisition) &&
+    (!quietRetreat(p) || heard || directed || a.lastSeen?.until > g.time)
+  ) {
     const blocked = traceCover(g, a, p, 0.85, 0.85)
     if (
       blocked &&
@@ -238,7 +245,10 @@ function decide(g, a) {
     const memory = a.lastSeen?.until > g.time ? a.lastSeen : null
     const noise = heard && (d > 16 || camo > 0.1)
     const focus = noise || heard ? g.noise : alerted ? p : memory || followScent(g, a)
-    if (focus && distance(a, focus) > 0.33) a.waypoint = g.navigate(a, focus, g.time)
+    if (focus && distance(a, focus) > 0.33) {
+      a.waypoint = g.navigate(a, focus, g.time)
+      if (focus.blood) a.tracking = g.time + 0.46
+    }
   }
   // An enclosed goal can force the fallback route through a destructible.
   // Stop at its surface and break it before advancing to the next cell.
@@ -300,7 +310,7 @@ function attack(g, a, target, cabin, contact = false) {
     if (!contact) a.cooldown = cabin ? 2 : 1.28 + random(g) * 0.34
     const rival = a.kind === 'rival'
     g.events.push({ type: rival ? 'melee' : 'growl', x: a.x, z: a.z })
-    wound(g, a, target, rival ? 12 : cabin ? 5 : a.damage)
+    wound(g, a, target, rival ? 12 : Math.round((cabin ? 5 : a.damage) * (1 - gripLoss(a))))
   }
   a.attack = 1
 }
@@ -353,6 +363,11 @@ function separate(a, grid) {
 
 export function updateActors(g, dt) {
   watchYards(g, spawn)
+  const panes =
+    g.phase === 'ground' &&
+    g.destructibles?.filter(
+      (c) => c.kind === 'glass' && !c.hp && c.brokenAt != null && g.time - c.brokenAt < 12,
+    )
   assignBreaches(g)
   const grid = g.actors.length > 40 && !g.earth && !g.tokyo?.ward ? neighbors(g) : null
   const cabin = g.phase === 'plane'
@@ -377,6 +392,9 @@ export function updateActors(g, dt) {
       continue
     a.think -= dt
     a.cooldown -= dt
+    if (a.tracking && g.time > a.tracking) delete a.tracking
+    if (a.deflect && g.time - a.deflect.time > 0.45) delete a.deflect
+    if (a.stumble && recoverFooting(g, a)) continue
     listen(g, a, dt)
     if (a.rally && a.rally.until <= g.time) a.rally = null
     if (a.rest) {
@@ -403,6 +421,7 @@ export function updateActors(g, dt) {
     if (!locked && facing) a.yaw = facePassage(a, facing, dt)
     if (a.call || a.vault) continue
     if (!locked && a.obstruction) batter(g, a)
+    else if (a.ram) delete a.ram
     if (!a.hp) continue
     if (!locked && a.target && a.cooldown <= 0) attack(g, a, a.target, cabin)
 
@@ -412,7 +431,7 @@ export function updateActors(g, dt) {
       const base = cabin ? 1 : a.pace * (a.rally ? 1.16 : 1) + a.dash * 4.5
       const pace = a.kind === 'rival' ? base : base * approachSpeed(a, g.time)
       const direction = aimAt(a, a.waypoint)
-      const aligned = a.inquiry && !a.target ? Math.max(0, Math.cos(direction-a.yaw)) : 1
+      const aligned = a.inquiry && !a.target ? Math.max(0, Math.cos(direction - a.yaw)) : 1
       a.vx = -Math.sin(direction) * pace * aligned
       a.vz = -Math.cos(direction) * pace * aligned
     }
@@ -443,6 +462,7 @@ export function updateActors(g, dt) {
     if (g.alps) a.y = grade(a.z)
     if (g.earth && g.baseSpace.ground) a.y = g.baseSpace.ground(a.x, a.z)
     a.speed = Math.hypot(a.x - beforeX, a.z - beforeZ) / dt
+    if (panes?.length) crossPane(g, a, panes, beforeX, beforeZ)
   }
 }
 

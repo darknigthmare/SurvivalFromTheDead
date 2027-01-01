@@ -1,3 +1,4 @@
+import { streetWater, localRoom, aperture } from './microclimate.mjs'
 import { Airlight, medium, reconstruct } from './airlight.mjs'
 import { optics } from './optical-path.mjs'
 import * as T from 'three'
@@ -28,6 +29,9 @@ export class Photograph {
         hazeMap: { value: null },
         waterTime: { value: 0 },
         wetness: { value: 0 },
+        rainRate: { value: 0 },
+        roof: { value: new T.Vector4() },
+        gates: { value: new T.Vector2() },
         depthField: { value: this.buffer.depthTexture },
         texel: { value: new T.Vector2() },
         lens: { value: new T.Vector2() },
@@ -102,7 +106,13 @@ export class Photograph {
     const air = medium(g)
     u.mist.value = !!(air && volumetric)
     u.port.value = !!(reflections && air && ['ground', 'paris', 'tokyo'].includes(g.phase))
-    u.wetness.value = air?.[3] ?? 0
+    u.rainRate.value = air?.[3] ?? 0
+    u.wetness.value = g.phase === 'ground' && air ? streetWater(g.weather) : u.rainRate.value
+    const room = localRoom(g, g.player, 7)
+    if (room) {
+      u.roof.value.set(room.x, room.z, room.w * 0.5, room.d * 0.5)
+      u.gates.value.set(aperture(g, room, -1), aperture(g, room, 1))
+    } else u.roof.value.set(0, 0, 0, 0)
     u.waterTime.value = motion ? g.time : 0
     const projection = camera.projectionMatrix.elements
     u.field.value.set(2 / projection[0], 2 / projection[5])

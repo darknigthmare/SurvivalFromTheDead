@@ -36,12 +36,12 @@ test('Monaco · contrôle de dix échantillons indépendants du fichier NASA/NGA
   assert.equal(earthSpace('nyc').ground, undefined)
 })
 
-test('Monaco · montée et descente de trois escaliers OSM, traversée du viaduc et de la galerie', () => {
+test('Monaco · montée et descente de cinq escaliers OSM, traversée du viaduc et de la galerie', () => {
   const g = start(),
     p = g.player,
     map = g.baseSpace
   g.actors = []
-  for (const e of [flights[32], flights[53], flights[62], span, gallery]) {
+  for (const e of [flights[32], flights[53], flights[62], flights[79], flights[85], span, gallery]) {
     for (const direction of [1, -1]) {
       const [x, z] = e.pt(direction === 1 ? 0.4 : e.length - 0.4, 0)
       const [u, v] = e.pt(direction === 1 ? e.length - 0.4 : 0.4, 0)

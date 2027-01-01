@@ -1,3 +1,4 @@
+import { action, actionOrder } from './field-actions.mjs'
 import { catalog, weight } from './scavenger-inventory.mjs'
 import { describe } from './scavenger-raid.mjs'
 import { collect, equip } from './sim-supplies.mjs'
@@ -52,7 +53,7 @@ export function canSearch(g, p = g.player) {
 // Only expose contents that the authoritative simulation can also transfer.
 // Never transmit the inventory of distant drops, or trust a client position.
 function accessible(g, p, c) {
-  if (!c?.bag?.items || !Number.isSafeInteger(c.id)) return false
+  if (c?.bearer != null || p.haul || !c?.bag?.items || !Number.isSafeInteger(c.id)) return false
   const d = distance(p, c)
   if (d >= (c.identity ? 1.55 : g.phase === 'ground' || g.phase === 'metro' ? 2.6 : 2.4)) return false
   if (g.phase === 'heights' && ((c.floor ?? 0) !== (p.floor ?? 0) || p.stairs)) return false
@@ -99,6 +100,7 @@ export function previewCase(g, p = g.player) {
   return c ? manifest(c) : null
 }
 export function readSelection(input) {
+  if (input?.kind) return actionOrder(input)
   if (
     !input ||
     typeof input !== 'object' ||
@@ -178,11 +180,18 @@ function earned(g, c, cash, taken, given = {}) {
     type: 'loot',
     text: rewards.join('  ·  '),
     slot: p.slot,
-    crate: { x: c.x, y: c.y ?? 0, z: c.z, yaw: c.yaw ?? 0 },
+    crate: { id: c.id, x: c.x, y: c.y ?? 0, z: c.z, yaw: c.yaw ?? 0 },
+    parcel: {
+      key: Object.keys(taken)[0] ?? (cash ? 'cash' : Object.keys(given)[0]),
+      out: !cash && !Object.keys(taken).length,
+      loaded: [
+        ...new Set([...Object.keys(c.bag.items), ...Object.keys(taken), ...(cash || c.cash ? ['cash'] : [])]),
+      ],
+    },
   })
 }
 export function pickup(g, c) {
-  if (!g.crates.includes(c)) return
+  if (c.bearer != null || g.player.haul || !g.crates.includes(c)) return
   const initial = manifest(c)
   const { cash, items } = collect(g, c, g.raid.bag)
   if (!g.crates.includes(c)) c.previewContents = initial
@@ -196,6 +205,11 @@ export function salvage(g, command) {
   }
   const order = readSelection(command)
   if (!order || !canSearch(g, p)) return reject('Fouille interrompue')
+  if (order.kind)
+    return (
+      action(g, order, order.kind === 'lift' ? localCase(g, p) : null) ||
+      reject('Action indisponible · Vérifiez la portée et le sac')
+    )
   const c = g.crates.find((c) => c.id === order.id)
   if (!c || !accessible(g, p, c)) return reject('Caisse hors de portée')
   if (order.rev !== (c.rev ?? 0)) return reject('Contenu modifié · Consultez le sac')

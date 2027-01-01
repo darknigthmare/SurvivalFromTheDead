@@ -1,3 +1,5 @@
+import { dispatchAction, lineStep, settle13 } from './dispatch.mjs'
+import { bulletin, blocked13, finish13, site13 } from './dispatch-layout.mjs'
 import { canExtract } from './mission.mjs'
 import { distance, clear } from './sim-space.mjs'
 import { spawnPack } from './sim-actors.mjs'
@@ -9,7 +11,10 @@ export { stranded, convoy, floatplane, tools, routes }
 export const initialRoutes = () => ({ kit: false, technician: null, repair: 0, repaired: false })
 export const hold = 8,
   repairTime = 5
-export const specialExit = (g) => routes.find((e) => e.kind === g.extraction?.exit.kind)
+export const specialExit = (g) =>
+  g.extraction?.exit.kind === 'column'
+    ? finish13(site13(g))
+    : routes.find((e) => e.kind === g.extraction?.exit.kind)
 export function service(t) {
   const elapsed = (Math.round(t * 60000) / 60000) % 60
   const open = elapsed >= 12 && elapsed < 32
@@ -55,6 +60,7 @@ export function portAction(g, input) {
     !p.hp
   )
     return false
+  if (dispatchAction(g, input)) return true
   const press = (text, action) => {
     g.prompt = { action: 'use', text }
     if (input.use) {
@@ -98,6 +104,7 @@ export function portAction(g, input) {
   const reason = lock(g)
   if (reason) return press(reason)
   if (exit === convoy) {
+    if (blocked13(site13(g))) return press(bulletin(g) ?? 'SEC-13 · Radio en attente')
     const arrival = service(g.phaseTime)
     if (!arrival.open) return press('Convoi dans ' + Math.ceil(arrival.wait) + ' s · Autre sortie H')
     if (!arrival.canBoard) return press('Départ imminent · Attendez le suivant ou rejoignez H')
@@ -134,6 +141,7 @@ function maintain(g, dt) {
 // extraction path never advances a contested or late reservation.
 export function stepRoutes(g, dt) {
   g.transport ??= initialRoutes()
+  lineStep(g, dt)
   maintain(g, dt)
   const state = g.transport
   if (state.searcher != null) {
@@ -178,6 +186,7 @@ export function stepRoutes(g, dt) {
   if (trip.progress < 1 - 1e-8) return 'waiting'
   trip.progress = 1
   if (g.squad) g.rescues += people.filter((p) => p.carriedBy != null).length
+  if (e.kind === 'column') settle13(g)
   return 'departed'
 }
 
@@ -207,6 +216,8 @@ export function routeGoal(g) {
     )
   }
   if (g.extraction) return
+  const alert = bulletin(g)
+  if (alert) return alert
   if (s.technician != null) return 'Moteur · ' + Math.floor(s.repair * 100) + ' % · Protégez la réparation'
   if (!canExtract(g)) return
   if (around(g, convoy, 35))

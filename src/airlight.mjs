@@ -33,9 +33,11 @@ uniform vec2 lens,field;
 uniform mat3 toWorld;
 uniform mat4 solarMatrix;
 uniform vec3 origin,skyScatter,sunDir,sunTint;
-uniform vec4 volume,beam;
+uniform vec4 volume,beam,roof;
+uniform vec2 gates;
 uniform vec3 lampTint;
 uniform bool solar,interior;
+uniform int samplesAlongRay;
 uniform float waterTime, wetness;
 varying vec2 coord;
 
@@ -61,7 +63,8 @@ void main(){
   float trans=1.,prev=0.;
   vec3 scattered=vec3(0.);
   for(int i=1;i<=16;i++){
-    float s=float(i)/16.;
+    if(i>samplesAlongRay)break;
+    float s=float(i)/float(samplesAlongRay);
     float end=reach*s*(.42+.58*s);
     float t=mix(prev,end,.17+.66*j);
     vec3 p=origin+dir*t;
@@ -71,8 +74,19 @@ void main(){
     float height=max(0.,p.y-volume.w-1.2);
     float density=volume.x*(.22+1.6*smoothstep(.22,.82,n))*exp(-height/volume.y);
     if(interior)density*=1.-smoothstep(7.,11.,abs(p.z));
-    float opacity=1.-exp(-density*(end-prev));
     vec3 incident=skyScatter+key*lightAt(p);
+    vec2 aisle=p.xz-roof.xy;
+    if(all(lessThan(abs(aisle),roof.zw)) && p.y<6.){
+      // Integrate light entering through both ends of the bay. Each animated
+      // shutter clips its own light cone at the height of the metal curtain.
+      vec2 dist=roof.w+vec2(aisle.y,-aisle.y);
+      vec2 through=1.-smoothstep(gates*2.5,gates*2.5+.24,p.y+dist*.26);
+      through*=1.-smoothstep(vec2(1.38),vec2(1.78),abs(aisle.x+vec2(-.18,.18)*dist));
+      float shafts=dot(through*step(vec2(.02),gates),exp(-dist*.17));
+      incident=skyScatter*.19+min(1.,shafts)*sunTint*2.85;
+      density=.015*(.5+n);
+    }
+    float opacity=1.-exp(-density*(end-prev));
     if(interior){
       float beacon=exp(-length((p-vec3(-1.06,2.19,-1.88))*vec3(1.,.75,.65)));
       incident+=vec3(.81,.125,.04)*beacon;
@@ -129,9 +143,12 @@ export class Airlight {
       lampTint: shared.lampTint,
       waterTime: shared.waterTime,
       wetness: shared.wetness,
+      roof: shared.roof,
+      gates: shared.gates,
       solarDepth: { value: null },
       solarMatrix: { value: new T.Matrix4() },
       solar: { value: false },
+      samplesAlongRay: { value: 16 },
       skyScatter: { value: new T.Color() },
       sunTint: { value: new T.Color() },
       sunDir: { value: new T.Vector3() },
@@ -154,6 +171,7 @@ export class Airlight {
   render(renderer, scene, camera, medium, width, height, base, full) {
     const u = this.uniforms
     const [density, scale, far, rain, zone] = medium
+    u.samplesAlongRay.value = full ? 16 : 10
     u.interior.value = zone === 1
     u.volume.value.set(density, scale, far, base)
     u.skyScatter.value

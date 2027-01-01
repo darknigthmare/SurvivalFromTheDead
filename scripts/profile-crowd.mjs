@@ -167,7 +167,7 @@ if (!process.argv.includes('--render')) {
     if (errors.length) throw Error(errors.join('\n'))
     runs.browser = browser.version()
     const walk = process.argv.includes('--walk')
-    runs.scene = walk ? 'port-track-v16' : 'port-112-v16'
+    runs.scene = walk ? 'port-track-v17' : 'port-112-v17'
     runs.software = /swiftshader|llvmpipe|software|basic render/i.test(runs.renderer)
     runs.gpuMs =
       !runs.software && runs.timer.length === (walk ? 90 : 45) && runs.timer.every((n) => n > 0)

@@ -67,43 +67,48 @@ export function wakeBrace(actor, b, g, rest, t, origin, litter, lost) {
     const weight = ramp(t, 0.024, lock) * (1 - ramp(t, release, release + 0.213))
     if (!weight) continue
     const yaw = support(g, origin, actor.position.z, seat, litter, s)
-    // Align the palm to the deck and raise the curled fingertips by a few
-    // millimetres. Counter-rotate both the turning actor and its shoulders.
-    world.setFromAxisAngle(up, yaw).multiply(align.setFromAxisAngle(across, -0.115)).multiply(palm.rotation)
-    basis.copy(actor.quaternion).invert()
-    local.copy(contact).sub(actor.position).applyQuaternion(basis).divide(actor.scale)
-    world.premultiply(basis)
-    wrist.copy(palm.contact).applyQuaternion(world)
-    local.sub(wrist)
-    const arm = b['arm' + s],
-      elbow = b['elbow' + s],
-      hand = b['hand' + s]
-    socket
-      .copy(arm.position)
-      .applyQuaternion(b.chest.quaternion)
-      .add(b.chest.position)
-      .applyQuaternion(b.hips.quaternion)
-      .add(b.hips.position)
-    // Blend in Cartesian space. A joint-only interpolation sweeps the
-    // elbow in a long arc whenever the pelvis passes the support point.
-    parent.copy(b.hips.quaternion).multiply(b.chest.quaternion).multiply(arm.quaternion)
-    wrist.copy(elbow.position).applyQuaternion(parent).add(socket)
-    parent.multiply(elbow.quaternion)
-    socket.copy(hand.position).applyQuaternion(parent).add(wrist)
-    local.lerp(socket, 1 - weight)
-    world.slerp(parent.multiply(hand.quaternion), 1 - weight)
-    bend
-      .copy(elbow.position)
-      .applyQuaternion(arm.quaternion)
-      .lerp(back.set(s * 0.143, -0.27, 0.23), weight)
-    liftWrist(b, s, local.x, local.y, local.z, bend)
-    parent
-      .copy(b.hips.quaternion)
-      .multiply(b.chest.quaternion)
-      .multiply(arm.quaternion)
-      .multiply(elbow.quaternion)
-    hand.quaternion.copy(parent.invert()).multiply(world)
+    plantPalm(actor, b, s, contact, yaw, weight)
   }
+}
+
+export function plantPalm(actor, b, s, goal, yaw, weight) {
+  const palm = palms[s < 0 ? 0 : 1]
+  // Align the palm to the deck and raise the curled fingertips by a few
+  // millimetres. Counter-rotate both the turning actor and its shoulders.
+  world.setFromAxisAngle(up, yaw).multiply(align.setFromAxisAngle(across, -0.115)).multiply(palm.rotation)
+  basis.copy(actor.quaternion).invert()
+  local.copy(goal).sub(actor.position).applyQuaternion(basis).divide(actor.scale)
+  world.premultiply(basis)
+  wrist.copy(palm.contact).applyQuaternion(world)
+  local.sub(wrist)
+  const arm = b['arm' + s],
+    elbow = b['elbow' + s],
+    hand = b['hand' + s]
+  socket
+    .copy(arm.position)
+    .applyQuaternion(b.chest.quaternion)
+    .add(b.chest.position)
+    .applyQuaternion(b.hips.quaternion)
+    .add(b.hips.position)
+  // Blend in Cartesian space. A joint-only interpolation sweeps the
+  // elbow in a long arc whenever the pelvis passes the support point.
+  parent.copy(b.hips.quaternion).multiply(b.chest.quaternion).multiply(arm.quaternion)
+  wrist.copy(elbow.position).applyQuaternion(parent).add(socket)
+  parent.multiply(elbow.quaternion)
+  socket.copy(hand.position).applyQuaternion(parent).add(wrist)
+  local.lerp(socket, 1 - weight)
+  world.slerp(parent.multiply(hand.quaternion), 1 - weight)
+  bend
+    .copy(elbow.position)
+    .applyQuaternion(arm.quaternion)
+    .lerp(back.set(s * 0.143, -0.27, 0.23), weight)
+  liftWrist(b, s, local.x, local.y, local.z, bend)
+  parent
+    .copy(b.hips.quaternion)
+    .multiply(b.chest.quaternion)
+    .multiply(arm.quaternion)
+    .multiply(elbow.quaternion)
+  hand.quaternion.copy(parent.invert()).multiply(world)
 }
 
 // Non-looping FAIR recovery. Weight the measured torso and arms while

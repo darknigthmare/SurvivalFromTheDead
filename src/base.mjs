@@ -1,3 +1,4 @@
+import { legacyDoors } from './yard-memory.mjs'
 import { readProgress } from './careers.mjs'
 export const facilities = {
   power: ['Groupe électrogène', 110, 'Alimente un poste supplémentaire par niveau.'],
@@ -33,6 +34,7 @@ export function readBase(raw) {
     !b.hires.includes(raw.request)
       ? raw.request
       : null
+  if (raw?.entrances) b.entrances = legacyDoors(raw.entrances)
   readProgress(b, raw)
   return b
 }

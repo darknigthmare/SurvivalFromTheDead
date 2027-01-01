@@ -1,4 +1,5 @@
 import { clear, distance, walkingSpace } from './sim-space.mjs'
+import { gripLoss } from './infected-injury.mjs'
 import { damageCover } from './sim-cover.mjs'
 
 // Les affectations ne vivent que le temps d'une décision collective. Ne
@@ -104,12 +105,51 @@ export function orders(g, a) {
 
 export function batter(g, a) {
   const c = a.obstruction
-  if (!c || !c.hp || c.open || a.cooldown > 0 || distance(a, a.waypoint) > 1.32) return
-  const broken = damageCover(g, c, a.damage * 2, a)
+  if (!c || !c.hp || c.open || a.cooldown > 0 || !a.waypoint || distance(a, a.waypoint) > 1.32) {
+    if (a.ram) delete a.ram
+    return
+  }
+  // Body mass contributes only on the same side, with a shoulder actually
+  // on the panel. Delay the blow to let the player open or interrupt it.
+  let mass = 0
+  if (targetCover(c)) {
+    const n = axis(c)
+    const sign = Math.sign(a[n] - c[n])
+    if (a.ram?.id !== c.id || !a.ram)
+      a.ram = { id: c.id, start: g.time, duration: a.kind === 'brute' ? 0.36 : 0.247 }
+    if (g.time < a.ram.start + a.ram.duration) return
+    for (const b of g.actors) {
+      if (
+        b === a ||
+        !b.hp ||
+        b.stagger ||
+        b.sleep ||
+        b.stumble ||
+        b.crawling ||
+        b.obstruction !== c ||
+        !b.waypoint ||
+        distance(b, b.waypoint) > 1.24 ||
+        (b[n] - c[n]) * sign <= 0
+      )
+        continue
+      mass += b.kind === 'brute' ? 0.32 : 0.16
+    }
+    delete a.ram
+  }
+  const impact = Math.round(a.damage * 2 * (1 + Math.min(0.42, mass)) * (1 - gripLoss(a)))
+  const broken = damageCover(g, c, impact, a)
   a.cooldown = 0.95
   a.attack = 1
   if (targetCover(c)) {
-    g.events.push({ type: 'breach', kind: c.kind, x: a.waypoint.x, y: 1.04, z: a.waypoint.z })
+    g.events.push({
+      type: 'breach',
+      kind: c.kind,
+      force: impact,
+      group: mass > 0,
+      x: a.waypoint.x,
+      y: 1.04,
+      z: a.waypoint.z,
+    })
     if (!c.batteredAt || g.time - c.batteredAt > 4) {
       const text =
         c.kind !== 'barricade' ? 'Les infectés forcent le rideau' : 'Les infectés attaquent la barricade'

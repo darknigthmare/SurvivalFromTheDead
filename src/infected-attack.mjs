@@ -1,3 +1,5 @@
+import { gripLoss } from './infected-injury.mjs'
+
 // Reach measured from the outside of the attacker's cylinder. The cone
 // is a half-angle in radians. A swing never acquires a new target.
 export const strikes = {
@@ -24,7 +26,7 @@ export function committed(g, a, dt, contact) {
   if (a.stagger > 0) a.stagger = Math.max(0, a.stagger - dt / 0.42)
   if (a.recover > 0) a.recover = Math.max(0, a.recover - dt / spec.rest)
   if (!a.windup) return a.stagger > 0 || a.recover > 0.4
-  a.windup = Math.min(1, a.windup + dt / spec.prepare)
+  a.windup = Math.min(1, a.windup + (dt * (1 - gripLoss(a))) / spec.prepare)
   if (a.windup < 1) return true
   const t = a.strikeTarget
   a.strikeTarget = null

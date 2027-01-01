@@ -75,6 +75,7 @@ export function landEarth(g) {
     if (safeSpawn(g, p, 14)) spawn(g, 'walker', p)
     placeCrate(g, 'supply', g.baseSpace.street(x + 6, z + 8))
   }
+  for (const shop of g.baseSpace.shops ?? []) placeCrate(g, shop.kind, shop.cache)
   if (g.earth.trail) say(g, 'Utrecht · T0 lance la traversée. A, B ou C pour évacuer.')
   else if (g.operation !== 'nyc')
     say(g, 'Relais Terre · Deux postes sur trois. A soigne, B coupe la sirène, C rapporte plus.')

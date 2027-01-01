@@ -14,6 +14,9 @@ export function laserEnabled(g, spec, active) {
   return !!(
     active &&
     spec.laser &&
+    !p.laserOff &&
+    !p.haul &&
+    !p.stoppage &&
     (sectors.has(g.phase) || (g.phase === 'refuge' && g.range && !g.watch)) &&
     !g.outcome &&
     g.mode !== 'hardcore' &&

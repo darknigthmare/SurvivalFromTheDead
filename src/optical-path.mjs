@@ -6,7 +6,8 @@ uniform vec3 origin;
 uniform mat3 toWorld;
 uniform vec4 beam;
 uniform vec3 lampTint;
-uniform float waterTime, wetness;
+uniform float waterTime, wetness,rainRate;
+uniform vec4 roof;
 uniform bool port;
 
 vec2 projectUV(vec3 p) {
@@ -18,7 +19,7 @@ vec2 projectUV(vec3 p) {
 vec3 reflection(vec3 image, vec3 point) {
   vec3 world=origin+toWorld*point;
   bool sea=abs(world.y+2.)<.31;
-  bool road=wetness>.07 && abs(world.y)<.039;
+  bool road=wetness>.07 && abs(world.y)<.039 && !all(lessThan(abs(world.xz-roof.xy),roof.zw));
   if(!sea&&!road) return image;
   vec3 up=vec3(toWorld[0].y,toWorld[1].y,toWorld[2].y);
   vec3 viewDir=normalize(point);
@@ -33,13 +34,13 @@ vec3 reflection(vec3 image, vec3 point) {
   vec2 slope=sin(world.zx*vec2(4.12,3.8)+world.xz*1.72+waterTime*1.42);
   slope+=sin(world.xz*vec2(12.,8.)-waterTime*.9)*.39;
   // Rings on the water film. Stable cells keep the ripples fixed to the road.
-  if(wetness>.1) {
+  if(rainRate>.1) {
     vec2 h=world.xz*3.1;
     vec2 disk=fract(h)-.5;
     float seed=fract(dot(floor(h),vec2(.721,.352)));
     float a=fract(seed+waterTime*1.76);
     float ring=length(disk)-a*.44;
-    slope+=disk*wetness*6.*(1.-a)*sin(ring*105.)*exp(-abs(ring)*21.);
+    slope+=disk*rainRate*6.*(1.-a)*sin(ring*105.)*exp(-abs(ring)*21.);
   }
   direction.xy+=slope*vec2(.016,.038)*(sea?1.:.16);
   float last=.035;

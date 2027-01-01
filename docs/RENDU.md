@@ -1,4 +1,14 @@
-# Massilia 0.16 · Le rendu de la matière et de la mer
+# Massilia 0.17 · Le rendu de la matière et de la mer
+
+## De la chaussée à l’atelier
+
+Sur le profil détaillé, la couche de granulats utilise la couleur et la rugosité **Asphalt 02** de Rob Tuytel, Poly Haven, CC0, en 1 024 × 1 024. [Origine, licence et empreintes des JPEG](../src/art/asphalt-credit.txt). La route conserve les marques à l’échelle et les variations de fréquence. Les normales et l’occlusion sont dérivées localement. Le profil léger conserve son atlas. Les canaux de métal et de patine restent calculés.
+
+L’intensité commande les impacts de gouttes. La pellicule d’eau s’accumule pendant l’averse et s’évacue plus lentement. Dans un atelier proche, les deux portes modulent la diffusion volumétrique d’après leur course de 0,55 s. Le masque du toit écarte les flaques dans l’atelier. L’intégration utilise seize échantillons par rayon au niveau détaillé et dix lorsque la passe réduite est active. Un câble à dix tronçons subit la pesanteur, les rafales et les contacts proches au pas de 1/60 s. Il est décoratif et local au client.
+
+Le même état des rideaux module le retour du son et l’atténuation de l’averse. Les sources positionnées en intérieur ont un premier écho filtré en fonction du lieu. Les sous-titres précisent la hauteur des sources proches de la verticale. La matière des pas dépend de la cabine, de la chaussée, de la neige ou du magasin.
+
+`npm run smoke:streets -- --software` compare les deux positions du rideau depuis la même caméra, la façade et l’intérieur à Manhattan et une des marches de la nouvelle emprise de Monaco. Voir [le bilan de la 0.17](MASSILIA17.md).
 
 Dans **Paramètres → Qualité graphique**, choisissez **Haute** avant de partir. Au port, regardez la coque du cargo depuis le ponton, puis la ligne de lumière au ras des vagues. En longeant le quai, le reflet des objets visibles change avec le point de vue. Les marches d’un infecté, son ouïe et la résistance des plaques suivent les mêmes règles quel que soit le profil.
 

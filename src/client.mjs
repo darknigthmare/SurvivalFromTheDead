@@ -1,5 +1,7 @@
+import {armPose, displaySlots} from './grasp.mjs'
+import {wear,selfView,burdenRig} from './operator.mjs'
 import { RenderBudget } from './render-budget.mjs'
-import { crossingCamera } from './crossing-art.mjs'
+import { crossingCamera, landingCamera, landingWalker } from './crossing-art.mjs'
 import { displayPose } from './infected-view.mjs'
 import { readField } from './field-report.mjs'
 import { listenTo } from './direction-finder.mjs'
@@ -37,6 +39,8 @@ import { Effects } from './effects.mjs'
 import { handAction } from './models-reach.mjs'
 import { Receiver } from './terminal.mjs'
 import { HUD } from './hud.mjs'
+import { markMedic } from './dispatch-signs.mjs'
+import { interior, eyes, driverCompartment } from './vehicle-interior.mjs'
 import { renderFleet, chaseCamera } from './fleet-art.mjs'
 import { createHazardArt } from './hazard-art.mjs'
 import { hidden, qualityLevel } from './visibility.mjs'
@@ -163,6 +167,8 @@ export class GameClient {
     for (const obj of this.models.values()) this.remove(obj)
     this.models.clear()
     this.gun?.removeFromParent()
+    this.dashboard?.dispose()
+    this.dashboard = null
     this.game = null
   }
   addModel(mesh) {
@@ -177,7 +183,15 @@ export class GameClient {
     obj.removeFromParent()
     obj.userData.dispose?.()
   }
+  packWatch(output) {
+    if(!output||this.game?.net||this.game?.phase!=='ground'||this.game.vehicle||this.game.crossing)return
+    this.reading=output
+    this.reading.textContent="FOUILLE EN DIRECT · RESTEZ À COUVERT"
+    this.last=performance.now()
+    this.handle=requestAnimationFrame(this.frame)
+  }
   pause() {
+    this.reading=null
     this.laser?.hide()
     if (this.fence) {
       this.renderer.getContext().deleteSync(this.fence)
@@ -188,6 +202,10 @@ export class GameClient {
     this.controls.clear()
   }
   resume() {
+    if(this.reading){
+      this.reading=null
+      cancelAnimationFrame(this.handle)
+    }
     // Réinitialiser les ombres et les matériaux si le niveau change en pause.
     if (this.game && this.economy !== this.economyMode()) return this.start(this.game, this.controls.torch)
     const button = document.querySelector('[data-control=inspect]')
@@ -206,7 +224,12 @@ export class GameClient {
     this.handle = requestAnimationFrame(this.frame)
   }
   frame(now) {
-    if (!this.controls.active) return
+    if (!this.controls.active&&!this.reading)return
+    if(this.reading){
+      const p=this.game.player
+      if(!this.reading.isConnected){this.pause();return}
+      this.reading.textContent='FOUILLE EN DIRECT · '+Math.ceil(p.hp)+' PV · '+Math.floor(this.game.time)+' s'
+    }
     const elapsed = clamp((now - this.last) * 0.001, 0, 0.2)
     this.last = now
     this.accumulator += elapsed
@@ -219,7 +242,7 @@ export class GameClient {
     }
     while (this.accumulator >= tick) {
       const simulate = this.visit ? visitStep : step
-      if (!g.net) simulate(g, this.controls.sample(), tick)
+      if (!g.net) simulate(g, this.reading?{crouch:true}:this.controls.sample(), tick)
       this.accumulator -= tick
       localCues(this, g)
       for (const e of g.events) {
@@ -232,16 +255,17 @@ export class GameClient {
           (e.type === 'loot' || e.type === 'heal' || e.type === 'build') &&
           (e.slot == null || e.slot === g.player.slot)
         ) {
-          if (e.type === 'loot') this.looting = { time: g.time, phase: g.phase }
+          if (e.type === 'loot' && e.crate) this.looting = { time: g.time, phase: g.phase }
           const medical = e.type === 'heal' && !/Ration|Eau/.test(e.text ?? '')
           this.gesture = {
-            crate: e.crate,
+            crate: e.crate, parcel:e.parcel,
             start: g.time,
             phase: g.phase,
             medical,
-            duration: medical ? 1.06 : 0.68,
+            duration: e.parcel ? 1.334 : medical ? 1.06 : 0.68,
           }
         }
+        if(e.shutter && e.shutter.slot===g.player.slot)this.gesture={...e,start:g.time,phase:g.phase,duration:.713}
         if (e.type === 'hit' || e.type === 'sever')
           this.effects.hit(e, g.time, g, this.settings.gore !== false)
         this.sound.fx(e.type, e, g)
@@ -316,6 +340,11 @@ export class GameClient {
     const handsBusy = boarding || g.crossing || g.drill || g.earth?.bike?.mounted || p.treatment || p.assist
     camera.position.set(eyePosition.x, p.y + eyeLine(p) + bob * (1 - low(p) * 0.63), eyePosition.z)
     camera.rotation.set(p.pitch, p.yaw, 0, 'YXZ')
+    if(s.motion&&p.trauma?.fracture&&p.speed>.1&&!g.vehicle&&!g.crossing){
+       const limp=Math.max(0,Math.sin(g.time*6.2))**2*Math.min(1,p.speed*.36)
+       camera.position.y-=.03*limp
+       camera.rotation.z+=.013*limp
+    }
     if (g.flight && s.motion) {
       camera.rotation.z = Math.sin(g.time * 2.13) * 0.008 + g.flight.jolt * Math.sin(g.time * 18) * 0.026
     }
@@ -328,7 +357,9 @@ export class GameClient {
     const film = g.phase === 'plane' && g.intro > 0
     if (film && s.motion) cameraFlight(g, camera)
     this.skydive(g, camera, s)
-    if (g.vehicle) chaseCamera(g, camera)
+    const driving = interior(g,s)
+    if (driving) eyes(g,camera)
+    else if (g.vehicle) chaseCamera(g, camera)
     if (g.crossing) crossingCamera(g.crossing, camera, s.motion, p.slot)
     let showSelf =
       !g.crossing &&
@@ -366,7 +397,8 @@ export class GameClient {
       camera.position.y -= 0.105
       if (!clear(eye, camera.position, eye.y, camera.position.y, 0.12, g)) camera.position.copy(eye)
     }
-    const departingFerry = departureCamera(g, camera, s)
+    const onPier = landingCamera(g, camera, s)
+    const departingFerry = onPier || departureCamera(g, camera, s)
     if (departingFerry) showSelf = false
     if (
       !this.visit &&
@@ -393,6 +425,7 @@ export class GameClient {
     if (hand.grabbing && !hand.medical) {
       hand.handhold = gripPoint(g, this.gesture)
       hand.gripPoint = handProjection(hand.handhold, camera, this.gunCamera)
+      armPose(hand,this.gesture,camera,this.gunCamera,g)
     }
     const active = new Set()
     renderFleet(this, g, active)
@@ -402,7 +435,8 @@ export class GameClient {
       active.add(body)
       model.visible = true
       const sample = renderNow && strikes[body.kind] ? displayPose(body, renderNow) : null
-      const pos = sample ?? body
+      const shore = onPier && (playable || g.mates?.includes(body)) ? landingWalker(g, body) : null
+      const pos = shore ?? sample ?? body
       const poseTime = sample?.time ?? g.time
       if (
         !playable &&
@@ -435,7 +469,7 @@ export class GameClient {
         model.userData.poseTime = poseTime + (detailed ? 0 : [0, 1 / 24, 1 / 10][grade])
       }
       model.position.set(pos.x, pos.y || 0, pos.z)
-      let yaw = body.yaw || 0
+      let yaw = shore?.yaw ?? (body.yaw || 0)
       if (strikes[body.kind] && !body.dead) {
         const dt = poseTime - model.userData.facedAt
         if (dt >= 0 && dt < 0.24) {
@@ -451,9 +485,9 @@ export class GameClient {
         time: poseTime,
         ...(playable ? hand : null),
         focused: body === focus,
-        manifest: (nearbyLoot && nearbyLoot.id === body.id) ? nearbyLoot : (body.bag && body.rev && Math.hypot(body.x-p.x, body.z-p.z)<7 ? caseManifest(body):null),
+        manifest: body.bag||body.rev||body===focus ? displaySlots(g,this.gesture,body,(nearbyLoot && nearbyLoot.id === body.id) ? nearbyLoot : (body.bag && body.rev && Math.hypot(body.x-p.x, body.z-p.z)<7 ? caseManifest(body):null)) : null,
         opened:
-          body.cash === 0 || body.rev
+          body.bearer!=null?0:body.cash === 0 || body.rev
             ? this.gesture?.crate && this.gesture.crate.x === body.x && this.gesture.crate.z === body.z
               ? lidTravel(g.time - this.gesture.start)
               : 1
@@ -475,6 +509,13 @@ export class GameClient {
         latent: body.latent,
         alert: body.alert,
         listen: body.listen,
+        fever: body.fever,
+        injuries: body.injuries,
+        stumble: body.stumble,
+        deflect: body.deflect,
+        suspicion: body.suspicion,
+        tracking: body.tracking,
+        ram: body.ram,
         crawl: body.crawl,
         brace: body.brace,
         assist: body.assist,
@@ -483,7 +524,7 @@ export class GameClient {
         recover: body.recover,
         stagger: body.stagger,
         crank: playable && g.earth?.bike?.mounted ? g.earth.bike.angle : null,
-        speed: body.speed,
+        speed: shore?.speed ?? body.speed,
         attack: playable ? p.recoil : body.attack,
         flashes: s.flashes,
         riding: body.ridingBike || (playable && g.vehicle?.kind === 'bike'),
@@ -494,7 +535,7 @@ export class GameClient {
         lost: s.gore === false ? 0 : body.lost,
         severAt: body.severAt,
         sever: body.sever,
-        carryPose: body.carryPose,
+        carryPose: shore?.carry ?? body.carryPose,
         seated: body.seated,
         litter: body.litter,
         flow: body.flow,
@@ -536,7 +577,9 @@ export class GameClient {
       (g.phase === 'ground' && g.sos && g.sos.phase !== 'saved' && g.sos.ally.car == null
         ? [...(g.mates ?? []), g.sos.ally]
         : null)
-    for (const actor of extras ? [...g.actors, ...extras] : g.actors) {
+    const support = g.phase === 'ground' ? g.transport?.dispatch?.people : null
+    const others = support ? [...(extras ?? []), ...support.filter(a=>!a.boarded&&!a.lost)] : extras
+    for (const actor of others ? [...g.actors, ...others] : g.actors) {
       if (
         !showSelf &&
         ((actor.carriedBy === p.slot && actor.carriedBy != null) ||
@@ -562,12 +605,19 @@ export class GameClient {
           actor.gun && !this.visit ? tuned(actor.gun, actor.mods) : undefined,
         )
         if (noor) kitNoor(mesh)
+        if (support?.includes(actor)) markMedic(mesh)
         this.addModel(mesh)
         this.models.set(actor, mesh)
       }
+      this.models.get(actor).userData.markMedic?.(actor)
       update(actor, this.models.get(actor))
+      if (actor.gun && actor.slot != null && !this.visit && actor.kind==='player' && Math.hypot(p.x-actor.x,p.z-actor.z)<15) {
+        const mesh=this.models.get(actor)
+        ;(mesh.userData.fittings??=wear(mesh))(actor,null,false,tuned(actor.gun,actor.mods),g.time)
+      }
     }
     for (const crate of g.crates) {
+      if(!showSelf&&p.haul?.id===crate.id)continue
       if (hidden(g, camera.position, crate, this.economy, true)) {
         const mesh = this.models.get(crate)
         if (mesh) {
@@ -583,7 +633,8 @@ export class GameClient {
       }
       update(crate, this.models.get(crate))
     }
-    if ((s.third || g.turned || g.vehicle?.kind === 'bike') && !this.visit) {
+    const first = selfView(g,showSelf,boarding||film||departingFerry)
+    if (onPier || first || ((s.third || g.turned || g.vehicle?.kind === 'bike') && !this.visit)) {
       if (g.turned && this.models.has(p) && !this.models.get(p).userData.turned) {
         this.remove(this.models.get(p))
         this.models.delete(p)
@@ -597,7 +648,9 @@ export class GameClient {
       update(p, this.models.get(p), true)
       if (g.vehicle?.kind === 'bike' && this.models.has(g.vehicle))
         this.models.get(p).quaternion.copy(this.models.get(g.vehicle).quaternion)
-      this.models.get(p).visible = showSelf || g.vehicle?.kind === 'bike'
+      const body=this.models.get(p)
+      if(!g.turned)(body.userData.fittings??=wear(body,true))(p,g.raid?.bag,first,gunSpec,g.time)
+      body.visible = first || showSelf || (onPier && body.position.distanceTo(camera.position) > 2.05) || g.vehicle?.kind === 'bike'
     }
     for (const [body, obj] of this.models) {
       if (!active.has(body)) {
@@ -606,7 +659,7 @@ export class GameClient {
           this.looting?.phase === g.phase &&
           g.time - this.looting.time < 1.6 &&
           obj.visible &&
-          body.bag &&
+          (body.bag||this.gesture?.crate?.id===body.id) &&
           body.kind &&
           Math.hypot(p.x - body.x, p.z - body.z) < 3.6 &&
           obj.getObjectByName('charnière')
@@ -614,7 +667,7 @@ export class GameClient {
           obj.userData.openedAt ??= this.looting.time
           const t = g.time - obj.userData.openedAt
           if (t < 1.6) {
-            obj.userData.animate({ time: g.time, opened: lidTravel(t),manifest:body.previewContents })
+            obj.userData.animate({ time: g.time, opened: lidTravel(t),manifest:displaySlots(g,this.gesture,body,null) })
             obj.position.y = (body.y ?? 0) - clamp((t - 1.25) / 0.35, 0, 1) * 1.3
             continue
           }
@@ -688,10 +741,13 @@ export class GameClient {
       this.fill.groundColor.set(cabin ? 0x956960 : this.night ? 0x52667a : 0xa59486)
       this.flare.intensity = muzzle * 1.6
       this.gunScene.environmentIntensity = this.scene.environmentIntensity
+      if(p.haul||this.burden)(this.burden??=burdenRig(this.gunScene))(p,g.time,s.motion)
+      this.gun.visible=!p.haul
       if (!laserOn) animateWeapon()
       renderer.clearDepth()
       renderer.render(this.gunScene, this.gunCamera)
     }
+    if (driving) (this.dashboard ??= driverCompartment()).draw(this,g)
     if (this.software && g.net) {
       const gl = renderer.getContext()
       this.fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)

@@ -1,3 +1,5 @@
+import { patrolAction, patrolTick } from './relay-aftermath.mjs'
+import { soak } from './microclimate.mjs'
 import { connected, switchable } from './outer-port.mjs'
 import { atCustoms } from './operations.mjs'
 import { advanceHazards } from './hazards.mjs'
@@ -98,6 +100,7 @@ export function missionInteract(g, input) {
     }
     return true
   }
+  if (g.followup && patrolAction(g, input)) return true
   if (m.transmitted && canExtract(g, bunker) && near(g, p, bunker)) {
     if (!input.use)
       g.prompt = {
@@ -119,6 +122,7 @@ export function missionStep(g, dt) {
     m = g.mission
   const cycle = (t + (g.regional?.seconds ?? 0)) % 120
   w.rain = signalMode(g) ? 1 : clamp(Math.min((cycle - 45) / 12, (105 - cycle) / 12), 0, 1)
+  soak(w, dt)
   if (w.rain > 0.6 && t >= w.next) {
     w.next = t + 12 + (g.seed % 9)
     w.flash = 1
@@ -129,6 +133,7 @@ export function missionStep(g, dt) {
     g.events.push({ type: 'thunder' })
   }
   advanceHazards(g, dt)
+  if (g.followup) patrolTick(g, dt)
   if (!m.transmitting) return
   const point = reports[m.chapter]
   if (!near(g, g.player, point, signalRadius)) {

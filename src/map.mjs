@@ -1,3 +1,4 @@
+import { patrolTarget } from './relay-aftermath.mjs'
 import { localTasks } from './work-orders.mjs'
 import { stations, connected, switchable, circuit, circuits, infirmary, treatedAt } from './outer-port.mjs'
 import { canSail } from './crossing.mjs'
@@ -5,6 +6,7 @@ import { crossingMarkers } from './crossing-hud.mjs'
 import { drawManhattan } from './manhattan-map.mjs'
 import { drawTokyo } from './tokyo-map.mjs'
 import { drawEarth } from './earth-map.mjs'
+import { active13, battery, cabinet, callBox, finish13, site13, pump, blocked13 } from './dispatch-layout.mjs'
 import { routes, tools, service, stranded } from './evac-routes.mjs'
 import { rescuePoint } from './channels.mjs'
 import { drawParis } from './paris-map.mjs'
@@ -169,7 +171,27 @@ export function drawMap(ctx, game, mode, size = ctx.canvas.width, mini = false, 
     ctx.fillStyle = '#ffdf7d'
     ctx.fillText(w.ferry ? 'VEDETTE' : 'POSTE', w.position.x, w.position.z - 7)
   }
+  const post = patrolTarget(game)
+  if (post) {
+    ctx.save()
+    ctx.strokeStyle = '#7becbb'
+    ctx.lineWidth = 1.1
+    ctx.strokeRect(post.x - 4, post.z - 4, 8, 8)
+    ctx.fillStyle = '#9ff8ca'
+    if (!mini) ctx.fillText('R7', post.x, post.z - 6)
+    ctx.restore()
+  }
   const ping = tracker(game)
+  if (ping && !mini && game.memory?.route?.length) {
+    ctx.save()
+    ctx.fillStyle = '#ffcb74'
+    for (const [x, z] of game.memory.route) {
+      ctx.beginPath()
+      ctx.arc(x, z, 0.82, 0, Math.PI * 2)
+      ctx.fill()
+    }
+    ctx.restore()
+  }
   if (ping && (!mini || distance(ping, p) < 25)) {
     ctx.beginPath()
     ctx.arc(ping.x, ping.z, 4.2, 0, Math.PI * 2)
@@ -216,7 +238,12 @@ export function drawMap(ctx, game, mode, size = ctx.canvas.width, mini = false, 
       }
     for (const point of stations) {
       const line = circuit(game, point.mark)
-      const label = line ? point.mark + ' · ' + circuits[line]+(game?.mission?.jobs?.[point.mark]?.stage==='panel'?' + Dépôt':'') : point.name
+      const label = line
+        ? point.mark +
+          ' · ' +
+          circuits[line] +
+          (game?.mission?.jobs?.[point.mark]?.stage === 'panel' ? ' + Dépôt' : '')
+        : point.name
       if (line === 'clinic' && !treatedAt(game, point)) {
         const med = infirmary(point)
         ctx.fillStyle = colors.mint
@@ -237,12 +264,13 @@ export function drawMap(ctx, game, mode, size = ctx.canvas.width, mini = false, 
       ctx.fillStyle = '#10181d'
       ctx.fillText(point.mark, point.x, point.z + 2)
     }
-    if(game&&!mini)for(const {point,stage,mark} of localTasks(game)){
-       const code=stage==='ready'?mark+'+':point.code
-       ctx.fillStyle=stage==='ready'?colors.mint:'#f8bc74'
-       ctx.strokeText(code,point.x,point.z+2)
-       ctx.fillText(code,point.x,point.z+2)
-    }
+    if (game && !mini)
+      for (const { point, stage, mark } of localTasks(game)) {
+        const code = stage === 'ready' ? mark + '+' : point.code
+        ctx.fillStyle = stage === 'ready' ? colors.mint : '#f8bc74'
+        ctx.strokeText(code, point.x, point.z + 2)
+        ctx.fillText(code, point.x, point.z + 2)
+      }
     ctx.restore()
   }
   if (!portOnly && mode !== 'royale' && (!['signal', 'bunker'].includes(mode) || game?.mission?.transmitted))
@@ -271,7 +299,26 @@ export function drawMap(ctx, game, mode, size = ctx.canvas.width, mini = false, 
     const trip = game?.transport
     const clock = service(game?.phaseTime ?? 0)
     const stops = [...routes, ...(trip?.kit ? [] : [tools]), ...(trip?.salvaged ? [] : [stranded])]
+    const help = site13(game)
+    if (active13(game)) {
+      if (!help) stops.push(callBox)
+      if (blocked13(help)) {
+        if (help.route) stops.push(finish13(help))
+        else stops.push(battery, cabinet)
+        if (help.powered) stops.push(pump)
+        for (const p of help.people)
+          if (!p.lost && !p.boarded) {
+            ctx.fillStyle = colors.ally
+            ctx.beginPath()
+            ctx.arc(p.x, p.z, 2.2, 0, Math.PI * 2)
+            ctx.fill()
+          }
+        ctx.fillStyle = colors.orange
+        ctx.fillRect(112.6, help.truck - 4, 2.5, 8)
+      }
+    }
     for (const stop of stops) {
+      if (stop.kind === 'convoy' && blocked13(help)) continue
       const car = stop.kind === 'convoy',
         tool = stop === tools,
         van = stop === stranded
@@ -284,7 +331,26 @@ export function drawMap(ctx, game, mode, size = ctx.canvas.width, mini = false, 
       ctx.fill()
       ctx.fillStyle = '#12201f'
       ctx.font = 'bold ' + (mini ? 8 : 6) + 'px "Barlow Condensed"'
-      ctx.fillText(car ? 'C' : tool ? 'K' : van ? 'F' : 'A', x, stop.z + (mini ? 2.8 : 2))
+      ctx.fillText(
+        stop.code ??
+          (stop === battery
+            ? 'D'
+            : stop === cabinet
+              ? 'B'
+              : stop === pump
+                ? 'P'
+                : stop === callBox
+                  ? '13'
+                  : car
+                    ? 'C'
+                    : tool
+                      ? 'K'
+                      : van
+                        ? 'F'
+                        : 'A'),
+        x,
+        stop.z + (mini ? 2.8 : 2),
+      )
       if (!mini) {
         const label = car
           ? clock.open

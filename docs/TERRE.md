@@ -7,11 +7,19 @@ Le globe utilise les positions cartésiennes des centres de déploiement sur l�
 | Secteur | Emprise | Anneaux de bâtiments | Voirie | Tuiles | A → B → X | B → C → X | A → C → B → X |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | West Village, New York | 492 × 492 m | 1 137 | 58 | 4 | 814 m | 1 094 m | 1 092 m |
-| Monte-Carlo, Monaco | 492 × 492 m | 699 | 285 | 4 | 963 m | 1 066 m | 1 185 m |
+| Monte-Carlo, Monaco | 800 × 800 m | 1 254 | 486 | 9 | 1 607 m | 1 703 m | 1 952 m |
 | Utrecht, depuis Wittevrouwen | 5 626 × 492 m | 11 568 | 3 776 segments | 32 | 926 m | 999 m | 1 144 m |
 | Großer Stern, Berlin | 256 × 256 m | 5 | 142 | 2 | 400 m | 486 m | 509 m |
 
 Les nombres de bâtiments et de voies comprennent une marge de décor au-delà des limites. La voirie compte les lignes OSM entières à New York, Monaco et Berlin. À Utrecht, chaque tronçon entre deux sommets est compté une seule fois dans sa colonne de rattachement. Les distances viennent des commandes de déplacement simulées, départ Express et extraction incluse, sans ennemis. Les essais ne prédisent ni la durée en découverte ni la difficulté avec combat. Ils comparent le dispensaire, la sirène et le détour par les archives à vitesse de course avec épuisement. À New York le détour exploite le réseau des rues et coûte deux mètres de moins que la variante B C X. Berlin offre un départ court et plus exposé au milieu des voies du parc.
+
+## West Village, rez-de-chaussée et rendez-vous
+
+**Douze croix vertes** marquent des commerces accessibles à pied depuis la rue, y compris dans l’opération Manhattan. Une façade suffisamment large, un trottoir relié au réseau piéton et un volume libre à l’intérieur de l’emprise sont nécessaires. Le test d’accès écarte les cours fermées avant de percer les portes. Chacun possède une caisse, des étagères et un comptoir. Le plafond rétablit l’obstacle au-dessus du magasin. Les pièces, enseignes, usages et stocks sont imaginaires. Seule l’emprise extérieure vient du relevé OSM.
+
+Depuis la rue en escouade, ouvrez **M** et proposez un point en cliquant ou via sa latitude et sa longitude. Chaque équipier décide s’il veut le suivre. Les membres qui le suivent retrouvent le canal **G**. Une nouvelle proposition exige un nouvel accord. L’hôte recalcule la rue depuis les coordonnées, conserve le numéro de proposition et rejette les anciennes réponses. L’auteur peut effacer le repère. Un coéquipier peut le faire si l’auteur quitte ou perd la connexion. Les itinéraires d’intérieur continuent d’indiquer les sorties.
+
+`tests/streets17.test.mjs` reproduit la marche dans chaque magasin et la conservation des accords de navigation après relève. `npm run smoke:streets -- --software` produit deux vues du premier commerce avec la variable `SHOT_DIR` affectée à un dossier existant.
 
 ## Choisir une route
 
@@ -69,9 +77,9 @@ La grille de navigation à un mètre est commune aux colonnes, avec 1 763 211 ce
 
 Le terrain de Monte-Carlo utilise **399 mesures radar SRTM3** à trois secondes d’arc. À cette latitude, leur espacement est d’environ 67 m est-ouest et 93 m nord-sud. Les hauteurs se rapportent au géoïde EGM96. Le jeu soustrait 90 m pour centrer la scène puis rétablit ce décalage sur l’instrument d’altitude. Les courbes de la carte sont espacées de dix mètres. Les valeurs sont interpolées entre quatre voisins et reportées sur un maillage de cinq mètres. Le radar voit aussi des toits et des arbres. Il donne une pente générale, avec une précision insuffisante pour mesurer une marche ou une porte.
 
-Les 43 chemins OSM classés `steps` dans l’extrait élargi fournissent 77 tronçons utiles après découpage. Les marches suivent le tracé et le dénivelé interpolé. Les longues volées pentues ont un muret de soutènement côté amont et une rampe métallique de l’autre côté. Les collisions des garde-corps sont calculées le long de l’axe de chaque volée renforcée. Les autres rampes sont décoratives. Le sol, la visée, les sauts, les caisses et les déplacements des infectés utilisent ce relief.
+Les 43 chemins OSM classés `steps` dans l’extrait élargi fournissent 145 tronçons utiles après découpage. Les marches suivent le tracé et le dénivelé interpolé. Les longues volées pentues ont un muret de soutènement côté amont et une rampe métallique de l’autre côté. Les collisions des garde-corps sont calculées le long de l’axe de chaque volée renforcée. Les autres rampes sont décoratives. Le sol, la visée, les sauts, les caisses et les déplacements des infectés utilisent ce relief.
 
-Le passage couvert orange d’environ 30 m et le viaduc vert d’environ 23 m sont **deux ouvrages de secours fictifs** construits sur des rues existantes. L’extrait jouable ne contient aucun tunnel routier complet suffisamment documenté. La galerie protège les flancs et bloque les lignes de tir au plafond. Le tablier du viaduc surélève la chaussée de 1,82 m au sommet. Les garde-corps empêchent d’en couper les côtés. Les deux ouvrages et trois escaliers sont parcourus dans les deux sens dans `tests/earth-relief.test.mjs`.
+Le passage couvert orange d’environ 30 m et le viaduc vert d’environ 23 m sont **deux ouvrages de secours fictifs** construits sur des rues existantes. L’extrait jouable ne contient aucun tunnel routier complet suffisamment documenté. La galerie protège les flancs et bloque les lignes de tir au plafond. Le tablier du viaduc surélève la chaussée de 1,82 m au sommet. Les garde-corps empêchent d’en couper les côtés. Les deux ouvrages et cinq escaliers sont parcourus dans les deux sens dans `tests/earth-relief.test.mjs`.
 
 Les dix points ci-dessous contrôlent l’orientation du raster et la conversion des hauteurs. Ils reprennent des valeurs entières lues dans le fichier source. Les indices partent de zéro au coin nord-ouest. Cela vérifie la restitution de la source, sans constituer un relevé de terrain indépendant.
 
@@ -90,7 +98,7 @@ Les dix points ci-dessous contrôlent l’orientation du raster et la conversion
 
 ## Raccord avec Earth Centralisations
 
-Pour la 0.16, les données ont été recalculées sur la branche principale d’[Earth Centralisations, SDK 0.1.0](https://github.com/darknigthmare/earth-centralisations/tree/d6145252c1ff959b6eec6388dbcc552ed7696b29/sdk), révision `d6145252c1ff959b6eec6388dbcc552ed7696b29`. Les 223 tests du SDK passent. Le générateur exige cette révision et un répertoire SDK propre. L’ancienne référence `dc3b0cd` provenait de la [proposition nº 6](https://github.com/darknigthmare/earth-centralisations/pull/6). L’adaptateur `scripts/earth-sdk.mjs` résout maintenant l’inverse par itérations sur la projection du SDK, hauteur ellipsoïdale comprise. Le code privé reste dans son dépôt. Le jeu fonctionne hors connexion avec les résultats calculés à la compilation. Les lots géographiques du dépôt central ne sont pas tous incorporés à Massilia.
+Pour la 0.17, les données ont été recalculées sur la branche principale d’[Earth Centralisations, SDK 0.1.0](https://github.com/darknigthmare/earth-centralisations/tree/97ed975d917e9463d4d70cadc5ea8e3deafb58bf/sdk), révision `97ed975d917e9463d4d70cadc5ea8e3deafb58bf`. Les 223 tests du SDK passent. Le générateur exige cette révision et un répertoire SDK propre. L’ancienne référence `dc3b0cd` provenait de la [proposition nº 6](https://github.com/darknigthmare/earth-centralisations/pull/6). L’adaptateur `scripts/earth-sdk.mjs` résout maintenant l’inverse par itérations sur la projection du SDK, hauteur ellipsoïdale comprise. Le code privé reste dans son dépôt. Le jeu fonctionne hors connexion avec les résultats calculés à la compilation. Les lots géographiques du dépôt central ne sont pas tous incorporés à Massilia.
 
 **Repère personnel.** Dans une rue du mode Terre solo, ouvrez **M**, cliquez sur la carte ou entrez la latitude puis la longitude en degrés décimaux et choisissez **Viser**. Le jeu place le repère sur une cellule de rue accessible et affiche ses coordonnées, le cap et la distance directe. **I** déplie le récepteur, **G** désigne la fréquence GPS dans sa liste. Les obstacles peuvent imposer un détour. La saisie hors secteur conserve le repère. **Effacer** rend la main au suivi automatique. Le jeu n’interroge pas la position réelle du navigateur.
 

@@ -44,11 +44,11 @@ const service = async (path, auth) => {
 }
 const status = await service('/sante')
 if (
-  !['0.13', '0.14', '0.15', '0.16'].includes(status.version) ||
+  !['0.13', '0.14', '0.15', '0.16', '0.17'].includes(status.version) ||
   !status.ready ||
   (status.role && status.role !== 'primary')
 )
-  throw Error('Le service de qualification doit être principal et en version 0.13, 0.14, 0.15 ou 0.16.')
+  throw Error('Le service de qualification doit être principal et en version 0.13, 0.14, 0.15, 0.16 ou 0.17.')
 const room = await service('/poste', true)
 if (room.resume !== false || room.base?.version !== 1)
   throw Error('Un salon vierge sans reprise en attente est nécessaire.')
@@ -77,5 +77,5 @@ if (opt)
     key,
     profiles,
     completed,
-    churn: status.version === '0.16',
+    churn: ['0.16', '0.17'].includes(status.version),
   })

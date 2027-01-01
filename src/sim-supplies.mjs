@@ -55,6 +55,7 @@ export function scavenge(g, rival) {
     range = 10
   const free = rival.bag.capacity - weight(rival.bag)
   for (const crate of g.crates) {
+    if(crate.bearer!=null)continue
     const d = distance(rival, crate)
     if (d >= range || !clear(rival, crate, 0, 0, rival.radius, g)) continue
     if (!crate.cash && !Object.keys(crate.bag.items).some((id) => catalog[id].mass <= free + 1e-9)) continue

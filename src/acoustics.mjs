@@ -1,3 +1,4 @@
+import { ambience } from './microclimate.mjs'
 import { shoulder } from './lean.mjs'
 import { eyeLine } from './stance.mjs'
 import { clear, traceCover } from './sim-space.mjs'
@@ -44,6 +45,7 @@ export function acousticPath(game, source) {
   const local = game.phase === 'plane' || game.phase === 'drop' || game.phase === 'refuge'
   const occluded = !local && d > 0.35 && !clear(p, source, ear, y, 0, game)
   const kind = occluded ? traceCover(game, p, source, ear, y)?.cover?.kind : null
+  const vertical = Math.abs(y - ear) > 2.9 && Math.abs(y - ear) > d * 0.16
   const loss = !occluded ? 1 : kind === 'glass' ? 0.79 : kind === 'barricade' ? 0.57 : 0.31
   const angle = Math.atan2(x, -z)
   return {
@@ -52,8 +54,11 @@ export function acousticPath(game, source) {
     y: y - ear,
     d,
     occluded,
+    vertical,
+    material: kind ?? (vertical && occluded ? 'floor' : null),
+    reflection: ambience(game)?.reflection,
     cutoff: loss === 1 ? 20000 : loss * loss * 9800,
-    level: loss / (1 + d * 0.085),
+    level: ((vertical && occluded ? 0.65 : 1) * loss) / (1 + d * 0.085),
     delay: d / 343,
     pan: x / Math.max(1, d),
     direction: directions[(Math.round((angle * 4) / Math.PI) + 8) % 8],
@@ -64,11 +69,18 @@ export function caption(g, e) {
   if (!Number.isFinite(e.x) || !Number.isFinite(e.z)) return e.type === 'thunder' ? names[e.type] : undefined
   const a = acousticPath(g, e)
   if (a.d > 62) return
-  return [a.direction, names[e.type], a.occluded ? 'étouffé' : a.d > 22 ? 'loin' : a.d < 6 ? 'proche' : '']
+  return [
+    a.direction,
+    a.vertical ? (a.y < 0 ? 'en dessous' : 'au-dessus') : '',
+    names[e.type],
+    a.occluded ? 'étouffé' : a.d > 22 ? 'loin' : a.d < 6 ? 'proche' : '',
+  ]
     .filter(Boolean)
     .join(' · ')
 }
 export function reverbSend(game) {
+  const env = ambience(game)
+  if (env) return env.echo
   if (game?.metro?.aboard) return 0.28
   return (
     {
@@ -129,6 +141,16 @@ export function positionEffect(ctx, bus, verb, path, reflect, spatial) {
       pan.pan.value = path.pan
       out = out.connect(pan)
     }
+  }
+  if (path?.reflection && reflect > 0.1 && ctx.createDelay) {
+    const bounce = ctx.createDelay(0.3),
+      wall = ctx.createBiquadFilter(),
+      gain = ctx.createGain()
+    bounce.delayTime.value = Math.min(0.3, path.reflection)
+    wall.type = 'lowpass'
+    wall.frequency.value = 2700
+    gain.gain.value = reflect * 0.33
+    out.connect(bounce).connect(wall).connect(gain).connect(bus)
   }
   if (reflect > 0 && verb) {
     const aux = ctx.createGain()

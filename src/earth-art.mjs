@@ -1,3 +1,4 @@
+import { openShop } from './earth-shops-art.mjs'
 import * as T from 'three'
 import { canals } from './earth-cycle-art.mjs'
 import { approaches } from './earth-cycle.mjs'
@@ -78,6 +79,7 @@ function block(parent, b, textures, key, economy, map, city) {
     const ring = points.slice(0, -1).map(([x, z]) => new T.Vector2(x, z))
     if (T.ShapeUtils.area(ring) > 0) ring.reverse()
     const tint = paints[key][i % 4]
+    const shop = map.shops?.find((shop) => shop.i === i)
     for (let j = 0; j < ring.length; j++) {
       const a = ring[j],
         c = ring[(j + 1) % ring.length],
@@ -86,6 +88,10 @@ function block(parent, b, textures, key, economy, map, city) {
       const x = (a.x + c.x) / 2,
         z = (a.y + c.y) / 2,
         yaw = Math.atan2(a.y - c.y, c.x - a.x)
+      if (shop?.j === j) {
+        openShop(parent, b, shop, w, h, yaw, tint, economy)
+        continue
+      }
       if (grass) {
         b.wall(
           x,
@@ -140,9 +146,10 @@ function build(parent, textures, key, economy) {
 
   const sun = new T.DirectionalLight(key === 'monaco' ? 0xffdfa8 : 0xffe6c8, 3.8)
   sun.position.set(-180, 258, 263)
+  if (map.ground) sun.position.multiplyScalar(1.7)
   sun.castShadow = true
   const sh = sun.shadow
-  Object.assign(sh.camera, { left: -r, right: r, top: r, bottom: -r, near: 1, far: 870 })
+  Object.assign(sh.camera, { left: -r, right: r, top: r, bottom: -r, near: 1, far: map.ground ? 1420 : 870 })
   sh.camera.updateProjectionMatrix()
   sh.mapSize.setScalar(economy ? 1024 : 2048)
   sh.normalBias = 0.09

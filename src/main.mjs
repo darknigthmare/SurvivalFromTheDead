@@ -1,3 +1,4 @@
+import {battleJournal} from './relay-aftermath.mjs'
 import { journal } from './careers.mjs'
 import { cities as earthCities, site } from './earth-space.mjs'
 import { globeMenu, attachGlobe } from './earth-globe.mjs'
@@ -285,6 +286,7 @@ const pages = {
   arsenal: () => arsenal(p),
   journal: () => journal(p, button),
   base: () => `<div class="row"><h3>Réserve</h3>${balance(p.credits)}</div>
+    ${battleJournal(p.battle)}
     ${p.admissions || p.abandoned ? `<article class="recording"><small>SAINT-ROCH  /  ASTER 07</small><p>${p.admissions} admissions · ${p.abandoned} transferts interrompus</p>${p.carePack ? '<p>La garde vous offre un soin pour la prochaine sortie solo standard.</p>' : ''}</article>` : ''}
     ${visiting() ? button('resume', 'Continuer la visite', 'primary') : button('visit', 'Explorer le refuge  ' + icon('ChevronsRight'), 'primary')}
     <div class="stats">${stat('Sorties', p.games)}${stat('Extractions', p.evacs)}${stat('Victoires', p.wins)}${stat('Éliminations', p.infected + p.rivals)}</div>
@@ -509,7 +511,7 @@ const pages = {
       ${game.duel?.ferry ? `<h3>Dernière vedette · ${game.duel.team}</h3><p>${game.duel.departed.length} à bord sur ${game.duel.capacity} places. ${game.outcome === 'extracted' ? 'Votre place est confirmée.' : 'Vous restez à quai.'}</p>` : game.duel ? `<h3>${game.duel.team} · ${Math.floor(game.duel.blue)} / ${Math.floor(game.duel.red)} points</h3>` : ''}
       ${flightResult(game.flightReport, game.halo && game.player.descent)}
       ${game.post ? '<p>' + postText(game.post) + (game.post.status === 'safe' ? ' · Radio sécurisée' : '') + '</p>' : ''}
-      ${p.memory ? '<p>Dead Identity · Repérez D sur la carte à votre prochaine sortie classique. Éliminez votre double infecté et rapportez son sac.</p>' : ''}
+      ${p.memory ? `<p>Dead Identity · ${p.memory.survived ?? 0} s de survie. Repérez D sur la carte lors de votre prochaine sortie classique. Les points dorés retracent vos derniers pas au port. Éliminez votre double infecté et rapportez son sac.</p>` : ''}
       ${game.sos?.transfer ? `<article class="recording"><small>Saint-Roch  /  Lit ${game.sos.transfer.litter}</small><h3>${game.sos.transfer.name}</h3><p>${game.sos.phase === 'saved' ? 'Admission confirmée. Un soin vous attend au refuge.' : 'Transfert interrompu. Le patient reste sans nouvelles.'}</p></article>` : ''}
       ${!game.sos?.transfer && game.sos?.phase === 'saved' && game.outcome === 'extracted' ? `<article class="recording"><small>${channels[game.sos.index].faction}</small><h3>${channels[game.sos.index].title}</h3><p>${channels[game.sos.index].report}</p></article>` : ''}
       ${result.progress?.map((text) => `<p>${text}</p>`).join('') ?? ''}
@@ -549,7 +551,18 @@ function open(name) {
     page === 'pause' ? 'resume' : 'close',
     page === 'result' ? modes[p.mode][0] : 'Opération Massilia',
   )
-  if (name === 'bag') attachManifest($('#loot-tray'), game, order=>{resume();engine.controls.press.salvage=order})
+  if (name === 'bag') {
+    attachManifest(
+      $('#loot-tray'),
+      game,
+      (order) => {
+        resume()
+        engine.controls.press.salvage = order
+      },
+      settings.motion,
+    )
+    if (engine.quick === 'bag') engine.packWatch?.($('#pack-live'))
+  }
   if (name === 'atlas') attachGlobe(p)
   if (name === 'market') marketPanel($('#market'), accessKey)
   if (name === 'workshop') inspectWeapon(p)
@@ -603,9 +616,13 @@ function open(name) {
   if (name === 'licenses') $('#licenses').textContent = __LICENSES__
   if (name === 'map') {
     const canvas = $('#tactical')
-    const redraw = () => drawMap(canvas.getContext('2d'), game, p.mode, 720, false, settings.palette, p.sector)
+    const redraw = () =>
+      drawMap(canvas.getContext('2d'), game, p.mode, 720, false, settings.palette, p.sector)
     redraw()
-    bindChart(canvas, game, engine, redraw)
+    bindChart(canvas, game, engine, redraw, (beacon) => {
+      resume()
+      engine.controls.press.beacon = beacon
+    })
   }
 }
 function close() {
@@ -791,7 +808,7 @@ async function deploy(visit = false, matchmaking = null, watch = false, resuming
           ...loadout(p),
           halo: p.halo,
           cinema: p.halo && settings.motion,
-          hooks: fieldHooks(p.base),
+          hooks: fieldHooks(p.base,p.battle),
           raid: withdrawal?.raid,
           actorBudget: p.mode === 'siege' && engine.economyMode() ? 48 : undefined,
         })

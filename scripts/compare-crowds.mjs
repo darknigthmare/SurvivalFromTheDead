@@ -20,10 +20,10 @@ export function compareCrowds(reports) {
     if (hardware.has(data.renderer)) throw Error('Pilote déjà présent')
     hardware.add(data.renderer)
     const { resolution, browser, quality, scene, actors, webgl, runs } = data
-    const walk = scene === 'port-track-v16',
+    const walk = ['port-track-v16', 'port-track-v17'].includes(scene),
       frames = walk ? 30 : 15
     if (
-      !['port-112-v15', 'port-112-v16', 'port-track-v16'].includes(scene) ||
+      !['port-112-v15', 'port-112-v16', 'port-track-v16', 'port-112-v17', 'port-track-v17'].includes(scene) ||
       actors !== (walk ? 0 : 112) ||
       !browser ||
       !webgl ||

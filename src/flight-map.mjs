@@ -107,10 +107,17 @@ export function drawFlight(c, g, size, palette) {
     dot(leak, danger, '!')
   }
   if (f.ignition && !f.extinguished) dot(burner(f), danger, '!')
+  if (f.vent?.active) {
+    dot({ x: 0, z: 10.72 }, orange, 'V')
+    trace(373, 631, 460, 631, orange)
+    label('VENTILATION', 469, 629, orange)
+    label(Math.max(0, Math.ceil(f.vent.due - g.phaseTime)) + ' s avant diffusion', 469, 653, white, 18)
+  }
   for (const a of g.crates) dot(a, orange, '+')
   for (const a of f.passengers) {
     const waiting = a.flow === 'hold' || a.flow === 'back' || a.flow === 'queue'
-    const tint = waiting ? orange : a.rescued ? mint : ally
+    const fever = !a.rescued && a.fever > 0.15
+    const tint = fever ? danger : waiting ? orange : a.rescued ? mint : ally
     if (a.goal != null) {
       const door = doorway(f, a.goal)
       const mid = Math.abs(a.z - door.z) < 0.067 ? a.x : 0
@@ -118,7 +125,7 @@ export function drawFlight(c, g, size, palette) {
       trace(x(mid), y(a.z), x(mid), y(door.z), tint)
       trace(x(mid), y(door.z), x(door.x), y(door.z), tint)
     }
-    dot(a, tint, waiting ? '…' : a.urgent ? 'U' : a.rescued ? '✓' : 'P')
+    dot(a, tint, fever ? '!' : waiting ? '…' : a.urgent ? 'U' : a.rescued ? '✓' : 'P')
   }
   for (const a of g.actors) if (a.hp && g.mode !== 'hardcore') dot(a, danger, '×')
   c.save()

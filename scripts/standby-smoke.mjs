@@ -97,13 +97,17 @@ for (const accident of [true, false]) {
         (c) => c.g?.phase === 'refuge' && c.g.events.some((e) => e.text === 'Relève synchronisée'),
       ),
     )
+    // Concurrent WebSocket handshakes can arrive in either order. The
+    // authoritative seat is the one the original host assigned to this client.
+    const seats = clients.map((c) => c.g.player.slot)
+    assert.deepEqual([...seats].sort(), [0, 1])
     const times = clients.map((c) => c.g.time)
     if (accident) original.kill('SIGKILL')
     else original.stdin.write('B\n')
     await until(() => switches.includes(1) && switches.includes(0))
     assert.deepEqual(problems, [])
     for (const [i, c] of clients.entries()) {
-      assert.equal(c.g.player.slot, i)
+      assert.equal(c.g.player.slot, seats[i])
       assert.equal(c.g.post.base.gate, 1)
       assert.equal(c.g.phase, 'refuge')
       assert.equal(c.g.player.locker, shared)

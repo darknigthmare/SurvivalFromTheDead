@@ -3,6 +3,7 @@ import { ambulanceShell, ambulanceEquipment } from './ambulance-art.mjs'
 import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { shadow } from './models-geometry.mjs'
+import { interior, luggage } from './vehicle-interior.mjs'
 import { vehicleEffects } from './vehicle-effects.mjs'
 import { vehiclePose } from './vehicle-smoothing.mjs'
 import { clear, clamp, distance } from './sim-space.mjs'
@@ -107,9 +108,11 @@ export function instantiateVehicle(v, economy, source = cache) {
   root.add(shell, shadow(v.radius * 3, v.length * 1.3))
   const clinic = v.clinic ? ambulanceEquipment(shell, v) : null
   const effects = vehicleEffects(root, v, economy)
+  const boot = luggage(root, v)
   root.userData.dispose = () => {
     clinic?.dispose()
     effects.dispose()
+    boot?.dispose()
     body.dispose()
   }
   root.userData.update = (g, settings, camera) => {
@@ -134,6 +137,7 @@ export function instantiateVehicle(v, economy, source = cache) {
     paint(v, shell.scale)
     clinic?.update(g, settings)
     effects.update(g, settings, camera)
+    boot?.update(g)
   }
   return root
 }
@@ -149,6 +153,7 @@ export function renderFleet(client, g, active) {
       client.scene.add(obj)
       client.models.set(v, obj)
     }
+    obj.visible = !(g.vehicle === v && interior(g, client.settings))
     obj.userData.update(g, client.settings, client.camera)
   }
 }

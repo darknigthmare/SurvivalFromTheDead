@@ -139,6 +139,7 @@ export function descend(g, stop) {
     power: false,
     shockUntil: 0,
   }
+  if(g.transport?.dispatch?.powered)destination.power=true
   restoreMetroSpace(destination)
   destination.clock = g.time
   const surface = {}

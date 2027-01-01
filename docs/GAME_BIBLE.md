@@ -1,4 +1,4 @@
-# Survival From The Dead — Bible de jeu 0.16
+# Survival From The Dead — Bible de jeu 0.17
 
 ## La promesse
 
@@ -6,7 +6,9 @@ Un cargo se dépressurise au-dessus de Massilia. La caisse de secours est encore
 
 Le projet vise un FPS/TPS photoréaliste mêlant survie, extraction et battle royale. Les trois décisions qui portent le jeu sont le moment du saut, la manière d’orienter la horde et le moment de partir. Chaque option doit avoir une conséquence visible dans le monde.
 
-**Version jouable** — Massilia 0.16 propose 16 modes solo et trois opérations d’équipe. Le port, les Hautes-Terres, le métro, les douanes, l’Aiguille Blanche, Tokyo et les deux rives de Paris et Manhattan accueillent des expéditions de deux à quatre. Le Carrefour et Dernière vedette opposent deux camps. Terre 1:1 ajoute quatre secteurs solo sur le globe. Le fichier autonome permet de jouer en solo. Les parties réseau utilisent le serveur Node.js. Les essais locaux de 45 minutes accélérées ont couvert 16, 32, 64 et 100 connexions WSS. La cible de 25 à 45 minutes sur Internet avec des joueurs en solo, duo ou escouade reste à éprouver.
+**À jouer en 0.17** — [L’incident à bord et les infectés](INFECTION17.md) · [Corps et poches](CORPS17.md) · [Convoi SEC-13](SECOURS17.md) · [Quarante chantiers et limites](MASSILIA17.md)
+
+**Version jouable** — Massilia 0.17 propose 16 modes solo et trois opérations d’équipe. Le port, les Hautes-Terres, le métro, les douanes, l’Aiguille Blanche, Tokyo et les deux rives de Paris et Manhattan accueillent des expéditions de deux à quatre. Le Carrefour et Dernière vedette opposent deux camps. Terre 1:1 ajoute quatre secteurs solo sur le globe. Le fichier autonome permet de jouer en solo. Les parties réseau utilisent le serveur Node.js. Les essais locaux de 45 minutes accélérées ont couvert 16, 32, 64 et 100 connexions WSS. La cible de 25 à 45 minutes sur Internet avec des joueurs en solo, duo ou escouade reste à éprouver.
 
 ## Un départ, deux formes de réussite
 
@@ -295,22 +297,24 @@ La montre, la radio, la carte, le sac et les postes du refuge ancrent l’interf
 
 ## Périmètre actuel et suite de la conception
 
-| Chantier | Jouable ou vérifié dans Massilia 0.16 | Travail restant |
+| Chantier | Jouable ou vérifié dans Massilia 0.17 | Travail restant |
 | --- | --- | --- |
-| Vol contaminé | Cargo métrique, trois cabines jouables, appuis au réveil, turbulences et bagages, écoute directionnelle, parachute à commandes articulées, huit toits. | Affiner l’évitement aux portes, les visages et la turbulence en conditions extrêmes. |
+| Vol contaminé | Cargo métrique, trois cabines jouables, ventilation et contagion par compartiment sur deux vols, appuis au réveil, turbulences et bagages, écoute directionnelle, parachute à commandes articulées, huit toits. | Affiner l’évitement aux portes, les visages et la turbulence en conditions extrêmes. |
 | Pression régionale | Six axes, odeurs, météo, escaliers, débris, étages et galeries. [Patrouilles](PATROUILLES.md) d’une heure, deux reprises, crue et échanges hors champ. | Étendre les objectifs aux autres décors. Les conflits hors champ préservent les blessures sans dégâts à distance. |
-| Évacuations | Trois voitures puis Kiri ou Shio à pied à Tokyo, vedette de un à quatre et sept issues au port, Dernière vedette à deux camps et Paris à deux rives. | Débarquer par la passerelle avec un blessé et coordonner le convoi à terre. |
-| Survie et coopération | Pansement latéralisé, compression en binôme, ambulance, civière, écoute seule et filtres individuels ou par camp. | Élargir les trêves du ponton et tester la modération en environnement distant. |
+| Évacuations | Trois voitures puis Kiri ou Shio à pied à Tokyo, vedette de un à quatre et sept issues au port, deux déviations du convoi SEC-13, Dernière vedette à deux camps et Paris à deux rives. | Débarquer par la passerelle avec un blessé et coordonner le convoi à terre. |
+| Survie et coopération | Corps en vue subjective, prise de caisse, chargeurs partiels, attelle, don en équipe, pansement latéralisé, compression en binôme, ambulance, civière, écoute seule et filtres individuels ou par camp. | Élargir les trêves du ponton et tester la modération en environnement distant. |
 | Refuge | Neuf insignes, trois carrières et quatre dépôts, marché privé, stand et école d’esquive. | Partager les effets de quartier entre postes. |
-| Persistance | Accès de Manhattan, sauvegarde du vélo et des ponts, réserve locale, casier sur l’hôte, reçus de partie et assurance solo. | Tester le [registre POSIX](REGISTRE.md) sur hôtes distants et restaurer après perte du volume. |
+| Persistance | Rideaux des ateliers, derniers pas du porteur, accès de Manhattan, sauvegarde du vélo et des ponts, réserve locale, casier sur l’hôte, reçus de partie et assurance solo. | Tester le [registre POSIX](REGISTRE.md) sur hôtes distants et restaurer après perte du volume. |
 | Réseau | [Relève WSS](HEBERGEMENT-PAIRE.md) et reprise du journal après coupure, mesures jusqu’à 100 connexions dans un salon. | Domaine public, certificat et partie Internet de 45 minutes sous charge. |
-| Identité et histoire | Samia ou Lina au vol suivant et à la bataille du relais, ancien sac, sept témoins, trois bandes et trois chapitres sur Noor et Jules. | Faire réagir le refuge et les civils au résultat de la bataille. |
-| Géographie | Quatre secteurs métriques reliés à [Earth Centralisations](TERRE.md), carte et positionnement WGS84 hors connexion. | Étendre le relief de Monaco, la traversée d’Utrecht et les intérieurs de Manhattan à d’autres secteurs. |
+| Identité et histoire | Samia ou Lina au vol suivant et à la bataille du relais, ancien sac, sept témoins, trois bandes et trois chapitres sur Noor et Jules. | R7 relie les pertes au refuge et à une mission. Étendre ces réactions aux autres factions. |
+| Géographie | Quatre secteurs métriques reliés à [Earth Centralisations](TERRE.md), Monaco sur 800 m de côté, douze commerces fictifs à New York et rendez-vous WGS84 en équipe. | Étendre le relief de Monaco, la traversée d’Utrecht et les intérieurs de Manhattan à d’autres secteurs. |
 | Réalisme | Attaques articulées, latence, rampement, protection localisée, appui latéral, gants articulés, [brouillard volumétrique et surfaces humides](RENDU.md). | Capture dédiée du rechargement et du portage, détails de très près, éclairage et mesures sur trois GPU physiques. |
+
+**Retour au Poste central.** Le refuge enregistre la victoire ou la défaite et le nombre de compagnons de patrouille encore debout, sur trois. En Survie classique, suivez le carré **R7**. Après une victoire, rouvrez le canal au Poste central et défendez huit secondes l’antenne du Fret ouest. La sirène attire les infectés. Après une défaite, cherchez le registre à la Traverse du Fort, puis recopiez les noms au Poste central. Un bruit proche interrompt les cinq secondes de silence. Appuyez sur **E** à chaque appareil. Quitter le périmètre annule le geste. Après une mort on peut retenter la mission. L’extraction remet le rapport et verse 75 crédits une seule fois. La prochaine bataille remplace ce bilan.
 
 **Factions.** Last Horizon coordonne les évacuations. Continuity revendique l’autorité gouvernementale. Les Remnants protègent les civils et disputent le Poste central à Black Meridian. Genesis, Hollow et les Free Runners apportent trois points de vue sur le même signal.
 
-**Événements.** La migration, l’alimentation du métro, les colis, les appels de détresse, le convoi, le train, les inondations et les tempêtes interviennent dans les sorties. Les effondrements, le laboratoire, les sirènes et le convoi abandonné sont jouables. Au repère F de la rocade ouest, forcer le fourgon déclenche une alarme et attire quatre assaillants. Rester cinq secondes sur place donne accès à deux caisses uniques. Le convoi Est C sert toujours à partir. Dernière vedette ajoute une course aux places entre deux équipes.
+**Événements.** La migration, l’alimentation du métro, les colis, les appels de détresse, le convoi, le train, les inondations et les tempêtes interviennent dans les sorties. Les effondrements, le laboratoire, les sirènes et le convoi abandonné sont jouables. Au repère F de la rocade ouest, forcer le fourgon déclenche une alarme et attire quatre assaillants. Rester cinq secondes sur place donne accès à deux caisses uniques. Le convoi Est C peut être dévié au nord ou au sud pendant SEC-13 et se perdre. Dernière vedette ajoute une course aux places entre deux équipes.
 
 **Territoires.** Massilia s’inspire de Marseille. White Death ouvre un secteur fictif des Alpes et Last Republic deux rives d’un quartier parisien. Les campagnes à développer comprennent Ground Zero à New York au-delà de l’incursion de West Village, la suite de Neon Graveyard à Tokyo, Paradise Lost sur une île tropicale, Dead Vegas et la zone industrielle Exclusion. Toute reconstruction 1:1 dépend des droits géographiques, de l’attribution des données et des budgets de diffusion.
 

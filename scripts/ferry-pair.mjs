@@ -11,8 +11,9 @@ import { initLedger, replicaName } from './ledger-pages.mjs'
 import { serviceAccounts } from './shared-accounts.mjs'
 import { hostFiles } from './relay.mjs'
 
-const n = process.argv[2] ?? '16'
-if (!['16', '32', '64', '100'].includes(n)) throw Error('Choisir 16, 32, 64 ou 100.')
+const dispatch = process.argv[2] === 'secours'
+const n = dispatch ? '2' : (process.argv[2] ?? '16')
+if (!dispatch && !['16', '32', '64', '100'].includes(n)) throw Error('Choisir 16, 32, 64 ou 100.')
 const wall = process.argv.find((s) => s.startsWith('--wall='))
 const seconds = Number(wall?.slice(7) ?? 15)
 if (
@@ -75,6 +76,7 @@ try {
   mkdirSync(shared)
   for (const i of both) mkdirSync(dir(i))
   initLedger(dir(0), shared)
+  if (dispatch) (await import('./dispatch-checkpoint.mjs')).prepareDispatch(dir(0))
   const env = { ...process.env, NODE_EXTRA_CA_CERTS: cert }
   const invitation = join(dir(0), 'invitation.txt')
   for (const i of both) {
@@ -111,7 +113,9 @@ try {
   await ready(primary, () => primary.log.includes('Relève connectée'))
   const probe = spawn(
     process.execPath,
-    ['scripts/ferry-private.mjs', invitation, String(seconds), '--releve=' + bases[1]],
+    dispatch
+      ? ['scripts/dispatch-probe.mjs', invitation, bases[1]]
+      : ['scripts/ferry-private.mjs', invitation, String(seconds), '--releve=' + bases[1]],
     { env: { ...env, MASSILIA_TEST_PID: String(primary.pid) }, stdio: ['ignore', 'pipe', 'inherit'] },
   )
   children.push(probe)
@@ -138,7 +142,10 @@ try {
   for (const sample of metrics) console.log(JSON.stringify(sample))
   if (status !== 0 || !cut) throw Error('Banc de relève incomplet')
   const lastSample = metrics.at(-1)
-  if (!lastSample?.final || lastSample?.terminees !== lastSample?.manches || lastSample?.secondes < seconds)
+  if (
+    !dispatch &&
+    (!lastSample?.final || lastSample?.terminees !== lastSample?.manches || lastSample?.secondes < seconds)
+  )
     throw Error('Mesure de charge incomplète')
   const result = JSON.parse(output.trim().split('\n').at(-1))
   if (result.recus !== Number(n) || result.relus !== Number(n)) throw Error('Reçus incomplets')
@@ -148,7 +155,7 @@ try {
   // Les deux disques doivent relire exactement la même série de règlements.
   const last = hostFiles(dir(1)).base().last
   if (!last || last === hostFiles(dir(0)).base().last) throw Error('Manche de relève non réglée')
-  const count = lastSample.terminees + 1
+  const count = dispatch ? 1 : lastSample.terminees + 1
   if (result.games !== count) throw Error('Décompte de parties incomplet')
   let series
   const replicas = both.map((i) => {

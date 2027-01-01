@@ -1,3 +1,4 @@
+import { ventilation } from './flight-vent-art.mjs'
 import { cabinBags } from './cabin-baggage.mjs'
 import { doorTravel, releaseArm, releaseAngle } from './air-contact.mjs'
 import { clinicArt } from './flight-aid-art.mjs'
@@ -310,8 +311,8 @@ function deckAndGalleys(b) {
       }
       box(x, 0.846, z + s * 0.913, 1.322, 0.052, 0.143, linen)
     }
-    card(b, 0, 1.641, z + s * 0.204, 0.847, 0.156, s === 1 ? 14 : 9, s === 1 ? 0 : Math.PI)
-    card(b, 0, 1.162, z + s * 0.204, 0.578, 0.129, 8, s === 1 ? 0 : Math.PI)
+    card(b, 0, s === 1 ? 1.641 : 1.971, z + s * 0.204, 0.847, 0.156, s === 1 ? 14 : 9, s === 1 ? 0 : Math.PI)
+    card(b, 0, s === 1 ? 1.162 : 0.931, z + s * 0.204, 0.578, 0.129, 8, s === 1 ? 0 : Math.PI)
     box(0.446 * s, 1.086, z + s * 0.256, 0.204, 0.039, 0.046, trim)
     for (const [height, index] of [
       [2.334, 9],
@@ -404,6 +405,7 @@ export function civilCabin(parent, textures, night, economy) {
   const doors = ['jam', 'rupture', 'exit', 'service'].map((which, i) =>
     door(parent, { ...textures, placards }, placards, i >> 1, which),
   )
+  const vent = ventilation(parent, textures)
   const effects = flightEffects(parent, night, economy)
   const luggage = cabinBags(parent, textures)
   return (g, settings) => {
@@ -421,6 +423,7 @@ export function civilCabin(parent, textures, night, economy) {
       fabric.flush()
       madeSeats = true
     }
+    vent(g)
     luggage(g)
     for (const update of doors) update(f)
     effects(g, settings)

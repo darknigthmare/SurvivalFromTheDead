@@ -1,3 +1,4 @@
+import { recoverFooting, stumble } from './infected-injury.mjs'
 import { floorMap, lineOfSight } from './heights-space.mjs'
 import { location, rise, side, run } from './heights-layout.mjs'
 import { distance, navigator, move, clamp } from './sim-space.mjs'
@@ -36,6 +37,18 @@ const landing = run / 2 + 1.15
 function climb(g, a, people, dt) {
   const f = a.flight
   const forward = Math.sign(f.end - f.begin)
+  const descent = f.to < f.from
+  if (
+    descent &&
+    !f.tripped &&
+    (a.limp || a.lost & 12) &&
+    !a.crawling &&
+    Math.abs(a.z - f.begin) > 1.15 + run * 0.34
+  ) {
+    f.tripped = true
+    stumble(g, a, (a.injuries?.legL || 0) > (a.injuries?.legR || 0) ? -1 : 1, true)
+  }
+  if (a.stumble && recoverFooting(g, a)) return
   const speed = Math.min(a.pace, 3.8) * 0.89
   a.z += forward * Math.min(speed * dt, Math.abs(f.end - a.z))
   const t = clamp((Math.abs(a.z - f.begin) - 1.15) / run, 0, 1)

@@ -1,3 +1,5 @@
+import { fieldPack } from './field-pack.mjs'
+import { equipment } from './pockets.mjs'
 import { localTasks } from './work-orders.mjs'
 import { catalog, weight, value } from './scavenger-inventory.mjs'
 import { itemNames, planExchange, kg, nameOf, previewCase } from './salvage.mjs'
@@ -9,7 +11,7 @@ const ids = Object.keys(catalog)
 let gl
 // The same case, packed with the actual available items. Render only on
 // installation, a changed selection or a pointer/keyboard rotation.
-function mountPreview(el, source) {
+function mountPreview(el, source, choose, animate = true) {
   gl ??= new T.WebGLRenderer({ antialias: true, alpha: true })
   const canvas = gl.domElement
   el.append(canvas)
@@ -17,7 +19,7 @@ function mountPreview(el, source) {
   canvas.setAttribute('aria-label', 'Aperçu de la caisse. Tournez avec les flèches ou le pointeur.')
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera(26, 2, 0.05, 12)
-  const box = createCrate(source.kind)
+  const box = source.pack ? fieldPack() : createCrate(source.kind)
   const key = new T.DirectionalLight(0xffdfbc, 4.2)
   key.position.set(1, 2, 1.3)
   const rim = new T.DirectionalLight(0xc9f6ff, 3.8)
@@ -39,7 +41,29 @@ function mountPreview(el, source) {
     camera.lookAt(0, 0.341, -0.099)
     gl.render(scene, camera)
   }
+  let start
+  canvas.onpointerup = (e) => {
+    if (!start || Math.hypot(start.x - e.clientX, start.y - e.clientY) > 5) return
+    const rect = canvas.getBoundingClientRect(),
+      ray = new T.Raycaster()
+    ray.setFromCamera(
+      { x: ((e.clientX - rect.x) * 2) / rect.width - 1, y: 1 - ((e.clientY - rect.y) * 2) / rect.height },
+      camera,
+    )
+    const contents = box.getObjectByName('Contenu')
+    const hit = ray.intersectObjects(contents?.children ?? [])[0]
+    if (!hit || !contents.visible) return
+    if (source.pack) {
+      for (const entry of contents.children) {
+        entry.position.y = entry === hit.object ? 0.336 : 0.169
+        entry.rotation.x = entry === hit.object ? 0.312 : 0
+      }
+      render()
+    }
+    choose?.(hit.object.name)
+  }
   canvas.onpointerdown = (e) => {
+    start = { x: e.clientX, y: e.clientY }
     pointer = [e.clientX, e.clientY]
     canvas.setPointerCapture(e.pointerId)
   }
@@ -60,9 +84,19 @@ function mountPreview(el, source) {
     else pitch = Math.max(0.22, Math.min(1.47, pitch + (e.key === 'ArrowUp' ? 0.12 : -0.12)))
     render()
   }
-  return (c) => {
-    box.userData.animate({ opened: 1, manifest: c })
+  const now = performance.now()
+  let latest, frame
+  function update() {
+    if (!el.isConnected || canvas.parentElement !== el) return
+    const opened = animate ? Math.min(1, (performance.now() - now) / (source.pack ? 835 : 366)) : 1
+    box.userData.animate({ opened, manifest: latest })
     render()
+    if (opened < 1) frame = requestAnimationFrame(update)
+  }
+  return (c) => {
+    latest = c
+    cancelAnimationFrame(frame)
+    update()
   }
 }
 const tips = {
@@ -80,7 +114,9 @@ export function packHeader(g) {
   const fill = Math.min(100, (weight(bag) * 100) / bag.capacity)
   return `<div class="pack-meter"><i style="width:${fill}%"></i></div>
  <small>Matériel · ${value(bag)} CR estimés &nbsp; / &nbsp; Place libre · ${kg(Math.max(0, bag.capacity - weight(bag)))}</small>
+ <small id="pack-live" aria-live="polite"></small>
  <section id="loot-tray"></section>
+ <section id="field-actions"></section>
  ${localTasks(g)
    .filter((t) => t.stage !== 'test')
    .map(
@@ -95,13 +131,34 @@ export function packHeader(g) {
    )
    .join('')}`
 }
-export function attachManifest(target, g, onCommit) {
+export function attachManifest(target, g, onCommit, motion = true) {
   if (!target) return
   const c = previewCase(g)
+  equipment(document.getElementById('field-actions'), g, c, onCommit)
+  const openBag = (el) => {
+    const bag = g.raid.bag
+    el.innerHTML =
+      '<div class="loot-view own-kit"></div><small data-kit-hint>' +
+      (Object.keys(bag.items).length
+        ? 'Touchez un objet pour le soulever. Faites glisser pour tourner le sac.'
+        : 'Poches vides · Approchez une caisse pour trier son contenu.') +
+      '</small>'
+    try {
+      const view = mountPreview(
+        el.querySelector('.loot-view'),
+        { pack: true },
+        (key) =>
+          (el.querySelector('[data-kit-hint]').textContent =
+            itemNames[key] + ' ×' + (bag.items[key] ?? 0) + ' · ' + tips[key]),
+        motion,
+      )
+      view(bag)
+    } catch {
+      el.querySelector('.loot-view').remove()
+    }
+  }
   if (!c) {
-    if (!g.vehicle && !g.crossing && g.phase !== 'drop')
-      target.innerHTML =
-        '<small>Approchez une caisse et ouvrez le sac pour trier son contenu ou y laisser du matériel.</small>'
+    if (!g.vehicle && !g.crossing && g.phase !== 'drop') openBag(target)
     return
   }
   const bag = { capacity: g.raid.bag.capacity, items: { ...g.raid.bag.items } }
@@ -144,7 +201,15 @@ export function attachManifest(target, g, onCommit) {
   target.querySelector('h3').textContent = nameOf(c)
   let display
   try {
-    display = mountPreview(target.querySelector('.loot-view'), c)
+    display = mountPreview(
+      target.querySelector('.loot-view'),
+      c,
+      (key) => {
+        if (key === 'cash') return target.querySelector('[name="wallet"]')?.click()
+        target.querySelector('[data-row="' + ids.indexOf(key) + '"] [data-count="take"]')?.click()
+      },
+      motion,
+    )
   } catch {
     target.querySelector('.loot-view').remove()
   }
@@ -225,4 +290,22 @@ export function attachManifest(target, g, onCommit) {
     if (!commit.disabled) onCommit({ id: c.id, rev: c.rev, cash, counts: [...counts] })
   }
   draw()
+  const toggle = document.createElement('details')
+  toggle.innerHTML = '<summary>Voir mes poches</summary><div></div>'
+  target.append(toggle)
+  toggle.ontoggle = () => {
+    if (toggle.open) openBag(toggle.querySelector('div'))
+    else {
+      const slot = target.querySelector('.loot-view')
+      if (gl?.domElement && !slot.contains(gl.domElement)) {
+        display = mountPreview(
+          slot,
+          c,
+          (key) => target.querySelector('[data-row="' + ids.indexOf(key) + '"] [data-count="take"]')?.click(),
+          false,
+        )
+        draw()
+      }
+    }
+  }
 }

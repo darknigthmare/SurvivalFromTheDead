@@ -1,3 +1,5 @@
+import { readBattle, debrief } from './relay-aftermath.mjs'
+import { saveEntrances } from './yard-memory.mjs'
 import { readDodges } from './dodge-record.mjs'
 import { promote, recount } from './careers.mjs'
 import { readPlans } from './weapon-plans.mjs'
@@ -5,6 +7,7 @@ import { readMods, selectGun } from './armory.mjs'
 import { channels } from './channels.mjs'
 import { lastBag, readIdentity, tracksIdentity } from './identity.mjs'
 import { readBase } from './base.mjs'
+import { readWitness, recordWitness } from './dispatch-layout.mjs'
 import { reports } from './mission.mjs'
 export const modes = {
   classic: [
@@ -240,6 +243,9 @@ export function profile(data = {}) {
     rescued: 0,
     flyouts: 0,
     convoys: 0,
+    escorts13: 0,
+    witness: readWitness(data?.witness),
+    battle: readBattle(data?.battle),
     medevacs: 0,
     memory: readIdentity(data?.memory),
     sieges: 0,
@@ -391,6 +397,7 @@ export function loadout(p) {
     mods: p.mods,
     flight: coop ? 'cargo' : p.flight,
     archive: p.archives,
+    witness: readWitness(p.witness),
     channel: p.channel,
     memory: tracksIdentity(p.mode) ? p.memory : null,
     armor: hard ? 0 : !coop && p.vest ? 50 : 25,
@@ -410,6 +417,8 @@ export function commitEquipment(p, g) {
 export function record(p, g) {
   if (!g.outcome || g.recorded) return
   g.recorded = true
+  recordWitness(p, g)
+  debrief(p, g)
   const won = g.outcome === 'victory',
     evac = g.outcome === 'extracted'
   if (g.sos?.transfer) {
@@ -468,6 +477,7 @@ export function record(p, g) {
     if (exit?.kind === 'floatplane') ++p.flyouts
     if (g.medevac) ++p.medevacs
   }
+  saveEntrances(p.base, g)
   if (g.recoveredIdentity && (won || evac)) ++p.identities
   if (['ground', 'metro', 'heights'].includes(g.deathSite) && tracksIdentity(g.mode)) p.memory = lastBag(g)
   if (g.outcome === 'dead' && ['vest', 'kit'].includes(g.insured)) {

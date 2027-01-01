@@ -98,6 +98,12 @@ function vault(g, a, range) {
     // A jersey barrier, supply box and parked car have different rooflines.
     const top = ledges.find((h) => clear(a, end, h, h, a.radius, g))
     if (top === undefined) break
+    // One landing slot per body. The second climber has to wait for the
+    // first pair of feet to clear the far edge before it commits to lift.
+    if (
+      g.actors.some((b) => b !== a && b.hp && distance(end, b.vault?.end ?? b) < a.radius + b.radius + 0.08)
+    )
+      continue
     a.vault = { start: g.time, fromX: a.x, fromZ: a.z, end, top, travel: d / 4.7 }
     return
   }
@@ -124,7 +130,10 @@ function traverse(g, a) {
 // Called on AI decision ticks after selecting a visible opponent.
 export function pursue(g, a, range) {
   if (a.crawl || a.crawling) return
-  if (a.kind === 'climber') vault(g, a, range)
+  if (a.kind === 'climber') {
+    if (!(a.lost & 15) && !a.limp) vault(g, a, range)
+    else a.waypoint = g.navigate(a, a.target, g.time)
+  }
   if (a.kind === 'screamer' && range <= 15 && g.time >= (a.readyAt ?? 0)) {
     a.call = { start: g.time, fired: false }
     a.readyAt = g.time + 12
@@ -140,7 +149,23 @@ export function pursue(g, a, range) {
 export function busy(g, a, dt) {
   if (a.sleep) {
     if (a.sleep === 1) {
-      if (!disturbed(g, a)) return true
+      if (!disturbed(g, a)) {
+        // Repeated movement just beyond the reflex radius first opens
+        // the eyes. Stopping in time cools the response without an alarm.
+        const heard = (p) =>
+          p?.hp &&
+          !p.left &&
+          p.speed > 2.7 &&
+          p.crouch < 0.55 &&
+          distance(a, p) < wakeRadius(g, p) + audible(g, 3.5) &&
+          clear(a, p, 0.68, 0.8, 0.04, g)
+        const close = g.squad ? g.squad.some(heard) : heard(g.player)
+        if (!close && !a.suspicion) return true
+        a.suspicion = clamp((a.suspicion || 0) + dt * (close ? 0.73 : -0.92), 0, 1)
+        if (!a.suspicion) delete a.suspicion
+        if (!(a.suspicion >= 1)) return true
+      }
+      delete a.suspicion
       g.events.push({ type: 'growl', x: a.x, z: a.z })
     }
     a.sleep = Math.max(0, a.sleep - dt / 0.7)

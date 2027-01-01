@@ -172,14 +172,18 @@ export function skinResponse(material, human, passenger = false, serial = 0, kin
         #include <opaque_fragment>`,
         )
   }
-  return (impact, trauma, pain, hit, lost = 0, time = 0, closure = 0, disease = 0) => {
+  return (impact, trauma, pain, hit, lost = 0, time = 0, closure = 0, disease = 0, vital) => {
     if (passenger) {
       gaze.w = 1 - disease
       decay.value = disease > 0 ? skinSeed : 0
     }
-    gaze.z = closure
+    gaze.z = Math.min(1, closure)
     gaze.x = 0.944 * Math.tanh(3.21 * Math.sin(time * 1.15)) + 0.263 * Math.sin(7.7 * time)
     gaze.y = 0.28 * Math.cos(time * 2.22) + 0.221 * Math.sin(time * 7.4)
+    if (vital) {
+      gaze.x = gaze.x * (1 - 0.63 * Math.abs(vital.focus)) + vital.look
+      gaze.y += vital.tilt
+    }
     const part = impact?.region,
       side = impact?.side === -1 ? -1 : 1
     const strength = Math.max(pain, hit, ramp(trauma?.bruise || 0), ramp(trauma?.bleed || 0))

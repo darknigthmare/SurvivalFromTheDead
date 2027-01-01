@@ -61,7 +61,7 @@ const stairSegments = new Set()
 function stairs(start, end, width) {
   const edge = line(start, end, width)
   const { x, z, length, dx, dz } = edge
-  if (length < 0.5 || Math.abs(x) > 284 || Math.abs(z) > 284) return
+  if (length < 0.5 || Math.abs(x) > city.extent + 36 || Math.abs(z) > city.extent + 36) return
   const diff = Math.abs(terrain(...start) - terrain(...end))
   edge.count = Math.max(2, Math.ceil(length / 0.42), Math.ceil(diff / 0.174))
   // Brace the uphill edge of the longest flights with a low retaining
@@ -87,7 +87,12 @@ function stairs(start, end, width) {
   stairSegments.add(start.join(',') + ',' + end.join(','))
   flights.push(edge)
 }
-for (const [w, pts] of relief.steps) for (let k = 1; k < pts.length; k++) stairs(pts[k - 1], pts[k], w)
+// Keep the pre-extension flight order at overlaps and on old replays.
+for (const outer of [false, true])
+  for (const [w, pts] of relief.steps)
+    for (let k = 1; k < pts.length; k++) {
+      if (Math.max(...pts[k - 1].map(Math.abs)) > 284 === outer) stairs(pts[k - 1], pts[k], w)
+    }
 export const isStair = (x, z, u, v) => stairSegments.has([x, z, u, v].join(','))
 // The metre-wide half-flight needs a narrower contact than a raster
 // cell enlarged by the actor's square bounds. Test its rails analytically.

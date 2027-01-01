@@ -25,7 +25,38 @@ export function readIdentity(raw) {
   const place = site === 'heights' ? location(raw) : null
   const floor =
     place && Number.isInteger(raw.floor) && raw.floor >= -1 && raw.floor <= place.top ? raw.floor : 0
-  return { x: raw.x, z: raw.z, cash, items: bag.items, site, floor }
+  const record = { x: raw.x, z: raw.z, cash, items: bag.items, site, floor }
+  if (Array.isArray(raw.route)) {
+    record.route = []
+    let cursor = record
+    for (const pair of raw.route.slice(-12).reverse()) {
+      if (!Array.isArray(pair) || pair.length !== 2 || !pair.every(Number.isFinite)) break
+      const [x, z] = pair
+      if (
+        Math.abs(x) > limit ||
+        z > limit ||
+        z < (site === 'ground' ? shore : -limit) ||
+        distance(cursor, { x, z }) > 9
+      )
+        break
+      record.route.unshift([x, z])
+      cursor = { x, z }
+    }
+  }
+  if (Number.isFinite(raw.survived)) record.survived = Math.max(0, Math.min(86400, Math.floor(raw.survived)))
+  if (raw.spent === true) record.spent = true
+  return record
+}
+export function rememberStep(g) {
+  if (!tracksIdentity(g.mode) || g.crossing || !['ground', 'heights', 'metro'].includes(g.phase)) return
+  const p = g.player,
+    id = g.phase + (p.floor ?? 0)
+  if (g.lastWalk?.id !== id) g.lastWalk = { id, steps: [] }
+  const steps = g.lastWalk.steps,
+    last = steps.at(-1)
+  if (last && Math.hypot(last[0] - p.x, last[1] - p.z) < 3) return
+  steps.push([Math.round(10 * p.x) / 10, Math.round(10 * p.z) / 10])
+  if (steps.length > 12) steps.shift()
 }
 export function lastBag(g) {
   if (
@@ -42,6 +73,9 @@ export function lastBag(g) {
     site: g.deathSite,
     floor: g.player.floor,
     cash: g.player.loot,
+    route: g.crossing ? [] : g.lastWalk?.steps,
+    survived: g.time,
+    spent: g.player.armor === 0,
     items: g.raid?.bag?.items,
   })
 }
@@ -79,6 +113,12 @@ export function returnInfected(g, spawn) {
     if (!a) return
     if (high) Object.assign(a, { floor: origin.floor, y: origin.floor * rise })
     a.memory = g.memory
+    if (origin.spent)
+      a.scars = [
+        [-1, -65, 1240],
+        [-1, 27, 1180],
+        [-1, 38, 1164],
+      ]
     g.events.push({ type: 'radio', text: 'Ancien signal NEX-13 · Repère D sur la carte' })
     return
   }

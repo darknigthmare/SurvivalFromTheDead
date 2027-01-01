@@ -1,3 +1,4 @@
+import { circulate, isolate, ventClock } from './flight-vent.mjs'
 import { steerPassenger } from './cabin-flow.mjs'
 import { aidInteraction, boardPatients } from './flight-aid.mjs'
 import { createFlight, advanceFlight } from './aircraft.mjs'
@@ -34,6 +35,7 @@ export function boarding(g, kind) {
     supplies: [],
     side,
     altitude: 2350,
+    diversion: side * (aid ? 5.3 : 3.28) * (0.77 + ((g.seed >>> 3) % 17) / 47),
     pressure: 1,
     hole: 0,
     opened: false,
@@ -189,6 +191,7 @@ function control(g, input, dt) {
     g.prompt = { action, text }
   }
   g.prompt = null
+  if (isolate(g, input, dt)) return
   for (const i of [1, 0]) {
     if (!nearDoor(g, i)) continue
     f.task = null
@@ -249,10 +252,16 @@ export function flightClock(g, dt) {
   conditions(g, dt)
   if (!g.squad && !g.player.hp) return false
   escort(g, dt)
+  circulate(g, dt)
+  for (const guest of f.passengers) {
+    if (guest.fever && (guest.rescued || !f.vent?.active)) guest.fever = Math.max(0, guest.fever - dt * 0.19)
+  }
   // Reuse the section spread clock. Only when a 15 s boundary is crossed
   // does a new set of affected compartments need to be allocated.
   if (Math.floor(g.phaseTime / 15) !== Math.floor(f.elapsed / 15)) {
-    const next = advanceFlight(f, g.phaseTime - f.elapsed)
+    const next =
+      f.vent.isolated >= Math.floor(g.phaseTime / 15) * 15 ? f : advanceFlight(f, g.phaseTime - f.elapsed)
+    f.vent.active = false
     for (const section of next.infected) {
       if (f.infected.includes(section)) continue
       const changed = turnPatient(g, section)
@@ -315,7 +324,8 @@ export function flightStatus(g) {
     heading +
     '  ·  ' +
     Math.ceil(distance(p, door)) +
-    ' m'
+    ' m' +
+    (ventClock(g) ? ' · ' + ventClock(g) : '')
   )
 }
 
@@ -327,6 +337,7 @@ export function recordFlight(g, failed = false) {
     time: g.phaseTime,
     exit: failed ? null : (f?.exit ?? (g.phaseTime >= cargoDuration ? 'secours' : 'rampe')),
     saved: f?.saved ?? 0,
+    ...(f?.vent?.saved ? { isolations: f.vent.saved } : {}),
     ...(f?.diverted ? { diverted: f.diverted } : {}),
     ...(f?.transfer ? { transfer: { ...f.transfer } } : {}),
     supplies: f?.supplies.length ?? 0,

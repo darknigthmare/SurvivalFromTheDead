@@ -1,3 +1,4 @@
+import { ambience } from './microclimate.mjs'
 // Original sound design. The noise buffer, oscillators and envelopes are generated
 // locally. Effects use audio time, while footsteps and alarms follow simulation time.
 import { engineMask } from './cabin-acoustics.mjs'
@@ -460,7 +461,10 @@ export class Sound {
           ? transport || 'evac'
           : phase
     const raining = phase === 'tokyo' || (phase === 'ground' && game.weather?.rain > 0.2)
-    if (this.scene !== scene || this.raining !== raining) {
+    const environment = ambience(game)
+    const covered = raining && environment?.surface === 'workshop' ? (environment.leak > 0.24 ? 1 : 2) : 0
+    if (this.scene !== scene || this.raining !== raining || this.covered !== covered) {
+      this.covered = covered
       this.raining = raining
       this.stop()
       this.scene = scene
@@ -485,9 +489,10 @@ export class Sound {
         loop('lowpass', 410, 0.29, 0.14, -0.38)
         loop('bandpass', 1690, 0.065, 0.31, 0.45)
         if (raining) {
-          loop('bandpass', 4800, 0.063, 0.17, -0.55)
-          loop('bandpass', 7700, 0.051, 0.23, 0.55)
-          loop('lowpass', 950, 0.14, 0.12)
+          const through = covered === 2 ? 0.14 : covered ? 0.48 : 1
+          loop('bandpass', 4800 * through, 0.063 * through, 0.17, -0.55)
+          loop('bandpass', 7700 * through, 0.051 * through, 0.23, 0.55)
+          loop('lowpass', covered ? 530 : 950, covered ? 0.09 : 0.14, 0.12)
         }
         if (phase === 'metro') {
           loop('lowpass', 180, 0.45, 2.2, -0.23)
@@ -539,7 +544,14 @@ export class Sound {
       const pan = this.foot ? -0.22 : 0.22
       const gain = 1 - (player.crouch ?? 0) * 0.68
       this.voice('lowpass', 570 * jitter(), 120, gain * 0.57, 0.22, 0, pan)
-      this.voice('bandpass', scene === 'plane' ? 880 : 2350, 580, gain * 0.23, 0.17, 0.021, pan)
+      const footTone =
+        { snow: 3400, aluminium: 880, tile: 2950, workshop: 1640 }[environment?.surface] ?? 2350
+      this.voice('bandpass', footTone, 580, gain * 0.23, 0.17, 0.021, pan)
+      if (environment?.wet > 0.1)
+        this.voice('highpass', 4350 * jitter(), 1410, gain * 0.18 * environment.wet, 0.205, 0.048, pan)
+      if (environment?.surface === 'snow') this.voice('bandpass', 1300, 360, gain * 0.18, 0.29, 0.054, pan)
+      if (environment?.surface === 'aluminium' || environment?.surface === 'tile')
+        this.voice('sine', footTone * 0.39, footTone * 0.37, gain * 0.038, 0.103, 0.015, pan)
     }
     if (time >= this.nextCue) {
       if (scene === 'plane') {

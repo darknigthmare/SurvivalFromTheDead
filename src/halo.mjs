@@ -25,7 +25,10 @@ export function flightPath(g) {
     op === 'alps' ? 68 : op === 'tokyo' || op === 'paris' || op === 'nyc' || op === 'earth' ? 69 : 0
   const dir = kind === 'cargo' ? 1 : -1
   const altitude = g?.halo ? Math.round(2350 - 310 * t) : 60
-  const x = g?.halo ? Math.sin((t - 0.35) * 2.1) * 12 + (g?.airOffset ?? 0) : 0
+  // Correlate the side of the civil relief turn with the wind corridor.
+  // Leave the express insertion and separate cargo lanes unchanged.
+  const diversion = (g?.flight?.diversion ?? 0) * Math.sin(Math.PI * t)
+  const x = g?.halo ? Math.sin((t - 0.35) * 2.1) * 12 + (g?.airOffset ?? 0) + diversion : 0
   const z = south + (g?.halo ? (south ? dir * (t - 0.35) * 23 : 36 + dir * (t - 0.35) * 61) : 0)
   return { x, z, y: height(altitude), altitude, kind, dir, op }
 }

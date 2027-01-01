@@ -1,3 +1,4 @@
+import { deflect, recordInjury } from './infected-injury.mjs'
 import { dent, protectedZone } from './combat-armor.mjs'
 import { interruptStrike } from './infected-attack.mjs'
 import { dropIdentity } from './identity.mjs'
@@ -36,6 +37,7 @@ export function wound(g, source, target, amount, headshot = false, impact) {
   const zone = protectedZone(target, source, impact)
   if (zone) {
     dent(target, source, impact, zone)
+    if (infected[target.kind]) deflect(g, target, source, zone, amount)
     const phi = aimAt(source, target)
     const dx = Math.sin(phi),
       dz = Math.cos(phi)
@@ -84,6 +86,7 @@ export function wound(g, source, target, amount, headshot = false, impact) {
   const original = target.lost
   impactWound(g, source, target, amount, headshot, impact)
   if (source === p && impact && amount > 0 && infected[target.kind]) hitLimb(g, target, impact, amount)
+  if (infected[target.kind] && amount > 0) recordInjury(g, target, amount)
   interruptStrike(target, amount, headshot, plated, target.lost !== original)
   target.hp = Math.max(0, target.hp - amount)
   if (g.duel && target === p && source?.side && target.side !== source.side) {

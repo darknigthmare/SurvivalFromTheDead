@@ -30,6 +30,15 @@ export function handAction(g, s, controls, act) {
     g.vehicle
   )
     return {}
+  if (p.fabricating) {
+    const t = (g.time - p.fabricating.start) / (p.fabricating.end - p.fabricating.start)
+    return {
+      grabbing: Math.max(0, Math.min(1, t * 5, (1 - t) * 6)),
+      phase: t,
+      twist: 0.54 * Math.sin(t * 21),
+      medical: p.fabricating.id < 2,
+    }
+  }
   if (p.treatment || p.assist) {
     const treatment = p.assist ? { ...p.assist, giving: p.slot === p.assist.medic } : p.treatment
     const t = treatment.progress

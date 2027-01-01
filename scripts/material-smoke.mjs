@@ -18,12 +18,13 @@ try {
     executablePath: process.env.CHROMIUM_PATH || '/usr/bin/chromium',
     args: process.argv.includes('--software') ? ['--enable-unsafe-swiftshader'] : [],
   })
-  for (const quality of ['low', 'high']) {
+  for (const quality of process.argv.includes('--high-only')?['high']:['low','high']) {
     const page = await browser.newPage({ viewport: { width: 832, height: 468 } })
     page.on('pageerror', (e) => issues.push(String(e)))
     page.on('console', (m) => {
       if (m.type() === 'error') issues.push(m.text())
     })
+    page.setDefaultNavigationTimeout(120000)
     await page.goto('http://127.0.0.1:' + server.httpServer.address().port)
     const result = await page.evaluate(async (quality) => {
       const { GameClient, profile, preparePort, prepareWreck, prepareFleet, prepareMetro, fieldHooks } =

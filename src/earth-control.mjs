@@ -46,7 +46,12 @@ export function chartMark(map, p, u, v) {
   return map.street(x, z)
 }
 export function ownMark(g) {
-  if (g?.phase !== 'earth' || g.net || g.manhattan) return
+  if (
+    g?.phase !== 'earth' ||
+    ((g.net || g.manhattan) &&
+      (g.manhattan?.room !== 'street' || !g.earth?.mark?.accepted?.includes(g.player?.slot)))
+  )
+    return
   const m = g.earth?.mark,
     b = g.baseSpace
   if (
@@ -60,8 +65,11 @@ export function ownMark(g) {
   )
     return m
 }
-export function bindChart(canvas, g, engine, redraw) {
-  if (g?.phase !== 'earth' || g.net || !g.earth || g.manhattan) return
+export function bindChart(canvas, g, engine, redraw, transmit) {
+  const multiplayer = !!g.net && g.manhattan?.room === 'street' && transmit
+  if (g?.phase !== 'earth' || !g.earth || ((g.net || g.manhattan) && !multiplayer)) return
+  const seq = g.earth.seq ?? 0
+  const proposal = g.earth.mark
   const b = g.baseSpace
   const tools = document.createElement('div')
   tools.className = 'survey-controls'
@@ -71,11 +79,32 @@ export function bindChart(canvas, g, engine, redraw) {
   const [lat, lon] = tools.querySelectorAll('input'),
     [place, erase] = tools.querySelectorAll('button'),
     status = tools.querySelector('output')
+  const send = (act, point) => {
+    const follow = ['pin', 'accept'].includes(act)
+    transmit({ act, seq, ...(point ? survey(b.city, point.x, point.z) : {}) })
+    if (engine?.receiver) engine.receiver.channel = follow ? 'G' : 'auto'
+  }
+  if (multiplayer) {
+    place.textContent = 'Proposer'
+    const active = ownMark(g)
+    if (proposal) {
+      const answer = document.createElement('button')
+      answer.type = 'button'
+      answer.textContent = active ? 'Ne plus suivre' : 'Accepter G'
+      answer.onclick = () => send(active ? 'leave' : 'accept')
+      tools.append(answer)
+      erase.hidden =
+        proposal.owner !== g.player.slot &&
+        !g.mates?.some((v) => v.slot === proposal.owner && (v.disconnected || v.left))
+    } else erase.hidden = true
+  }
   const sync = () => {
-    const m = ownMark(g)
+    const m = multiplayer ? proposal : ownMark(g)
     erase.disabled = !m
     if (!m) {
-      status.textContent = 'Touchez une rue ou entrez des coordonnées WGS84 pour la suivre au GPS.'
+      status.textContent = multiplayer
+        ? 'Touchez une rue pour proposer un rendez-vous à l’escouade.'
+        : 'Touchez une rue ou entrez des coordonnées WGS84 pour la suivre au GPS.'
       lat.value = lon.value = ''
       return
     }
@@ -85,9 +114,12 @@ export function bindChart(canvas, g, engine, redraw) {
     const dx = m.x - g.player.x,
       dz = m.z - g.player.z
     const cap = (Math.round((Math.atan2(dx, -dz) * 180) / Math.PI) + 360) % 360
-    status.textContent = `G · Rue accessible · ${Math.round(Math.hypot(dx, dz))} m à vol d’oiseau · Cap ${cap}°`
+    status.textContent =
+      (multiplayer ? `J${m.owner + 1} · ${m.accepted.length} accord(s) · ` : '') +
+      `G · Rue accessible · ${Math.round(Math.hypot(dx, dz))} m à vol d’oiseau · Cap ${cap}°`
   }
   const set = (point) => {
+    if (multiplayer) return send(point ? 'pin' : 'clear', point)
     g.earth.mark = point
     if (engine?.receiver) engine.receiver.channel = point ? 'G' : 'auto'
     redraw()
@@ -116,7 +148,8 @@ export function bindChart(canvas, g, engine, redraw) {
     const u = (e.clientX - rect.left) / rect.width,
       v = (e.clientY - rect.top) / rect.height
     if (v * 720 < 35 || (b.stream && v * 720 > 657)) return
-    const pin = chartMark(b, g.player, u, v)
+    const coord = (c) => (multiplayer ? 0.5 + (c - 0.5) * 1.14 : c)
+    const pin = chartMark(b, g.player, coord(u), coord(v))
     if (pin) set(pin)
   }
   sync()

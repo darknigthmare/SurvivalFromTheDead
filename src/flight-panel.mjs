@@ -32,6 +32,8 @@ export function flightResult(f, d) {
   if (f.kind !== 'cargo') {
     log.push((f.kind === 'aid' ? 'Blessés' : 'Passagers') + ' évacués · ' + f.saved + ' / 4')
     if (f.diverted) log.push('Changements de porte · ' + f.diverted)
+    if (f.isolations)
+      log.push('Ventilation · ' + f.isolations + ' poussée' + (f.isolations > 1 ? 's évitées' : ' évitée'))
     if (f.leak) log.push('Dépressurisation')
     if (f.fire) log.push(f.extinguished ? 'Incendie maîtrisé' : 'Feu à bord')
     if (f.kind === 'aid') {

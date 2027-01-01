@@ -367,6 +367,7 @@ export function attachSquads(server, accounts = null, host = null) {
             'antidote',
             'carry',
             'build',
+            'beacon',
             'salvage',
           ])
             s.input[k] = false
@@ -396,7 +397,9 @@ export function attachSquads(server, accounts = null, host = null) {
           g.outcome &&
           (g.ferry ||
             (g.outcome === 'extracted' &&
-              (g.mission?.sailed?.manifest || (g.tokyo?.ward && g.extraction?.exit?.code === 'Z'))))
+              (g.transport?.dispatch?.stage === 'saved' ||
+                g.mission?.sailed?.manifest ||
+                (g.tokyo?.ward && g.extraction?.exit?.code === 'Z'))))
         for (const s of room.seats) {
           const events = batch.eventsAt(s.slot)
           if (!events) continue

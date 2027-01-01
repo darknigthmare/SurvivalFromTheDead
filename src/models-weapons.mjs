@@ -521,7 +521,18 @@ function articulateGlove(hand, digits, z) {
   open.name = 'release'
   geo.morphTargetsRelative = true
   wrap.name = 'wrap'
-  geo.morphAttributes.position = [open, wrap]
+  // Stitch valleys shorten under load. Keep the palm seam stationary.
+  const compression = open.clone()
+  compression.name = 'pressure'
+  for (let i = 0; i < rest.count; i++) {
+    const x = rest.getX(i),
+      y = rest.getY(i),
+      depth = rest.getZ(i) - z
+    const load = THREE.MathUtils.smoothstep(x, -0.073, -0.015)
+    const fold = Math.sin(depth * 671 + x * 197) * 0.0011
+    compression.setXYZ(i, -load * x * 0.069, load * ((-0.039 - y) * 0.066 + fold), load * depth * -0.032)
+  }
+  geo.morphAttributes.position = [open, wrap, compression]
   hand.updateMorphTargets()
 }
 
@@ -667,7 +678,7 @@ export function createWeapon(id, spec = tuned(id), inspect = false) {
   gun.userData.spec = spec
   gun.userData.dispose = () => {
     gun.traverse((part) => {
-      if (part.isMesh) part.geometry.dispose()
+      if (part.isMesh && !part.userData.shared) part.geometry.dispose()
     })
   }
   const main = new Surface(metal),
