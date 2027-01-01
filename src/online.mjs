@@ -164,6 +164,7 @@ export function joinSquad(selection, status, ready, failed, finished, sound) {
       return
     }
     const current = socket
+    let presented = null
     timer = setTimeout(
       () => {
         if (current.readyState === WebSocket.CONNECTING) {
@@ -179,7 +180,7 @@ export function joinSquad(selection, status, ready, failed, finished, sound) {
         JSON.stringify(
           ticket
             ? { type: 'join', resume: transferred ? spare.ticket : ticket }
-            : { type: 'join', ...selection, profile },
+            : { type: 'join', ...selection, profile, syncScenes: true },
         ),
       )
     }
@@ -227,6 +228,23 @@ export function joinSquad(selection, status, ready, failed, finished, sound) {
       const starting = !game.player || (game.phase === 'refuge') !== (m.state.phase === 'refuge')
       applyFrame(game, m.state)
       if (starting) ready(game)
+      if (m.state.warming && presented !== game.phase) {
+        const stage = game.phase
+        presented = stage
+        // Laisser au navigateur le temps de terminer la première frame GPU.
+        requestAnimationFrame(() =>
+          requestAnimationFrame(() => {
+            if (
+              current === socket &&
+              current.readyState === WebSocket.OPEN &&
+              !closed &&
+              game.phase === stage
+            ) {
+              current.send(JSON.stringify({ type: 'loaded', stage }))
+            }
+          }),
+        )
+      }
       if (game.outcome) {
         voice?.dispose()
         clearInterval(watching)
@@ -249,7 +267,8 @@ export function joinSquad(selection, status, ready, failed, finished, sound) {
     }
   }
   watching = setInterval(() => {
-    if (closed || !ticket || !spare || !connected || performance.now() - lastPacket < 5500) return
+    const grace = game.warming ? 30000 : 5500
+    if (closed || !ticket || !spare || !connected || performance.now() - lastPacket < grace) return
     const old = socket
     old.onclose({ code: 1006 })
     old.onclose = old.onmessage = null

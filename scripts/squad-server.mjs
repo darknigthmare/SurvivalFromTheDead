@@ -1,3 +1,4 @@
+import { boardingWait, readyForScene } from './boarding.mjs'
 import { INTRO } from '../src/halo.mjs'
 import { WebSocketServer, WebSocket } from 'ws'
 import { randomUUID } from 'node:crypto'
@@ -134,6 +135,7 @@ export function attachSquads(server, accounts = null, host = null) {
       visit: invited && msg.visit === true,
       locker: typeof msg.locker === 'string' ? msg.locker : '',
       operation: operationName(msg.operation),
+      syncScenes: msg.syncScenes === true,
       halo: msg.halo === true,
       cinema: msg.cinema !== false,
       vote: typeof msg.vote === 'string' ? msg.vote : '',
@@ -248,6 +250,8 @@ export function attachSquads(server, accounts = null, host = null) {
         pair.seat.peer = null
         release(pair.room, pair.seat)
         peer.close()
+      } else if (msg.type === 'loaded') {
+        readyForScene(pair.room, pair.seat, msg.stage)
       } else if (msg.type === 'input' && pair.room.g) {
         const { seat } = pair
         seat.received = Date.now()
@@ -274,7 +278,7 @@ export function attachSquads(server, accounts = null, host = null) {
   const heartbeat = setInterval(() => {
     for (const peer of ws.clients) {
       if (peer.readyState !== WebSocket.OPEN) continue
-      if (!peer.responded) {
+      if (!peer.responded && !(peer.renderUntil > Date.now())) {
         peer.terminate()
         continue
       }
@@ -309,10 +313,12 @@ export function attachSquads(server, accounts = null, host = null) {
           }
           if (clock - seat.received > 450) seat.input = {}
         }
-        teamStep(
-          g,
-          room.g.squad.map((p) => room.seats.find((s) => s.slot === p.slot)?.input),
-        )
+        let warming = boardingWait(room, clock)
+        if (!warming)
+          teamStep(
+            g,
+            room.g.squad.map((p) => room.seats.find((s) => s.slot === p.slot)?.input),
+          )
         for (const s of room.seats)
           for (const k of [
             'jump',
@@ -327,7 +333,8 @@ export function attachSquads(server, accounts = null, host = null) {
             'build',
           ])
             s.input[k] = false
-        if (room.invited) {
+        if (!warming) warming = boardingWait(room, clock)
+        if (room.invited && !warming) {
           if (!g.assault) guardPost(g, 1 / 60)
           if (g.outcome) {
             try {
@@ -337,7 +344,7 @@ export function attachSquads(server, accounts = null, host = null) {
             }
           } else if (g.time >= room.nextBackup) checkpoint(room)
         }
-        if (frames % 4 !== 0 && !g.outcome) continue
+        if (frames % (warming ? 15 : 4) !== 0 && !g.outcome) continue
         const leader = room.seats.find((s) => s.peer && !g.squad[s.slot].left && g.squad[s.slot].hp > 0)?.slot
         if (leader !== undefined && leader !== room.leader) {
           if (room.leader !== undefined)
@@ -356,6 +363,7 @@ export function attachSquads(server, accounts = null, host = null) {
           }
           if (s.peer) {
             const state = snapshot(g, s.slot)
+            state.warming = warming ? room.scene.pending.size : 0
             state.leader = room.leader
             if (g.post && !g.assault) state.post = g.post
             for (const e of g.events)

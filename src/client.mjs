@@ -157,6 +157,11 @@ export class GameClient {
   }
   pause() {
     this.laser?.hide()
+    if (this.fence) {
+      this.renderer.getContext().deleteSync(this.fence)
+      this.fence = null
+    }
+    clearInterval(this.inputTimer)
     cancelAnimationFrame(this.handle)
     this.controls.clear()
   }
@@ -166,6 +171,14 @@ export class GameClient {
     this.controls.active = true
     this.controls.lock()
     this.last = performance.now()
+    // La cadence des commandes réseau reste indépendante du rendu 3D.
+    // Le lien regroupe les impulsions et limite les envois à 30 Hz.
+    clearInterval(this.inputTimer)
+    if (this.game?.net) {
+      this.inputTimer = setInterval(() => {
+        if (this.controls.active) this.game?.net?.sample(this.controls.sample())
+      }, 1000 / 60)
+    }
     this.handle = requestAnimationFrame(this.frame)
   }
   frame(now) {
@@ -176,8 +189,7 @@ export class GameClient {
     const g = this.game
     while (this.accumulator >= tick) {
       const simulate = this.visit ? visitStep : step
-      if (g.net) g.net.sample(this.controls.sample())
-      else simulate(g, this.controls.sample(), tick)
+      if (!g.net) simulate(g, this.controls.sample(), tick)
       this.accumulator -= tick
       localCues(this, g)
       for (const e of g.events) {
@@ -194,8 +206,15 @@ export class GameClient {
       if (g.outcome) return this.finish()
     }
     this.sound.update(g)
-    this.adapt(elapsed)
-    this.render()
+    // Sur un pilote logiciel, soumettre plusieurs images en retard peut
+    // bloquer jusqu’aux événements clavier et aux réponses WebSocket.
+    const gl = this.fence && this.renderer.getContext()
+    if (!gl || gl.clientWaitSync(this.fence, 0, 0) !== gl.TIMEOUT_EXPIRED) {
+      if (gl) gl.deleteSync(this.fence)
+      this.fence = null
+      this.adapt(elapsed)
+      this.render()
+    }
     this.handle = requestAnimationFrame(this.frame)
   }
   // The HUD is always full resolution. Only the 3D framebuffer scales.
@@ -449,6 +468,11 @@ export class GameClient {
       if (!laserOn) animateWeapon()
       renderer.clearDepth()
       renderer.render(this.gunScene, this.gunCamera)
+    }
+    if (this.software && g.net) {
+      const gl = renderer.getContext()
+      this.fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)
+      gl.flush()
     }
     this.hud.draw(g, camera, showSelf, laserPoint)
     this.counter.hidden = !s.diagnostics

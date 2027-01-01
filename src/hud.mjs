@@ -118,6 +118,18 @@ export class HUD {
       c.fillText(str, a, b, w - 2 * edge)
       c.shadowBlur = 0
     }
+    if (g.warming) {
+      label(
+        'Synchronisation de l’escouade  ·  ' + g.warming + ' en chargement',
+        x,
+        h * 0.72,
+        small ? 16 : 21,
+        white,
+        'center',
+        true,
+      )
+      return
+    }
     const hurt = Math.max(0, (this.damage || 0) - t)
     const shade = c.createRadialGradient(x, y, Math.min(x, y) * 0.42, x, y, Math.hypot(x, y))
     shade.addColorStop(0, 'transparent')

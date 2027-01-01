@@ -2,7 +2,11 @@
 
 Le contrôle de parcours suit [Level Design Master 10eeed0](https://github.com/darknigthmare/Skills-LevelDesignMaster/tree/10eeed02355b00aeb6ab9f89afc2367a3abc646f/.agents/skills/level-design-master). La revue des scènes et de la vidéo reprend [GameFactory-3A b185ac5](https://github.com/OpenDCAI/GameFactory-3A/tree/b185ac5bc627fb5ebd0d4588a3d39b9c056bd8c5). Les durées ci-dessous sont simulées à 60 Hz. Les parcours pilotés et les images WebGL de Chromium ne remplacent ni un essai à l’aveugle ni des mesures sur cartes graphiques physiques.
 
-Le contrôle sous Node.js 22.24.0 compte 398 tests réussis, aucune omission. En Chromium, le parcours HALO depuis un profil vierge vérifie le passage de la cinématique à la soute, le changement de caméra, l’ouverture manuelle et le contact au port. Le test de charge reste réparti entre salons distincts, jusqu’à 100 connexions dans 25 groupes de quatre. Le test du Carrefour utilise huit connexions dans la même partie. Le contrôle de santé du conteneur répond en version 0.10 sur le port local 3000.
+Le contrôle sous Node.js 22.24.0 compte 400 tests, dont deux couvrent la synchronisation initiale entre les navigateurs et le serveur. En Chromium, le parcours HALO depuis un profil vierge vérifie le passage de la cinématique à la soute, le changement de caméra, l’ouverture manuelle et le contact au port. Le test de charge reste réparti entre salons distincts, jusqu’à 100 connexions dans 25 groupes de quatre. Le test du Carrefour utilise huit connexions dans la même partie. Le contrôle de santé du conteneur répond en version 0.10 sur le port local 3000.
+
+Au premier essai à deux fenêtres sous rendu logiciel, le serveur a continué le vol pendant la construction de la scène, jusqu’à perdre la liaison. Les clients signalent maintenant la première image du refuge et de la soute. Le délai maximal est de trente secondes. La réception d’un accusé en double et la restauration d’un ancien salon ne prolongent pas l’attente.
+
+La lecture des commandes en ligne est indépendante du rendu. Le client logiciel en réseau attend la fin de l’image précédente avant d’en envoyer une autre au pilote. La commande `COOP_PACKAGE=dist-coop npm run smoke:coop -- --hub` a validé sur deux profils Chromium le casier, les deux vues de la soute, la marche au clavier vers la rampe et les deux interfaces au sol en Express. Le pilote du refuge suit les trames du serveur. L’essai utilise SwiftShader pour les deux scènes WebGL et le processeur pour les interfaces 2D. Le rendu peut encore être très lent sans GPU.
 
 ### Vol
 

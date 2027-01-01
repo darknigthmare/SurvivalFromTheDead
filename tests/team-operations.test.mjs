@@ -1,3 +1,4 @@
+import { boardingWait, readyForScene } from '../scripts/boarding.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createServer } from 'node:http'
@@ -74,7 +75,7 @@ test('Choix de la destination indépendant du vol, égalité au premier vote et 
     assert.ok(!seat.state.alps)
   }
 })
-async function connect(t, operations, saved) {
+async function connect(t, operations, saved, syncScenes = false) {
   const server = createServer()
   const host = saved
     ? {
@@ -120,6 +121,8 @@ async function connect(t, operations, saved) {
         size: operations.length,
         weapon: 'rifle',
         flight: i === 1 ? 'cargo' : 'aid',
+        syncScenes,
+        halo: syncScenes,
         key: 'local',
         operation,
       }),
@@ -571,3 +574,43 @@ for (const op of ['alps', 'bunker'])
         ' s',
     )
   })
+
+test('Le survol attend les deux confirmations WebSocket. Un doublon ou la mauvaise scène ne suffisent pas', async (t) => {
+  const { seats } = await connect(t, ['port', 'port'], null, true)
+  const [a, b] = seats
+  const ack = (s, stage) => s.ws.send(JSON.stringify({ type: 'loaded', stage }))
+  assert.equal(a.state.warming, 2)
+  assert.equal(a.state.time, 0)
+  ack(a, 'plane')
+  ack(a, 'plane')
+  ack(b, 'refuge')
+  await waitFor(() => a.state.warming === 1)
+  assert.equal(a.state.intro, 5.4)
+  assert.equal(b.state.phaseTime, 0)
+  ack(b, 'plane')
+  await waitFor(() => !a.state.warming && a.state.intro < 5.4)
+  assert.equal(a.state.phaseTime, 0)
+  b.ws.send(JSON.stringify({ type: 'input', jump: true }))
+  await waitFor(() => a.state.phaseTime > 0)
+  assert.equal(a.state.intro, 0)
+  assert.equal(a.state.phase, 'plane')
+})
+test('Synchronisation bornée entre le refuge et la soute, sans remettre à zéro un vol repris', () => {
+  const a = { peer: {}, syncScenes: true },
+    b = { peer: {}, syncScenes: true }
+  const room = { seats: [a, b, { peer: {} }], g: { phase: 'refuge', phaseTime: 0 } }
+  assert.equal(boardingWait(room, 100), true)
+  assert.equal(readyForScene(room, a, 'refuge'), true)
+  assert.equal(readyForScene(room, b, 'refuge'), true)
+  assert.equal(boardingWait(room, 120), false)
+  room.g.phase = 'plane'
+  assert.equal(boardingWait(room, 200), true)
+  assert.equal(readyForScene(room, a, 'refuge'), false)
+  a.peer = null
+  assert.equal(boardingWait(room, 201), true)
+  assert.equal(room.scene.pending.size, 1)
+  assert.equal(boardingWait(room, 30200), false)
+  assert.equal(boardingWait(room, 30201), false)
+  assert.equal(b.peer.renderUntil, 0)
+  assert.equal(boardingWait({ seats: [b], g: { phase: 'plane', phaseTime: 3 } }, 1), false)
+})

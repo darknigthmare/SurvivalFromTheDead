@@ -34,7 +34,14 @@ try {
   const errors = []
   browser = await chromium.launch({
     executablePath: process.env.CHROMIUM_PATH || '/usr/bin/chromium',
-    args: ['--enable-unsafe-swiftshader'],
+    // Laisser SwiftShader calculer les deux scènes WebGL. Sur un hôte sans
+    // GPU, partager aussi le rendu des deux HUD peut bloquer le clavier.
+    args: [
+      '--enable-unsafe-swiftshader',
+      '--disable-gpu-rasterization',
+      '--disable-accelerated-2d-canvas',
+      '--disable-gpu-compositing',
+    ],
   })
   async function connect(slot) {
     const page = await browser.newPage({ viewport: { width: 920, height: 532 } })
@@ -75,7 +82,8 @@ try {
               if (!this.walking || !window.march) return
               const { x, z, ready } = state.player
               const step = { type: 'input', yaw: 0 }
-              if (z > 1) step.forward = 1
+              if (z > 1.15) step.forward = Math.min(1, (z - 0.6) / 4)
+              else if (z < -0.5) step.forward = Math.max(-1, (z - 0.6) / 4)
               else if (x < 6.1) step.right = 1
               else if (!ready && !this.waiting) {
                 step.use = true

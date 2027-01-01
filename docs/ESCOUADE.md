@@ -2,6 +2,12 @@
 
 Le salon propose une **expédition** de deux à quatre joueurs ou **Carrefour** en 1 contre 1, 2 contre 2, 3 contre 3 ou 4 contre 4. En expédition, [choisissez le vol](VOL.md) et répartissez les opérations en cabine. Pour les deux formats, le [guide d’hébergement](HEBERGEMENT.md) couvre la connexion, la reprise, le marché et la liaison de compte.
 
+## Chargement des scènes
+
+Les navigateurs de la version 0.10 confirment l’affichage du refuge, puis de la cabine. Tant que l’écran indique « Synchronisation de l’escouade », les infectés et le compte à rebours attendent. Le serveur laisse jusqu’à trente secondes à chaque changement de scène. Une déconnexion libère l’attente et une reconnexion en cours de vol ne remet pas le chrono à zéro.
+
+En réseau, le navigateur lit les commandes indépendamment du rendu de l’image, avec au plus trente envois par seconde. Sans nouvelle commande pendant 450 ms, le serveur arrête le mouvement pour éviter qu’un joueur déconnecté poursuive sa course.
+
 ## Vol et déploiement
 
 Les quatre places au maximum de l’expédition permettent de voter pour [le port, les douanes ou les Alpes](OPERATIONS-COOP.md). Le premier membre du salon détermine le type de saut. En HALO, le premier à sauter lance le largage collectif. Chaque survivant choisit ensuite son ouverture. Les blessés descendent avec le guide. La mission démarre une fois toute l’équipe au sol. En Express, la voile s’ouvre automatiquement à la sortie.
