@@ -25,16 +25,16 @@ Le globe utilise les positions cartésiennes des centres de déploiement sur l�
 
 | Secteur | Emprise | Anneaux de bâtiments | Voirie | Tuiles | A → B → X | B → C → X | A → C → B → X |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| West Village, New York | 492 × 492 m | 1 137 | 58 | 4 | 814 m | 1 094 m | 1 092 m |
-| Monte-Carlo, Monaco | 800 × 800 m | 1 254 | 486 | 9 | 1 607 m | 1 703 m | 1 952 m |
+| West Village, New York | 492 × 492 m | 1 137 | 58 | 4 | 821 m | 1 095 m | 1 100 m |
+| Monte-Carlo, Monaco | 800 × 800 m | 1 254 | 486 | 9 | 1 605 m | 1 695 m | 1 950 m |
 | Utrecht, depuis Wittevrouwen | 5 626 × 492 m | 11 568 | 3 776 segments | 32 | 926 m | 999 m | 1 144 m |
-| Großer Stern, Berlin | 256 × 256 m | 5 | 142 | 2 | 400 m | 486 m | 509 m |
+| Großer Stern, Berlin | 256 × 256 m | 5 | 142 | 2 | 419 m | 486 m | 512 m |
 
-Les nombres de bâtiments et de voies comprennent une marge de décor au-delà des limites. La voirie compte les lignes OSM entières à New York, Monaco et Berlin. À Utrecht, chaque tronçon entre deux sommets est compté une seule fois dans sa colonne de rattachement. Les distances viennent des commandes de déplacement simulées, départ Express et extraction incluse, sans ennemis. Les essais ne prédisent ni la durée en découverte ni la difficulté avec combat. Ils comparent le dispensaire, la sirène et le détour par les archives à vitesse de course avec épuisement. À New York le détour exploite le réseau des rues et coûte deux mètres de moins que la variante B C X. Berlin offre un départ court et plus exposé au milieu des voies du parc.
+Les nombres de bâtiments et de voies comprennent une marge de décor au-delà des limites. La voirie compte les lignes OSM entières à New York, Monaco et Berlin. À Utrecht, chaque tronçon entre deux sommets est compté une seule fois dans sa colonne de rattachement. Les distances viennent des commandes de déplacement simulées, départ Express et extraction incluse, sans ennemis. Les essais ne prédisent ni la durée en découverte ni la difficulté avec combat. Ils comparent le dispensaire, la sirène et le détour par les archives à vitesse de course avec épuisement. À New York, la tournée des trois postes coûte cinq mètres de plus que B C X et 279 m de plus que A B X. Berlin offre un départ court et plus exposé au milieu des voies du parc.
 
 ## West Village, rez-de-chaussée et rendez-vous
 
-**Douze croix vertes** marquent des commerces accessibles à pied depuis la rue, y compris dans l’opération Manhattan. Une façade suffisamment large, un trottoir relié au réseau piéton et un volume libre à l’intérieur de l’emprise sont nécessaires. Le test d’accès écarte les cours fermées avant de percer les portes. Chacun possède une caisse, des étagères et un comptoir. Le plafond rétablit l’obstacle au-dessus du magasin. Les pièces, enseignes, usages et stocks sont imaginaires. Seule l’emprise extérieure vient du relevé OSM.
+**Douze croix vertes** marquent des commerces accessibles à pied depuis la rue, y compris dans l’opération Manhattan. Une façade suffisamment large, un trottoir relié au réseau piéton et un volume libre à l’intérieur de l’emprise sont nécessaires. Le test d’accès écarte les cours fermées avant de percer les portes. Chacun possède une caisse, des étagères et un comptoir. Six réserves ajoutent une seconde caisse et une sortie. Le plafond rétablit l’obstacle au-dessus du magasin. Les pièces, enseignes, usages et stocks sont imaginaires. Seule l’emprise extérieure vient du relevé OSM.
 
 Depuis la rue en escouade, ouvrez **M** et proposez un point en cliquant ou via sa latitude et sa longitude. Chaque équipier décide s’il veut le suivre. Les membres qui le suivent retrouvent le canal **G**. Une nouvelle proposition exige un nouvel accord. L’hôte recalcule la rue depuis les coordonnées, conserve le numéro de proposition et rejette les anciennes réponses. L’auteur peut effacer le repère. Un coéquipier peut le faire si l’auteur quitte ou perd la connexion. Les itinéraires d’intérieur continuent d’indiquer les sorties.
 
@@ -80,7 +80,7 @@ Les axes des deux ponts proviennent des voies OpenStreetMap projetées. Les méc
 
 ### Mesures reproductibles
 
-**Vélo.** `node --test tests/earth-cycle.test.mjs` simule les commandes à 30 Hz, sans adversaires, avec reprise à T3, retour par les mêmes relais, stationnement puis reprise à pied. La course parcourt 11 232 m en 1 131 s, soit 18 min 51 s. Elle traverse chaque pont une fois par sens. Les autres contrôles vérifient le freinage, la sauvegarde pendant la descente d’un pont, la détection d’un vélo garé sur le tablier et le guidage du GPS. Le contrôle des chevilles et des poignets à 30, 60 et 120 Hz porte sur les coordonnées du squelette animé en simulation.
+**Vélo.** `node --test tests/earth-cycle.test.mjs` simule les commandes à 30 Hz, sans adversaires, avec reprise à T3, retour par les mêmes relais, stationnement puis reprise à pied. La course parcourt 11 232 m en 1 128 s, soit 18 min 48 s. Elle traverse chaque pont une fois par sens. Les autres contrôles vérifient le freinage, la sauvegarde pendant la descente d’un pont, la détection d’un vélo garé sur le tablier et le guidage du GPS. Le contrôle des chevilles et des poignets à 30, 60 et 120 Hz porte sur les coordonnées du squelette animé en simulation.
 
 **Marche.** Le test de marche avec commandes simulées à 30 Hz parcourt 5 582 m jusqu’à T5 puis revient à T0, pour 11 168 m cumulés. Il reconstruit la partie à T3 avant de poursuivre, contrôle les collisions à chaque pas et finit par A, B et X. Il retire les adversaires pour mesurer le parcours. La ligne des chevrons comporte 763 points et mesure environ 5 643 m à l’aller. De légères différences viennent du rayon d’interaction et des raccourcis du navigateur.
 

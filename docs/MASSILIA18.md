@@ -29,6 +29,25 @@ Le temps d’affichage de la course, de 72 à 170 ms avant extinction, est volon
 
 Le monde jouable du globe est limité à quatre secteurs à l’échelle métrique. Les contrats des coursiers et les coffres des voitures se jouent en solo. Les [dix priorités](ROADMAP.md) précisent les prochains essais. Le [serveur d’escouade](HEBERGEMENT.md) s’exécute sur un hôte Node.js, indépendamment du site solo.
 
+## Du trajet direct au détour par les archives
+
+La comparaison reprend la méthode de [Level Design Master](https://github.com/darknigthmare/Skills-LevelDesignMaster/tree/027a64122f07f68fec7fc7a672990c8b4e0202de). Les temps des parcours indiquent une course simulée sans combat, de l’arrivée Express à la validation de la sortie. Les distances concernent le parcours du navigateur du jeu. Un joueur peut choisir un autre passage.
+
+| Cible | Avant | 0.18 | Source |
+| --- | ---: | ---: | --- |
+| New York, garder un itinéraire sans archives | 814 m | 821 m en 149,62 s | Simulation `tests/earth.test.mjs`, A B X |
+| New York, conserver le détour par les trois postes | 1 092 m | 1 100 m en 198,07 s | Même simulation, A C B X |
+| New York, développer les échappatoires | 0 réserve traversante | 6 sur 12 | Géométrie et navigation dans `tests/earth-lighting.test.mjs` |
+| Monaco, accès au dispensaire et à la sirène | 1 607 m | 1 605 m en 286,52 s | Simulation A B X |
+| Utrecht, accès au dispensaire et à la sirène | 926 m | 926 m en 168,22 s | Simulation A B X |
+| Berlin, accès au dispensaire et à la sirène | 400 m | 419 m en 79,42 s | Simulation A B X |
+| Retarder le secours HALO | 135 m | 75 m par défaut | [Simulation du gonflage](HALO18.md) |
+| Limiter la torsion en pivot | Chaussure retournée jusqu’à 180° sur le cas initial | Cap relatif de la chaussure limité à 41,42° sur les essais debout | [Mesures du squelette](APPUIS18.md), pas de mesure sur une personne |
+
+**Pression simulée**. Avec la graine 42, les centres de New York, Monaco et Berlin comptent 32 infectés à l’arrivée et Utrecht 29. Ce décompte couvre le secteur actif. La sirène, le poste C et une fouille bruyante peuvent concentrer la menace dans une rue. Les commandes simulées vérifient les distances et les choix disponibles. L’intensité maximale ressentie et le temps de découverte à l’aveugle par des joueurs restent inconnus.
+
+**Observé dans le moteur**. Les prises WebGL montrent la trajectoire, les deux perspectives sous voile et le résultat de l’éclairage au sol. Le parcours du globe à Berlin et le saut manuel vers le port ont été contrôlés en affichant une sélection d’images complètes sous Chromium. Le rendu continu était trop lent sur le processeur du banc pour terminer le parcours de Berlin dans le délai du test.
+
 ## Reproduire les essais
 
 Avec Node.js 22.12 ou plus récent et Chromium installé, lancer depuis la racine du dépôt. Utiliser `CHROMIUM_PATH` si nécessaire. Sur un ordinateur équipé d’une carte graphique, omettre `--software`.
