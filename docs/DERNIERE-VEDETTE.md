@@ -100,7 +100,9 @@ do
 done
 ```
 
-Le serveur appelle `teamStep` pour les vols, la marche, le sprint, les tirs, les soins, les infectés, la file et le décompte. Les clients reconstituent leur état différentiel privé et renvoient chacun dix commandes groupées par seconde simulée. La seconde suivante attend les réponses de tous les clients. Chaque fin de manche provoque aussi une diffusion. Le test vérifie l’identité de chaque place et le camp de ses équipiers.
+La commande utilise le protocole différentiel 2. Ajoutez `--legacy` pour l’ancien format 1. Le serveur appelle `teamStep` pour les vols, la marche, le sprint, les tirs, les soins, les infectés, la file et le décompte. Les clients reconstituent leur état différentiel privé et renvoient chacun dix commandes groupées par seconde simulée. La seconde suivante attend les réponses de tous les clients. Chaque fin de manche provoque aussi une diffusion. Le test vérifie l’identité de chaque place et le camp de ses équipiers.
+
+### Première série de référence
 
 | Postes | Temps réel | Manches terminées | États et réponses | Pas serveur p95 | Cycle WSS p95 | RSS maximale |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -114,6 +116,23 @@ Les 602 088 états attendus ont tous reçu un accusé. À 64 et 100, le banc ré
 Le pas serveur mesure seulement la simulation. Le cycle WSS inclut la préparation et la sérialisation des états, les échanges TLS, la reconstruction côté client et la réception du dernier lot de commandes. La mémoire résidente est échantillonnée après chaque diffusion et inclut le serveur et les clients dans le même processus. Le banc s’exécutait dans un environnement partagé avec d’autres tâches.
 
 Ce protocole accéléré valide le jeu sur une longue durée simulée, à une cadence d’échange réduite. La section précédente mesure la cadence normale du service sur des séquences courtes. L’essai de 45 minutes en temps réel sur un domaine public, la perte de paquets sur un réseau distant et les temps de rendu sur trois GPU physiques restent à effectuer.
+
+### Deuxième série avec le protocole 2 en 0.15
+
+À la trentième minute simulée, un premier essai à 100 a mis en évidence une panne après sauvegarde. Lorsque l’attaque d’un infecté était déjà armée, la cible rechargée pouvait être une copie du porteur. Le dégât cherchait alors le mauvais sac pour remplacer une plaque. Le relais conserve désormais la place ou l’identité de la cible et rétablit sa référence dans la simulation. Un contrôle de régression vérifie cette identité au moment exact de l’impact.
+
+Les mesures ci-dessous incluent les pauses dues aux autres tâches sur le même processeur. Les paliers ont tourné en parallèle, à priorité réduite, avec des rendus logiciels concurrents. Le cycle WSS inclut les commandes de tous les joueurs. Il ne correspond pas au ping d’une liaison Internet.
+
+| Postes | Temps réel | Manches terminées | Reprises | États confirmés | Pas serveur p95 | Cycle WSS p95 | RSS maximale |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 16 | 158,57 s | 90 | 0 | 44 640 | 1,919 ms | 40,858 ms | 223,2 Mo |
+| 32 | 193,12 s | 90 | 0 | 89 280 | 2,007 ms | 58,796 ms | 258,7 Mo |
+| 64 | 321,06 s | 91 | 9 | 181 568 | 2,910 ms | 105,372 ms | 307,1 Mo |
+| 100 | 1 108,06 s | 92 | 9 | 286 600 | 16,260 ms | 426,494 ms | 370,1 Mo |
+
+Les quatre paliers ont atteint **45 minutes simulées chacun**, avec 363 manches terminées, 18 rechargements et **602 088 réponses sur 602 088 états**. Le second essai à 100 a franchi les neuf échéances de reprise sans nouvelle panne. Il a transmis 4 318 384 693 octets de données descendantes et 336 151 355 octets de commandes. Les tâches concurrentes et l’évolution des données du jeu entre les deux séries empêchent une comparaison isolée du coût des protocoles.
+
+Les [essais avec deux hôtes WSS et profils persistants](HEBERGEMENT-PAIRE.md#endurance-locale-des-salons-privés-en-015) utilisent, eux, le service de jeu à cadence normale.
 
 ## Endurance WSS en temps réel
 

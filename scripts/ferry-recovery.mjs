@@ -8,7 +8,7 @@ import { controls } from './ferry-watch.mjs'
 
 const endpoint = (origin) => origin.replace(/^https:/, 'wss:') + '/escouade'
 
-export async function recoverFerry({ n, origin, backup, code, key }) {
+export async function recoverFerry({ n, origin, backup, code, key, profiles, completed = 0 }) {
   if (
     ![16, 32, 64, 100].includes(n) ||
     ![origin, backup].every((u) => u?.startsWith('https://') && new URL(u).origin === u) ||
@@ -28,7 +28,7 @@ export async function recoverFerry({ n, origin, backup, code, key }) {
     }
     if (error) throw error
   }
-  function run(peer, retry = false) {
+  function run(peer, retry = false, person) {
     const remote = !!peer
     const ws = new WebSocket(endpoint(remote ? backup : origin), { origin, handshakeTimeout: 15000 })
     sockets.push(ws)
@@ -47,7 +47,7 @@ export async function recoverFerry({ n, origin, backup, code, key }) {
                 patch: 2,
                 key,
                 code,
-                profile: randomBytes(32).toString('hex'),
+                profile: person?.key ?? randomBytes(32).toString('hex'),
                 size: n,
                 ferry: true,
                 weapon: 'rifle',
@@ -61,6 +61,8 @@ export async function recoverFerry({ n, origin, backup, code, key }) {
         const message = JSON.parse(raw)
         if (message.type === 'profile') {
           if (!message.stats || message.stats.awaiting) throw Error('Profil sans règlement confirmé')
+          if (person && person.id !== message.stats.id)
+            throw Error('Identité du profil perdue avant la relève')
           ws.stats = message.stats
         }
         if (message.type === 'standby') {
@@ -91,7 +93,7 @@ export async function recoverFerry({ n, origin, backup, code, key }) {
             throw Error('Reçu incohérent')
           if (
             ws.stats?.id !== peer.stats?.id ||
-            ws.stats?.games !== 1 ||
+            ws.stats?.games !== completed + 1 ||
             (retry && JSON.stringify(ws.stats) !== JSON.stringify(peer.stats))
           )
             throw Error('Règlement divergent')
@@ -107,9 +109,9 @@ export async function recoverFerry({ n, origin, backup, code, key }) {
     return ws
   }
   try {
-    const before = Array.from({ length: n }, () => run())
+    const before = Array.from({ length: n }, (_, i) => run(null, false, profiles?.[i]))
     await until(
-      () => before.every((c) => c.ground && c.ticket && c.stats?.games === 0 && c.time > 8),
+      () => before.every((c) => c.ground && c.ticket && c.stats?.games === completed && c.time > 8),
       'Synchronisation incomplète',
       50000,
     )
@@ -154,6 +156,7 @@ export async function recoverFerry({ n, origin, backup, code, key }) {
         ecartSimuleMs: Math.round(gap * 1000),
         recus: after.length,
         relus: again.length,
+        games: completed + 1,
       }),
     )
   } finally {
@@ -166,7 +169,8 @@ async function untilRole(backup, role) {
   while (performance.now() < deadline) {
     const res = await fetch(backup + '/sante', { redirect: 'error', signal: AbortSignal.timeout(3500) })
     const status = res.ok && (await res.json())
-    if (status.version === '0.14' && status.ready && status.ledger && status.role === role) return
+    if (['0.14', '0.15'].includes(status.version) && status.ready && status.ledger && status.role === role)
+      return
     await wait(200)
   }
   throw Error('Secours ou registre indisponible')
@@ -178,7 +182,7 @@ export async function checkFerryPair(origin, backup, status) {
     backup === origin ||
     !status.paired ||
     !status.ledger ||
-    status.version !== '0.14'
+    !['0.14', '0.15'].includes(status.version)
   )
     throw Error('Deux origines HTTPS jumelées avec registre partagé sont nécessaires.')
   await untilRole(backup, 'standby')

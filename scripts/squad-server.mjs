@@ -391,6 +391,9 @@ export function attachSquads(server, accounts = null, host = null) {
         const cache = room.size > 8 ? broadcastCache() : null
         const strings = cache && new Map()
         const batch = eventBatch(room, plan, g.events)
+        const individualReceipt =
+          g.outcome &&
+          (g.ferry || (g.tokyo?.ward && g.extraction?.exit?.code === 'Z' && g.outcome === 'extracted'))
         for (const s of room.seats) {
           const events = batch.eventsAt(s.slot)
           if (!events) continue
@@ -404,7 +407,7 @@ export function attachSquads(server, accounts = null, host = null) {
               send(s.peer, { type: 'profile', error: true })
             }
           }
-          if (s.peer || (g.outcome && g.ferry && tickets.has(s.id))) {
+          if (s.peer || (individualReceipt && tickets.has(s.id))) {
             const state = snapshot(g, s.slot, cache, events)
             state.warming = warming ? room.scene.pending.size : 0
             state.leader = room.leader
@@ -419,7 +422,7 @@ export function attachSquads(server, accounts = null, host = null) {
                 const { x, y, z } = g.squad[e.slot]
                 state.events.push({ type: 'allyShot', x, y: y + 1.4, z })
               }
-            if (g.ferry && g.outcome) state.receipt = room.id + '/' + (s.slot + 1)
+            if (individualReceipt) state.receipt = room.id + '/' + (s.slot + 1)
             const frame = { type: 'frame', state }
             if (state.receipt) {
               if (receipts.size >= 256) receipts.delete(receipts.keys().next().value)

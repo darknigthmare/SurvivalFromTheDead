@@ -1,4 +1,5 @@
 import { lowContact } from './combat-prone.mjs'
+import { pierAction, stepCrossing } from './crossing.mjs'
 import { yardAction } from './outer-port-action.mjs'
 import { cockpitAction, cockpitClock, cockpitDrop, cockpitLanded } from './cockpit.mjs'
 import { cargoPatients, wakeCabin } from './cabin-wake.mjs'
@@ -656,6 +657,7 @@ function interact(g, input) {
     return
   }
   if (yardAction(g, input)) return
+  if (pierAction(g, input)) return
   if (g.phase === 'ground' && helpContact(g, input)) return
   if (!g.duel && roadGate(g)) return
   if (g.phase === 'ground' && ((!g.squad && metroPrompt(g)) || doorAction(g, input))) return
@@ -811,6 +813,12 @@ export function step(g, input, dt) {
   if (input.antidote) antidote(g, p)
   treatPlayer(g, input, dt)
   if (input.ration) ration(g)
+  if (g.crossing) {
+    missionStep(g, dt)
+    stepCrossing(g, input, dt)
+    if (!p.hp) return finish(g, 'dead')
+    return
+  }
   if (g.pilotFlight) pilotFlight(g)
   if (g.phase === 'drop') return movement(g, input, dt)
 
@@ -848,6 +856,7 @@ export function step(g, input, dt) {
   }
   if (!riding && !p.parkour?.busy) {
     interact(g, input)
+    if (g.crossing) return
     if (!g.vehicle) combat(g, input, dt)
   }
   if (g.phase === 'ground') {

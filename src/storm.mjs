@@ -1,10 +1,13 @@
 import * as T from 'three'
-import { districts } from './world-layout.mjs'
+import { districts, shore } from './world-layout.mjs'
+import { workshops } from './outer-port.mjs'
 import { randomSource } from './world-art.mjs'
 
 // Wrap world-space trajectories around the camera. The streaks are depth
 // tested against real geometry and converge on the wind direction in 3D.
-export function precipitation(city, economy, shelter = districts) {
+const portRoofs = [...districts, ...workshops]
+export function precipitation(city, economy, shelter = portRoofs) {
+  const port = shelter === portRoofs
   const count = economy ? 840 : 3200
   const hash = randomSource(7489)
   const seeds = Float32Array.from({ length: count * 4 }, () => hash())
@@ -39,6 +42,7 @@ export function precipitation(city, economy, shelter = districts) {
             vec2 center=mod(24.*seed.xz-cameraPosition.xz+12.,24.)-12.;
             float r=fract(seed.y+t*(1.46+seed.w));
             pos=vec3(center.x,.021-cameraPosition.y,center.y);
+            ${port ? `if(center.y+cameraPosition.z<${shore.toFixed(1)}) pos.y-=2.;` : ''}
             pos.xz+=coord*(.03+r*.22);
             alpha=(1.-r)*.17;
           #else
@@ -52,7 +56,7 @@ export function precipitation(city, economy, shelter = districts) {
             pos+=coord.y*wind*.014+coord.x*side*(.003+radius*.0017);
           #endif
           vec3 point = pos+cameraPosition;
-          if(point.y<4.2) {
+          if(point.y<${port ? '9.6' : '4.2'}) {
             for(int i=0;i<${shelter.length};i++){
               if(all(lessThan(abs(point.xz-roofs[i].xy),roofs[i].zw))) alpha=0.;
             }

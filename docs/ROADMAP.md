@@ -1,6 +1,23 @@
 # Feuille de route et critères de validation
 
-## Dix priorités après Massilia 0.14
+## Dix priorités après Massilia 0.15
+
+| N° | Étape | Critère de vérification |
+| --- | --- | --- |
+| 1 | Donner un appui aux mains pendant le réveil | Sur chaque rangée, la paume prend le bord du siège avant le transfert du poids. Essayer un passage occupé et un siège vide. |
+| 2 | Ajouter des réactions à la turbulence | Les jambes compensent le roulis et les bagages avancent dans la pente, même en mode de caméra stable. |
+| 3 | Donner aux infectés une recherche sonore directionnelle | Un choc derrière la cloison attire la tête, puis fait choisir une porte franchissable. Le silence préserve une voie de repli. |
+| 4 | Photographier les matières et acquérir de nouvelles prises de mouvement | Comparer les gants, les plis, les visages et les impacts à un mètre dans trois éclairages. Vérifier les droits de chaque prise et les contacts à trois cadences. |
+| 5 | Donner une vie aux ateliers par métier | Reconstituer une panne à travers deux postes de travail. Utiliser une réparation sur un véhicule ou sur un tableau électrique. |
+| 6 | Faire circuler la horde entre les quais et la mer | Vérifier le bruit du moteur, une interception au retour et le départ de secours sans dédoublement d’ennemis. |
+| 7 | Permettre l’équipage en vedette | Distinguer pilote, mécanicien et passagers. Rétablir les places après coupure et conserver le même manifeste. |
+| 8 | Étendre les volumes de pluie et les reflets | Ajouter les rives de la Seine et les voies inondées de Tokyo. Vérifier les changements de plan, les portes et les vues de biais. |
+| 9 | Étalonner les profils graphiques sur trois machines | Mesurer les images du même rassemblement, puis un parcours mobile hors charge. Publier la mémoire, les temps GPU disponibles, la stabilité et les écarts de qualité. |
+| 10 | Organiser l’endurance distante | Deux hôtes indépendants, 16, 32, 64 et 100 connexions pendant 45 minutes réelles par palier. Inclure une panne et vérifier tous les règlements. |
+
+[Résultats de la 0.15](MASSILIA.md) · [Bible](GAME_BIBLE.md) · [Rendu et mesures](RENDU.md)
+
+## Objectifs initiaux de la 0.15
 
 | N° | Étape | Critère de vérification |
 | --- | --- | --- |

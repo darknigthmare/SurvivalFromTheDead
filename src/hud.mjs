@@ -1,4 +1,5 @@
 import { treatmentAction, treatmentLabel } from './treatment.mjs'
+import { crossingHud } from './crossing-hud.mjs'
 import { drillHud } from './dodge-ui.mjs'
 import { orders, fieldDisplay, rampOrders } from './field-report.mjs'
 import { bunkerTarget } from './bunker.mjs'
@@ -10,6 +11,7 @@ import { scent } from './turn.mjs'
 import { conditionText, concealment } from './survival.mjs'
 import { parisHUD } from './paris-map.mjs'
 import { altitudeHUD } from './alps-map.mjs'
+import { hearingText } from './cabin-acoustics.mjs'
 import { flightStatus } from './flight.mjs'
 import { weight } from './scavenger-inventory.mjs'
 import { Vector3 } from 'three'
@@ -100,6 +102,7 @@ export class HUD {
       drop = g.phase === 'drop'
     const size = small ? 15 : 19
     const key = (k) => keyLabel(this.settings.keys[k])
+    if (g.crossing) return crossingHud(g, { c, w, h, key, mobile: this.mobile, orange, mint, danger })
     if (g.drill) return drillHud(g, { c, w, h, key, mobile: this.mobile, orange, mint, danger })
     const rect = (a, b, width, height, color) => {
       c.fillStyle = color
@@ -339,6 +342,17 @@ export class HUD {
         )
       if (p.reload) label('RECHARGEMENT', x, y + 49, 15, white, 'center')
       return
+    }
+    if (flight) {
+      const sound = hearingText(g, key('crouch'))
+      if (sound)
+        label(
+          sound,
+          edge,
+          top + (g.flight ? (small ? 5 : 6) : 2) * (size + 5),
+          size - 2,
+          g.hearing.quiet ? mint : orange,
+        )
     }
     if (flight && g.flight) {
       const f = g.flight

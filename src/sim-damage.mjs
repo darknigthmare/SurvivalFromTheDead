@@ -1,4 +1,4 @@
-import { protectedZone } from './combat-armor.mjs'
+import { dent, protectedZone } from './combat-armor.mjs'
 import { interruptStrike } from './infected-attack.mjs'
 import { dropIdentity } from './identity.mjs'
 import { hitLimb } from './combat-limbs.mjs'
@@ -35,6 +35,7 @@ export function wound(g, source, target, amount, headshot = false, impact) {
   }
   const zone = protectedZone(target, source, impact)
   if (zone) {
+    dent(target, source, impact, zone)
     const phi = aimAt(source, target)
     const dx = Math.sin(phi),
       dz = Math.cos(phi)

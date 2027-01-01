@@ -1,4 +1,4 @@
-# Armurerie de Massilia 0.14
+# Armurerie de Massilia 0.15
 
 ## Choisir une arme
 

@@ -100,7 +100,7 @@ const serve = async (req, res) => {
     res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' })
     return res.end(
       JSON.stringify({
-        version: '0.14',
+        version: '0.15',
         ready: true,
         ...(peerOrigin
           ? {

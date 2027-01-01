@@ -1,3 +1,4 @@
+import { cargoFloor } from './air-contact.mjs'
 import { watchYards } from './outer-port-action.mjs'
 import { notices, settle, sidestep, approachSpeed } from './infected-motion.mjs'
 import { cockpitPath } from './cockpit.mjs'
@@ -356,7 +357,12 @@ export function updateActors(g, dt) {
     }
     // Keep distant actors and injuries at their world coordinates without
     // paging abandoned streets back into the player's collision cache.
-    if ((g.earth?.id === 'utrecht' || g.tokyo?.ward) && distance(a, g.player) > 120) continue
+    if (
+      (g.earth?.id === 'utrecht' || g.tokyo?.ward) &&
+      distance(a, g.player) > 120 &&
+      !g.squad?.some((p) => p.hp && !p.left && distance(a, p) <= 120)
+    )
+      continue
     a.think -= dt
     a.cooldown -= dt
     if (a.rally && a.rally.until <= g.time) a.rally = null
@@ -419,6 +425,7 @@ export function updateActors(g, dt) {
     const beforeX = a.x,
       beforeZ = a.z
     move(a, a.vx * dt, a.vz * dt, cabin, g)
+    if (cabin && !g.flight) a.y = cargoFloor(g, a.z)
     if (g.alps) a.y = grade(a.z)
     if (g.earth && g.baseSpace.ground) a.y = g.baseSpace.ground(a.x, a.z)
     a.speed = Math.hypot(a.x - beforeX, a.z - beforeZ) / dt

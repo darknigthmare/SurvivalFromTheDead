@@ -1,3 +1,4 @@
+import { workshopShells } from './outer-workshops.mjs'
 import { pallet, outerBuilding, switchBox, serviceRoad } from './outer-port-art.mjs'
 import * as T from 'three'
 import { batch } from './world-batch.mjs'
@@ -232,7 +233,7 @@ export function port(group, textures, random, night, economy) {
   const span = bounds * 2 + 2
   const depth = bounds - shore + 2
   const floorGeo = new T.PlaneGeometry(span, depth)
-  const floorMat = roadSurface(night, random)
+  const floorMat = roadSurface(night, random, economy)
   const floor = new T.Mesh(floorGeo, floorMat)
   floor.position.z = (bounds + shore) / 2
   floor.receiveShadow = true
@@ -244,7 +245,6 @@ export function port(group, textures, random, night, economy) {
   const builders = {
     pallet,
     switch: switchBox,
-    workshop: outerBuilding,
     residence: outerBuilding,
     building,
     hangar,
@@ -256,6 +256,7 @@ export function port(group, textures, random, night, economy) {
   }
   for (const obstacle of obstacles) if (builders[obstacle.kind]) builders[obstacle.kind](b, obstacle, random)
   serviceRoad(b)
+  workshopShells(b)
   outskirts(b, random)
   for (const { x, z, kind } of exits) {
     for (const s of [-1, 1]) {

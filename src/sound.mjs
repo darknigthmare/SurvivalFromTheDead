@@ -1,5 +1,6 @@
 // Original sound design. The noise buffer, oscillators and envelopes are generated
 // locally. Effects use audio time, while footsteps and alarms follow simulation time.
+import { engineMask } from './cabin-acoustics.mjs'
 import { acousticPath, roomResponse, reverbSend, positionEffect } from './acoustics.mjs'
 import { tuned } from './armory.mjs'
 const jitter = () => 0.94 + Math.random() * 0.12
@@ -158,6 +159,12 @@ export class Sound {
       play('lowpass', 920, 160, 0.62 * strength, 0.19, delay)
     }
     switch (type) {
+      case 'bagFall':
+        snap(0, 0.28)
+        thud(0.94, 0.32)
+        play('bandpass', 386, 125, 0.45, 0.17, 0.328)
+        snap(0.423, 0.54)
+        break
       case 'breachAir':
         thud(1.05)
         play('highpass', 4700, 1150, 0.33, 2.4)
@@ -414,14 +421,27 @@ export class Sound {
       return
     }
     const { time, phase, player } = game
-    if (game.vehicle && time >= (this.nextMotor || 0)) {
+    if (game.crossing && time >= (this.nextMotor || 0)) {
+      const { engine, speed, towing } = game.crossing
+      this.nextMotor = time + 0.1
+      const rate = Math.abs(speed) / 14
+      if (!towing && (engine === 'ok' || engine === 'fixed')) {
+        const rpm = 45 + rate * 68
+        this.voice('triangle', rpm, rpm * 0.94, 0.12, 0.21, 0, -0.21, 0, this.effects)
+        this.voice('triangle', rpm * 1.04, rpm, 0.093, 0.217, 0.028, 0.2, 0, this.effects)
+      } else if (engine === 'repair' && !towing) {
+        this.voice('bandpass', 361, 233, 0.16, 0.098, 0, -0.13, 0, this.effects)
+      }
+      if (rate > 0.08) this.voice('lowpass', 710 + 1230 * rate, 770, 0.46 * rate, 0.36)
+    } else if (game.vehicle && time >= (this.nextMotor || 0)) {
       this.nextMotor = time + 0.09
       const hz = game.vehicle.hp && game.vehicle.fuel ? 42 + Math.abs(game.vehicle.v) * 4 : 0
       if (hz) this.voice('triangle', hz, hz * 0.92, 0.17, 0.19, 0, 0, 0, this.effects)
-    } else if (!game.vehicle) this.nextMotor = 0
+    } else if (!game.vehicle && !game.crossing) this.nextMotor = 0
     const transport = game.extraction?.exit.kind
-    const scene =
-      phase === 'drop' && player.descent?.open > 0.19
+    const scene = game.crossing
+      ? 'crossing'
+      : phase === 'drop' && player.descent?.open > 0.19
         ? 'canopy'
         : game.extraction
           ? transport || 'evac'
@@ -433,6 +453,7 @@ export class Sound {
       this.scene = scene
       this.nextStep = time
       this.nextCue = time + 0.75
+      this.nextSurge = time
       const loop = (shape, hz, gain, pulse, pan = 0) => this.voice(shape, hz, hz, gain, 0, 0, pan, pulse)
       if (scene === 'plane') {
         loop('triangle', 59, 0.096, 14)
@@ -465,6 +486,10 @@ export class Sound {
           loop('triangle', 101, 0.012, 2.1)
         }
         if (scene === 'bunker') loop('triangle', 72, 0.066, 4.5)
+        if (scene === 'crossing') {
+          loop('lowpass', 485, 0.32, 1.14, -0.22)
+          loop('bandpass', 1720, 0.11, 0.65, 0.33)
+        }
         if (scene === 'boat') {
           loop('triangle', 94, 0.083, 22, -0.16)
           loop('lowpass', 720, 0.54, 14, -0.26)
@@ -485,6 +510,14 @@ export class Sound {
           loop('triangle', 76, 0.098, 9.2)
           loop('bandpass', 1250, 0.26, 18.4)
         }
+      }
+    }
+    if (scene === 'plane' && time >= this.nextSurge) {
+      this.nextSurge = time + 0.192
+      const mask = engineMask(game)
+      if (mask > 0.08) {
+        this.voice('lowpass', 310 + 250 * mask, 190, 0.46 * mask, 0.48)
+        this.voice('bandpass', 617 + 221 * mask, 480, 0.19 * mask, 0.46, 0.071)
       }
     }
     if (scene !== 'drop' && time >= this.nextStep && !player.vy && !game.vehicle && player.speed > 0.6) {

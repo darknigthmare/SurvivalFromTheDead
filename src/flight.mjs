@@ -2,7 +2,7 @@ import { steerPassenger } from './cabin-flow.mjs'
 import { aidInteraction, boardPatients } from './flight-aid.mjs'
 import { createFlight, advanceFlight } from './aircraft.mjs'
 import { createSpace, move, clamp, distance } from './sim-space.mjs'
-import { firstCase, turnPatient } from './cabin-wake.mjs'
+import { firstCase, turnPatient, boardInjured } from './cabin-wake.mjs'
 import { wound } from './sim-damage.mjs'
 import { placeCrate } from './sim-supplies.mjs'
 import {
@@ -73,6 +73,7 @@ export function boarding(g, kind) {
         rescued: false,
       })
     }
+  boardInjured(f)
   firstCase(g, origin)
   if (!aid) placeCrate(g, 'supply', { x: side * 1.35, z: 9.19 })
   placeCrate(g, 'medical', { x: -side * 1.56, z: -9.03 })

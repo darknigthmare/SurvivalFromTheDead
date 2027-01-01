@@ -1,3 +1,5 @@
+import { canSail } from './crossing.mjs'
+import { crossingObjects, crossingPose } from './crossing-art.mjs'
 import { pierRadios, convoy } from './ferry-art.mjs'
 import * as T from 'three'
 import { batch } from './world-batch.mjs'
@@ -288,8 +290,14 @@ export function rescueBoat(city, textures, exit, bank = 1) {
   beacon.scale.setScalar(3.2)
   boat.add(beacon)
   waterline.visible = false
-  let posts, sail
+  let posts, sail, crossing
   return (time, extraction, game) => {
+    if (bank > 0 && (game?.crossing || canSail(game))) crossing ??= crossingObjects(city, boat, textures)
+    crossing?.(game, time)
+    if (bank > 0 && game?.crossing) return crossingPose(game.crossing, time, waterline, boat, trail, beacon)
+    if (bank > 0 && canSail(game) && game.player.z < -17 && Math.abs(game.player.x) < 70) {
+      return crossingPose({ x: 0, z: -98, yaw: 0, speed: 0, turn: 0 }, time, waterline, boat, trail, beacon)
+    }
     if (bank > 0 && game?.duel?.ferry) posts ??= pierRadios(city, textures)
     posts?.(game)
     const film = game?.ferryFilm

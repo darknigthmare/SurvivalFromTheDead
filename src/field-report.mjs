@@ -1,4 +1,5 @@
-import { stations as yards, switchable } from './outer-port.mjs'
+import { approach, canSail, order as crossingOrder, pilot } from './crossing.mjs'
+import { stations as yards, switchable, circuit, infirmary, treatedAt } from './outer-port.mjs'
 import { wardChoices } from './tokyo-ward.mjs'
 import { metroStops } from './metro-layout.mjs'
 import { trainPosts } from './tokyo-journey.mjs'
@@ -26,7 +27,8 @@ export function orders(g, target) {
   const p = g.player,
     m = g.mission
   let goal
-  if (g.vehicle?.clinic?.patient != null) {
+  if (g.crossing) goal = crossingOrder(g.crossing)
+  else if (g.vehicle?.clinic?.patient != null) {
     const c = g.vehicle.clinic
     goal = 'Réanimation J' + (c.patient + 1) + ' · ' + Math.floor(c.progress * 100) + ' %'
   } else if (g.phase === 'heights') goal = heightsGoal(g)
@@ -136,6 +138,7 @@ function primary(g) {
   }
   if (g.phase === 'refuge' || g.phase === 'drop') return null
   if (g.extraction) return g.extraction.exit
+  if (g.crossing) return approach(g.crossing)
   if (g.manhattan) return manhattanTarget(g)
   if (g.tokyo) return tokyoTarget(g)
   if (g.earth) return targetEarth(g)
@@ -179,10 +182,15 @@ export function frequencies(g) {
   if (g.phase === 'ground' && !g.duel && !g.war)
     for (const [i, point] of exits.entries())
       if (canExtract(g, point)) list.push({ id: 'ex' + i, point, name: point.name })
-  if (switchable(g))
-    for (const point of yards)
+  if (canSail(g)) list.push({ id: 'vedette', point: pilot, name: pilot.name })
+  if (switchable(g)) {
+    for (const point of yards) {
       if (!g.mission?.feeds?.includes(point.mark))
         list.push({ id: 'poste' + point.mark, point, name: point.mark + ' · ' + point.name })
+      else if (circuit(g, point.mark) === 'clinic' && !treatedAt(g, point))
+        list.push({ id: 'clinique' + point.mark, point: infirmary(point), name: 'Soins ' + point.mark })
+    }
+  }
   if (g.tokyo?.radio && !g.tokyo.power && !g.tokyo.work)
     for (const code of ['G', g.tokyo.fuse ? 'B' : 'F'])
       list.push({ id: code, point: panels[code], name: code + ' · ' + panels[code].name })

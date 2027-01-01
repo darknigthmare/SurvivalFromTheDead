@@ -1,3 +1,4 @@
+import { hearingText } from './cabin-acoustics.mjs'
 import { listenTo } from './direction-finder.mjs'
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
@@ -278,7 +279,7 @@ function print(c, g, s, hud, f, large) {
       ? g.gathering.note || g.gathering.weapon
       : g.watch
         ? g.watch.kills + ' / 15   ·   GRILLE ' + g.watch.life + ' %'
-        : voice || f.alert
+        : voice || f.alert || hearingText(g, f.key('crouch').trim())
   label(c, heading + '  ' + f.heading + '°', 10, 14, 15, green, 66)
   label(c, first, 84, 14, 16, ice, 138)
   label(c, clock || clip, 322, 14, 19, !p.ammo ? amber : paper, 98, 'right')

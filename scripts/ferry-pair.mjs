@@ -13,6 +13,15 @@ import { hostFiles } from './relay.mjs'
 
 const n = process.argv[2] ?? '16'
 if (!['16', '32', '64', '100'].includes(n)) throw Error('Choisir 16, 32, 64 ou 100.')
+const wall = process.argv.find((s) => s.startsWith('--wall='))
+const seconds = Number(wall?.slice(7) ?? 15)
+if (
+  !Number.isInteger(seconds) ||
+  seconds < 15 ||
+  seconds > 2700 ||
+  process.argv.slice(3).some((s) => s !== '--transfert' && s !== wall)
+)
+  throw Error('Options possibles : --transfert, --wall=15 à --wall=2700')
 const root = mkdtempSync(join(tmpdir(), 'releve-vedette-'))
 const dir = (i) => join(root, 'poste-' + i)
 const shared = join(root, 'registre')
@@ -102,8 +111,8 @@ try {
   await ready(primary, () => primary.log.includes('Relève connectée'))
   const probe = spawn(
     process.execPath,
-    ['scripts/ferry-private.mjs', invitation, '15', '--releve=' + bases[1]],
-    { env, stdio: ['ignore', 'pipe', 'inherit'] },
+    ['scripts/ferry-private.mjs', invitation, String(seconds), '--releve=' + bases[1]],
+    { env: { ...env, MASSILIA_TEST_PID: String(primary.pid) }, stdio: ['ignore', 'pipe', 'inherit'] },
   )
   children.push(probe)
   const ended = once(probe, 'exit')
@@ -120,7 +129,17 @@ try {
     }
   })
   const [status] = await ended
+  // Les invitations ne figurent jamais dans les sorties. Conserver les
+  // relevés de débit, de p95 et les bilans de toutes les manches.
+  const metrics = output
+    .split('\n')
+    .filter((line) => line.startsWith('{"final":'))
+    .map((line) => JSON.parse(line))
+  for (const sample of metrics) console.log(JSON.stringify(sample))
   if (status !== 0 || !cut) throw Error('Banc de relève incomplet')
+  const lastSample = metrics.at(-1)
+  if (!lastSample?.final || lastSample?.terminees !== lastSample?.manches || lastSample?.secondes < seconds)
+    throw Error('Mesure de charge incomplète')
   const result = JSON.parse(output.trim().split('\n').at(-1))
   if (result.recus !== Number(n) || result.relus !== Number(n)) throw Error('Reçus incomplets')
   const end = once(standby, 'exit')
@@ -129,6 +148,9 @@ try {
   // Les deux disques doivent relire exactement la même série de règlements.
   const last = hostFiles(dir(1)).base().last
   if (!last || last === hostFiles(dir(0)).base().last) throw Error('Manche de relève non réglée')
+  const count = lastSample.terminees + 1
+  if (result.games !== count) throw Error('Décompte de parties incomplet')
+  let series
   const replicas = both.map((i) => {
     const db = serviceAccounts(dir(i), shared)
     db.recover()
@@ -137,13 +159,22 @@ try {
     if (profiles.length !== Number(n)) throw Error('Nombre de comptes incorrect')
     for (const [name, text] of profiles) {
       const p = JSON.parse(text)
-      if (p.games !== 1 || p.receipts.length !== 1 || p.receipts[0] !== last)
+      series ??= JSON.stringify(p.receipts)
+      if (
+        p.games !== count ||
+        p.receipts.length !== count ||
+        new Set(p.receipts).size !== count ||
+        p.receipts.at(-1) !== last ||
+        JSON.stringify(p.receipts) !== series
+      )
         throw Error('Règlement absent ou en double')
       // Simuler le règlement tardif de l'ancien principal après la reprise.
       const owner = db.resume(name.slice(0, 64))
       const before = JSON.stringify(owner.summary())
-      const replay = owner.settle(last, { outcome: 'extracted' }, { loot: 500 })
-      if (JSON.stringify(replay) !== before) throw Error('Bilan crédité une deuxième fois')
+      for (const id of [p.receipts[0], last]) {
+        const replay = owner.settle(id, { outcome: 'extracted' }, { loot: 500 })
+        if (JSON.stringify(replay) !== before) throw Error('Bilan crédité une deuxième fois')
+      }
     }
     return replica.revision
   })

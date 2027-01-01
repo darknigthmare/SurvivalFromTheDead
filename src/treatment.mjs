@@ -94,7 +94,7 @@ export function treatmentStep(g, input, dt, hasSupply, apply) {
     p.melee ||
     p.burstLeft ||
     Math.abs(input.lean || 0) > 0.08 ||
-    g.tokyo?.work ||
+    (g.tokyo?.work && (!g.squad || p.slot === g.tokyo.work.slot)) ||
     g.paris?.recording ||
     (g.manhattan?.task && p.slot === g.manhattan.task.slot) ||
     input.use ||

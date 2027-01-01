@@ -576,7 +576,8 @@ function district(parent, textures, economy) {
       d.position.y = q?.power && (!i || q.power === 'B') ? Math.min(1, (g.time - q.openedAt) / 1.6) * 5.24 : 0
     for (const { tower, panel, bar, dial } of indicators) {
       const ready = panel === target,
-        work = q?.work?.code === panel.code ? q.work.elapsed / panel.duration : 0
+        current = q?.work ?? q?.remoteWork,
+        work = current?.code === panel.code ? current.elapsed / panel.duration : 0
       tower.material.color.setHex(
         panel.code === 'X' && state.open === 1 ? 0x75ffbc : ready ? (dark ? 0xff6a24 : 0x61ffdc) : 0xdb803c,
       )
@@ -603,7 +604,7 @@ export function tokyoDistrict(scene, textures, economy) {
   scene.add(root)
   const areas = new Map()
   const show = (g) => {
-    root.visible = g?.mode === 'tokyo'
+    root.visible = g?.mode === 'tokyo' || (g?.operation === 'tokyo' && g.phase !== 'refuge')
     if (!root.visible) return null
     const key = g.tokyo?.ward?.route ?? 'station'
     if (!areas.has(key)) {

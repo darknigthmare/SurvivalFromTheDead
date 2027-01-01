@@ -136,6 +136,7 @@ function materialise(g, b, crew) {
       b.returning.pop()
       a.pace = returning.pace
       a.plates = returning.plates
+      if (returning.scars) a.scars = returning.scars
     }
     a.sector = b.id
     a.flank = (b.id % 3) - 1
@@ -181,7 +182,7 @@ function retire(g, crew) {
       }
       front.groups.push(group)
     }
-    group.returning.push({ id: a.id, kind: a.kind, pace: a.pace, plates: a.plates })
+    group.returning.push({ id: a.id, kind: a.kind, pace: a.pace, plates: a.plates, scars: a.scars })
     group.count++
     deactivate(front, 1)
     g.actors.splice(i, 1)

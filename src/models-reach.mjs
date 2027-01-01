@@ -1,3 +1,4 @@
+import { doorContact } from './air-contact.mjs'
 import clips from './art/gesture.json' with { type: 'json' }
 
 // Absolute times for both views and all three seats of a stretcher. Bindings
@@ -40,6 +41,9 @@ export function handAction(g, s, controls, act) {
       twist: Math.sin(t * 5 * Math.PI) * (treatment.side || 1),
     }
   }
+  const handle = doorContact(g.flight, g.flight?.crank)
+  if (handle)
+    return { grabbing: handle.weight, phase: g.flight.crank, twist: 0.55 * Math.sin(g.flight.crank * 4) }
   if (controls.inspect && s.diegetic) return { reader: 1 }
   const task = g.manhattan?.task,
     work = g.tokyo?.work

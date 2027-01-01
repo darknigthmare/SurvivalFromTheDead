@@ -1,5 +1,13 @@
 # Instruments et gestes de terrain
 
+## Nouveautés de la 0.15
+
+À bord des [trois vols](APPUIS.md), appuyez sur **L** pour assourdir les pas. Avancez quand les moteurs montent en régime. Un bagage renversé peut réveiller un malade avant la prochaine alarme. Le récepteur indique la menace en cabine.
+
+À pied, approchez d’un coffret de la [rocade](ROCADE.md) et regardez la ligne d’action. **E** envoie le courant au dépôt, à la rue ou aux soins. Pour l’évacuation sud, gardez deux voyants bleus. Au ponton, **V** sur le plan désigne la vedette de Survie classique. **E** permet de monter. Le compas donne le cap de la balise puis du quai de retour.
+
+À [Tokyo en escouade](TOKYO.md), le boîtier affiche le premier équipier attendu en X et en Y. Dans la rame, chaque voix sur R ou S apparaît au pupitre et au poignet. Si un équipier se déconnecte, sa voix reste inscrite et la validation attend son retour ou la libération de la place.
+
 ## Nouveautés de la 0.14
 
 Au départ du cargo, retournez-vous pour trouver le cockpit. Au port, **I** puis **E** font défiler les trois postes de la rocade. Deux alimentations rendent le Dépôt Sud disponible si le mode autorise l’évacuation. Dans le quartier de Tokyo, vérifiez la fréquence du prochain objectif après le terminus.

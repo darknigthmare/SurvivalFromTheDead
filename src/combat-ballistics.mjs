@@ -11,6 +11,7 @@ const materials = {
   bench: [0.24, 'wood', 0.38],
   stall: [0.31, 'wood', 0.39],
   shutter: [0.49, 'sheet', 0.47],
+  garage: [0.49, 'sheet', 0.47],
   barricade: [0.67, 'timber', 0.58],
 }
 

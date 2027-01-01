@@ -19,7 +19,7 @@ for (const path of ['dist-web', 'node_modules/ws']) {
 const windows = [
   '@echo off',
   'cd /d "%~dp0"',
-  'echo MASSILIA 0.14 - HEBERGER ET JOUER',
+  'echo MASSILIA 0.15 - HEBERGER ET JOUER',
   'choice /c 23468 /n /m "Nombre de joueurs [2,3,4 ou 6,8 en PvP] : "',
   'set /a N=%errorlevel%+1',
   'if "%N%"=="6" set N=8',
@@ -36,7 +36,7 @@ await writeFile(folder + '/Jouer.cmd', windows.join('\r\n'))
 const resumeWindows = [
   windows[0],
   windows[1],
-  'echo MASSILIA 0.14 - REPRISE',
+  'echo MASSILIA 0.15 - REPRISE',
   ...windows.slice(7).map((line) => line.replace('--listen %N%', '--resume')),
 ]
 await writeFile(folder + '/Reprendre.cmd', resumeWindows.join('\r\n'))
@@ -64,7 +64,7 @@ exec node scripts/serve.mjs --listen "$size"
 await writeFile(folder + '/Jouer.command', unix, { mode: 0o755 })
 await writeFile(
   folder + '/LIRE-MOI.txt',
-  `SURVIVAL FROM THE DEAD    /    MASSILIA 0.14    /    HÉBERGER ET JOUER
+  `SURVIVAL FROM THE DEAD    /    MASSILIA 0.15    /    HÉBERGER ET JOUER
 
 I déplie le terminal. E change la balise sur le terminal ouvert.
 Rabattez-le avec I puis utilisez E pour agir. L active la marche accroupie.
@@ -120,6 +120,10 @@ entraîne le groupe. Au Carrefour, l’ordre d’arrivée alterne les deux camps
 Après le cargo, marquez 35 points. Tenez le poste sans adversaire dans le
 cercle pour gagner 1 point par seconde. Chaque adversaire abattu vaut 3 points.
 La réanimation reste possible pendant les 8 secondes avant le retour automatique.
+Dans Tokyo, rejoignez X avant de monter dans le train. Verrouillez D. Avec E,
+votez chacun en R (refuge) ou S (triage). Une nouvelle pression annule le vote.
+À égalité, la rame dessert le refuge. Sortez ensemble en Y. Après la mission
+du quartier choisi, rejoignez Z et tenez huit secondes pour sauver le butin.
 Dans Dernière vedette, deux cargos survolent le port. E au ponton nord réserve
 une place. Tenez 16 secondes, sans quitter le quai. Les places sont individuelles.
 Avant de réserver, E sur la radio du garde-corps propose ou accepte 22 secondes
@@ -146,7 +150,7 @@ L’équipement solo reste dans le navigateur.
 CHANGER DE PC HÔTE OU REPRENDRE
 Pendant la partie sur invitation, dans la fenêtre du serveur, tapez S puis Entrée.
 Le serveur s’arrête. Conservez le fichier Relais.massilia ou copiez-le à côté du
-lanceur sur le nouveau PC, dans une nouvelle extraction du paquet 0.14. Lancez
+lanceur sur le nouveau PC, dans une nouvelle extraction du paquet 0.15. Lancez
 Reprendre.cmd ou sh Reprendre.command et partagez la nouvelle invitation.
 Rejoignez dans le même ordre pour retrouver vos places. Il faut au moins deux
 joueurs. Le dernier point automatique date normalement de moins de 5 s de jeu.

@@ -111,10 +111,10 @@ export function skinResponse(material, human, passenger = false, serial = 0, kin
   const gaze = new Vector4(0, 0, 0, passenger ? 1 : 0)
   const stain = new Vector4(0, 0, 0, 0)
   const complexion = human ? 0 : 1
+  const skinSeed = 1 + ((serial * 13 + kind.length * 7) % 89) * 0.173
+  const decay = { value: human || passenger ? 0 : skinSeed }
   material.onBeforeCompile = (shader) => {
-    shader.uniforms.decaySeed = {
-      value: human || passenger ? 0 : 1 + ((serial * 13 + kind.length * 7) % 89) * 0.173,
-    }
+    shader.uniforms.decaySeed = decay
     shader.uniforms.gaze = { value: gaze }
     shader.uniforms.contactMark = { value: stain }
     shader.uniforms.exposedFace = { value: complexion }
@@ -130,7 +130,7 @@ export function skinResponse(material, human, passenger = false, serial = 0, kin
         .replace(
           '#include <roughnessmap_fragment>',
           `#include <roughnessmap_fragment>
-      float thread=texelRoughness.r-.502;
+      float thread=texelRoughness.a-.502;
       diffuseColor.rgb*=1.+thread*.56;
       vec3 tissue=restPosition;
       float faceZone=exposedFace*smoothstep(1.48,1.54,tissue.y)*(1.-smoothstep(1.671,1.71,tissue.y))
@@ -172,7 +172,11 @@ export function skinResponse(material, human, passenger = false, serial = 0, kin
         #include <opaque_fragment>`,
         )
   }
-  return (impact, trauma, pain, hit, lost = 0, time = 0, closure = 0) => {
+  return (impact, trauma, pain, hit, lost = 0, time = 0, closure = 0, disease = 0) => {
+    if (passenger) {
+      gaze.w = 1 - disease
+      decay.value = disease > 0 ? skinSeed : 0
+    }
     gaze.z = closure
     gaze.x = 0.944 * Math.tanh(3.21 * Math.sin(time * 1.15)) + 0.263 * Math.sin(7.7 * time)
     gaze.y = 0.28 * Math.cos(time * 2.22) + 0.221 * Math.sin(time * 7.4)

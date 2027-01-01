@@ -6,7 +6,7 @@ Dans la soute, attendez le râle et le mouvement d’épaule. Sortez de l’axe 
 
 Un marcheur qui n’a rien repéré laisse retomber ses bras. À distance, approchez dans son dos en surveillant les flaques, votre vitesse et les sources de bruit. Une silhouette vue, une trace, un mouvement proche, une détonation ou une consigne de horde peuvent lancer la poursuite. Lorsque la dernière piste s’éteint, les isolés reviennent au repos. Les vagues envoyées contre un objectif conservent leur destination.
 
-Au départ du cargo, surveillez la banquette et le sol de la rampe. Un infecté au repos ne pousse personne et ne frappe pas. Le réveil déplace le buste puis les appuis vers l’allée. À bord des deux autres vols, évacuer un voyageur avant sa transformation retire ce danger. L’identité et l’emplacement sont conservés lors du changement de modèle. La tenue peut changer à cet instant.
+Au départ du cargo, surveillez la banquette et le sol de la rampe. Un infecté au repos ne pousse personne et ne frappe pas. Le réveil déplace le buste puis les appuis vers l’allée. À bord des deux autres vols, évacuer un voyageur avant sa transformation retire ce danger. La transformation conserve la personne, sa tenue et la trace de sa blessure. L’animation de la marche utilise deux passages enregistrés, synchronisés sur les appuis. En réseau, les jambes et le corps parcourent le même segment confirmé, sur 80 ms au plus.
 
 ## Reconnaître la menace
 
@@ -26,6 +26,8 @@ Mesures pour une cible immobile au même étage. La portée part du bord du cyli
 Une cloison fermée, une cible sortie du cône ou devenue hors de portée annulent les dégâts à l’impact. Une blessure grave à la tête ou la perte d’un membre peut interrompre le geste. Le recul continue de passer par les collisions du secteur. La perte d’un avant-bras réduit la puissance. Celle d’une jambe réduit l’allure. Quand les deux tibias manquent, la hauteur visée descend avec le bassin.
 
 ## Impacts et appuis
+
+Une plaque touchée conserve les six derniers points distincts par infecté, casque compris. L’empreinte tourne avec la protection et reste visible à courte portée. Une reconnexion recharge les repères depuis le serveur. Les tirs répétés au même endroit ne percent pas l’acier.
 
 Sur le blindé et la brute, l’insert de face et celui du dos arrêtent les balles. Le casque protège la calotte et l’arrière du crâne. Un impact métallique émet des étincelles et un son sec. Aucune perte de vie, aucun cumul sur le membre, aucune blessure ou interruption de frappe. Le bruit peut toutefois attirer d’autres infectés. La visière relevée laisse une ouverture de face. Le cou, le bas du ventre, les flancs et les membres restent exposés. Les protections sont des volumes de jeu projetés dans l’axe du tir. Un gilet de joueur garde sa propre règle d’usure.
 

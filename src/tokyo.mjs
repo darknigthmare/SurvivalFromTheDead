@@ -1,3 +1,4 @@
+import { divideReward } from './operations.mjs'
 import { wardGoal, wardTarget, stepWard } from './tokyo-ward.mjs'
 import { board, journeyGoal, journeyTarget, travel } from './tokyo-journey.mjs'
 import { focusedCase } from './search.mjs'
@@ -68,12 +69,12 @@ export const shutters = [
   { x: -51.5, z: 13, w: 11, d: 0.92, h: 6 },
 ]
 const spaces = []
-function space(mask) {
+export function platformSpace(mask) {
   return (spaces[mask] ??= createSpace([...walls, ...shutters.filter((_, i) => !(mask & (1 << i)))], 0, 69))
 }
 const radio = (g, text) => g.events.push({ type: 'radio', text })
 export function flyTokyo(g) {
-  g.baseSpace = space(0)
+  g.baseSpace = platformSpace(0)
   g.tokyo = {
     power: null,
     radio: false,
@@ -169,6 +170,19 @@ export function trainState(g) {
 export function tokyoGoal(g) {
   const q = g.tokyo,
     to = tokyoTarget(g)
+  if (g.tokyo.assembly) return g.tokyo.assembly
+  if (q.remoteWork) {
+    const t = q.remoteWork
+    return (
+      'J' +
+      (t.slot + 1) +
+      ' · ' +
+      panels[t.code].name +
+      ' · ' +
+      Math.floor((100 * t.elapsed) / panels[t.code].duration) +
+      ' %'
+    )
+  }
   if (q.ward) return wardGoal(g)
   if (q.journey) return journeyGoal(g)
   if (q.work)
@@ -189,6 +203,7 @@ export function tokyoGoal(g) {
 function complete(g, code) {
   const q = g.tokyo
   const pay = (amount) => {
+    if (g.squad) return divideReward(g, amount)
     g.player.loot += amount
     loot(g.match, 'local', amount)
   }
@@ -277,7 +292,7 @@ export function stepTokyo(g, input, dt, pickup, distraction) {
     p = g.player
   g.prompt = null
   if (g.decoy && g.time >= g.decoy.until) g.decoy = null
-  if (input.decoy) distraction(g)
+  if (input.decoy && !g.squad) distraction(g)
   if (q.ward) return stepWard(g, input, dt, pickup)
   if (q.journey) return travel(g, input, dt, pickup)
   if (q.called != null && g.time - q.called >= 8.25 && !q.braking) {
@@ -290,7 +305,7 @@ export function stepTokyo(g, input, dt, pickup, distraction) {
   }
   if (q.power && !q.doors && g.time >= q.openedAt + 1.6) {
     q.doors = q.power === 'B' ? 3 : 1
-    g.baseSpace = space(q.doors)
+    g.baseSpace = platformSpace(q.doors)
     g.navigate = navigator(g)
     wave(
       g,
@@ -309,7 +324,7 @@ export function stepTokyo(g, input, dt, pickup, distraction) {
     )
   }
   const near = (a) => distance(a, p) < (a.code === 'X' ? 4.5 : 2.55) && clear(p, a, 0.9, 0.9, 0.1, g)
-  if (q.work) {
+  if (q.work && (!g.squad || q.work.slot === p.slot)) {
     const panel = panels[q.work.code]
     if (!near(panel) || input.fire || input.melee || input.sprint || input.use) {
       q.work = null
@@ -329,7 +344,15 @@ export function stepTokyo(g, input, dt, pickup, distraction) {
   }
   const panel = Object.values(panels).find(near)
   if (panel) {
+    if (q.work) {
+      g.prompt = {
+        action: 'use',
+        text: 'J' + (q.work.slot + 1) + ' · ' + panels[q.work.code].name + ' en cours',
+      }
+      return
+    }
     const id = panel.code
+    if (g.squad && id === 'X' && g.extraction) return
     if (
       (id === 'I' && q.radio) ||
       (id === 'G' && q.power) ||
@@ -351,7 +374,7 @@ export function stepTokyo(g, input, dt, pickup, distraction) {
               : null
     g.prompt = { action: 'use', text: reason || panel.action }
     if (!reason && input.use && !input.fire && !input.sprint && !input.melee) {
-      q.work = { code: id, elapsed: 0 }
+      if (!(g.squad && id === 'X')) q.work = { code: id, elapsed: 0, ...(g.squad ? { slot: p.slot } : {}) }
       if (id === 'X') g.extraction = { exit: { ...panel, kind: 'rail' }, progress: 0 }
       g.events.push({ type: 'build' })
     }

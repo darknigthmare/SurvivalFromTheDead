@@ -127,7 +127,9 @@ export class Surface extends Assembly {
     const axis = new T.Vector3(...end).sub(origin)
     const v = new T.Vector3().crossVectors(new T.Vector3(1, 0, 0), axis).normalize()
     const right = new T.Vector3().crossVectors(axis, v).normalize()
-    this.sweep(c, rows, count, ([along, r, crease = 0], u, j) => {
+    // Keep eight samples around the face and trunk. Distant sleeves
+    // and legs occupy only a handful of pixels across the elbow or knee.
+    this.sweep(c, rows, this.distant ? 6 : count, ([along, r, crease = 0], u, j) => {
       const a = u * Math.PI * 2
       const wave = Math.sin(4 * a + j * 0.94) + Math.cos(a * 3 - j * 0.17)
       // Pronator and extensor masses taper to the radial and ulnar ridges.

@@ -1,4 +1,4 @@
-# Massilia 0.14 — de la cabine aux terrasses
+# Massilia 0.15 — de la cabine aux terrasses
 
 ## Survol et saut HALO
 
@@ -62,11 +62,12 @@ Les touches sont celles du profil par défaut. **M** ouvre le plan de cabine des
 
 Dans le cargo, l’un des deux infectés est affaissé sur une assise et le second gît sur la rampe. Dans ML 218, cherchez un passager prostré sur un siège côté allée. Dans Aster 07, regardez au sol entre les lits. La caméra peut les apercevoir pendant la cinématique. Ils restent immobiles jusqu’à la prise de contrôle. Ils sont vulnérables avant de se relever.
 
-- Un pas à moins de 2,14 m peut déclencher le réveil. Accroupi, vous pouvez approcher jusqu’à 1,19 m. Un sprint porte jusqu’à 5,24 m. Un tir sans modérateur s’entend dans toute la cabine.
+- Appuyez sur **L** dès la prise de contrôle. En escouade, tous les membres actifs doivent rester accroupis pour conserver le silence. Le rayon de détection immédiate tombe de 2,14 m à 59 cm. Les pas peuvent se faire entendre au-delà, surtout pendant un creux du moteur. Un tir sans modérateur s’entend dans toute la cabine.
+- Deux bagages dépassent sur le bord de l’allée. Ralentissez avant de les frôler. Leur chute alerte même les infectés plus éloignés. Surveillez les indications **Pas discrets**, **Chute de bagage** et **Silence maintenu**.
 - La tête se redresse avant le torse. Le personnage avance progressivement dans l’allée. Le réveil dure 1,56 s sur un siège, 2,06 s au sol et 2,16 s sur un lit. Le passage d’une personne peut retarder la sortie dans l’allée jusqu’à 0,68 s. Les attaques attendent la fin de la transition.
-- Si l’alarme démarre avant tout autre stimulus, elle réveille les occupants infectés restants. Toutes les quinze secondes sur les vols civils, la contamination gagne les sections voisines. Un voyageur encore présent peut changer d’état sur son siège ou son lit. Il garde son identifiant et sa position. Un voyageur secouru ne se transforme plus. Une section vidée à temps ne produit aucun remplaçant.
+- En restant discret, vous pouvez traverser le premier signal sans provoquer de réveil. La dernière alarme impose le réveil à 14 s dans le cargo et à 8 s dans les deux autres vols. Toutes les quinze secondes sur les vols civils, la contamination gagne les sections voisines. Un voyageur encore présent peut changer d’état sur son siège ou son lit. Il garde son identifiant et sa position. Un voyageur secouru ne se transforme plus. Une section vidée à temps ne produit aucun remplaçant.
 
-Les tests `tests/cabin-wake.test.mjs` et `tests/cockpit.test.mjs` suivent les identités dès le départ sur six graines par vol, puis contrôlent la reprise serveur pendant le réveil et pendant un appel radio. Le passage de passager à infecté réutilise la position de départ mais change de modèle. Il reste une différence d’habillement et de posture au moment de ce changement.
+Les tests `tests/cabin-wake.test.mjs` et `tests/cockpit.test.mjs` suivent les identités dès le départ sur six graines par vol, puis contrôlent la reprise serveur pendant le réveil et pendant un appel radio. Le passager garde sa tenue, ses blessures et son squelette. La peau et le regard évoluent pendant le redressement. Les [mesures des appuis et de l’audition](APPUIS.md) détaillent le protocole et ses limites.
 
 Les cotes ont été relevées dans les maillages. Le brancard Aster équipé, support de perfusion compris, mesure 2,141 × 0,718 × 1,784 m. Les trois palettes de fret font 1,20 × 1,00 m pour 144 mm d’épaisseur. Les colis se déplacent avec leur palette, tandis que le bâti reste fixé au plancher. La baie ouverte des appareils civils laisse 1,233 m entre ses montants à hauteur du bassin. Son linteau commence à 1,906 m du pont. Ces dimensions décrivent les accessoires du jeu.
 

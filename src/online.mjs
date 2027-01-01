@@ -1,3 +1,5 @@
+import { linkPose } from './infected-view.mjs'
+import { restoreTokyo } from './tokyo-team.mjs'
 import { restoreManhattan } from './manhattan.mjs'
 import { restoreParis } from './paris.mjs'
 import { playDeparture } from './ferry-departure.mjs'
@@ -19,11 +21,13 @@ import { traceVehicle } from './vehicle-impact.mjs'
 import { receiveFleet } from './vehicle-smoothing.mjs'
 
 // Les modèles Three.js restent attachés aux mêmes objets entre deux paquets.
-function mergeById(old = [], fresh) {
+function mergeById(old = [], fresh, from, to) {
+  const now = performance.now()
   const byId = new Map(old.map((o) => [o.id, o]))
   return fresh.map((o) => {
     const body = byId.get(o.id)
     if (!body) return { ...o }
+    if (to !== undefined) linkPose(body, o, from, to, now)
     // Une silhouette réveillée perd notamment rest et rise. L'identité
     // du modèle reste stable, ses propriétés reflètent la vue courante.
     for (const key in body) if (!Object.hasOwn(o, key)) delete body[key]
@@ -36,6 +40,8 @@ export function applyFrame(game, state) {
   if (
     game.phase === world.phase &&
     game.manhattan?.room === world.manhattan?.room &&
+    game.tokyo?.journey?.stage === world.tokyo?.journey?.stage &&
+    world.tokyo?.journey?.stage !== 'boarding' &&
     game.metro?.aboard === world.metro?.aboard &&
     !['rear', 'shouldered', 'stretcher'].includes(player.carryPose) &&
     game.player &&
@@ -47,6 +53,10 @@ export function applyFrame(game, state) {
     player.yaw = game.player.yaw
     player.pitch = game.player.pitch
   }
+  const previousActors =
+    world.flight && game.flight?.passengers
+      ? [...(game.actors ?? []), ...game.flight.passengers]
+      : game.actors
   if (world.flight) {
     restoreCabin(world.flight)
     world.flight.passengers = mergeById(game.flight?.passengers, world.flight.passengers)
@@ -54,6 +64,7 @@ export function applyFrame(game, state) {
   if (world.sos?.team && game.sos?.team) world.sos.ally = Object.assign(game.sos.ally, world.sos.ally)
   if (world.alps?.noor && game.alps?.noor) world.alps.noor = Object.assign(game.alps.noor, world.alps.noor)
   if (world.vault) world.baseSpace = vaultSpace(world.vault)
+  else if (world.tokyo) restoreTokyo(world)
   else if (world.manhattan) restoreManhattan(world)
   else if (world.paris) restoreParis(world)
   else if (world.alps) world.baseSpace = alpineSpace()
@@ -61,7 +72,7 @@ export function applyFrame(game, state) {
   if (game.phase !== world.phase || game.baseSpace !== world.baseSpace) game._space = null
   if (world.metro) restoreMetroSpace(world.metro)
   if (world.heights) restoreHeights(world.heights, player)
-  if (extraction && !world.paris && !world.manhattan) {
+  if (extraction && !world.paris && !world.manhattan && !world.tokyo) {
     extraction.exit = world.vault
       ? shafts.find((e) => e.kind === extraction.exit.kind)
       : world.alps
@@ -77,7 +88,7 @@ export function applyFrame(game, state) {
     vehicles,
     vehicle: vehicles.find((v) => v.id === player.vehicleId) ?? null,
     hooks: game.hooks ?? { traceVehicle },
-    actors: mergeById(game.actors, actors),
+    actors: mergeById(previousActors, actors, game.phase === world.phase ? game.time : NaN, world.time),
     mates: mergeById(game.mates, mates),
     crates: mergeById(game.crates, crates),
     extraction,

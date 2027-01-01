@@ -1,4 +1,6 @@
-import { stations, connected, switchable } from './outer-port.mjs'
+import { stations, connected, switchable, circuit, circuits, infirmary, treatedAt } from './outer-port.mjs'
+import { canSail } from './crossing.mjs'
+import { crossingMarkers } from './crossing-hud.mjs'
 import { drawManhattan } from './manhattan-map.mjs'
 import { drawTokyo } from './tokyo-map.mjs'
 import { drawEarth } from './earth-map.mjs'
@@ -201,16 +203,35 @@ export function drawMap(ctx, game, mode, size = ctx.canvas.width, mini = false, 
       ctx.fillRect(s.x - s.w / 2, s.z - s.d / 2, s.w, s.d)
     }
   if (!portOnly && (!game || switchable(game))) {
+    if (canSail(game) || game?.crossing) crossingMarkers(ctx, game, colors, mini)
     ctx.save()
     ctx.font = 'bold 6px "Barlow Condensed"'
     ctx.lineWidth = 2
     ctx.strokeStyle = '#10181d'
+    for (const c of game?.destructibles ?? [])
+      if (c.kind === 'garage' && c.hp && !c.open) {
+        ctx.fillStyle = colors.danger
+        ctx.fillRect(c.x - c.w * 0.5, c.z - 0.62, c.w, 1.24)
+      }
     for (const point of stations) {
-      ctx.fillStyle = game?.mission?.feeds?.includes(point.mark) ? colors.mint : '#f8bc74'
+      const line = circuit(game, point.mark)
+      const label = line ? point.mark + ' · ' + circuits[line] : point.name
+      if (line === 'clinic' && !treatedAt(game, point)) {
+        const med = infirmary(point)
+        ctx.fillStyle = colors.mint
+        ctx.fillRect(med.x - 1, med.z - 3.5, 2, 7)
+        ctx.fillRect(med.x - 3.5, med.z - 1, 7, 2)
+      }
+      if (line === 'lights') {
+        ctx.fillStyle = '#ffcb634a'
+        ctx.fillRect(point.x - 27, point.z + 15, 54, 10)
+        ctx.fillRect(point.x - 4.35, point.z - 18, 8.7, 36)
+      }
+      ctx.fillStyle = line === 'depot' ? colors.ally : line === 'clinic' ? colors.mint : '#f8bc74'
       ctx.fillRect(point.x - 4, point.z - 4, 8, 8)
       if (!mini) {
-        ctx.strokeText(point.name, point.x, point.z - 7)
-        ctx.fillText(point.name, point.x, point.z - 7)
+        ctx.strokeText(label, point.x, point.z - 7)
+        ctx.fillText(label, point.x, point.z - 7)
       }
       ctx.fillStyle = '#10181d'
       ctx.fillText(point.mark, point.x, point.z + 2)

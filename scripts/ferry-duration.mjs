@@ -12,6 +12,7 @@ const n = Number(process.argv[2] ?? 100)
 const seconds = Number(process.argv[3] ?? 2700)
 if (![16, 32, 64, 100].includes(n) || !Number.isSafeInteger(seconds) || seconds < 1)
   throw Error('Effectif ou durée invalide')
+const protocol = process.argv.includes('--legacy') ? 1 : 2
 const start = performance.now()
 const times = [],
   perPacket = []
@@ -31,6 +32,7 @@ function report() {
   console.log(
     JSON.stringify({
       n,
+      protocol,
       simulation: tick / 60,
       wall: +((performance.now() - start) / 1000).toFixed(2),
       rounds,
@@ -66,9 +68,10 @@ async function broadcast(g, clients, t) {
     strings = new Map()
   const pending = []
   for (const c of clients) {
-    const raw = largePacket(snapshot(g, c.slot, cache), strings, (c.encoder ??= {}))
+    const raw = largePacket(snapshot(g, c.slot, cache), strings, (c.encoder ??= { version: protocol }))
     const decodeView = (data) => {
-      const { state } = JSON.parse(data)
+      const { state, patch } = JSON.parse(data)
+      assert.equal(patch, protocol)
       unpackFormation(state, c.history)
       assert.equal(state.player.slot, c.slot)
       assert.ok(Number.isFinite(state.player.hp))
@@ -106,7 +109,7 @@ try {
         g = decode(encode({ id: 'charge-' + rounds, g })).g
         restarts++
         for (const c of clients) {
-          c.encoder = {}
+          c.encoder = { version: protocol }
           c.history = {}
         }
       }

@@ -87,7 +87,7 @@ COOP_PACKAGE=dist-coop node scripts/ferry-pair.mjs 16 --transfert
 COOP_PACKAGE=dist-coop node scripts/ferry-pair.mjs 100
 ```
 
-Le premier essai demande une bascule volontaire. Le second interrompt brutalement le principal. Tous deux effectuent une première manche de charge complète. La manche suivante attribue une identité éphémère à chaque siège. Le principal envoie les billets de secours après réception de la sauvegarde par le second service. Dès que tous sont au sol, le banc provoque la relève. Il contrôle ensuite les places, la continuité de la manche et les bilans. Chaque participant se reconnecte avec son billet après la fin pour demander son reçu une seconde fois. Enfin, les deux registres locaux tentent à nouveau de régler chaque compte avec davantage de butin. Le bilan doit rester strictement identique.
+Le premier essai demande une bascule volontaire. Le second interrompt brutalement le principal. Tous deux terminent au moins une manche de charge avant la relève. Depuis la version 0.15, chaque client de la sonde utilise le même profil éphémère de la première connexion à la dernière relecture. Le numéro de place peut changer entre deux manches. Le compteur de parties doit rester associé à la bonne personne et augmenter exactement une fois par manche. Le principal envoie les billets de secours après réception de la sauvegarde par le second service. Dès que tous sont au sol, le banc provoque la relève. Il contrôle ensuite les places, la continuité de la manche et les bilans. Chaque participant se reconnecte avec son billet après la fin pour demander son reçu une seconde fois. Enfin, les deux registres locaux vérifient la présence de la même série complète et ordonnée de reçus sur chaque compte. Chaque disque tente à nouveau de régler la première et la dernière manche avec davantage de butin. Le bilan doit rester strictement identique.
 
 ### Résultats locaux de la relève 0.14
 
@@ -102,16 +102,53 @@ Ces quatre essais sous Linux ont utilisé deux processus Node.js par palier sur 
 
 Les **212 billets** ont rendu à chacun sa place dans sa manche. La nouvelle demande de règlement sur chacun des deux disques n’a modifié aucun solde. Les simulations à 32 et 64 se reproduisent respectivement avec `node scripts/ferry-pair.mjs 32` et `node scripts/ferry-pair.mjs 64 --transfert`.
 
+### Endurance locale des salons privés en 0.15
+
+Sur Linux avec Node.js 22, la valeur `--wall` donne la durée minimale en secondes avant la relève. Une manche en cours se termine naturellement. La manche de relève et les vérifications des disques viennent ensuite. Le banc local attend entre 15 et 2 700 secondes et publie le rapport JSON à la fin de la sonde. Il n’inscrit aucune clé de profil dans les mesures.
+
+```sh
+COOP_PACKAGE=dist-coop node scripts/ferry-pair.mjs 16 --wall=300
+COOP_PACKAGE=dist-coop node scripts/ferry-pair.mjs 32 --wall=300
+COOP_PACKAGE=dist-coop node scripts/ferry-pair.mjs 64 --transfert --wall=300
+COOP_PACKAGE=dist-coop node scripts/ferry-pair.mjs 100 --transfert --wall=300
+```
+
+Le tableau donne les mesures de la boucle locale avec plusieurs paliers et des rendus logiciels concurrents. Le ping et l’intervalle entre deux états portent sur la phase de charge. Le délai de reprise et les reçus relus portent sur la manche suivante. À 16 et 32, le principal a été interrompu brutalement. À 64 et 100, le transfert a été demandé au principal. Les trois premières mesures ont créé les profils au début de la manche de relève. À 100, la nouvelle sonde a conservé les profils sur toute la durée de l’essai.
+
+| Joueurs | Charge réelle | Manches complètes | États | Ping p95 | Intervalle p95 | Reconnexion de tous | Reçus relus |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 16 | 305,19 s | 8 | 48 664 | 54 ms | 141 ms | 145 ms | 16 |
+| 32 | 305,09 s | 8 | 96 016 | 90 ms | 162 ms | 276 ms | 32 |
+| 64 | 347,67 s | 7 | 127 856 | 315 ms | 465 ms | 2 298 ms | 64 |
+| 100 | 328,73 s | 7 | 196 598 | 179 ms | 369 ms | 1 480 ms | 100 |
+
+À 100, un essai à priorité réduite sous forte concurrence CPU s’est arrêté après **242,31 s** avec quatre manches complètes. Un client a perdu la connexion ou cessé de recevoir des états. Le ping p95 atteignait 1 048 ms. La sonde distingue désormais une fermeture de socket d’une absence de trames. La reprise de l’essai à priorité normale, reportée dans le tableau, a transmis 2 756 540 339 octets de trames descendantes, avant en-têtes. Sur les 30 911 pings, 30 889 réponses avaient été comptées à la fermeture des connexions. Les 22 pings en attente ne permettent pas de mesurer les pertes de paquets sur un réseau distant. Aucun trou dans l’horloge simulée des états successifs n’a été détecté. La charge concurrente varie entre les essais, ce qui empêche de déduire une courbe de capacité du seul ping.
+
+#### Continuité des profils entre les manches
+
+Une deuxième série impose une identité persistante dès le premier départ, contrôle son compteur au début et à la fin de chaque manche, puis vérifie la même série de règlements sur les deux disques. Pour reproduire la série à 16, 32 et 64 places, remplacez `--wall=300` par `--wall=90`. À 100, la même mesure de 328,73 s figure dans les deux tableaux. Le RSS correspond au maximum échantillonné toutes les secondes sur le principal pendant la charge. La colonne des règlements inclut la relève.
+
+| Joueurs | Charge | Reprise après coupure | Parties par profil | Règlements uniques | RSS principal |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 16 | 100,22 s | 2 365 ms | 3 | 48 | 151 476 Kio |
+| 32 | 123,51 s | 2 346 ms | 3 | 96 | 199 944 Kio |
+| 64 | 111,79 s | 6 443 ms | 3 | 192 | 262 724 Kio |
+| 100 | 328,73 s | 1 480 ms | 8 | 800 | 330 084 Kio |
+
+Les deux registres ont conservé **1 136 règlements uniques** sur les 212 comptes. La relecture des reçus et les tentatives de crédit en double n’ont modifié aucun solde. À 100, la manche de relève a duré 60,66 s et le plus grand écart simulé entre la dernière vue du principal et la première vue du secours était de 117 ms. À 64, le délai de reprise supérieur à six secondes et l’intervalle p95 de 681 ms sous forte contention justifient un nouvel essai sur des machines dédiées avant d’ouvrir les grands salons.
+
+Ces essais utilisent une seule machine physique, les serveurs et les sondes occupant des processus distincts. Aucune mesure sur Internet ni sur trois GPU physiques n’est déduite de ce laboratoire. Les [45 minutes accélérées](DERNIERE-VEDETTE.md#endurance-accélérée-de-45-minutes) portent sur l’horloge de jeu. La validation de 45 minutes réelles par palier sur deux machines distantes reste ouverte.
+
 ### Deux machines de qualification distantes
 
-1. Réservez deux hôtes de test de même version 0.14 aux noms DNS contrôlés, un registre de test dédié et des dossiers locaux neufs. Suivez [l’installation sur deux machines](#installation-sur-deux-machines-de-confiance). Aucun autre participant ne doit rejoindre les salons. Choisissez le même nombre de places sur les deux hôtes et gardez accès à la commande de relève du principal.
+1. Réservez deux hôtes de test de même version 0.15 aux noms DNS contrôlés, un registre de test dédié et des dossiers locaux neufs. Suivez [l’installation sur deux machines](#installation-sur-deux-machines-de-confiance). Aucun autre participant ne doit rejoindre les salons. Choisissez le même nombre de places sur les deux hôtes et gardez accès à la commande de relève du principal.
 2. Sur un troisième poste équipé de Node.js, placez l’invitation complète du principal dans un fichier privé. Remplacez `secours.invalid` par l’origine HTTPS vérifiée du secours, avec le port si nécessaire, sans barre finale. Le programme contrôle les réponses HTTPS, les rôles, le jumelage et la disponibilité du registre. Seule l’origine attendue peut recevoir les billets.
 
 ```sh
 node scripts/ferry-private.mjs /chemin/prive/invitation.txt 2700 --releve=https://secours.invalid
 ```
 
-3. La durée est un minimum pour cet essai. Après 45 minutes, le banc termine la manche en cours puis commence celle de relève. À l’affichage de **RELÈVE PRÊTE**, dans les 22 secondes, tapez **B** puis Entrée sur la console du principal. Pour le service Docker jumelé sous Linux en version 0.14, envoyez à la place le signal de relève au seul conteneur principal depuis le répertoire de la configuration.
+3. La durée est un minimum pour cet essai. Après 45 minutes, le banc termine la manche en cours puis commence celle de relève. À l’affichage de **RELÈVE PRÊTE**, dans les 22 secondes, tapez **B** puis Entrée sur la console du principal. Pour le service Docker jumelé sous Linux en version 0.15, envoyez à la place le signal de relève au seul conteneur principal depuis le répertoire de la configuration.
 
 ```sh
 docker compose -f deploy/compose.peer.yaml -f deploy/compose.peer.public.yaml kill -s SIGQUIT massilia

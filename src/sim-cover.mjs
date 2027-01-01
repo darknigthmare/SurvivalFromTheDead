@@ -1,3 +1,5 @@
+import { pilot, berths } from './crossing.mjs'
+import { workshops, stations, infirmary } from './outer-port.mjs'
 import { rendezvous } from './evac-layout.mjs'
 import { ignite } from './hazards.mjs'
 import { metroStops } from './metro-layout.mjs'
@@ -88,6 +90,21 @@ export function initCover(g) {
     const c = shape(kind, x, z, turn)
     if (free(g, c)) place(g, c)
   }
+  installWorkshopDoors(g)
+}
+
+// Relay saves from the old ring road have no garage entries. Keep the
+// existing IDs of their shutters and improvised barricades when migrating.
+export function installWorkshopDoors(g) {
+  g.garagesInstalled = true
+  if (g.destructibles.some((c) => c.kind === 'garage')) return
+  for (const room of workshops)
+    for (const d of room.doors) {
+      const c = shape('shutter', d.x, d.z, false)
+      c.kind = 'garage'
+      c.open = d.open
+      place(g, c)
+    }
 }
 
 function inside(c, x, z, r) {
@@ -120,9 +137,18 @@ export function buildCover(g) {
         inside(c, a.x, a.z, (a.length ? a.length / 2 : (a.radius ?? 0.65)) + 0.18) ||
         (a.vault && inside(c, a.vault.end.x, a.vault.end.z, 1)),
     ) ||
-    [...exits, ...rendezvous, ...relays, ...metroStops, bunker, wreck.radio].some((e) =>
-      inside(c, e.x, e.z, 1.3),
-    )
+    [
+      ...exits,
+      ...stations,
+      ...stations.map(infirmary),
+      pilot,
+      berths[1].land,
+      ...rendezvous,
+      ...relays,
+      ...metroStops,
+      bunker,
+      wreck.radio,
+    ].some((e) => inside(c, e.x, e.z, 1.3))
   )
     return fail('Dégagez l’emplacement de la barricade')
   if (!consume(g.raid.bag, 'parts', 3)) return false
@@ -135,15 +161,18 @@ export function buildCover(g) {
 
 export function doorAction(g, input) {
   const p = g.player
-  const c = g.destructibles?.find((c) => c.kind === 'shutter' && c.hp && distance(p, c) < 2.45)
+  const c = g.destructibles?.find(
+    (c) => (c.kind === 'shutter' || c.kind === 'garage') && c.hp && distance(p, c) < 2.45,
+  )
   if (!c || p.vehicleId != null) return false
   const hp = c.batteredAt && !c.open ? ' · ' + Math.ceil((100 * c.hp) / c.maxHp) + ' %' : ''
   g.prompt = { action: 'use', text: c.open ? 'Fermer le rideau' : 'Ouvrir le rideau' + hp }
   if (!input.use) return true
+  if (c.kind === 'garage' && c.changed != null && g.time - c.changed < 0.56) return true
   if (
     c.open &&
     [...(g.squad ?? [p]), ...g.actors, ...(g.vehicles || [])].some(
-      (a) => !a.left && inside(c, a.x, a.z, a.length ? a.length / 2 : a.radius + 0.04),
+      (a) => !a.left && inside(c, a.x, a.z, a.length ? a.length / 2 : a.carryPose ? 0.72 : a.radius + 0.04),
     )
   ) {
     g.events.push({ type: 'message', text: 'Passage occupé', slot: p.slot })

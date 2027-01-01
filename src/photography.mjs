@@ -1,3 +1,4 @@
+import { optics } from './optical-path.mjs'
 import * as T from 'three'
 
 // Resolve the 3D image in linear light. The crosshair and text are drawn on a
@@ -14,7 +15,15 @@ export class Photograph {
       depthTest: false,
       depthWrite: false,
       uniforms: {
-        radiance: { value: this.buffer.texture },
+        radianceBuffer: { value: this.buffer.texture },
+        field: { value: new T.Vector2() },
+        origin: { value: new T.Vector3() },
+        toWorld: { value: new T.Matrix3() },
+        beam: { value: new T.Vector4(0, 0, 0, 0) },
+        lampTint: { value: new T.Color() },
+        port: { value: false },
+        waterTime: { value: 0 },
+        wetness: { value: 0 },
         depthField: { value: this.buffer.depthTexture },
         texel: { value: new T.Vector2() },
         lens: { value: new T.Vector2() },
@@ -27,12 +36,13 @@ export class Photograph {
         }`,
       fragmentShader: `
         varying vec2 coord;
-        uniform sampler2D radiance, depthField;
+        uniform sampler2D radianceBuffer, depthField;
         uniform vec2 texel,lens;
         float distanceAt(vec2 uv) {
           float d=texture2D(depthField,uv).r;
           return lens.x*lens.y/(lens.y-d*(lens.y-lens.x));
         }
+        ${optics}
         // Paired samples reject planar slopes and large depth discontinuities.
         float occlusion(float z,vec2 offset) {
           float a=z-distanceAt(coord-offset);
@@ -42,18 +52,21 @@ export class Photograph {
           return min(pair*1.65,1.)*(1.-smoothstep(.6,1.6,max(abs(a),abs(b))/limit));
         }
         vec3 highlight(vec2 offset) {
-          vec3 color=texture2D(radiance,coord+offset).rgb;
+          vec3 color=texture2D(radianceBuffer,coord+offset).rgb;
           return max(color-.65,0.);
         }
         void main(){
-          vec3 image=texture2D(radiance,coord).rgb;
+          vec3 image=texture2D(radianceBuffer,coord).rgb;
           float z=distanceAt(coord);
+          vec3 ray=vec3((coord-.5)*field,-1.);
+          if(port && z<93.) image=reflection(image,ray*z);
           if(z<72.) {
             vec2 r=texel*clamp(94./z,3.,17.);
             float ao=occlusion(z,r*vec2(.83,.45))+occlusion(z,r*vec2(-.45,.83))
               +occlusion(z,r*vec2(.36,0.))+occlusion(z,r*vec2(0.,.36));
             image*=1.-.105*ao;
           }
+          if(beam.w>0.) image=particulate(image,ray,z);
           vec2 offset=texel*4.;
           vec3 bloom=highlight(offset)+highlight(-offset)+highlight(offset*vec2(1.,-1.))+highlight(offset*vec2(-1.,1.));
           image+=bloom*.011;
@@ -78,7 +91,24 @@ export class Photograph {
     this.quad = new T.Mesh(new T.PlaneGeometry(2, 2), this.material)
     this.quad.frustumCulled = false
   }
-  expose(renderer, scene, camera, width, height) {
+  expose(renderer, scene, camera, width, height, g, lamp, motion, reflections) {
+    const u = this.material.uniforms
+    u.port.value = reflections && g.phase === 'ground' && !g.vault
+    u.wetness.value = g.phase === 'plane' ? 0 : (g.weather?.rain ?? 0)
+    u.waterTime.value = motion ? g.time : 0
+    const projection = camera.projectionMatrix.elements
+    u.field.value.set(2 / projection[0], 2 / projection[5])
+    camera.updateMatrixWorld()
+    u.origin.value.setFromMatrixPosition(camera.matrixWorld)
+    u.toWorld.value.setFromMatrix4(camera.matrixWorld)
+    if (lamp.intensity > 0) {
+      this.direction ??= new T.Vector3()
+      const v = this.direction
+        .subVectors(lamp.target.position, lamp.position)
+        .transformDirection(camera.matrixWorldInverse)
+      u.beam.value.set(v.x, v.y, v.z, Math.cos(lamp.angle))
+      u.lampTint.value.copy(lamp.color).multiplyScalar(Math.min(0.17, lamp.intensity * 0.0014))
+    } else u.beam.value.w = 0
     this.buffer.setSize(width, height)
     this.material.uniforms.texel.value.set(1 / width, 1 / height)
     this.material.uniforms.lens.value.set(camera.near, camera.far)

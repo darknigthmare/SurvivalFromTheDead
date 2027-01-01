@@ -1,4 +1,4 @@
-# Survival From The Dead — Bible de jeu 0.14
+# Survival From The Dead — Bible de jeu 0.15
 
 ## La promesse
 
@@ -6,12 +6,12 @@ Un cargo se dépressurise au-dessus de Massilia. La caisse de secours est encore
 
 Le projet vise un FPS/TPS photoréaliste mêlant survie, extraction et battle royale. Les trois décisions qui portent le jeu sont le moment du saut, la manière d’orienter la horde et le moment de partir. Chaque option doit avoir une conséquence visible dans le monde.
 
-**Version jouable** — Massilia 0.14 propose 16 modes solo et trois opérations d’équipe. Le port, les Hautes-Terres, le métro, les douanes, l’Aiguille Blanche et les deux rives de Paris et Manhattan accueillent des expéditions de deux à quatre. Le Carrefour et Dernière vedette opposent deux camps. Terre 1:1 ajoute quatre secteurs solo sur le globe. Le fichier autonome permet de jouer en solo. Les parties réseau utilisent le serveur Node.js. Les essais locaux de 45 minutes accélérées ont couvert 16, 32, 64 et 100 connexions WSS. La cible de 25 à 45 minutes sur Internet avec des joueurs en solo, duo ou escouade reste à éprouver.
+**Version jouable** — Massilia 0.15 propose 16 modes solo et trois opérations d’équipe. Le port, les Hautes-Terres, le métro, les douanes, l’Aiguille Blanche, Tokyo et les deux rives de Paris et Manhattan accueillent des expéditions de deux à quatre. Le Carrefour et Dernière vedette opposent deux camps. Terre 1:1 ajoute quatre secteurs solo sur le globe. Le fichier autonome permet de jouer en solo. Les parties réseau utilisent le serveur Node.js. Les essais locaux de 45 minutes accélérées ont couvert 16, 32, 64 et 100 connexions WSS. La cible de 25 à 45 minutes sur Internet avec des joueurs en solo, duo ou escouade reste à éprouver.
 
 ## Un départ, deux formes de réussite
 
 1. **Préparer.** On peut repartir gratuitement, prendre un lot dans l’entrepôt, acheter une protection ou lire au refuge une bande sauvée à la sortie précédente.
-2. **Dead Flight.** Le cargo est jouable dès le départ. Le malade assis et celui de la rampe sont présents avant le début du jeu. Le voisinage, le bruit et les alarmes précipitent leur réveil. On peut fouiller à gauche et remonter au cockpit pour demander des soins au sol ou le guidage en vol. La rampe permet un saut volontaire. À 24 s, le largage intervient automatiquement. Le départ HALO montre le secteur depuis l’avion, laisse le choix de l’ouverture après le saut et déclenche la sécurité à 135 m. La descente Express dure 6 s. Une correction de trajectoire à basse altitude évite les toits impraticables.
+2. **Dead Flight.** Le cargo est jouable dès le départ. Le malade assis et celui de la rampe sont présents avant le début du jeu. Le siège et l’emplacement au sol varient entre les parties. Se rapprocher, marcher au mauvais moment, tirer ou renverser un bagage peut les réveiller. Le moteur couvre une partie du bruit des pas. Dans les deux appareils civils, les passagers infectés gardent leur tenue et leurs blessures pendant la transformation. On peut fouiller à gauche et remonter au cockpit pour demander des soins au sol ou le guidage en vol. La rampe permet un saut volontaire. À 24 s, le largage intervient automatiquement. Le départ HALO montre le secteur depuis l’avion, laisse le choix de l’ouverture après le saut et déclenche la sécurité à 135 m. La descente Express dure 6 s. Une correction de trajectoire à basse altitude évite les toits impraticables.
 3. **Choisir un quartier.** L’axe central dessert vite le Quai Nord. Les entrepôts à l’est offrent des couloirs entre les conteneurs. À l’ouest, le couvert des rues étroites facilite aussi les embuscades. Au nord-ouest, l’épave M-217 attire les chasseurs d’archives. Au-delà des quatre premiers quartiers, [la rocade](ROCADE.md) donne accès à trois postes. Deux postes alimentés ouvrent une extraction au sud si le mode permet déjà le départ.
 4. **Décider de sortir.** Un joueur qui évacue conserve le butin et gagne 50 crédits. Dans un mode compétitif, la disparition du dernier rival provoque la victoire et rapporte 200 crédits. Une seule issue règle la partie. Les crédits et les objets déjà déposés au refuge survivent à la mort.
 5. **Revenir.** Le bilan présente pertes, gains, assurance et bande récupérée. Les 54 primes de contrat se retirent une fois chacune. Un objet engagé ne peut pas servir en même temps au refuge.
@@ -128,6 +128,8 @@ Les trois bandes de l’épave racontent une même matinée. Sept opérations in
 | Ana | Free Runners | Paradise Lost | Embarcadère |
 
 ## Les choix sur le terrain
+
+Les 26 ateliers de la rocade disposent de deux accès. Les postes O, E et S répartissent le courant entre le dépôt, les soins et l’éclairage. La vedette au repère V donne accès à un aller-retour en solo. La panne interrompt le trajet vers la balise. Réparer puis accoster au ponton ou au quai est rend le contrôle à pied et ajoute 95 crédits au sac. Le départ en mer ne clôt pas la partie. L’extraction reste un choix séparé.
 
 ### Quitter le quai
 
@@ -273,25 +275,27 @@ Une horde peut se répartir les points d’impact d’un rideau ou d’une barri
 
 ## Direction visuelle, son et lecture
 
+Le [rendu](RENDU.md) associe au tissu et au métal des normales tangentes et des cartes de matière distinctes de la couleur. La pluie rend les reflets lisibles au sol. Le choix du profil graphique conserve les mêmes contacts, les mêmes volumes de tir et le même danger. Dans la soute, regarder les semelles et les épaules doit suffire pour distinguer une prise d’appui d’une attaque. Un tir arrêté laisse une marque solidaire du gilet ou du casque, même après reconnexion.
+
 Les indices essentiels doivent être compréhensibles en mouvement. On reconnaît la silhouette du cargo entre les bâtiments, le reflet du feu sur le quai, le voyant de la boîte noire puis les antennes du relais. La pluie et la brume rapprochent l’horizon. L’éclair précède le tonnerre. La météo agit sur la visibilité, les incendies, la marche et la conduite. La pluie amortit les sons, les éclairs trahissent le mouvement. Deux secondes en visée immobile favorisent le camouflage. Les blessures et les efforts laissent une piste. Se reposer ou prendre une ration réduit la fatigue et les tremblements. Voir [Approche discrète et migrations](SURVIE.md).
 
 Deux extraits FAIR 1 fournissent des arcs de poignet et des variations de charge pour les rechargements et le brancard. Deux autres extraits pilotent la marche des infectés et le saut humain. Les personnages partagent des articulations entre leurs deux niveaux de détail. Les vêtements, les harnais et les armes réagissent différemment à la lumière. Une main accompagne le changement de chargeur, les jambes prennent appui et une blessure modifie la pose. Les chutes suivent une animation articulée. Les modèles du scanner et des véhicules sont exportés de Blender. Les ombres, la pluie occultée par les toits et l’asphalte humide renforcent la lecture des volumes. Les visages et les effets de poussière restent à affiner.
 
 La montre, la radio, la carte, le sac et les postes du refuge ancrent l’interface dans le monde. Le HUD complète ces repères avec du texte et des symboles. Les réglages couvrent champ de vision, sensibilité, mouvement de caméra, contrastes, flashs, radar, aide et touches. Les sous-titres indiquent où les pas, les tirs et les chocs ont été entendus, même avec le son coupé. Les trois palettes tactiques ciblent la protanopie, la deutéranopie et la tritanopie. La séparation directionnelle, les réflexions et le filtrage des obstacles sont testés dans le moteur Web Audio. Leur lisibilité pour les personnes concernées reste à évaluer.
 
-À Tokyo, après la sortie Y, le choix R ouvre le canal de Kiri et l’hôpital H. S donne accès au fret de Shio et à la douane J. Le passage V expose l’équipe fictive à une alarme. Le détour N laisse du temps pour les réserves M et C. Livraison en T et huit secondes en Z donnent un seul bilan. Ces deux trajets sont disponibles en solo.
+À Tokyo, après la sortie Y, le choix R ouvre le canal de Kiri et l’hôpital H. S donne accès au fret de Shio et à la douane J. Le passage V expose le groupe à une alarme. Le détour N laisse du temps pour les réserves M et C. Livraison en T et huit secondes en Z donnent un seul bilan. Ces deux trajets sont disponibles en solo et en expédition. Les coéquipiers votent dans la rame.
 
-À [Tokyo](TOKYO.md), l’embarquement à la voie 3 fait entrer dans trois voitures. Les survivants qui ont économisé leurs munitions pendant l’approche disposent de plus de marge pour contenir l’infection avant la bifurcation. Le choix du refuge ou du triage mène à un seul règlement en Y.
+À [Tokyo](TOKYO.md), l’embarquement à la voie 3 fait entrer dans trois voitures. Les survivants qui ont économisé leurs munitions pendant l’approche disposent de plus de marge pour contenir l’infection avant la bifurcation. Le choix du refuge ou du triage détermine la sortie en Y. Le règlement a lieu après le dernier tronçon à pied.
 
 À [Manhattan](MANHATTAN.md), les Remnants laissent au prochain groupe une trace du repli effectué en équipe sur invitation. À [Utrecht](TERRE.md), les ponts sur les canaux rendent la continuité d’un parcours de onze kilomètres dépendante de la position du vélo, de la rive atteinte et de l’état du tablier.
 
 ## Périmètre actuel et suite de la conception
 
-| Chantier | Jouable ou vérifié dans Massilia 0.14 | Travail restant |
+| Chantier | Jouable ou vérifié dans Massilia 0.15 | Travail restant |
 | --- | --- | --- |
 | Vol contaminé | Cargo métrique, trois cabines jouables, foule, sauvetages, seuil animé, parachute orientable, huit toits. | Affiner l’évitement aux portes, les visages et la turbulence en conditions extrêmes. |
 | Pression régionale | Six axes, odeurs, météo, escaliers, débris, étages et galeries. [Patrouilles](PATROUILLES.md) d’une heure, deux reprises, crue et échanges hors champ. | Étendre les objectifs aux autres décors. Les conflits hors champ préservent les blessures sans dégâts à distance. |
-| Évacuations | Trois voitures puis Kiri ou Shio à pied à Tokyo, sept issues au port, Dernière vedette à deux camps et Paris à deux rives. | Prolonger le départ animé du ponton par une traversée jouable. |
+| Évacuations | Trois voitures puis Kiri ou Shio à pied à Tokyo, traversée en vedette solo et sept issues au port, Dernière vedette à deux camps et Paris à deux rives. | Étendre la sortie pilotable du ponton à un équipage et au convoi. |
 | Survie et coopération | Pansement latéralisé, compression en binôme, ambulance, civière, écoute seule et filtres individuels ou par camp. | Élargir les trêves du ponton et tester la modération en environnement distant. |
 | Refuge | Neuf insignes, trois carrières et quatre dépôts, marché privé, stand et école d’esquive. | Partager les effets de quartier entre postes. |
 | Persistance | Accès de Manhattan, sauvegarde du vélo et des ponts, réserve locale, casier sur l’hôte, reçus de partie et assurance solo. | Tester le [registre POSIX](REGISTRE.md) sur hôtes distants et restaurer après perte du volume. |

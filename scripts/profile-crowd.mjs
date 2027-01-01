@@ -22,6 +22,8 @@ function stats(samples) {
   return {
     n,
     mean: round(ms.reduce((a, b) => a + b) / n),
+    median: round(ms[Math.floor(n / 2)]),
+    p99: round(ms[Math.ceil(0.99 * n) - 1]),
     p95: round(ms[Math.ceil(0.95 * n) - 1]),
     worst: round(ms.at(-1)),
   }
@@ -46,6 +48,7 @@ if (!process.argv.includes('--render')) {
   const server = await createServer({
     root: process.cwd(),
     configFile: false,
+    logLevel: 'error',
     server: { port: 0, host: '127.0.0.1', hmr: false },
   })
   let browser
@@ -58,11 +61,16 @@ if (!process.argv.includes('--render')) {
       args,
     })
     const page = await browser.newPage({ viewport: { width: 960, height: 540 } })
-    page.on('pageerror', console.error)
+    const errors = []
+    page.on('pageerror', (e) => errors.push(String(e)))
+    page.on('console', (m) => {
+      if (m.type() === 'error') errors.push(m.text())
+    })
     await page.goto('http://127.0.0.1:' + server.httpServer.address().port)
     await page.addScriptTag({ content: population.toString() })
     const runs = await page.evaluate(
       async (quality) => {
+        const loadStart = performance.now()
         const { GameClient, profile, preparePort, prepareWreck, prepareFleet, prepareMetro, fieldHooks } =
           await import('/scripts/measure-client.mjs')
         const { createGame, deploy, land } = await import('/src/simulation.mjs')
@@ -93,12 +101,17 @@ if (!process.argv.includes('--render')) {
         const gpu = gl.getExtension('WEBGL_debug_renderer_info')
         const renderer = gpu ? gl.getParameter(gpu.UNMASKED_RENDERER_WEBGL) : 'anonyme'
         info.autoReset = false
-        const render = async (i) => {
+        const ext = gl.getExtension('EXT_disjoint_timer_query_webgl2')
+        const timer = []
+        const render = async (i, measured = false) => {
           g.player.yaw = 0.12 * Math.sin((i * Math.PI * 2) / 15)
           g.time += 1 / 60
           info.reset()
           const start = performance.now()
+          const query = ext && measured ? gl.createQuery() : null
+          if (query) gl.beginQuery(ext.TIME_ELAPSED_EXT, query)
           engine.render()
+          if (query) gl.endQuery(ext.TIME_ELAPSED_EXT)
           const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)
           gl.flush()
           const cpu = performance.now() - start
@@ -107,17 +120,33 @@ if (!process.argv.includes('--render')) {
             await new Promise((r) => setTimeout(r, 0))
           if (status === gl.WAIT_FAILED) throw Error('Échec de mesure WebGL')
           gl.deleteSync(sync)
-          return [cpu, performance.now() - start, info.render.calls, info.render.triangles]
+          const elapsed = performance.now() - start
+          if (query) {
+            if (
+              gl.getQueryParameter(query, gl.QUERY_RESULT_AVAILABLE) &&
+              !gl.getParameter(ext.GPU_DISJOINT_EXT)
+            )
+              timer.push(gl.getQueryParameter(query, gl.QUERY_RESULT) / 1e6)
+            gl.deleteQuery(query)
+          }
+          if (gl.isContextLost() || gl.getError() !== gl.NO_ERROR) throw Error('Incident WebGL')
+          return [cpu, elapsed, info.render.calls, info.render.triangles]
         }
         const runs = []
         for (let i = 0; i < 5; i++) await render(i)
+        const warmedMs = performance.now() - loadStart
         for (let j = 0; j < 3; j++) {
           const rows = []
-          for (let i = 0; i < 15; i++) rows.push(await render(i))
+          for (let i = 0; i < 15; i++) rows.push(await render(i, true))
           runs.push(rows)
         }
         return {
           runs,
+          warmedMs,
+          timer,
+          webgl: gl.getParameter(gl.VERSION),
+          memory: { ...info.memory },
+          programs: info.programs.length,
           actors: g.actors.length,
           renderer,
           quality,
@@ -126,6 +155,13 @@ if (!process.argv.includes('--render')) {
       },
       process.argv.includes('--high') ? 'high' : 'low',
     )
+    if (errors.length) throw Error(errors.join('\n'))
+    runs.browser = browser.version()
+    runs.scene = 'port-112-v15'
+    runs.software = /swiftshader|llvmpipe|software|basic render/i.test(runs.renderer)
+    runs.gpuMs =
+      !runs.software && runs.timer.length === 45 && runs.timer.every((n) => n > 0) ? stats(runs.timer) : null
+    delete runs.timer
     runs.runs = runs.runs.map((rows) =>
       Object.fromEntries(
         ['submitMs', 'fenceMs', 'calls', 'triangles'].map((k, i) => [k, stats(rows.map((r) => r[i]))]),

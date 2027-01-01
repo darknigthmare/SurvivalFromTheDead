@@ -1,3 +1,5 @@
+import { hearCabin, listenToCabin } from './cabin-acoustics.mjs'
+import { cargoFloor } from './air-contact.mjs'
 import { spawn, random } from './sim-actors.mjs'
 import { distance, clamp } from './sim-space.mjs'
 import { cargo } from './cargo-layout.mjs'
@@ -25,17 +27,33 @@ function rest(g, kind, point, posture, alarm, fromLitter = false) {
     alarm,
     duration: fromLitter ? 2.16 : posture === 'seat' ? 1.56 : 2.06,
   }
-  Object.assign(a, { rest: posture, rise: 0, y: lift, yaw: point.yaw, height: low })
+  Object.assign(a, {
+    rest: posture,
+    seatOrigin: a.x,
+    rise: 0,
+    y: lift + cargoFloor(g, a.z),
+    yaw: point.yaw,
+    height: low,
+  })
   return a
 }
 
 export function cargoPatients(g) {
   const side = random(g) < 0.5 ? -1 : 1
-  const z = cargo.hinge + (1.25 * cargo.floor) / 12 + cargo.pitch * 4.5
+  // Pick only installed seats, away from the electrical bay and crate.
+  // Read bits of the existing seed without altering the port's RNG stream.
+  const row = 2 + ((g.seed >>> 13) % 6)
+  const z = cargo.hinge + (1.25 * cargo.floor) / 12 + cargo.pitch * (row + 0.5)
   rest(g, 'walker', { x: side * 1.39, z, yaw: (side * Math.PI) / 2 }, 'seat', 2.45)
   // The extra crew member must not change the port's map seed.
   const seed = g.seed
-  rest(g, seed % 3 === 1 ? 'runner' : 'walker', { x: -side * 0.945, z: -5.816, yaw: Math.PI }, 'floor', 11)
+  rest(
+    g,
+    seed % 3 === 1 ? 'runner' : 'walker',
+    { x: -side * 0.945, z: -5.63 - (seed % 5) * 0.103, yaw: Math.PI },
+    'floor',
+    11,
+  )
   g.seed = seed
 }
 
@@ -43,11 +61,25 @@ export function firstCase(g, section) {
   const index = sections.indexOf(section)
   const f = g.flight
   if (f.aid) {
-    const z = [-5.22, 1.52, 5.83][index]
-    return rest(g, 'walker', { x: index === 1 ? -0.324 : 0.324, z, yaw: 0 }, 'floor', 2.8)
+    const z = [-5.22, 1.52, 5.83][index] + (((g.seed >> 3) % 5) - 2) * 0.172
+    return rest(g, 'walker', { x: f.side * (index === 1 ? -0.324 : 0.324), z, yaw: 0 }, 'floor', 2.8)
   }
-  const z = rows[[8, 5, 2][index]]
-  return rest(g, 'walker', { x: f.side * seatX[0], z, yaw: 0 }, 'seat', 2.8)
+  const seats = [
+    [8, 10, 7],
+    [4, 5, 6],
+    [0, 2, 3],
+  ][index]
+  const z = rows[seats[(g.seed >>> 2) % 3]]
+  return rest(g, 'walker', { x: (z === rows[4] ? -1 : 1) * f.side * seatX[0], z, yaw: 0 }, 'seat', 2.8)
+}
+
+export function boardInjured(f) {
+  for (const guest of f.passengers) {
+    // Bind-space stain and fatigue are individual, never baked into the
+    // shared passenger geometry. The same wound survives a conversion.
+    guest.impact = { region: guest.id % 2 ? 'arm' : 'leg', side: guest.x < 0 ? 1 : -1 }
+    guest.trauma = { bruise: guest.urgent ? 0.86 : guest.litter ? 0.71 : 0.52 }
+  }
 }
 
 export function turnPatient(g, section) {
@@ -61,26 +93,31 @@ export function turnPatient(g, section) {
   if (!actor) return
   passengers.splice(i, 1)
   if (g.flight.task?.target === guest) g.flight.task = null
-  return actor
+  actor.hp = Math.max(1, Math.round(actor.hp * Math.min(1, guest.hp / 100)))
+  const { impact, trauma, litter } = guest
+  for (const key of Object.keys(guest)) delete guest[key]
+  Object.assign(guest, actor, { converted: true, impact, trauma, litter })
+  g.actors[g.actors.indexOf(actor)] = guest
+  return guest
 }
 
-function stimulus(g, a, crew) {
-  if (a.hit || a.impact) return 'blessure'
+function stimulus(g, a, crew, sounds, dt) {
+  if (a.hit || (!a.converted && a.impact)) return 'blessure'
   if (g.noise?.until > g.time && distance(g.noise, a) < 30 * (g.noise.radius ?? 1))
     return g.noise.cockpit ? 'radio' : 'tir'
   for (const p of crew) {
     if (p.left || p.hp <= 0) continue
     const d = distance(a, p)
-    if (d < (p.crouch > 0.55 ? 1.19 : 2.14)) return 'présence'
-    if ((p.speed > 5.4 && d < 5.24) || (p.melee > 0 && d < 4.2)) return 'bruit'
+    if (d < (p.crouch > 0.55 ? 0.59 : 2.14)) return 'présence'
+    if (p.melee > 0 && d < 4.2) return 'bruit'
   }
-  if (g.phaseTime + 1e-8 >= a.bunk.alarm) return 'alarme'
+  return listenToCabin(g, a, sounds, dt)
 }
 
-function rise(g, a, dt, crew) {
+function rise(g, a, dt, crew, sounds) {
   const b = a.bunk
   if (!b.trigger) {
-    b.trigger = stimulus(g, a, crew)
+    b.trigger = stimulus(g, a, crew, sounds, dt)
     if (!b.trigger) return
     g.events.push({
       type: 'scream',
@@ -102,24 +139,28 @@ function rise(g, a, dt, crew) {
   }
   const up = smooth((t - 0.134) / 0.84)
   a.x = b.x + (destination - b.x) * slide
-  a.y = b.y * (1 - smooth((t - 0.274) / 0.566))
+  a.y = b.y * (1 - smooth((t - 0.34) / 0.51)) + cargoFloor(g, a.z)
   a.height = b.base + (b.top - b.base) * up
   a.yaw = b.angle + (!b.angle ? Math.sign(b.x) * Math.sin(slide * Math.PI) * 0.82 : 0)
   a.rise = t
   if (t < 1) return
-  a.y = 0
+  a.y = cargoFloor(g, a.z)
   a.height = b.top
   a.cooldown = 0.39
   a.think = 0
   delete a.rest
   delete a.rise
   delete a.bunk
+  delete a.seatOrigin
 }
 
 export function wakeCabin(g, dt) {
   const crew = g.squad ?? [g.player]
+  const sounds = hearCabin(g, crew, dt)
+  if (!g.flight) for (const p of crew) if (!p.left) p.y = cargoFloor(g, p.z)
   for (const a of g.actors) {
+    if (!g.flight && !a.dead) a.y = cargoFloor(g, a.z)
     if (!a.hp || !a.rest || !a.bunk) continue
-    rise(g, a, dt, crew)
+    rise(g, a, dt, crew, sounds)
   }
 }

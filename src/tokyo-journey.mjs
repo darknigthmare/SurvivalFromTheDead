@@ -1,3 +1,4 @@
+import { castRailVote, railVoteLabel } from './tokyo-vote.mjs'
 import { enterWard } from './tokyo-ward.mjs'
 import { createSpace, navigator, distance, clear, clamp } from './sim-space.mjs'
 import { spawn } from './sim-actors.mjs'
@@ -19,8 +20,7 @@ export const destination = (route) =>
 const radio = (g, text) => g.events.push({ type: 'radio', text })
 const sound = (g, type, x, z = -85) => g.events.push({ type, x, z })
 const plans = new Map()
-function configure(g, atStation = false) {
-  const r = g.tokyo.journey
+export function trainSpace(r, atStation = false) {
   const key = atStation ? r.route : r.sealed ? 'closed' : 'through'
   if (!plans.has(key)) {
     const boxes = []
@@ -41,7 +41,10 @@ function configure(g, atStation = false) {
     }
     plans.set(key, createSpace(boxes, 5, -85))
   }
-  g.baseSpace = plans.get(key)
+  return plans.get(key)
+}
+function configure(g, atStation = false) {
+  g.baseSpace = trainSpace(g.tokyo.journey, atStation)
   g.navigate = navigator(g)
 }
 export function board(g) {
@@ -80,13 +83,14 @@ export function journeyGoal(g) {
   const r = g.tokyo.journey
   if (r.stage === 'boarding') return 'Ligne 03 · Embarquement'
   if (!r.sealed) return 'D · Isoler l’arrière · ' + Math.ceil(distance(g.player, trainPosts.D)) + ' m'
+  if (!r.route && r.votes) return railVoteLabel(r)
   if (!r.route) return 'Choisissez R · Refuge   /   S · Triage exposé'
   if (r.stage === 'arrival') return 'Y · ' + destination(r.route).name + ' · Sortez par la porte verte'
   return (
     destination(r.route).name + ' · ' + Math.ceil(r.remaining) + ' m · ' + Math.round(r.speed * 3.6) + ' km/h'
   )
 }
-function depart(g) {
+export function depart(g) {
   const r = g.tokyo.journey
   Object.assign(r, { stage: 'isolate', open: 0 })
   Object.assign(g.player, { x: 5.15, z: -85.4, y: 0, yaw: Math.PI / 2, pitch: 0 })
@@ -99,7 +103,7 @@ function depart(g) {
   g.wave++
   radio(g, 'Deux contacts derrière la cloison rouge · Verrou D')
 }
-function switchRoute(g, code) {
+export function switchRoute(g, code) {
   const r = g.tokyo.journey
   r.stage = 'travel'
   r.route = code
@@ -146,10 +150,15 @@ function traction(g, dt) {
   }
   r.metres += d
 }
+export function railClock(g, dt) {
+  const r = g.tokyo.journey
+  if (r.sealed) r.gate = Math.min(1, r.gate + dt / 0.78)
+  traction(g, dt)
+}
 export function travel(g, input, dt, pickup) {
   const r = g.tokyo.journey,
     p = g.player
-  r.time += dt
+  if (!g.squad) r.time += dt
   if (r.stage === 'boarding') {
     const v = rideView({ player: p, railFilm: r })
     const x = clamp(r.time / 1.26, 0, 1)
@@ -163,10 +172,20 @@ export function travel(g, input, dt, pickup) {
     else g.prompt = { action: 'jump', text: 'Passer l’embarquement' }
     return
   }
-  if (r.sealed) r.gate = Math.min(1, r.gate + dt / 0.78)
-  traction(g, dt)
+  if (!g.squad) railClock(g, dt)
   const near = (post) => distance(p, post) < 1.86 && clear(p, post, 1, 1, 0.04, g)
   if (!r.sealed && near(trainPosts.D)) {
+    const behind = g.squad?.find((q) => !q.left && q.x < -9.83)
+    if (behind) {
+      g.prompt = { action: 'use', text: 'Attendez J' + (behind.slot + 1) + ' · Ramenez-le devant D' }
+      if (input.use)
+        g.events.push({
+          type: 'radio',
+          text: 'J' + (behind.slot + 1) + ' · Passez devant la porte rouge D',
+          slot: behind.slot,
+        })
+      return
+    }
     const blocked = g.actors.some((a) => a.hp && Math.abs(a.x + 10.5) < 0.65)
     g.prompt = {
       action: 'use',
@@ -181,6 +200,7 @@ export function travel(g, input, dt, pickup) {
         a.think = 0
       }
       sound(g, 'door', -10.5)
+      if (r.votes) return radio(g, 'Vote à bord · Chacun choisit R ou S. Égalité en faveur du refuge.')
       radio(g, 'Cloison fermée · Le refuge attend en R. Le triage S est plus court et contaminé.')
     }
     return
@@ -195,12 +215,25 @@ export function travel(g, input, dt, pickup) {
               ? 'R · Refuge Kiri · 256 m · Quai protégé'
               : 'S · Triage · 144 m · Infectés et butin',
         }
-        if (input.use) switchRoute(g, code)
+        if (r.votes) {
+          const previous = r.votes[p.slot]
+          g.prompt.text =
+            previous === code
+              ? 'Annuler mon vote ' + code
+              : (previous ? 'Changer pour ' : 'Voter ') +
+                code +
+                (code === 'R' ? ' · Kiri · protégé' : ' · Triage · danger')
+          if (input.use && !input.fire && !input.melee) castRailVote(g, code)
+        } else if (input.use) switchRoute(g, code)
         return
       }
   if (r.stage === 'arrival' && near(destination(r.route))) {
     g.prompt = { action: 'use', text: 'Y · Descendre dans le quartier' }
-    if (input.use) enterWard(g)
+    if (g.squad) {
+      if (!g.extraction && input.use)
+        g.extraction = { exit: { ...destination(r.route), kind: 'platform' }, progress: 0 }
+      if (g.extraction) g.prompt = null
+    } else if (input.use) enterWard(g)
     return
   }
   const item = focusedCase(g, p, 2.4)

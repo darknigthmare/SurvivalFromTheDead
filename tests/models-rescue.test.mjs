@@ -24,11 +24,14 @@ test('la foule partage les détails de surface mais conserve des matériaux ind�
   const a = rig().mesh.material,
     b = rig('player').mesh.material
   assert.notEqual(a, b)
-  assert.equal(a.bumpMap, b.bumpMap)
+  assert.equal(a.normalMap, b.normalMap)
+  assert.ok(a.normalMap.generateMipmaps)
+  assert.notEqual(a.aoMap, a.normalMap)
+  assert.equal(a.aoMap, b.aoMap)
   assert.equal(a.roughnessMap, a.metalnessMap)
-  assert.equal(a.roughnessMap, b.bumpMap)
-  assert.ok(a.bumpMap.generateMipmaps)
-  const { width, height, data } = a.bumpMap.image
+  assert.equal(a.roughnessMap, b.aoMap)
+  assert.ok(a.aoMap.generateMipmaps)
+  const { width, height, data } = a.aoMap.image
   assert.deepEqual([width, height], [576, 576])
   for (let i = 0; i < 3; i++) {
     const levels = new Set()

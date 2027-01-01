@@ -1,3 +1,5 @@
+import { pilot } from './crossing.mjs'
+import { bounds, shore } from './world-layout.mjs'
 import { catalog, add, createBag, weight } from './scavenger-inventory.mjs'
 import { location, rise } from './heights-layout.mjs'
 import { floorMap } from './heights-space.mjs'
@@ -9,7 +11,10 @@ export const tracksIdentity = (mode) => modes.includes(mode)
 // Un seul ancien sac par profil. On ne garde ni l'arme prêtée ni les
 // protections déjà consommées. Le profil de sauvegarde n'est jamais un sac actif.
 export function readIdentity(raw) {
-  if (!raw || ![raw.x, raw.z].every((n) => Number.isFinite(n) && Math.abs(n) <= 110)) return null
+  if (!raw || ![raw.x, raw.z].every(Number.isFinite)) return null
+  const site = ['metro', 'heights'].includes(raw.site) ? raw.site : 'ground'
+  const limit = site === 'ground' ? bounds : 110
+  if (Math.abs(raw.x) > limit || raw.z > limit || raw.z < (site === 'ground' ? shore : -limit)) return null
   const bag = createBag(15)
   for (const key of Object.keys(catalog)) {
     const n = raw.items?.[key]
@@ -17,7 +22,6 @@ export function readIdentity(raw) {
   }
   const cash = Number.isSafeInteger(raw.cash) && raw.cash > 0 ? Math.min(raw.cash, 120) : 0
   if (!weight(bag) && !cash) return null
-  const site = ['metro', 'heights'].includes(raw.site) ? raw.site : 'ground'
   const place = site === 'heights' ? location(raw) : null
   const floor =
     place && Number.isInteger(raw.floor) && raw.floor >= -1 && raw.floor <= place.top ? raw.floor : 0
@@ -30,13 +34,14 @@ export function lastBag(g) {
     !['metro', 'ground', 'heights'].includes(g.deathSite)
   )
     return null
-  const { x, z, loot } = g.player
+  // En mer, le signal du sac échoué reste accessible depuis la jetée.
+  const { x, z } = g.crossing ? pilot : g.player
   return readIdentity({
     x,
     z,
     site: g.deathSite,
     floor: g.player.floor,
-    cash: loot,
+    cash: g.player.loot,
     items: g.raid?.bag?.items,
   })
 }

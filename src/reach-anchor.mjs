@@ -1,3 +1,4 @@
+import { doorContact } from './air-contact.mjs'
 import { Vector3, Quaternion } from 'three'
 import { panels } from './tokyo.mjs'
 
@@ -6,6 +7,8 @@ export const lidTravel = (t) => clamp((t - 0.155) / 0.335)
 export const lidAngle = (u) => -1.85 * (u * u * (3 - 2 * u))
 export const leverAngle = (u) => 2.7 * clamp(u)
 export function gripPoint(g, gesture) {
+  const handle = doorContact(g.flight, g.flight?.crank)
+  if (handle) return new Vector3(handle.x, handle.y, handle.z)
   const work = g.tokyo?.work,
     lever = panels[work?.code]
   if (lever && work.code !== 'X') {

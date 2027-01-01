@@ -1,4 +1,4 @@
-# Héberger une escouade 0.14
+# Héberger une escouade 0.15
 
 Pour deux serveurs HTTPS, consultez le [guide de jumelage Docker et de relève WSS](HEBERGEMENT-PAIRE.md). Il inclut un essai isolé de marché et d’extraction sans publication. Sur invitation, le [journal de Manhattan](MANHATTAN.md#le-passage-de-léquipe-suivante) accompagne le Poste Nord.
 
@@ -87,6 +87,16 @@ docker compose -f deploy/compose.yaml logs --tail=15 massilia
 Les journaux contiennent l’invitation privée. Consultez-les seulement dans votre terminal de confiance. Quatre places par défaut. Utilisez `JOUEURS=8` pour 4 contre 4. Le conteneur tourne sans privilèges, avec le code en lecture seule et un volume persistant pour les comptes, le poste, le journal, l’invitation et le dernier relais. Le service reprend ce dernier s’il existe. Rouvrez l’invitation dans le même ordre de joueurs. En mode service, seul le salon de l’invitation accepte les connexions. Avec Node.js seul, `npm run service -- 4` fournit le même mode. Pour le paquet décompressé, lancez `node scripts/serve.mjs --service 4`. L’arrêt et la relance du processus relèvent dans ce cas du gestionnaire de services du système.
 
 Le port Docker est limité à la boucle locale. Pour Internet, placez le proxy HTTPS devant ce port, préservez les en-têtes Host et Origin et autorisez le passage en WebSocket sur /escouade et /veille. Donnez à `MASSILIA_ORIGIN` la valeur exacte de votre origine HTTPS avant de recréer le service. Changez `PORT_MASSILIA` si le port 3000 est déjà pris. Le contrôle /sante ne contient aucune donnée de compte. Pour sauvegarder, stoppez le service et copiez le volume entier dans un stockage privé. Pour renouveler une invitation divulguée, arrêtez-le et mettez de côté le seul fichier `service.json` avant la relance.
+
+### Contrôler un service local avant mise à jour
+
+Depuis la racine des sources, ouvrez le même projet Compose que celui du service Linux existant. Ajoutez son option `-p` si le projet porte un nom explicite. Le contrôle fonctionne avec les versions précédentes du conteneur Node. Il ne consulte aucune clé et n’arrête aucun processus.
+
+```sh
+docker compose -f deploy/compose.yaml exec -T massilia node --input-type=module < scripts/host-empty.mjs
+```
+
+Le code de sortie zéro exige trois observations réparties sur treize secondes au-delà du délai de reconnexion de douze secondes. Le port interne doit écouter, sans connexion active hors `TIME_WAIT` et sans point de reprise `Relais.massilia`. Un contrôle HTTP ou une connexion de supervision peut provoquer un refus temporaire. Si une partie reste sur disque, terminez-la ou préservez son relais avec le volume avant toute intervention. L’état `ready` de `/sante` indique seulement la disponibilité du serveur. Le contrôle ne réserve pas le salon et un nouveau joueur peut encore arriver entre deux observations.
 
 ## Variante Docker avec certificat automatique
 

@@ -1,3 +1,5 @@
+import { crossingCamera } from './crossing-art.mjs'
+import { displayPose } from './infected-view.mjs'
 import { readField } from './field-report.mjs'
 import { listenTo } from './direction-finder.mjs'
 import { gripPoint, handProjection, lidTravel } from './reach-anchor.mjs'
@@ -22,6 +24,8 @@ import { Photograph } from './photography.mjs'
 import { fixtures, target, visitStep } from './refuge.mjs'
 import { createShelter } from './refuge-art.mjs'
 import { createWorld } from './world.mjs'
+import { doorContact } from './air-contact.mjs'
+import { vehicleGrip } from './vehicle-contact.mjs'
 import { createActor, createWeapon, createCrate } from './models.mjs'
 import { laserEnabled, laserRig } from './laser.mjs'
 import { tuned, zoomFov } from './armory.mjs'
@@ -99,7 +103,7 @@ export class GameClient {
   }
   start(g, torch = g.mode === 'horde') {
     this.stop()
-    const night = g.mode === 'horde' || g.mode === 'tokyo'
+    const night = g.mode === 'horde' || g.mode === 'tokyo' || g.operation === 'tokyo'
     const visit = g.phase === 'refuge'
     const economy = this.economyMode()
     this.controls.torch = torch
@@ -134,7 +138,7 @@ export class GameClient {
     if (this.software) {
       const simplifyMaps = (part) => {
         const mat = part.material
-        for (const tex of [mat?.map, mat?.bumpMap]) {
+        for (const tex of [mat?.map, mat?.bumpMap, mat?.normalMap, mat?.roughnessMap]) {
           if (tex?.anisotropy > 1) {
             tex.anisotropy = 1
             tex.needsUpdate = true
@@ -313,7 +317,7 @@ export class GameClient {
     const bob = s.motion ? Math.sin(g.time * 14) * 0.005 * p.speed * (1 - p.aim) : 0
     const eyePosition = shoulder(p)
     const boarding = g.tokyo?.journey?.stage === 'boarding'
-    const handsBusy = boarding || g.drill || g.earth?.bike?.mounted || p.treatment || p.assist
+    const handsBusy = boarding || g.crossing || g.drill || g.earth?.bike?.mounted || p.treatment || p.assist
     camera.position.set(eyePosition.x, p.y + eyeLine(p) + bob * (1 - low(p) * 0.63), eyePosition.z)
     camera.rotation.set(p.pitch, p.yaw, 0, 'YXZ')
     if (g.flight && s.motion) {
@@ -324,7 +328,9 @@ export class GameClient {
     if (film && s.motion) cameraFlight(g, camera)
     this.skydive(g, camera, s)
     if (g.vehicle) chaseCamera(g, camera)
+    if (g.crossing) crossingCamera(g.crossing, camera, s.motion)
     let showSelf =
+      !g.crossing &&
       !boarding &&
       !g.vehicle &&
       (s.third || g.turned) &&
@@ -388,23 +394,14 @@ export class GameClient {
     }
     const active = new Set()
     renderFleet(this, g, active)
+    const renderNow = g.net ? performance.now() : 0
     const packed = this.economy && g.actors.length > 38
     const update = (body, model, playable = false) => {
       active.add(body)
       model.visible = true
-      model.position.set(body.x, body.y || 0, body.z)
-      let yaw = body.yaw || 0
-      if (strikes[body.kind] && !body.dead) {
-        const dt = g.time - model.userData.facedAt
-        if (dt >= 0 && dt < 0.24) {
-          const diff = yaw - model.rotation.y
-          yaw =
-            model.rotation.y +
-            Math.atan2(Math.sin(diff), Math.cos(diff)) * (1 - Math.exp(-dt * (body.windup ? 32 : 14)))
-        }
-        model.userData.facedAt = g.time
-      }
-      model.rotation.set(0, yaw, 0)
+      const sample = renderNow && strikes[body.kind] ? displayPose(body, renderNow) : null
+      const pos = sample ?? body
+      const poseTime = sample?.time ?? g.time
       if (
         !playable &&
         !body.dead &&
@@ -419,11 +416,37 @@ export class GameClient {
       ) {
         const grade = qualityLevel(Math.hypot(body.x - p.x, body.z - p.z), this.economy, model.userData.grade)
         model.userData.grade = grade
-        if (grade && model.userData.poseTime > g.time) return
-        model.userData.poseTime = g.time + [0, 1 / 24, 1 / 10][grade]
+        // Un appui articulé suit chaque image en cabine et à moyenne distance.
+        // Pour les silhouettes simplifiées, décaler le corps ET la pose ensemble.
+        const detailed =
+          strikes[body.kind] &&
+          (g.phase === 'plane' ||
+            (grade < 2 && (!packed || (body.x - p.x) ** 2 + (body.z - p.z) ** 2 <= 289)))
+        if (
+          !detailed &&
+          grade &&
+          model.userData.poseTime > poseTime &&
+          model.userData.poseTime - poseTime <= 0.1 &&
+          (pos.x - model.position.x) ** 2 + (pos.z - model.position.z) ** 2 < 0.24 ** 2
+        )
+          return
+        model.userData.poseTime = poseTime + (detailed ? 0 : [0, 1 / 24, 1 / 10][grade])
       }
+      model.position.set(pos.x, pos.y || 0, pos.z)
+      let yaw = body.yaw || 0
+      if (strikes[body.kind] && !body.dead) {
+        const dt = poseTime - model.userData.facedAt
+        if (dt >= 0 && dt < 0.24) {
+          const diff = yaw - model.rotation.y
+          yaw =
+            model.rotation.y +
+            Math.atan2(Math.sin(diff), Math.cos(diff)) * (1 - Math.exp(-dt * (body.windup ? 32 : 14)))
+        }
+        model.userData.facedAt = poseTime
+      }
+      model.rotation.set(0, yaw, 0)
       model.userData.animate({
-        time: g.time,
+        time: poseTime,
         ...(playable ? hand : null),
         focused: body === focus,
         opened:
@@ -436,8 +459,16 @@ export class GameClient {
         lean: body.lean,
         crowded: packed && !!strikes[body.kind],
         distant: packed && !!strikes[body.kind] && (body.x - p.x) ** 2 + (body.z - p.z) ** 2 > 289,
+        doorGrip:
+          body.handle || (playable && hand.grabbing && g.flight?.crank)
+            ? doorContact(g.flight, body.handle || g.flight.crank)
+            : strikes[body.kind] && !body.dead && !packed
+              ? vehicleGrip(g, model, body, this.models)
+              : null,
+        seatOrigin: body.seatOrigin,
+        converted: body.converted,
         rest: body.rest,
-        rise: body.rise,
+        rise: sample?.rise ?? body.rise,
         latent: body.latent,
         alert: body.alert,
         crawl: body.crawl,
@@ -480,16 +511,19 @@ export class GameClient {
         climb: body.climb,
         dash: body.dash,
         plates: body.plates,
-        y: body.y,
+        scars: body.scars,
+        y: pos.y,
         vy: body.vy,
         jumpHeight:
-          g.phase === 'heights'
-            ? (body.jumpHeight ?? 0)
-            : g.phase === 'alps'
-              ? Math.max(0, body.y - alpineGround(body.z))
-              : g.phase === 'earth' && g.baseSpace.ground
-                ? Math.max(0, body.y - g.baseSpace.ground(body.x, body.z))
-                : body.y,
+          g.phase === 'plane'
+            ? 0
+            : g.phase === 'heights'
+              ? (body.jumpHeight ?? 0)
+              : g.phase === 'alps'
+                ? Math.max(0, body.y - alpineGround(body.z))
+                : g.phase === 'earth' && g.baseSpace.ground
+                  ? Math.max(0, body.y - g.baseSpace.ground(body.x, body.z))
+                  : body.y,
       })
     }
     const extras =
@@ -518,7 +552,7 @@ export class GameClient {
       if (!this.models.has(actor)) {
         const noor = actor === g.alps?.noor
         const mesh = createActor(
-          actor.kind,
+          actor.converted ? 'passenger' : actor.kind,
           noor ? 2 : actor.id,
           actor.gun && !this.visit ? tuned(actor.gun, actor.mods) : undefined,
         )
@@ -620,7 +654,7 @@ export class GameClient {
       const mount = showSelf ? this.models.get(p)?.getObjectByName('field-weapon') : this.gun
       laserPoint = this.laser.update(g, mount, camera, showSelf ? null : this.gunCamera, scale, s)
     } else this.laser?.hide()
-    if (enhanced) this.photo.expose(renderer, scene, camera, w, h)
+    if (enhanced) this.photo.expose(renderer, scene, camera, w, h, g, this.lamp, s.motion, scale >= 0.78)
     else {
       renderer.clear()
       renderer.render(scene, camera)
@@ -628,6 +662,7 @@ export class GameClient {
     if (
       !departingFerry &&
       !g.drill &&
+      !g.crossing &&
       !g.turned &&
       !boarding &&
       !g.earth?.bike?.mounted &&

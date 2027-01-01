@@ -43,6 +43,7 @@ export async function watchFerry({
   pid,
   protocol = 2,
   finishRound = false,
+  profiles,
 }) {
   const gaps = histogram(),
     ping = histogram()
@@ -106,11 +107,23 @@ export async function watchFerry({
           index = 0,
           sentAt = 0
         ws.on('error', (e) => (error = e))
+        ws.on('close', (code) => {
+          if (!ws.completed && !error)
+            error = Error(
+              'Connexion interrompue en manche ' +
+                attempt +
+                ' · place ' +
+                (ws.seat == null ? 'en attente' : ws.seat + 1) +
+                ' · fermeture ' +
+                code,
+            )
+        })
         ws.on('open', () =>
           ws.send(
             JSON.stringify({
               type: 'join',
               patch: protocol,
+              profile: profiles?.[i].key,
               size: n,
               code,
               key,
@@ -127,7 +140,20 @@ export async function watchFerry({
           if (error || ws.readyState !== WebSocket.OPEN) return
           try {
             const m = JSON.parse(raw)
+            if (profiles && m.type === 'profile') {
+              const stats = m.stats,
+                person = profiles[i]
+              if (!stats?.id || stats.awaiting || (person.id && stats.id !== person.id))
+                throw Error('Profil de qualification indisponible ou modifié')
+              if (stats.games !== completed + Number(!!ws.slotAssigned))
+                throw Error('Compteur de parties incohérent')
+              person.id = stats.id
+              ws.games = stats.games
+              return
+            }
             if (m.type === 'start') {
+              if (profiles && ws.games !== completed) throw Error('Profil absent au départ')
+              ws.slotAssigned = true
               games.add(m.session)
               slots.add(m.slot)
               ws.seat = m.slot
@@ -151,6 +177,7 @@ export async function watchFerry({
             if (s.outcome) {
               if (s.receipt !== [...games][0] + '/' + (ws.seat + 1))
                 throw Error('Bilan manquant ou mal attribué')
+              if (profiles && ws.games !== completed + 1) throw Error('Bilan du profil non réglé')
               receipts.add(s.receipt)
               ws.completed = true
               return
@@ -205,4 +232,5 @@ export async function watchFerry({
   }
   if (!ground || !replies) throw Error('Aucun état au sol ou réponse au ping')
   report(true)
+  return completed
 }

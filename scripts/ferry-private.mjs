@@ -1,5 +1,6 @@
 // Essai d'un salon privé de qualification administré par l’opérateur.
 // Les clés ne passent ni sur la ligne de commande ni dans les rapports.
+import { randomBytes } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { checkFerryPair, recoverFerry } from './ferry-recovery.mjs'
 import { watchFerry } from './ferry-watch.mjs'
@@ -42,19 +43,29 @@ const service = async (path, auth) => {
   return res.json()
 }
 const status = await service('/sante')
-if (!['0.13', '0.14'].includes(status.version) || !status.ready || (status.role && status.role !== 'primary'))
-  throw Error('Le service de qualification doit être principal et en version 0.13 ou 0.14.')
+if (
+  !['0.13', '0.14', '0.15'].includes(status.version) ||
+  !status.ready ||
+  (status.role && status.role !== 'primary')
+)
+  throw Error('Le service de qualification doit être principal et en version 0.13, 0.14 ou 0.15.')
 const room = await service('/poste', true)
 if (room.resume !== false || room.base?.version !== 1)
   throw Error('Un salon vierge sans reprise en attente est nécessaire.')
 if (opt) await checkFerryPair(origin, backup, status)
-await watchFerry({
+// Conserver la même identité aux reconnexions et durant la relève.
+// La clé du profil reste dans la mémoire de la sonde.
+const n = Number(match[2])
+const profiles = opt ? Array.from({ length: n }, () => ({ key: randomBytes(32).toString('hex') })) : undefined
+const completed = await watchFerry({
+  profiles,
+  pid: link.hostname === '127.0.0.1' ? Number(process.env.MASSILIA_TEST_PID) || undefined : undefined,
   finishRound: !!opt,
-  n: Number(match[2]),
+  n,
   origin,
   key,
   code: match[1],
   seconds,
   protocol: status.version === '0.13' ? 1 : 2,
 })
-if (opt) await recoverFerry({ n: Number(match[2]), origin, backup, code: match[1], key })
+if (opt) await recoverFerry({ n, origin, backup, code: match[1], key, profiles, completed })

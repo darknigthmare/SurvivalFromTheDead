@@ -1,8 +1,17 @@
-# Massilia 0.14 · Sortir ensemble
+# Massilia 0.15 · Sortir ensemble
 
-Les expéditions incluent [Manhattan](MANHATTAN.md). Consultez le [récepteur](DIEGESE.md) avec **I** et parcourez les balises avec **E** pour guider votre escouade. Refermez-le avant de relever un équipier. **L** abaisse la posture. Au ponton, les deux camps peuvent proposer une [trêve](DERNIERE-VEDETTE.md). Les permissions et les reçus du [registre partagé](REGISTRE.md) nécessitent une configuration sur les deux serveurs.
+Les expéditions incluent [Manhattan](MANHATTAN.md) et [Tokyo](TOKYO.md). Consultez le [récepteur](DIEGESE.md) avec **I** et parcourez les balises avec **E** pour guider votre escouade. Refermez-le avant de relever un équipier. **L** abaisse la posture. Au ponton, les deux camps peuvent proposer une [trêve](DERNIERE-VEDETTE.md). Les permissions et les reçus du [registre partagé](REGISTRE.md) nécessitent une configuration sur les deux serveurs.
 
 Le salon propose une **expédition** de deux à quatre joueurs ou deux opérations adverses. **Carrefour** accueille de un à quatre équipiers par camp. [Dernière vedette](DERNIERE-VEDETTE.md) sépare les camps dans deux cargos puis ouvre un embarquement individuel à capacité limitée. Des salons expérimentaux de 16 à 100 joueurs y sont aussi accessibles. En expédition, [choisissez le vol](VOL.md) et répartissez les opérations en cabine. Pour les trois formats, le [guide d’hébergement](HEBERGEMENT.md) couvre la connexion, la reprise, le marché et la liaison de compte.
+
+## Tokyo à deux, trois ou quatre
+
+Choisissez **Tokyo · Ligne de nuit** en expédition. Le salon indique la destination en tête pendant que les autres arrivent. À égalité au salon, la première proposition l’emporte. Le vote du vol reste indépendant de celui de la destination.
+
+1. Rejoignez **I**, alimentez la gare par le diesel **G** ou la clinique **F** puis **B**. Orientez **A**, réarmez **L** si nécessaire. Au quai **X**, lancez le regroupement avec **E**. La radio indique qui manque. Relevez les blessés et présentez-vous tous à pied.
+2. En rame, ne laissez personne derrière la cloison rouge **D**. Verrouillez, puis chacun vote au boîtier **R** ou **S** avec **E**. La seconde pression retire votre choix. Le boîtier opposé permet de changer de voie. Le refuge **R** départage les égalités. Après deux secondes de confirmation, la voie est verrouillée.
+3. Sortez ensemble en **Y**. Rejoignez l’hôpital de Kiri **H** ou la douane de Shio **J**. Passez en **V** pour forcer le barrage ou en **N** pour rester discrets. Livrez en **T**, déclenchez **Z** et tenez la zone huit secondes. Un blessé peut être porté à l’arrivée.
+4. Si un équipier perd la connexion, la rame, le vote et la sortie attendent son retour pendant le délai de reprise. Après son départ définitif, ses votes ne comptent plus. Le [guide de la ligne](TOKYO.md#jouer-en-escouade) détaille les primes et les reçus de fin de partie.
 
 ## Paris à quatre
 
@@ -10,7 +19,7 @@ Votez pour **Paris · Last Republic** dans le salon d’expédition. Les postes 
 
 ## Chargement des scènes
 
-Les navigateurs de la version 0.12 confirment l’affichage du refuge, puis de la cabine. Tant que l’écran indique « Synchronisation de l’escouade », les infectés et le compte à rebours attendent. Le serveur laisse jusqu’à trente secondes à chaque changement de scène. Une déconnexion libère l’attente et une reconnexion en cours de vol ne remet pas le chrono à zéro.
+Depuis la version 0.12, les navigateurs confirment l’affichage du refuge, puis de la cabine. Tant que l’écran indique « Synchronisation de l’escouade », les infectés et le compte à rebours attendent. Le serveur laisse jusqu’à trente secondes à chaque changement de scène. Une déconnexion libère l’attente et une reconnexion en cours de vol ne remet pas le chrono à zéro.
 
 En réseau, le navigateur lit les commandes indépendamment du rendu de l’image, avec au plus trente envois par seconde. Sans nouvelle commande pendant 450 ms, le serveur arrête le mouvement pour éviter qu’un joueur déconnecté poursuive sa course.
 

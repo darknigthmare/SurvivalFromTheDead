@@ -1,3 +1,4 @@
+import { litStreet } from './outer-port.mjs'
 import { low } from './stance.mjs'
 import { clamp, clear, walkingSpace } from './sim-space.mjs'
 import { weight } from './scavenger-inventory.mjs'
@@ -119,7 +120,7 @@ export function staminaRecovery(p) {
   return 1 - 0.44 * unit(((p.survival?.fatigue ?? 0) - 0.5) * 2)
 }
 export function concealment(g, p) {
-  if (lightning(g) || p.vehicleId != null) return 0
+  if (lightning(g) || p.vehicleId != null || litStreet(g, p)) return 0
   const hidden = g.time < (p.survival?.revealedUntil ?? 0) || p.recoil > 0.17 ? 0 : low(p) * 0.21
   return Math.max(p.survival?.camouflage ?? 0, hidden)
 }

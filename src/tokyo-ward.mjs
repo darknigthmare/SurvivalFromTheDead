@@ -1,3 +1,4 @@
+import { divideReward } from './operations.mjs'
 import { wardLayout } from './tokyo-layout.mjs'
 import { wardSpace } from './tokyo-space.mjs'
 import { distance, navigator, clear, street } from './sim-space.mjs'
@@ -118,6 +119,7 @@ function complete(g, q, point) {
     p = g.player
   q.done[code] = true
   const pay = (amount) => {
+    if (g.squad) return divideReward(g, amount)
     p.loot += amount
     loot(g.match, 'local', amount)
   }
@@ -171,7 +173,8 @@ export function stepWard(g, input, dt, pickup) {
   patrols(g, q, posts)
   const z = posts.Z
   const inside = distance(p, z) <= 5.5
-  if (g.extraction) {
+  if (g.extraction && g.squad && inside) return
+  if (g.extraction && !g.squad) {
     if (!inside) {
       g.extraction = null
       radio(g, 'Hors zone · Relancez le décompte en Z')

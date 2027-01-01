@@ -1,3 +1,6 @@
+import { weatherVolume } from './cloud-banks.mjs'
+import { swellGrid, cloudLight, waterVertex, seaScattering } from './marine-layer.mjs'
+import { shore } from './world-layout.mjs'
 import * as T from 'three'
 import { portSky } from './port-media.mjs'
 import { paint } from './world-art.mjs'
@@ -24,9 +27,14 @@ function clouds(random) {
   return map
 }
 
-export function atmosphere(parent, night, random) {
+export function atmosphere(parent, night, random, economy = false) {
   const noise = clouds(random)
   const uniforms = {
+    cellNoise: { value: economy ? null : weatherVolume() },
+    flightShift: { value: new T.Vector3() },
+    vessel: { value: new T.Vector4() },
+    surge: { value: 0 },
+    quay: { value: shore },
     panorama: { value: portSky() },
     storm: { value: 0 },
     fly: { value: 0 },
@@ -53,6 +61,7 @@ export function atmosphere(parent, night, random) {
         uniform float storm,flash,t,fly;
         uniform bool night;
         varying vec3 vPos;
+        ${economy ? '' : cloudLight}
         void main(){
           vec3 d=normalize(vPos);
           float angle=atan(d.x,-d.z)/6.2831853;
@@ -85,6 +94,7 @@ export function atmosphere(parent, night, random) {
             veil+=vec3(.57,.72,.93)*flash*lightField;
             color=mix(color,veil,storm*.93);
           }
+          ${economy ? '' : 'color=skyLayer(color,d,sun);'}
           gl_FragColor=vec4(color,1.);
           #include <colorspace_fragment>
         }`,
@@ -93,35 +103,51 @@ export function atmosphere(parent, night, random) {
   sky.renderOrder = 10
   sky.frustumCulled = false
   const water = new T.Mesh(
-    new T.PlaneGeometry(1800, 1800),
+    economy ? new T.PlaneGeometry(1800, 1800) : swellGrid(),
     new T.ShaderMaterial({
       uniforms,
-      vertexShader: `
+      vertexShader: economy
+        ? `
       varying vec3 vPos;
       void main(){
         vPos=(modelMatrix*vec4(position,1.)).xyz;
         gl_Position=projectionMatrix*viewMatrix*vec4(vPos,1.);
-      }`,
+      }`
+        : waterVertex,
+      defines: economy ? {} : { WAVES: 1 },
       fragmentShader: `
       uniform sampler2D skyNoise;
       uniform sampler2D panorama;
       uniform float t,storm,flash,fly;
       uniform bool night;
       varying vec3 vPos;
+      ${economy ? '' : seaScattering}
       void main() {
-        vec2 uv=vPos.xz*vec2(.029,.086);
+        vec2 positionOnSea=vPos.xz;
+        #ifdef WAVES
+          positionOnSea+=flightShift.xz;
+        #endif
+        vec2 uv=positionOnSea*vec2(.029,.086);
         vec3 dir=normalize(vPos-cameraPosition);
         vec2 ripple=vec2(
           texture2D(skyNoise,uv+vec2(.015,.018)*t).r,
           texture2D(skyNoise,uv.yx*1.76-vec2(.034,.009)*t).g
         )-.5;
         vec3 n=normalize(vec3(ripple.x*.27,1.,ripple.y*.66));
+        #ifdef WAVES
+          vec2 crossSea=texture2D(skyNoise,uv.yx*2.7+vec2(.024,-.031)*t).rg-.5;
+          vec2 slope=wave.xy+ripple*vec2(.34,.51)+crossSea*vec2(.053,-.08);
+          n=normalize(vec3(-slope.x,1.,-slope.y));
+        #endif
         vec3 refl=reflect(dir,n);
         vec2 proj=vec2(.438+atan(refl.x,-refl.z)/6.2831853,.48+asin(abs(refl.y))*.31831);
         vec3 sky=texture2D(panorama,proj).rgb;
         float glare=pow(max(0.,dot(refl,normalize(vec3(-32.,51.,-167.)))),225.);
         vec3 color=mix(vec3(.016,.052,.059),sky,.24+.63*pow(1.-abs(dir.y),4.));
         color+=vec3(1.,.50,.19)*glare*3.;
+        #ifdef WAVES
+          color=waterColumn(dir,n,sky,glare,positionOnSea,ripple);
+        #endif
         if(night)color=vec3(.08,.14,.29)*dot(color,vec3(.26,.65,.09));
         float radius=length(vPos-cameraPosition);
         vec2 uvHorizon=vec2(.438+atan(dir.x,-dir.z)/6.2831853,.48+asin(dir.y)*.31831);
@@ -171,12 +197,17 @@ export function atmosphere(parent, night, random) {
     }),
   )
   mist.rotation.x = -Math.PI * 0.5
+  sky.name = economy ? 'Panorama' : 'Cumulus maritimes'
+  water.name = economy ? 'Eau calme' : 'Houle côtière'
   parent.add(sky, water, mist)
-  return (time, inCabin, rain, flash, path, viewHeight = 0) => {
+  return (time, inCabin, rain, flash, path, viewHeight = 0, boat, motion = true) => {
+    uniforms.flightShift.value.set(path?.x ?? 0, path?.y ?? 0, path?.z ?? 0)
+    uniforms.surge.value = boat ? Math.min(1, Math.abs(boat.speed) / 8) : 0
+    if (boat) uniforms.vessel.value.set(boat.x, boat.z, -Math.sin(boat.yaw), -Math.cos(boat.yaw))
     uniforms.fly.value = path ? 1 : Math.min(1, Math.max(0, (viewHeight - 9) / 58))
     mist.visible = !!(path || viewHeight > 51)
     mist.position.y = path ? -path.y * 0.6 : viewHeight * 0.39
-    uniforms.t.value = time
+    uniforms.t.value = motion ? time : 0
     uniforms.storm.value = rain
     uniforms.flash.value = flash
     water.visible = !path || !['paris', 'alps'].includes(path.op)

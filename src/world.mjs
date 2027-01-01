@@ -1,4 +1,5 @@
 import { connected } from './outer-port.mjs'
+import { poweredDistrict } from './outer-workshops.mjs'
 import { tokyoDistrict } from './tokyo-art.mjs'
 import { createManhattan } from './manhattan-art.mjs'
 import { createSeine } from './seine-art.mjs'
@@ -30,6 +31,7 @@ import { atmosphere, effects } from './world-air.mjs'
 export function createWorld(scene, { night = false, economy = false } = {}) {
   const random = randomSource()
   const textures = textureSet(random, night)
+  if (!economy) for (const texture of Object.values(textures)) texture.userData.resolveSurface = true
   const root = new T.Group()
   const city = new T.Group()
   const plane = new T.Group()
@@ -82,9 +84,10 @@ export function createWorld(scene, { night = false, economy = false } = {}) {
   const haze = new T.Fog(night ? 0x3e5774 : 0xc0c0bc, night ? 5 : 6, night ? 148 : 243)
   const cabinHaze = new T.Fog(night ? 0x394467 : 0xd4d7cf, 12, 585)
   scene.background = haze.color
-  const sky = atmosphere(root, night, random)
+  const sky = atmosphere(root, night, random, economy)
   const updateHold = cabin(plane, textures)
   const district = port(city, textures, random, night, economy)
+  const service = poweredDistrict(city)
   const roadSigns = heightsEntrances(city, textures)
   const transitSigns = accesses(city)
   const wreck = wreckSite(city, economy)
@@ -342,13 +345,13 @@ export function createWorld(scene, { night = false, economy = false } = {}) {
     if (inHeights) {
       heights ??= createHeights(uplands, textures, economy, roadSigns)
       heights(game)
-      sky(time, false, rain, flash)
+      sky(time, false, rain, flash, null, 0, null, settings?.motion)
       return
     }
     if (passengerFlight) {
       civil ??= civilCabin(airliner, textures, night, economy)
       civil(game, settings)
-      sky(time, true, rain, flash, path)
+      sky(time, true, rain, flash, path, 0, null, settings?.motion)
       return
     }
     if (inCabin) {
@@ -364,11 +367,21 @@ export function createWorld(scene, { night = false, economy = false } = {}) {
         streets(game, settings)
       }
       district?.(time, rain, game?.player)
+      service(game)
       shower(time, rain, night, flash)
       boat(time, extraction, game)
       if (game) evacuation(game, settings)
     }
-    sky(time, inCabin, rain, flash, path, phase === 'drop' ? game.player.y : 0)
+    sky(
+      time,
+      inCabin,
+      rain,
+      flash,
+      path,
+      phase === 'drop' ? game.player.y : 0,
+      game?.crossing,
+      settings?.motion,
+    )
     particles(time, inCabin, connected(game))
   }
   update(0, 'plane')
@@ -417,8 +430,10 @@ export function createWorld(scene, { night = false, economy = false } = {}) {
           mat.bumpMap,
           mat.normalMap,
           mat.roughnessMap,
+          mat.metalnessMap,
           mat.uniforms?.tex?.value,
           mat.uniforms?.skyNoise?.value,
+          mat.uniforms?.cellNoise?.value,
           mat.uniforms?.panorama?.value,
         ])
           if (tex) resources.add(tex)

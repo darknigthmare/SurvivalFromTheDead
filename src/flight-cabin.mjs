@@ -1,3 +1,5 @@
+import { cabinBags } from './cabin-baggage.mjs'
+import { doorTravel, releaseArm, releaseAngle } from './air-contact.mjs'
 import { clinicArt } from './flight-aid-art.mjs'
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
@@ -342,7 +344,18 @@ export function door(parent, textures, map, station, which) {
   p.box(0, 0.52, 0.064, 1.139, 0.489, 0.162, trim)
   p.box(0, 0.514, 0.148, 1.041, 0.409, 0.022, linen)
   p.box(0.319, 1.085, 0.087, 0.205, 0.32, 0.034, dark)
-  p.box(0.319, 1.085, 0.119, 0.043, 0.251, 0.057, 0xcc572d)
+  const lever = new T.Group()
+  lever.position.set(0.319, 1.042, 0.214)
+  panel.add(lever)
+  const handle = batch(lever, textures)
+  handle.beam(0, 0, -0.1, 0, 0, 0, 0.087, ink, 0.087, '', true)
+  handle.box(0, releaseArm / 2, 0, 0.046, releaseArm, 0.039, 0xcc572d)
+  handle.beam(-0.06, releaseArm, 0, 0.06, releaseArm, 0, 0.051, 0xec6d29, 0.051, '', true)
+  handle.flush()
+  const grip = new T.Object3D()
+  grip.name = 'release-' + which
+  grip.position.y = releaseArm
+  lever.add(grip)
   card(p, 0, 0.528, 0.163, 0.767, 0.143, 13)
   p.flush()
   for (const s of sides) {
@@ -366,7 +379,9 @@ export function door(parent, textures, map, station, which) {
     const blocked = which === 'jam' && !f.opened
     const rupture = which === 'rupture'
     panel.visible = which === 'service' || blocked || (rupture && !f.hole)
-    panel.position.y = blocked ? -f.crank * 2.35 : 0
+    const travel = blocked ? (f.panel ?? f.crank) : 0
+    panel.position.y = -doorTravel(travel)
+    lever.rotation.z = releaseAngle(travel)
     label.userData.select(
       rupture ? (f.hole ? 10 : 12) : which === 'service' ? 12 : blocked ? 4 : station ? 2 : 3,
     )
@@ -390,6 +405,7 @@ export function civilCabin(parent, textures, night, economy) {
     door(parent, { ...textures, placards }, placards, i >> 1, which),
   )
   const effects = flightEffects(parent, night, economy)
+  const luggage = cabinBags(parent, textures)
   return (g, settings) => {
     const f = g.flight
     economyCabin.visible = !f.aid
@@ -405,6 +421,7 @@ export function civilCabin(parent, textures, night, economy) {
       fabric.flush()
       madeSeats = true
     }
+    luggage(g)
     for (const update of doors) update(f)
     effects(g, settings)
   }

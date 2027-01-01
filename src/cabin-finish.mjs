@@ -1,3 +1,4 @@
+import { surfaceChannels } from './surface-channels.mjs'
 import * as T from 'three'
 import { randomSource } from './world-art.mjs'
 
@@ -202,9 +203,12 @@ export function lofts(group, map, specular = 0x262522, emissive = false) {
     geo.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
     geo.computeVertexNormals()
     const base = { map: map || null, vertexColors: true, side: T.DoubleSide }
+    const channels = !emissive && surfaceChannels('fabric', map)
     const mat = emissive
       ? new T.MeshBasicMaterial(base)
-      : new T.MeshPhongMaterial({ ...base, specular, shininess: 28 })
+      : channels
+        ? new T.MeshStandardMaterial({ ...base, ...channels })
+        : new T.MeshPhongMaterial({ ...base, specular, shininess: 28 })
     const mesh = new T.Mesh(geo, mat)
     mesh.castShadow = mesh.receiveShadow = !emissive
     group.add(mesh)

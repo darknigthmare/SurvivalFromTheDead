@@ -4,7 +4,7 @@ import { damageCover } from './sim-cover.mjs'
 // Les affectations ne vivent que le temps d'une décision collective. Ne
 // conserver ni les références à la partie ni les grilles dans sa sauvegarde.
 const plans = new WeakMap()
-const targetCover = (c) => c.kind === 'shutter' || c.kind === 'barricade'
+const targetCover = (c) => c.kind === 'shutter' || c.kind === 'garage' || c.kind === 'barricade'
 const axis = (c) => (c.d > c.w ? 'x' : 'z')
 function point(c, normal, tangent) {
   return axis(c) === 'x' ? { x: c.x + normal, z: c.z + tangent } : { x: c.x + tangent, z: c.z + normal }
@@ -111,7 +111,7 @@ export function batter(g, a) {
     g.events.push({ type: 'breach', kind: c.kind, x: a.waypoint.x, y: 1.04, z: a.waypoint.z })
     if (!c.batteredAt || g.time - c.batteredAt > 4) {
       const text =
-        c.kind === 'shutter' ? 'Les infectés forcent le rideau' : 'Les infectés attaquent la barricade'
+        c.kind !== 'barricade' ? 'Les infectés forcent le rideau' : 'Les infectés attaquent la barricade'
       for (const p of g.squad ?? [g.player])
         if (!p.left && distance(p, c) < 14) g.events.push({ type: 'message', text, slot: p.slot })
     }

@@ -614,3 +614,20 @@ test('Synchronisation bornée entre le refuge et la soute, sans remettre à zér
   assert.equal(b.peer.renderUntil, 0)
   assert.equal(boardingWait({ seats: [b], g: { phase: 'plane', phaseTime: 3 } }, 1), false)
 })
+
+test('Tokyo · entrée à trois en vol humanitaire, majorité hors du port, cargaison dupliquée exclue', async (t) => {
+  const { seats } = await connect(t, ['tokyo', 'nyc', 'tokyo'], null, true)
+  for (const s of seats) {
+    assert.equal(s.lobby.operation, 'tokyo')
+    assert.equal(s.state.operation, 'tokyo')
+    assert.equal(s.state.mode, 'coop')
+    assert.equal(s.state.phase, 'plane')
+    assert.equal(s.state.flight.kind, 'aid')
+    assert.equal(s.state.warming, 3)
+    assert.equal(s.state.tokyo, undefined)
+    assert.equal(s.state.mates.length, 2)
+    s.ws.send(JSON.stringify({ type: 'loaded', stage: 'plane' }))
+  }
+  await waitFor(() => seats.every((s) => !s.state.warming))
+  assert.equal(operationVote([{ operation: 'tokyo' }], true), 'port')
+})

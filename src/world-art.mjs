@@ -1,3 +1,4 @@
+import { surfaceChannels } from './surface-channels.mjs'
 import { outerRoads } from './outer-port.mjs'
 import * as T from 'three'
 import { surface } from './port-media.mjs'
@@ -387,7 +388,7 @@ export function textureSet(random, night) {
 
 // Preserve metre-scale painted markings, mix two scales of aggregate and
 // modulate gloss with damp areas. One ground draw, independent of street count.
-export function roadSurface(night, random) {
+export function roadSurface(night, random, economy = false) {
   const map = groundArt(night, random)
   const aggregate =
     surface(1, 0) ??
@@ -398,6 +399,7 @@ export function roadSurface(night, random) {
   const depth = bounds - shore + 2
   map.repeat.y = depth / (2 * bounds + 2)
   aggregate.repeat.set((2 * bounds + 2) / 4, depth / 4)
+  aggregate.userData.resolveSurface = !economy
   const rain = { value: 0 }
   const mat = new T.MeshStandardMaterial({
     map,
@@ -405,6 +407,7 @@ export function roadSurface(night, random) {
     metalness: 0.015,
     bumpMap: aggregate,
     bumpScale: 0.055,
+    ...surfaceChannels('road', aggregate),
   })
   mat.userData.wetness = rain
   mat.onBeforeCompile = (shader) => {
@@ -428,7 +431,7 @@ export function roadSurface(night, random) {
         '#include <roughnessmap_fragment>',
         `
       #include <roughnessmap_fragment>
-      roughnessFactor=mix(clamp(.72+.18*aggregate-damp*.22,.47,.97),.17,wet);
+      roughnessFactor=mix(clamp(.54+.24*roughnessFactor+.18*aggregate-damp*.22,.47,.97),.17,wet);
     `,
       )
   }

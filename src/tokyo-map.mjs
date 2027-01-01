@@ -4,6 +4,38 @@ import { distance, navigator } from './sim-space.mjs'
 import { panels, barriers, shutters, tokyoTarget } from './tokyo.mjs'
 import { trainPosts, destination, journeyTarget } from './tokyo-journey.mjs'
 
+import { railVoteLabel } from './tokyo-vote.mjs'
+
+// Les numéros correspondent aux sièges du vote et aux appels radio.
+function crew(c, g, X, Y, mini, r, col) {
+  c.save()
+  for (const a of g.mates ?? []) {
+    const x = X(a.x),
+      y = Y(a.z)
+    const shift = !mini && g.tokyo?.journey?.stage === 'choice' ? 3 * r : 0
+    if (shift) {
+      c.strokeStyle = '#7ccdfa'
+      c.lineWidth = r * 0.16
+      c.beginPath()
+      c.moveTo(x, y)
+      c.lineTo(x, y + shift)
+      c.stroke()
+    }
+    c.beginPath()
+    c.arc(x, y + shift, r, 0, Math.PI * 2)
+    c.fillStyle = a.disconnected ? '#91a0ad' : a.down ? col.danger : '#7ccdfa'
+    c.fill()
+    c.strokeStyle = '#071522'
+    c.lineWidth = r * 0.21
+    c.stroke()
+    if (mini) continue
+    c.font = 'bold ' + r * 1.6 + 'px monospace'
+    c.fillStyle = '#061725'
+    c.fillText(String(a.slot + 1), x, y + shift)
+  }
+  c.restore()
+}
+
 function carriage(c, g, size, mini, col) {
   const r = g.tokyo.journey,
     p = g.player
@@ -72,19 +104,31 @@ function carriage(c, g, size, mini, col) {
     )
     c.font = 'bold ' + 19 * unit + 'px sans-serif'
     c.fillText(
-      r.route ? destination(r.route).name : 'D puis R pour le refuge ou S pour le triage',
+      g.tokyo.assembly ??
+        (r.stage === 'choice' && r.votes
+          ? railVoteLabel(r)
+          : r.route
+            ? destination(r.route).name
+            : 'D puis R pour le refuge ou S pour le triage'),
       size * 0.5,
       size * 0.77,
       size * 0.93,
     )
     c.fillStyle = '#9fbac5'
     c.fillText(
-      r.sealed ? 'Voiture arrière isolée' : 'Voiture arrière contaminée',
+      r.stage === 'choice' && r.votes
+        ? 'Mon vote ' +
+            (r.votes[p.slot] ?? '—') +
+            '    /    Égalité → Refuge    /    Interagir à nouveau pour retirer'
+        : r.sealed
+          ? 'Voiture arrière isolée'
+          : 'Voiture arrière contaminée',
       size * 0.5,
       size * 0.835,
       size * 0.94,
     )
   }
+  crew(c, g, X, Y, mini, mini ? 3 : 9 * unit, col)
   c.translate(X(p.x), Y(p.z))
   c.rotate(-p.yaw)
   const h = mini ? 4 : 8 * unit
@@ -142,6 +186,15 @@ export function drawTokyo(c, g, size, mini, col) {
     }
   }
   if (p) {
+    crew(
+      c,
+      g,
+      (x) => x,
+      (z) => z,
+      mini,
+      mini ? 4 : 2.7,
+      col,
+    )
     c.translate(p.x, p.z)
     c.rotate(-p.yaw)
     const r = mini ? 4 : 2
@@ -159,7 +212,8 @@ const guide = new WeakMap()
 function trail(g, to) {
   const p = g.player,
     q = g.tokyo.ward
-  let cache = guide.get(q)
+  let cache = guide.get(g)
+  if (cache?.route !== q.route) cache = null
   if (cache?.to === to && distance(cache.from, p) < 9) return cache.points
   const nav = cache?.nav ?? navigator(g)
   const from = { x: p.x, z: p.z }
@@ -173,7 +227,7 @@ function trail(g, to) {
     points.push(step)
     point = step
   }
-  guide.set(q, { points, to, from, nav, tick })
+  guide.set(g, { route: q.route, points, to, from, nav, tick })
   return points
 }
 function drawWard(c, g, size, mini, col) {
@@ -258,6 +312,7 @@ function drawWard(c, g, size, mini, col) {
   }
   for (const a of g.actors) if (a.hp && distance(p, a) < 28) dot(X(a.x), Y(a.z), mini ? 3 : 6 * s, col.danger)
   if (mini) for (const item of g.crates) rect({ x: item.x, z: item.z, w: 3, d: 3 }, '#fbda7b')
+  crew(c, g, X, Y, mini, mini ? 3 : 17 * s, col)
   c.translate(X(p.x), Y(p.z))
   c.rotate(-p.yaw)
   const r = mini ? 5 : 12 * s

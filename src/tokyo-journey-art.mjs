@@ -121,6 +121,44 @@ function platform(parent, textures, code) {
   }
 }
 
+// Petits afficheurs de destination. Les deux boîtiers lisent la même
+// urne et ne chargent la texture que lors d’un changement de résultat.
+function ballotBoard(parent, x) {
+  const map = paint(512, 128, () => {})
+  const screen = new T.Mesh(
+    new T.PlaneGeometry(0.71, 0.178),
+    new T.MeshBasicMaterial({ map, toneMapped: false }),
+  )
+  screen.position.set(x, 1.73, -86.414)
+  parent.add(screen)
+  screen.visible = false
+  const c = map.image.getContext('2d')
+  let last = ''
+  return (r) => {
+    const b = r.ballot
+    screen.visible = !!b && r.stage === 'choice'
+    if (!screen.visible) return
+    const caption = b.waiting.length
+      ? 'ATTENTE   ' + b.waiting.map((i) => 'J' + (i + 1)).join('  ')
+      : (b.R === b.S ? 'ÉGALITÉ   ' : 'DÉPART   ') + b.winner + '    ' + Math.ceil(2 * (1 - r.confirm)) + ' s'
+    const key = [b.R, b.S, caption].join('/')
+    if (last === key) return
+    last = key
+    c.fillStyle = '#0c191d'
+    c.fillRect(0, 0, 512, 128)
+    c.textAlign = 'center'
+    c.font = 'bold 54px monospace'
+    c.fillStyle = '#75ffcb'
+    c.fillText('R  ' + b.R, 128, 55)
+    c.fillStyle = '#ffc775'
+    c.fillText('S  ' + b.S, 384, 55)
+    c.fillStyle = '#e3f5ff'
+    c.font = 'bold 34px monospace'
+    c.fillText(caption, 256, 110, 474)
+    map.needsUpdate = true
+  }
+}
+
 function cabinets(parent, b) {
   const lamps = []
   for (const { x, code } of Object.values(trainPosts)) {
@@ -148,10 +186,11 @@ function cabinets(parent, b) {
     const lamp = new T.Mesh(new T.BoxGeometry(0.154, 0.091, 1.81), new T.MeshBasicMaterial({ color: accent }))
     lamp.position.set(x, 2.119, -85.42)
     parent.add(lamp)
-    lamps.push({ lamp, code })
+    lamps.push({ lamp, code, board: code !== 'D' ? ballotBoard(parent, x) : null })
   }
   return (r) => {
-    for (const { lamp, code } of lamps) {
+    for (const { lamp, code, board } of lamps) {
+      board?.(r)
       const on = code === 'D' ? !r.sealed : r.sealed && (!r.route || code === r.route)
       lamp.visible = on
     }

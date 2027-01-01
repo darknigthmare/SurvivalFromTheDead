@@ -14,24 +14,26 @@ if(skinIsland || portrait){
   // Sparse pores and uneven capillary colour. The texture derivatives
   // select a blurred mip in the crowd so the dots never sparkle at range.
   vec2 area=vMapUv*3.;
-  float pore=texture2D(roughnessMap,vec2(.699,.025)+fract(area*3.1)*.257).r-.5;
+  float pore=texture2D(roughnessMap,vec2(.699,.025)+fract(area*3.1)*.257).a-.5;
   float noise=texture2D(roughnessMap,vec2(.701,.029)+fract(area*1.73)*.255).g-.63;
   diffuseColor.rgb*=1.+pore*.39;
   diffuseColor.rgb*=vec3(1.+noise*.51,1.-noise*.27,1.-noise*.22);
   roughnessFactor=clamp(roughnessFactor+.52*pore,.282,.89);
-  if(flightCrew>.5){
+  if(flightCrew>0.){
      // Warm exposed skin. Keep individual shading around chin and brows.
      vec3 tone=vec3(.513,.284,.19);
      float pigment=dot(diffuseColor.rgb,vec3(.222,.694,.084));
      vec3 flesh=mix(diffuseColor.rgb,tone*(.56+pigment*1.02),.41);
      float detailMask=1.-smoothstep(.01,.017,abs(tissue.y-1.555));
      detailMask*=1.-smoothstep(.019,.032,abs(tissue.x));
-     diffuseColor.rgb=mix(flesh,diffuseColor.rgb,detailMask);
+     diffuseColor.rgb=mix(diffuseColor.rgb,flesh,flightCrew*(1.-detailMask));
   }
 }
 // Bind-space patterns stay glued to the skin, even across UV islands.
 // A separate seed per individual changes the side of the infected lesions.
 if(decaySeed>0. && !hairIsland && tissue.y>.66){
+  vec3 clean=diffuseColor.rgb;
+  float dry=roughnessFactor;
   float side=sign(sin(decaySeed*4.8));
   vec3 q=vec3(tissue.x*side,tissue.y,tissue.z);
   float crease=sin(q.y*114.+sin(q.x*155.+decaySeed))+sin(dot(q,vec3(241.,-31.,58.)));
@@ -62,6 +64,8 @@ if(decaySeed>0. && !hairIsland && tissue.y>.66){
     diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.109,.006,.003)*(.7+.4*band),cloth*.84);
     roughnessFactor=mix(roughnessFactor,.36,cloth);
   }
+  diffuseColor.rgb=mix(diffuseColor.rgb,clean,flightCrew);
+  roughnessFactor=mix(roughnessFactor,dry,flightCrew);
 }
 if(hairIsland){
    vec3 lock=tissue-vec3(0.,1.684,-.052);
@@ -113,7 +117,7 @@ if(portrait&&faceZone>.01){
       vec3 color=irisTone*(.227+ring*(.86+.23*spokes));
       color=mix(color,vec3(.008,.006,.003),pupil);
       color+=vec3(.019,.024,.029)*(1.-flightCrew);
-      if(decaySeed>0.)color=mix(color,vec3(.415,.475,.443)*(.97+spokes*.13),.71-.31*pupil);
+      if(decaySeed>0.)color=mix(color,vec3(.415,.475,.443)*(.97+spokes*.13),(.71-.31*pupil)*(1.-flightCrew));
       vec3 sclera=mix(vec3(.188,.142,.123),vec3(.346,.298,.243),flightCrew);
       sclera=mix(sclera,diffuseColor.rgb,.37);
       float vein=.075*pow(abs(sin(uv.x*1.41+uv.y+sin(uv.x*1.18-uv.y*.42))),18.);

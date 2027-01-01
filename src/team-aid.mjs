@@ -26,6 +26,7 @@ const available = (g, p) =>
   !p.burstLeft &&
   !(p.jumpHeight > 0) &&
   !g.paris?.recording &&
+  g.tokyo?.work?.slot !== p.slot &&
   g.manhattan?.task?.slot !== p.slot
 const busy = (cmd) =>
   cmd &&

@@ -2,6 +2,18 @@
 
 Le terminus est un quartier fictif de Tokyo, sous une pluie nocturne. Choisissez **Mode de jeu → Neon Graveyard**. Pour apprendre le parcours, sélectionnez **Express**. Pour le survol et la chute libre, gardez **HALO**. La gare fictive dispose d’un plan propre, indépendant du globe Terre.
 
+## Jouer en escouade
+
+En **Escouade → Expédition**, deux à quatre joueurs peuvent proposer **Tokyo · Ligne de nuit**, avec le cargo, le vol civil ou le vol humanitaire. Le [parcours en équipe](ESCOUADE.md#tokyo-à-deux-trois-ou-quatre) utilise les mêmes lieux que l’expédition solo.
+
+- Un opérateur à la fois manipule les commandes de la gare. Le geste et le temps de travail sont communiqués aux autres. Un tir, une perte de contact ou une déconnexion rend le poste disponible. Les autres peuvent couvrir la zone ou fouiller.
+- Une personne lance le passage avec **E**. **X** demande une présence dans un rayon de 4,5 m, **Y** dans 3,75 m. Il faut une seconde ensemble à pied devant le passage. Sortez des soins en cours et relevez les blessés. Le récepteur nomme le premier retardataire. La carte porte les numéros des partenaires en bleu, en rouge à terre et en gris hors ligne. Pendant l’embarquement, chacun prend place dans la file et le groupe entier doit demander le saut pour écourter la séquence.
+- En voiture, ramenez tout le monde devant **D** avant d’isoler l’arrière. Chaque équipier doit voter. Le pupitre, le récepteur et la carte affichent le nombre de voix **R** et **S** et les places attendues. **E** sur le même boîtier annule le vote, sur l’autre boîtier le modifie. Après deux secondes sans modification, le choix majoritaire s’applique. À égalité, la rame se dirige vers Kiri **R**. Une perte de connexion suspend la validation. Le vote et le décompte font partie du relais de partie.
+- En **Z**, gardez tout le monde à moins de 5,5 m pendant huit secondes. Les blessés portés comptent. La sortie d’un seul participant ou une coupure remet la progression à zéro. Un point désert demande un nouvel appel. Le serveur réserve la place douze secondes après détection de la déconnexion. Un départ définitif réduit l’effectif nécessaire.
+- Les primes sont réparties en crédits entiers entre les membres restants. Les premiers numéros reçoivent le reliquat. Les soins, les cartouches et le contenu du sac restent personnels. Le trajet **I F B A → R → H V T** rapporte 560 CR à partager, et **I G A L → S → J N T** en rapporte 665. Seule l’évacuation en Z règle le butin. Après la fermeture du salon, le billet reste valable trente secondes pour redemander le reçu individuel sur le même serveur. Un profil déjà réglé pour cette manche ne reçoit plus de crédits pour cette référence.
+
+En reprise depuis un fichier local, reconnectez-vous dans le même ordre de places. La reprise automatique par billet conserve les numéros attribués. Voir [Hébergement](HEBERGEMENT.md).
+
 ## Lire la rue
 
 À l’atterrissage, traversez le passage piéton vers l’enseigne de la ligne 03. Le premier voyant vert indique **I**, l’interphone du parvis. Approchez à moins de 2,55 m, appuyez sur **E** puis restez sur place jusqu’à la fin du geste. Tirer, frapper, courir, quitter la zone ou appuyer de nouveau interrompt le travail. La poignée tourne, la barre du boîtier avance et les volets mettent 1,6 seconde à se lever après remise sous tension.
@@ -22,7 +34,7 @@ La caméra accompagne l’entrée et la fermeture des portes. La commande de sau
 ## Traverser la rame
 
 1. **D** se trouve vers l’arrière, sous l’enseigne rouge. Deux infectés remontent le couloir depuis la dernière voiture. Utilisez D pour isoler cette voiture. Si un infecté bloque le seuil, repoussez-le ou éliminez-le. Les infectés ayant déjà franchi la cloison restent dangereux. La cloison fermée bloque les déplacements et les tirs.
-2. Faites demi-tour vers l’avant. Choisissez **R** ou **S** par interaction avec le boîtier correspondant. Les deux itinéraires d’accès au train donnent droit aux deux destinations. Le premier choix à bord fixe le trajet.
+2. Faites demi-tour vers l’avant. Choisissez **R** ou **S** par interaction avec le boîtier correspondant. Les deux itinéraires d’accès au train donnent droit aux deux destinations. En solo, le premier choix à bord fixe le trajet.
 3. En route, le plan des voitures remplace le plan de rue. Le GPS offre les fréquences R et S après le verrouillage de D. Sur le terminal, sélectionnez une destination puis refermez l’appareil pour manipuler la commande. Vous pouvez continuer à vous déplacer, à tirer, à vous soigner ou à fouiller.
 4. Le signal vert au plafond désigne la porte de sortie. Au freinage, attendez l’arrêt et l’ouverture de cette porte, puis rejoignez **Y** sur le quai et interagissez. Vous descendez dans le quartier choisi avec votre matériel et votre butin. Une mort à bord ou dans le quartier empêche l’extraction.
 
@@ -49,6 +61,10 @@ Deux quartiers fictifs de **1 120 m de côté** prolongent la sortie solo. Les b
 **Z**. Lancez l’appel dans le cercle vert et tenez huit secondes. L’appel attire quatre infectés à Kiri et six à Shio. On peut tirer ou se soigner pendant l’approche du véhicule. Sortir du cercle remet le décompte à zéro. Un nouvel appel évite de redéclencher la même vague. Un seul bilan termine la partie, même si les étapes de la gare et du train ont déjà rapporté des crédits.
 
 ## Essais et rythme
+
+En équipe, `node --test tests/tokyo-team.test.mjs tests/team-operations.test.mjs` vérifie les entrées en salon, le pilotage des deux routes, les passages, le scrutin et la reprise avec règlement individuel. Un parcours en duo sans opposition, avec les commandes de déplacement du jeu du parvis à **Z**, mesure **2 126 m et 443 s simulées** par Kiri. Les contrôles de reconnexion utilisent deux connexions WebSocket locales sur une fin de parcours préparée. `node scripts/tokyo-team-smoke.mjs` rend le quai, le scrutin et Kiri depuis les instantanés serveur. Réglez `SHOT_DIR` sur un dossier existant pour les vues et les cartes. Le contrôle WebGL demande Chromium local, accessible avec `CHROMIUM_PATH` si nécessaire.
+
+Un essai HTTPS distinct a utilisé le serveur 0.15 compilé et deux clients WSS en boucle locale. Le premier service a enregistré le vote **R** de J1, puis le service a été arrêté. Après transfert du relais à un deuxième service sur une autre adresse locale, les deux joueurs ont retrouvé ce scrutin. Le choix **S** de J2 a donné une égalité et la rame a pris la direction de Kiri.
 
 `node --test tests/tokyo*.test.mjs` vérifie le saut, les annulations, les portes, la cloison, le GPS et les deux trajets jusqu’au bilan. Depuis le parvis, le parcours sans combat par le diesel mesure 208 m jusqu’à X en 45,98 s. Le réseau de secours demande 310 m en 62,68 s. Les crédits de base restent respectivement 280 et 330 avant le butin éventuel.
 

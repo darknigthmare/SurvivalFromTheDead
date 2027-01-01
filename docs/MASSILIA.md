@@ -1,6 +1,65 @@
-# Massilia 0.14 · De la soute au Dépôt Sud
+# Massilia 0.15 · Le réveil du cargo et la traversée du port
 
-Le [site solo](https://survival-from-the-dead.vercel.app) est publié en production. La CLI de Vercel a rattaché le domaine à la version 0.14 en état READY. Les 65 fichiers de la distribution correspondent aux empreintes du manifeste Vercel. Le contrôle HTTP direct depuis le cloud a échoué à l’ouverture du tunnel proxy. Le test WebGL porte sur la distribution locale.
+**Démarrage.** Dans la version 0.15, sélectionnez **Survie classique → Cargo → HALO**. Observez les deux premiers malades sans avancer. Essayez ensuite **L** en longeant les sièges au bruit des turbines. Recommencez sur un autre vol, cette fois en courant près d’un bagage. En profil **Haute**, regardez la lumière sur les tissus et le sol, puis l’horizon depuis la rampe et les vagues depuis le quai.
+
+## Bilan des dix objectifs
+
+| Objectif | Résultat dans le jeu | Essai et limite |
+| --- | --- | --- |
+| 1 · [Transformation](APPUIS.md) | Le même voyageur garde sa tenue et ses blessures. Le redressement part de sa pose précédente. Les positions changent selon la graine du vol. | Contrôle des deux poignets, des deux chevilles et de la tête au changement d’état. Film de 4,7 s sous deux angles dans une cabine isolée. |
+| 2 · [Discrétion](APPUIS.md) | Les turbines couvrent une partie des pas. La collision avec un bagage peut réveiller les malades. Un dernier signal limite la durée du silence. | À 3 m dans le cargo, réaction après 0,53 s de marche au calme et 1,05 s au régime maximal. Trois vols comparés. |
+| 3 · [Blindage](INFECTES.md) | Jusqu’à six empreintes restent sur le casque et les plaques. Un tir arrêté enlève zéro PV. | Rotation, retour en jeu et tirs visibles sous Chromium. La silhouette lointaine simplifie le détail. |
+| 4 · [Appuis](APPUIS.md) | Les pas suivent la distance parcourue. La cheville reste à son emplacement pendant la charge. Le bassin et les genoux s’ajustent. Les poignets suivent la carrosserie et la poignée de secours. | Poursuite de sept secondes en soute à 30, 60 et 120 Hz, au moins dix appuis par essai et dérive horizontale inférieure à 1 mm sur les chevilles en charge. La rampe articulée et les marches ont des contrôles séparés. |
+| 5 · [Ateliers](ROCADE.md) | Les 26 ateliers ont deux accès. Les rideaux fermés cachent le passage et résistent aux premières attaques. | Un brancard franchit l’atelier ouest et son rideau en 9,13 s sur 31,8 m. Les résidences en bordure restent fermées. |
+| 6 · [Courant](ROCADE.md) | Chaque poste peut desservir le dépôt, la rue ou les soins. Il faut maintenir deux lignes vers la sortie. | Vérifications de l’usage simultané, des soins uniques par personne, du départ interrompu et de la reprise du réseau. |
+| 7 · [Tokyo en escouade](TOKYO.md) | Vote partagé en rame, regroupement aux passages X et Y, livraison en T, huit secondes ensemble en Z et reçu par joueur. | 2 126 m et 443 s simulées à deux hors combat. Un redémarrage entre les deux votes a conservé le premier choix. |
+| 8 · [Vedette](ROCADE.md) | Au **repère V**, **E** donne la barre. La panne interrompt la traversée, puis la balise peut rejoindre deux quais. Les 95 crédits vont dans le sac. Il faut encore évacuer. | 192 m en 29 s ou 252 m en 34 s. Le sac revient au ponton en cas de mort en mer. Cette course est solo. Les combats terrestres sont suspendus pendant la traversée. |
+| 9 · [Capture et cartes graphiques](RENDU.md) | Deuxième séquence de quatre foulées adaptée des prises FAIR 1 sous licence MIT. Minuteur GPU WebGL et outil de comparaison de trois relevés. | **Partiel.** Les prises sources sont existantes. Une séance humaine dédiée et les trois cartes physiques restent à obtenir. |
+| 10 · [Endurance](HEBERGEMENT-PAIRE.md) | Relève, profils persistants, mesure du trafic et contrôle des doubles règlements. Correction d’une ancienne référence de joueur lors d’une sauvegarde en pleine attaque. | **Partiel.** Les deux services partagent le même ordinateur. Les quatre paliers de 45 minutes réelles sur deux machines distantes restent à éprouver. |
+
+Les films muets montrent des scènes contrôlées. Les deux réveils en vue joueur sont rendus image par image à 30 i/s sur une simulation à 60 Hz. L’alarme y est avancée à 0,75 s. Le passage du voyageur à l’état infecté puis sa chute sont déclenchés par le script de prise de vue à deux angles. La cadence des films ne mesure pas celle du jeu.
+
+## Rendu, charge et réseau
+
+Le [guide du rendu](RENDU.md) décrit les normales, l’occlusion ambiante, la rugosité, le métal, les nuages, les reflets, la lampe et la traversée de la lumière dans l’eau. Les cartes de matière sont dérivées des ressources du jeu. L’eau repose sur trois ondes et une profondeur estimée. Le profil léger économise les effets coûteux.
+
+La scène de référence rassemble 112 infectés au port. Dans les trois séries de 600 mises à jour de la foule, le 95ᵉ percentile sous charge atteint 8,375, 4,991 et 4,321 ms. Le profil de rendu utilise trois panoramiques de 15 images dans Chromium 156.0.8078.79, profil léger à 528 × 297 sur SwiftShader. On compte en moyenne environ 593 400 triangles et 378 appels par image, contre 615 000 triangles et 370 appels dans le relevé précédent. Le moteur conserve 306 géométries, 143 textures et 38 programmes pendant le relevé.
+
+Sous charge concurrente, le délai de fin de rendu au 95ᵉ percentile atteint 3 702, 4 367 et 6 579 ms. La cible de 33 ms est largement dépassée sur ce pilote logiciel. La charge de la machine diffère entre les relevés. Le nombre de triangles plus faible ne suffit pas à démontrer un gain de vitesse. Aucun temps GPU matériel n’est disponible.
+
+Les [mesures WSS locales](HEBERGEMENT-PAIRE.md) couvrent 16, 32, 64 et 100 connexions. Les deux registres ont conservé 1 136 règlements uniques pour la série à profils persistants. Lors du premier essai à 100, un client a cessé de recevoir des états ou a perdu sa connexion après 242,31 s sous contention. Au nouvel essai, la charge de 328,73 s a donné un ping p95 de 179 ms et une reconnexion des 100 clients en 1,48 s. L’essai distinct à 64 avec profils persistants a demandé 6,44 s de reconnexion. La [simulation longue](DERNIERE-VEDETTE.md) couvre 45 minutes de jeu accélérées à chacun des quatre paliers. Elle a reçu 602 088 réponses pour 602 088 états, en 363 manches complètes et 18 reprises. À 100, les 45 minutes simulées ont pris 1 108,06 s réelles.
+
+## Distribution et contrôles
+
+La version autonome contient le jeu solo. Les lanceurs Escouade utilisent le serveur Node.js. Le port 3000 du conteneur local renvoie la 0.15 et une page identique à la compilation web. L’environnement cloud ne fournit pas de lien HTTP public pour ce port.
+
+La tentative de publication de la 0.15 par la CLI Vercel a atteint la limite quotidienne du compte gratuit (`api-deployments-free-per-day`). Au moment du contrôle, le [domaine public](https://survival-from-the-dead.vercel.app) pointait toujours vers le déploiement de la 0.14. Le paquet statique de la 0.15 est fourni séparément.
+
+Sous Node.js 22.24.0, la suite compte 640 tests, dont 12 situations de poursuite en réseau réunies dans un test de dérive des chevilles. La vérification inclut les compilations autonome, web et Escouade, les parcours du port, le rendu des deux profils dans Chromium, les connexions sécurisées, la relève après arrêt du processus, le passage de Tokyo à plusieurs et le contrôle de deux services sur deux disques. L’audit npm ne signale aucune vulnérabilité connue. Les mesures de cadence et de réseau sur PC de jeu restent ouvertes.
+
+```sh
+npm ci
+npm test
+npm run build
+npm run build:coop
+npm run routes
+npm run smoke:render -- --software
+npm run smoke:tokyo
+COOP_PACKAGE=dist-coop npm run smoke:relay
+COOP_PACKAGE=dist-coop npm run smoke:standby
+COOP_PACKAGE=dist-coop npm run smoke:operations
+COOP_PACKAGE=dist-coop npm run smoke:pair
+```
+
+La vérification des itinéraires et de leurs temps de parcours utilise [Level Design Master, révision 027a641](https://github.com/darknigthmare/Skills-LevelDesignMaster/tree/027a64122f07f68fec7fc7a672990c8b4e0202de). Les temps d’itinéraire du port sont mesurés entre objectifs avec les commandes du jeu, hors combats et lecture des indications.
+
+[Bible du jeu](GAME_BIBLE.md) · [Dix prochaines priorités](ROADMAP.md)
+
+---
+
+## Historique de Massilia 0.14 · De la soute au Dépôt Sud
+
+Lors de cette livraison, la CLI de Vercel a rattaché le [site solo](https://survival-from-the-dead.vercel.app) à la version 0.14 en état READY. Les 65 fichiers de la distribution correspondent aux empreintes du manifeste Vercel. Le contrôle HTTP direct depuis le cloud a échoué à l’ouverture du tunnel proxy. Le test WebGL porte sur la distribution locale.
 
 ## État des dix chantiers
 

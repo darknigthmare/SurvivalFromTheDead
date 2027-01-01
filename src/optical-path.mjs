@@ -1,0 +1,72 @@
+// Coordonnées de la caméra du monde. Le HUD et les bras sont composés
+// ultérieurement et ne peuvent pas polluer ces lectures de profondeur.
+export const optics = `
+uniform vec2 field;
+uniform vec3 origin;
+uniform mat3 toWorld;
+uniform vec4 beam;
+uniform vec3 lampTint;
+uniform float waterTime, wetness;
+uniform bool port;
+
+vec2 projectUV(vec3 p) {
+  return vec2(.5)-p.xy/(field*p.z);
+}
+
+// Un rayon par point proche de la surface. Les objets absents du champ
+// et les intersections incertaines laissent intact le reflet du panorama.
+vec3 reflection(vec3 image, vec3 point) {
+  vec3 world=origin+toWorld*point;
+  bool sea=abs(world.y+2.)<.31;
+  bool road=wetness>.07 && abs(world.y)<.022;
+  if(!sea&&!road) return image;
+  vec3 up=vec3(toWorld[0].y,toWorld[1].y,toWorld[2].y);
+  vec3 viewDir=normalize(point);
+  float incidence=-dot(viewDir,up);
+  if(incidence<.035 || incidence>.89) return image;
+  vec3 direction=reflect(viewDir,up);
+  if(direction.z>=-.05) return image;
+  float amplitude=sea?.46:.25*wetness;
+  vec2 slope=sin(world.zx*vec2(4.12,3.8)+world.xz*1.72+waterTime*1.42);
+  slope+=sin(world.xz*vec2(12.,8.)-waterTime*.9)*.39;
+  direction.xy+=slope*vec2(.016,.038)*(sea?1.:.16);
+  float last=.035;
+  for(int i=1;i<=16;i++) {
+    float stepLen=.06*float(i)*float(i)*(.95+.36*float(i));
+    vec3 probe=point+direction*stepLen;
+    vec2 uv=projectUV(probe);
+    if(any(greaterThan(abs(uv-.5),vec2(.498)))) break;
+    float gap=-probe.z-distanceAt(uv);
+    if(gap>0.) {
+      float hi=stepLen,lo=last;
+      for(int j=0;j<4;j++){
+        float mid=(lo+hi)*.5;
+        vec3 sampleAt=point+direction*mid;
+        if(-sampleAt.z-distanceAt(projectUV(sampleAt))>0.)hi=mid;
+        else lo=mid;
+      }
+      probe=point+direction*hi;
+      uv=projectUV(probe);
+      float depth=distanceAt(uv);
+      float lift=hi*dot(direction,up);
+      if(abs(depth+probe.z)>.1+.014*depth || lift<(sea?.27:.055)) break;
+      vec2 margin=.5-abs(uv-.5);
+      float visibility=smoothstep(.002,.085,min(margin.x,margin.y));
+      visibility*=1.-smoothstep(24.,94.,hi);
+      vec3 radiance=texture2D(radianceBuffer,uv).rgb;
+      return mix(image,min(radiance,vec3(2.)),visibility*amplitude*(1.-incidence));
+    }
+    last=stepLen;
+  }
+  return image;
+}
+
+// Diffusion simple dans le cône de la lampe, bornée au premier obstacle.
+// Le trajet est intégré analytiquement pour une densité homogène.
+vec3 particulate(vec3 image,vec3 ray,float z) {
+  float cosine=dot(normalize(ray),beam.xyz);
+  float cone=smoothstep(beam.w,1.,cosine);
+  float density=.008+wetness*.017;
+  float path=min(length(ray)*z,24.);
+  return image+lampTint*(1.-exp(-density*path))*cone*cone;
+}`

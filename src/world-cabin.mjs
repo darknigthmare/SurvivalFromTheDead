@@ -1,3 +1,5 @@
+import { cabinBags } from './cabin-baggage.mjs'
+import { rampAngle } from './air-contact.mjs'
 import { cargoCockpit } from './cockpit-art.mjs'
 import * as T from 'three'
 import { batch } from './world-batch.mjs'
@@ -81,25 +83,34 @@ function floorMap(base, random) {
   return map
 }
 
-function deck(b) {
-  const center = (cargo.lip + cargo.front) / 2
-  b.box(0, -0.153, center, cargo.width, 0.298, 15.55, rim)
+function deck(b, aft = false) {
+  const front = aft ? cargo.hinge : cargo.front
+  const lip = aft ? cargo.lip : cargo.hinge
+  const center = (lip + front) / 2
+  const length = front - lip
+  const span = cargo.floor + cargo.ramp
+  b.box(0, -0.153, center, cargo.width, 0.298, length, rim)
   b.quad(
     [
-      [-half, 0, cargo.front],
-      [half, 0, cargo.front],
-      [half, 0, cargo.lip],
-      [-half, 0, cargo.lip],
+      [-half, 0, front],
+      [half, 0, front],
+      [half, 0, lip],
+      [-half, 0, lip],
     ],
     0xd8dbda,
     'deck',
+    1,
+    length / span,
+    0,
+    (cargo.front - front) / span,
   )
   for (const s of sides) {
     const x = 0.72 * s
-    b.box(x, 0.002, center, 0.217, 0.008, 15.55, dark)
-    for (const k of sides) b.box(x + k * 0.095, 0.014, center, 0.018, 0.02, 15.55, steel)
+    b.box(x, 0.002, center, 0.217, 0.008, length, dark)
+    for (const k of sides) b.box(x + k * 0.095, 0.014, center, 0.018, 0.02, length, steel)
     for (let i = 0; i < 40; i++) {
       const z = 8 - i * 0.383
+      if (z < cargo.hinge !== aft) continue
       b.box(x, 0.009, z, 0.153, 0.01, 0.319, metal)
       b.beam(x - 0.075, 0.024, z, x + 0.075, 0.024, z, 0.053, steel, 0.053, '', true)
       b.box(x, 0.015, z + 0.153, 0.15, 0.008, 0.021, dark)
@@ -111,6 +122,7 @@ function deck(b) {
       }
     }
   }
+  if (aft) return
   for (let i = 0; i < 13; i++)
     b.beam(
       -1.54 + i * 0.24,
@@ -461,11 +473,22 @@ export function cargoInterior(group, maps, rand, radio) {
   const hull = lofts(group, maps.fabric, 0x121414)
   const frame = lofts(group, null, 0x68615a)
   deck(b)
+  const hinge = new T.Group(),
+    leaf = new T.Group()
+  hinge.name = 'cargo-hinge'
+  hinge.position.z = cargo.hinge
+  leaf.position.z = -cargo.hinge
+  hinge.add(leaf)
+  group.add(hinge)
+  const moving = batch(leaf, maps)
+  deck(moving, true)
   for (const s of sides) {
     insulation({ b, fabric, hull, frame, rand }, s)
     overhead(b, s, frame)
-    ramp(b, s)
+    ramp(moving, s)
   }
+  moving.flush()
+  finishMetal(leaf, maps)
   communications(b)
   const avionics = cargoCockpit(b, radio ? group : null)
   b.box(0, 2.573, -4.357, 2.06, 0.318, 0.142, rim)
@@ -479,13 +502,18 @@ export function cargoInterior(group, maps, rand, radio) {
   finishMetal(group, maps)
   for (const surface of [hull, fabric, frame]) surface.flush()
   if (radio) group.add(radio)
-  return avionics
+  return (g, t) => {
+    hinge.rotation.x = rampAngle(g?.phaseTime || 0)
+    avionics?.(g, t)
+  }
 }
 
 export function cabin(group, textures) {
   const rand = randomSource(97314)
   const maps = { ...textures, ...fittings() }
+  maps.fabric.userData.resolveSurface = !!textures.deck?.userData.resolveSurface
   maps.deck = floorMap(textures.deck, rand)
+  maps.deck.userData.resolveSurface = maps.panel.userData.resolveSurface = maps.fabric.userData.resolveSurface
   maps.exitSigns = paint(1024, 256, (c, w, h) => {
     c.fillStyle = '#151d21'
     c.fillRect(0, 0, w, h)
@@ -500,10 +528,12 @@ export function cabin(group, textures) {
   group.add(interior)
   const radio = radioPanel()
   const gauges = cargoInterior(interior, maps, rand, radio.mesh)
+  const luggage = cabinBags(interior, textures)
   const wash = new T.PointLight(0xffdfbf, 5, 9, 1.6)
   wash.position.set(0, 2.34, -3.561)
   interior.add(wash)
   return (g, t) => {
+    luggage(g)
     radio.refresh(g, t)
     gauges(g, t)
   }

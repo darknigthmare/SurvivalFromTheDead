@@ -1,3 +1,4 @@
+import { workshopAt } from './outer-port.mjs'
 import { bounds, shore } from './world-layout.mjs'
 import { clamp, clear, street, walkingSpace } from './sim-space.mjs'
 import { terraceAt } from './terraces.mjs'
@@ -14,7 +15,14 @@ export function approachPort(g, p, d, dx, dz, previousAltitude) {
   const altitude = d.altitude
   const map = walkingSpace(g)
   const r = p.radius ?? 0.34
-  const open = (point) => clear(point, point, 0, 0, r, map)
+  const open = (point) => !workshopAt(point.x, point.z, r) && clear(point, point, 0, 0, r, map)
+  // The drive-through corridor is open to walkers, never to parachutes.
+  const safeLanding = () => {
+    const roof = workshopAt(p.x, p.z, r)
+    if (!roof) return street(p.x, p.z, map)
+    const side = p.z >= roof.z ? 1 : -1
+    return street(roof.x, roof.z + side * (roof.d * 0.5 + 2), map)
+  }
   // Au-dessus des toits en pente, dévier progressivement la voile vers
   // la première rue libre entre 56 et 24 m. Garder la main tant que la
   // destination choisie reste praticable (rue ou dalle de réception).
@@ -24,7 +32,7 @@ export function approachPort(g, p, d, dx, dz, previousAltitude) {
     if (altitude <= 56) {
       if (surface(p, altitude) || open(p)) d.guide = null
       else {
-        d.guide ??= street(p.x, p.z, map)
+        d.guide ??= safeLanding()
         const f = clamp((previousAltitude - altitude) / (previousAltitude - 24), 0, 1)
         p.x += (d.guide.x - p.x) * f
         p.z += (d.guide.z - p.z) * f
@@ -32,7 +40,7 @@ export function approachPort(g, p, d, dx, dz, previousAltitude) {
     }
   } else {
     if (!g.flared) {
-      if (!surface(p, previousAltitude) && !open(p)) Object.assign(p, d.guide ?? street(p.x, p.z, map))
+      if (!surface(p, previousAltitude) && !open(p)) Object.assign(p, d.guide ?? safeLanding())
       g.flared = true
       d.guide = null
     }

@@ -12,7 +12,7 @@ import {
   irons,
 } from './models-forge.mjs'
 import { compact, prism, furniture, magazineSize, muzzle } from './models-accessories.mjs'
-import { finishes } from './models-finish.mjs'
+import { finishes, fibreNormals } from './models-finish.mjs'
 import { animateView } from './models-view.mjs'
 import * as THREE from 'three'
 import { Assembly, falloff, tint } from './models-geometry.mjs'
@@ -37,8 +37,9 @@ const materials = {
   weapon: new THREE.MeshStandardMaterial({
     vertexColors: true,
     map: paint,
-    bumpMap: finishes,
-    bumpScale: 0.00193,
+    normalMap: fibreNormals,
+    normalScale: new THREE.Vector2(0.56, 0.56),
+    aoMap: finishes,
     roughnessMap: finishes,
     metalnessMap: finishes,
     color: new THREE.Color(2.42, 2.48, 2.6),
@@ -49,8 +50,9 @@ const materials = {
   fabric: new THREE.MeshStandardMaterial({
     vertexColors: true,
     map: paint,
-    bumpMap: finishes,
-    bumpScale: 0.00238,
+    normalMap: fibreNormals,
+    normalScale: new THREE.Vector2(0.67, 0.67),
+    aoMap: finishes,
     roughnessMap: finishes,
     metalnessMap: finishes,
     color: new THREE.Color(1.7, 1.71, 1.76),
@@ -93,10 +95,10 @@ for (const material of [materials.weapon, materials.fabric]) {
         '#include <roughnessmap_fragment>',
         `
      #include <roughnessmap_fragment>
-     float groove=texelRoughness.r-.5;
+     float groove=texelRoughness.a-.5;
      vec2 tile=floor(vRoughnessMapUv*3.);
      vec2 grainUv=(tile+.044+.912*fract(vRoughnessMapUv*6.37))/3.;
-     float micro=texture2D(roughnessMap,grainUv).r-.5;
+     float micro=texture2D(roughnessMap,grainUv).a-.5;
      diffuseColor.rgb*=1.+groove*.84+micro*.33;
      roughnessFactor=clamp(roughnessFactor+groove*.081+.09*micro,.22,.935);
    `,

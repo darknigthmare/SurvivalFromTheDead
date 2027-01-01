@@ -1,3 +1,6 @@
+import { plateFinish } from './plate-finish.mjs'
+import { transferPose, standUp } from './models-transfer.mjs'
+import { contactTarget, gripSurface, newContacts, solveContacts } from './models-contacts.mjs'
 import { idlePose, assistPose } from './models-rest.mjs'
 import { attackPose, attackDrop } from './models-infected.mjs'
 import { patientSupport, transport } from './models-carry.mjs'
@@ -7,7 +10,7 @@ import { createRagdoll } from './models-ragdoll.mjs'
 import { walkCapture, jumpCapture } from './models-capture.mjs'
 import { equipModel } from './models-weapons.mjs'
 import { reachObject, feedCurve, foot, pulse, ramp, mantle, ride, supportHand } from './models-motion.mjs'
-import { finishes } from './models-tailoring.mjs'
+import { finishes, fibreNormals } from './models-finish.mjs'
 import * as THREE from 'three'
 import { articulate, falloff, shadow } from './models-geometry.mjs'
 import { rig } from './models-body.mjs'
@@ -27,7 +30,8 @@ const sides = [-1, 1]
 export function createActor(kind, variant = 0, weapon, airborne = false) {
   // Bot ids can also arrive as strings such as "ia-2".
   const serial = Number.isFinite(variant) ? variant : parseInt(String(variant).split('-').at(-1), 10) || 0
-  const passenger = kind === 'passenger'
+  const civilian = kind === 'passenger'
+  const passenger = civilian
   const v = serial & (kind === 'walker' || passenger ? 3 : kind === 'rival' ? 1 : 0)
   const equipped = weapon && (kind === 'player' || kind === 'rival')
   const key = kind + v + (airborne ? '-jump' : '') + (equipped ? '-socket' : '')
@@ -38,8 +42,9 @@ export function createActor(kind, variant = 0, weapon, airborne = false) {
   const material = new THREE.MeshStandardMaterial({
     vertexColors: true,
     map: atlas,
-    bumpMap: finishes,
-    bumpScale: 0.0048,
+    normalMap: fibreNormals,
+    normalScale: new THREE.Vector2(0.72, 0.72),
+    aoMap: finishes,
     roughnessMap: finishes,
     metalnessMap: finishes,
     roughness: 1,
@@ -58,6 +63,7 @@ export function createActor(kind, variant = 0, weapon, airborne = false) {
     fast = kind === 'runner' || kind === 'nocturnal' || kind === 'climber',
     brute = kind === 'brute'
   const updateSkin = skinResponse(material, human, passenger, serial, kind)
+  const dents = brute || kind === 'armored' ? plateFinish(material) : null
   const size = brute ? 1.17 : fast ? 0.968 : 1
   const shade = shadow(1.37, 1.11)
   actor.scale.set(identities[kind]?.width ?? (brute ? 1.37 : fast ? 0.91 : 1), size, size)
@@ -72,7 +78,8 @@ export function createActor(kind, variant = 0, weapon, airborne = false) {
   lod.addLevel(far, 16, 0.14)
   actor.add(lod, shade)
   const support = human || passenger ? patientSupport(actor) : null
-  const updatePieces = human || passenger ? null : fragments(actor, mesh, far, b, lod)
+  const transfer = civilian ? transferPose(b) : null
+  const updatePieces = human ? null : fragments(actor, mesh, far, b, lod)
   const spark = human ? new THREE.Sprite(flash) : null
   if (spark) {
     spark.position.set(0.132, 1.4, -0.906)
@@ -119,6 +126,10 @@ export function createActor(kind, variant = 0, weapon, airborne = false) {
   const side = Math.sin(seed) > 0.03 ? 1 : -1
   const feed = {}
   const trace = new Float32Array(10)
+  const gaitMix = 0.5 - 0.5 * Math.cos(seed * 1.33)
+  const contacts = newContacts()
+  let anchorsValid = false,
+    previousYaw
   let lastX,
     lastZ,
     lastHp,
@@ -140,6 +151,8 @@ export function createActor(kind, variant = 0, weapon, airborne = false) {
     riding = false,
     crank = null,
     carryPose,
+    converted = false,
+    seatOrigin,
     seated = 0,
     litter,
     flow,
@@ -167,6 +180,7 @@ export function createActor(kind, variant = 0, weapon, airborne = false) {
     reload = 0,
     grabbing = 0,
     handhold,
+    doorGrip,
     phase = 0,
     medical = false,
     crouch = 0,
@@ -182,20 +196,25 @@ export function createActor(kind, variant = 0, weapon, airborne = false) {
     climb = 0,
     dash = 0,
     plates = 1,
+    scars,
     y = 0,
     vy,
     jumpHeight = y,
   } = {}) => {
+    dents?.(scars)
+    const passenger = civilian && !converted
+    const infected = converted ? 'walker' : kind
+    const disease = converted ? (rest ? ramp(rise, 0, 0.83) : 1) : 0
     const carried = (human || passenger) && !dead && carryPose
     const liftOffset = carried ? 0.016 * Math.sin(time * 8.46) : 0
     support?.(carried, liftOffset)
     // On the reduced profile, reserve close geometry for the front
     // ranks. Hysteresis is applied by the LOD object in both directions.
-    lod.levels[1].distance = crowded ? 9.5 : 16
+    lod.levels[1].distance = crowded ? 8.5 : 16
     updatePieces?.(time, lost, sever, severAt, impact, world)
     if (dead > 0) {
       if (!body || dead < deathTime) {
-        updateSkin(impact, trauma, 1, 1, lost)
+        updateSkin(impact, trauma, 1, 1, lost, time + seed, 0, disease)
         body = createRagdoll(mesh, b, actor, { world, impact, side, human, lateral, forward, speed: travel })
       }
       deathTime = dead
@@ -226,7 +245,13 @@ export function createActor(kind, variant = 0, weapon, airborne = false) {
     const dx = actor.position.x - lastX,
       dz = actor.position.z - lastZ
     const distance = Math.hypot(dx, dz)
-    if (!reset && distance > 0.0001 && distance < 2.5 && speed > 0.1) {
+    const da = actor.rotation.y - previousYaw
+    previousYaw = actor.rotation.y
+    const resetFeet = reset || !Number.isFinite(distance) || distance > 1.12 || !anchorsValid
+    const turn = resetFeet ? 0 : Math.abs(Math.atan2(Math.sin(da), Math.cos(da)))
+    const advance = resetFeet ? 0 : Math.max(distance, turn * 0.132)
+    if (!resetFeet && elapsed && !human && !passenger) speed = Math.min(9, advance / elapsed)
+    if (!reset && distance > 0.0001 && distance < 2.5) {
       // Express displacement in the current body frame; running backwards
       // or strafing no longer marches the feet forwards.
       const sy = Math.sin(actor.rotation.y),
@@ -258,11 +283,23 @@ export function createActor(kind, variant = 0, weapon, airborne = false) {
     speed = travel = mix(travel, Math.max(0, speed), response)
     const pace = Math.min(1, speed * 0.73) * (1 - curled)
     const run = ramp((speed - 1.6) / 2)
-    const stance = 0.489 - 0.207 * run
+    const stance = 0.53 - 0.232 * run
     const reach = pace * (0.22 + 0.086 * run + 0.031 * ramp(speed, 5.5, 7.4))
-    strides =
-      (strides + elapsed * Math.min(3.1, (speed * stance) / Math.max(0.3, 2 * reach)) * (1 - vault * 0.45)) %
-      4
+    const grounded =
+      !carried &&
+      !riding &&
+      !parkour?.busy &&
+      !vault &&
+      !curled &&
+      !crawl &&
+      !(lost & 12) &&
+      !rest &&
+      !seated &&
+      !(human && jumpHeight > 0.015) &&
+      !distant
+    const progress = grounded ? advance / size : elapsed * speed
+    strides = (strides + ((progress * stance) / Math.max(0.31, 2 * reach)) * (1 - vault * 0.45)) % 4
+    anchorsValid = grounded
     const cycle = (strides + 4) % 1
     const walk = Math.cos(cycle * 2 * Math.PI) * pace
     const breath = Math.sin(time * (2.5 + 0.11 * (serial % 5)) + seed)
@@ -280,7 +317,7 @@ export function createActor(kind, variant = 0, weapon, airborne = false) {
     b.root.position.set(0, 0, 0)
     b.hips.position.set(-walk * 0.013, pelvis + breath * 0.003, curled * 0.173)
     b.hips.position.z += 0.122 * bent
-    b.hips.position.y -= attackDrop(kind, windup, recover, stagger)
+    b.hips.position.y -= attackDrop(infected, windup, recover, stagger)
     if (human && lean) {
       b.hips.position.x += 0.107 * lean
       b.hips.position.y -= 0.036 * Math.abs(lean)
@@ -350,7 +387,7 @@ export function createActor(kind, variant = 0, weapon, airborne = false) {
     const bearing = ['front', 'rear', 'shoulder'].includes(carried) ? 0.48 * pace : 0
     if (sway || jump || bearing) {
       if (jump) jumpCapture(vy, trace)
-      else walkCapture(strides, trace)
+      else walkCapture(strides, trace, sway ? gaitMix : 0)
       const weight = sway || bearing || 0.24 * jump
       b.chest.rotation.x += weight * trace[0]
       b.chest.rotation.y += weight * trace[1]
@@ -359,7 +396,16 @@ export function createActor(kind, variant = 0, weapon, airborne = false) {
     }
     b.jaw.rotation.x = human ? 0 : -0.009 - 0.018 * breath - 0.147 * punch - 0.348 * calling - 0.057 * charge
     if (!human) expression(b, time, seed, punch + charge * 0.61 + pace * 0.165, kick, calling, breath, curled)
-    updateSkin(impact, trauma, pain, kick, lost, time + seed, human ? 0 : (b.lid1.scale.y - 1) / 0.833)
+    updateSkin(
+      impact,
+      trauma,
+      pain,
+      kick,
+      lost,
+      time + seed,
+      human ? 0 : (b.lid1.scale.y - 1) / 0.833,
+      disease,
+    )
     if (armored) {
       shell = mix(shell, plates, response)
       const broken = 1 - ramp(shell)
@@ -376,7 +422,9 @@ export function createActor(kind, variant = 0, weapon, airborne = false) {
       const leading =
         reach *
         (s === hurtSide ? 1 - 0.248 * legInjury : 1) *
-        (t < stance ? (t * 2) / stance - 1 : Math.cos(swing * Math.PI))
+        (t < stance
+          ? (t * 2) / stance - 1
+          : 1 - 2 * ramp(swing) + ((2 * (1 - stance)) / stance) * swing * (swing - 1) * (2 * swing - 1))
       const heelStrike = pace * pulse(t, 0, 0.048, 0.161)
       const toeOff = pace * pulse(t, stance * 0.697, stance + 0.067, stance + 0.238)
       const roll =
@@ -396,16 +444,33 @@ export function createActor(kind, variant = 0, weapon, airborne = false) {
       const dy = b.hips.position.y - 0.001 - footY + s * 0.091 * Math.sin(b.hips.rotation.z)
       const footX =
         s * (0.023 + 0.072 * bent + 0.085 * curled + 0.035 * vault) - leading * lateral - b.hips.position.x
-      foot(
-        b,
-        s,
-        footX,
-        mix(dy, -trace[joint], jump),
-        mix(footZ, trace[joint + 1], jump) + s * 0.091 * Math.sin(b.hips.rotation.y),
-        mix(roll, trace[joint + 2] * 0.49, jump),
-        -s * (0.057 + 0.117 * curled),
-        s * (0.052 + 0.305 * curled),
-      )
+      if (grounded) {
+        const point = contacts[s === 1 ? 1 : 0]
+        contactTarget(
+          actor,
+          point,
+          world,
+          s * 0.091 + footX + b.hips.position.x,
+          footZ + b.hips.position.z,
+          roll,
+          -s * 0.057,
+          swing,
+          pace,
+          resetFeet,
+        )
+        point.lift =
+          0.117 + rising * pace * (0.126 + 0.173 * run) + (swing ? liftToContact * ramp(swing, 0, 0.22) : 0)
+      } else
+        foot(
+          b,
+          s,
+          footX,
+          mix(dy, -trace[joint], jump),
+          mix(footZ, trace[joint + 1], jump) + s * 0.091 * Math.sin(b.hips.rotation.y),
+          mix(roll, trace[joint + 2] * 0.49, jump),
+          -s * (0.057 + 0.117 * curled),
+          s * (0.052 + 0.305 * curled),
+        )
       const arm = b['arm' + s],
         forearm = b['elbow' + s],
         hand = b['hand' + s]
@@ -472,11 +537,21 @@ export function createActor(kind, variant = 0, weapon, airborne = false) {
         hand.rotation.z -= s * flinch * 0.133
       }
     }
-    if (!human && !passenger) attackPose(b, kind, side, windup, recover, stagger, punch, lost)
+    if (grounded) solveContacts(actor, b, contacts)
+    if (!human && !passenger) attackPose(b, infected, side, windup, recover, stagger, punch, lost)
     if (lost && !human) compensate(b, lost, time, pace)
     if (!human && !passenger && (rest || latent || crawl))
       idlePose(b, time, seed, rest, rise, latent, alert, crawl, brace, lost, speed, windup, attack)
-    if (passenger) {
+    if (rest) standUp(actor, b, world, rest, rise, seatOrigin, litter)
+    if (passenger || (converted && rest && rise < 0.31)) {
+      if (converted) {
+        transfer?.remember()
+        // The sick pose already offsets and tilts the pelvis. Rebuild the
+        // seated reference without that offset (including on a late join).
+        b.hips.position.set(0, pelvis, 0)
+        b.hips.rotation.set(0, 0, 0)
+        seated = 1
+      }
       const tuck = ramp(seated)
       b.hips.position.y = mix(b.hips.position.y, 0.575, tuck)
       b.chest.rotation.set(-0.174 - 0.136 * tuck + 0.023 * breath, 0.08 * walk, 0.022 * breath)
@@ -520,7 +595,9 @@ export function createActor(kind, variant = 0, weapon, airborne = false) {
         } else if (tuck)
           foot(b, s, s * 0.023, b.hips.position.y - 0.118, -0.403 * tuck, 0, -s * 0.033, s * 0.102)
       }
+      if (converted) transfer?.blend(rise, actor.position.y)
     }
+    if (!human && doorGrip && !crawl) gripSurface(actor, b, doorGrip, doorGrip.arm)
     if (human) {
       b.receiver.rotation.set(0, 0, 0)
       b.receiver.scale.setScalar(1)
@@ -533,6 +610,7 @@ export function createActor(kind, variant = 0, weapon, airborne = false) {
       else {
         supportHand(b, feed, weapon, grabbing, phase, medical)
         if (handhold && grabbing) reachObject(b, actor, handhold, grabbing)
+        if (doorGrip) gripSurface(actor, b, doorGrip, doorGrip.arm)
       }
     }
     if (human && assist) assistPose(b, assist, slot, time)

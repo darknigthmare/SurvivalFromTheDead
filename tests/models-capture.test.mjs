@@ -51,3 +51,18 @@ test('La pose supérieure suit la cadence à plusieurs fréquences de rendu', ()
   assert.ok(sample(10).distanceTo(sixty) < 1e-5)
   assert.ok(sample(24).distanceTo(sixty) < 1e-5)
 })
+
+test('Les deux passages enregistrés ont le même appui de boucle avec des épaules distinctes', () => {
+  let distance = 0
+  for (let i = 0; i < 128; i++) {
+    const a = walkCapture(i / 32, trace()),
+      b = walkCapture(i / 32, trace(), 1),
+      c = walkCapture(i / 32, trace(), 0.5)
+    assert.ok(b.every((v) => Number.isFinite(v) && Math.abs(v) < 2.9))
+    assert.ok(c.every((v, k) => Math.abs(v - (a[k] + b[k]) * 0.5) < 1e-6))
+    distance += Math.abs(a[4] - b[4]) + Math.abs(a[7] - b[7])
+  }
+  assert.ok(distance > 28)
+  for (const fraction of [0.25, 0.5, 0.75, 1])
+    assert.ok(maxDelta(walkCapture(3.9999, trace(), fraction), walkCapture(0, trace(), fraction)) < 0.003)
+})
