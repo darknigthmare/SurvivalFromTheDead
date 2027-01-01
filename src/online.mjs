@@ -18,6 +18,7 @@ import { restoreMetroSpace } from './metro.mjs'
 import { bunker } from './mission.mjs'
 import { exits } from './world-layout.mjs'
 import { traceVehicle } from './vehicle-impact.mjs'
+import { receiveVessel } from './crossing-pose.mjs'
 import { receiveFleet } from './vehicle-smoothing.mjs'
 
 // Les modèles Three.js restent attachés aux mêmes objets entre deux paquets.
@@ -37,8 +38,11 @@ function mergeById(old = [], fresh, from, to) {
 export function applyFrame(game, state) {
   const { player, actors, mates, crates, events, extraction, vehicles: fleet = [], ...world } = state
   const vehicles = receiveFleet(game.vehicles, fleet)
+  if (world.crossing) receiveVessel(game.crossing, world.crossing)
   if (
     game.phase === world.phase &&
+    !game.crossing &&
+    !world.crossing &&
     game.manhattan?.room === world.manhattan?.room &&
     game.tokyo?.journey?.stage === world.tokyo?.journey?.stage &&
     world.tokyo?.journey?.stage !== 'boarding' &&
@@ -175,6 +179,7 @@ export function joinSquad(selection, status, ready, failed, finished, sound) {
         'fire',
       ])
         if (input[k]) queue[k] = true
+      if (input.salvage) queue.salvage = input.salvage
       const now = performance.now()
       if (now < next || socket.readyState !== WebSocket.OPEN) return
       next = now + 1000 / 30

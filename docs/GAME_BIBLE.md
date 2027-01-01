@@ -1,4 +1,4 @@
-# Survival From The Dead — Bible de jeu 0.15
+# Survival From The Dead — Bible de jeu 0.16
 
 ## La promesse
 
@@ -6,7 +6,7 @@ Un cargo se dépressurise au-dessus de Massilia. La caisse de secours est encore
 
 Le projet vise un FPS/TPS photoréaliste mêlant survie, extraction et battle royale. Les trois décisions qui portent le jeu sont le moment du saut, la manière d’orienter la horde et le moment de partir. Chaque option doit avoir une conséquence visible dans le monde.
 
-**Version jouable** — Massilia 0.15 propose 16 modes solo et trois opérations d’équipe. Le port, les Hautes-Terres, le métro, les douanes, l’Aiguille Blanche, Tokyo et les deux rives de Paris et Manhattan accueillent des expéditions de deux à quatre. Le Carrefour et Dernière vedette opposent deux camps. Terre 1:1 ajoute quatre secteurs solo sur le globe. Le fichier autonome permet de jouer en solo. Les parties réseau utilisent le serveur Node.js. Les essais locaux de 45 minutes accélérées ont couvert 16, 32, 64 et 100 connexions WSS. La cible de 25 à 45 minutes sur Internet avec des joueurs en solo, duo ou escouade reste à éprouver.
+**Version jouable** — Massilia 0.16 propose 16 modes solo et trois opérations d’équipe. Le port, les Hautes-Terres, le métro, les douanes, l’Aiguille Blanche, Tokyo et les deux rives de Paris et Manhattan accueillent des expéditions de deux à quatre. Le Carrefour et Dernière vedette opposent deux camps. Terre 1:1 ajoute quatre secteurs solo sur le globe. Le fichier autonome permet de jouer en solo. Les parties réseau utilisent le serveur Node.js. Les essais locaux de 45 minutes accélérées ont couvert 16, 32, 64 et 100 connexions WSS. La cible de 25 à 45 minutes sur Internet avec des joueurs en solo, duo ou escouade reste à éprouver.
 
 ## Un départ, deux formes de réussite
 
@@ -129,7 +129,11 @@ Les trois bandes de l’épave racontent une même matinée. Sept opérations in
 
 ## Les choix sur le terrain
 
-Les 26 ateliers de la rocade disposent de deux accès. Les postes O, E et S répartissent le courant entre le dépôt, les soins et l’éclairage. La vedette au repère V donne accès à un aller-retour en solo. La panne interrompt le trajet vers la balise. Réparer puis accoster au ponton ou au quai est rend le contrôle à pied et ajoute 95 crédits au sac. Le départ en mer ne clôt pas la partie. L’extraction reste un choix séparé.
+Les [26 ateliers de la rocade](BUTIN.md) ont deux accès. La caisse peut être fouillée pièce par pièce. Le diagnostic et la réparation se font à deux postes du même métier. L’équipe doit attribuer le kit à la remise en état d’un véhicule ou à la seconde ligne d’un coffret. Deux secteurs distincts doivent alimenter le Dépôt Sud. Les pièces peuvent aussi servir à détourner la horde ou à fermer un passage.
+
+Au ponton, le repère V donne accès à la [vedette](TRAVERSEE.md) en solo ou avec un équipage de deux à quatre personnes. La panne interrompt le trajet vers la balise. Moteur et fusées modifient la position des infectés au retour. Après livraison, les occupants partagent 95 crédits au total. Il faut encore évacuer pour les conserver.
+
+La décision au Fort influe sur le [Poste central en Factions solo](PILOTE.md). Le leurre de Samia dévie les infectés vers une rue libre. Lina soigne les Remnants proches du poste. Ce soutien exige de s’exposer deux secondes à pied et ne rapporte aucun point de capture.
 
 ### Quitter le quai
 
@@ -291,18 +295,18 @@ La montre, la radio, la carte, le sac et les postes du refuge ancrent l’interf
 
 ## Périmètre actuel et suite de la conception
 
-| Chantier | Jouable ou vérifié dans Massilia 0.15 | Travail restant |
+| Chantier | Jouable ou vérifié dans Massilia 0.16 | Travail restant |
 | --- | --- | --- |
-| Vol contaminé | Cargo métrique, trois cabines jouables, foule, sauvetages, seuil animé, parachute orientable, huit toits. | Affiner l’évitement aux portes, les visages et la turbulence en conditions extrêmes. |
+| Vol contaminé | Cargo métrique, trois cabines jouables, appuis au réveil, turbulences et bagages, écoute directionnelle, parachute à commandes articulées, huit toits. | Affiner l’évitement aux portes, les visages et la turbulence en conditions extrêmes. |
 | Pression régionale | Six axes, odeurs, météo, escaliers, débris, étages et galeries. [Patrouilles](PATROUILLES.md) d’une heure, deux reprises, crue et échanges hors champ. | Étendre les objectifs aux autres décors. Les conflits hors champ préservent les blessures sans dégâts à distance. |
-| Évacuations | Trois voitures puis Kiri ou Shio à pied à Tokyo, traversée en vedette solo et sept issues au port, Dernière vedette à deux camps et Paris à deux rives. | Étendre la sortie pilotable du ponton à un équipage et au convoi. |
+| Évacuations | Trois voitures puis Kiri ou Shio à pied à Tokyo, vedette de un à quatre et sept issues au port, Dernière vedette à deux camps et Paris à deux rives. | Débarquer par la passerelle avec un blessé et coordonner le convoi à terre. |
 | Survie et coopération | Pansement latéralisé, compression en binôme, ambulance, civière, écoute seule et filtres individuels ou par camp. | Élargir les trêves du ponton et tester la modération en environnement distant. |
 | Refuge | Neuf insignes, trois carrières et quatre dépôts, marché privé, stand et école d’esquive. | Partager les effets de quartier entre postes. |
 | Persistance | Accès de Manhattan, sauvegarde du vélo et des ponts, réserve locale, casier sur l’hôte, reçus de partie et assurance solo. | Tester le [registre POSIX](REGISTRE.md) sur hôtes distants et restaurer après perte du volume. |
 | Réseau | [Relève WSS](HEBERGEMENT-PAIRE.md) et reprise du journal après coupure, mesures jusqu’à 100 connexions dans un salon. | Domaine public, certificat et partie Internet de 45 minutes sous charge. |
-| Identité et histoire | Samia ou Lina au vol suivant, ancien sac, sept témoins, trois bandes et trois chapitres sur Noor et Jules. | Développer les conséquences des choix du deuxième pilote pour les factions. |
-| Géographie | Quatre secteurs métriques reliés à Earth Centralisations. | Étendre le relief de Monaco, la traversée d’Utrecht et les intérieurs de Manhattan à d’autres secteurs. |
-| Réalisme | Attaques articulées, latence, rampement, protection localisée, appui latéral, contrôle des longueurs et poignées animées. | Capture dédiée du rechargement et du portage, détails de très près, éclairage et mesures sur trois GPU physiques. |
+| Identité et histoire | Samia ou Lina au vol suivant et à la bataille du relais, ancien sac, sept témoins, trois bandes et trois chapitres sur Noor et Jules. | Faire réagir le refuge et les civils au résultat de la bataille. |
+| Géographie | Quatre secteurs métriques reliés à [Earth Centralisations](TERRE.md), carte et positionnement WGS84 hors connexion. | Étendre le relief de Monaco, la traversée d’Utrecht et les intérieurs de Manhattan à d’autres secteurs. |
+| Réalisme | Attaques articulées, latence, rampement, protection localisée, appui latéral, gants articulés, [brouillard volumétrique et surfaces humides](RENDU.md). | Capture dédiée du rechargement et du portage, détails de très près, éclairage et mesures sur trois GPU physiques. |
 
 **Factions.** Last Horizon coordonne les évacuations. Continuity revendique l’autorité gouvernementale. Les Remnants protègent les civils et disputent le Poste central à Black Meridian. Genesis, Hollow et les Free Runners apportent trois points de vue sur le même signal.
 

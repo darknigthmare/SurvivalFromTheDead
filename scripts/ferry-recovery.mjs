@@ -8,7 +8,7 @@ import { controls } from './ferry-watch.mjs'
 
 const endpoint = (origin) => origin.replace(/^https:/, 'wss:') + '/escouade'
 
-export async function recoverFerry({ n, origin, backup, code, key, profiles, completed = 0 }) {
+export async function recoverFerry({ n, origin, backup, code, key, profiles, completed = 0, churn = false }) {
   if (
     ![16, 32, 64, 100].includes(n) ||
     ![origin, backup].every((u) => u?.startsWith('https://') && new URL(u).origin === u) ||
@@ -28,10 +28,12 @@ export async function recoverFerry({ n, origin, backup, code, key, profiles, com
     }
     if (error) throw error
   }
-  function run(peer, retry = false, person) {
-    const remote = !!peer
+  function run(peer, retry = false, person, remote = !!peer) {
     const ws = new WebSocket(endpoint(remote ? backup : origin), { origin, handshakeTimeout: 15000 })
     sockets.push(ws)
+    // En cours de manche le secours accepte uniquement le billet. Il ne
+    // réémet le profil qu'au règlement. Conserver la référence de départ.
+    ws.prior = peer?.stats
     const history = {}
     let index = 0
     ws.on('error', () => {
@@ -40,8 +42,8 @@ export async function recoverFerry({ n, origin, backup, code, key, profiles, com
     ws.on('open', () => {
       ws.send(
         JSON.stringify(
-          remote
-            ? { type: 'join', patch: 2, resume: peer.ticket }
+          peer
+            ? { type: 'join', patch: 2, resume: remote ? peer.ticket : peer.local }
             : {
                 type: 'join',
                 patch: 2,
@@ -75,6 +77,8 @@ export async function recoverFerry({ n, origin, backup, code, key, profiles, com
           if (session !== message.session || (remote && message.slot !== peer.slot))
             throw Error('Place ou manche modifiée')
           ws.slot = message.slot
+          ws.local = message.ticket
+          if (peer && ws.slot !== peer.slot) throw Error('Changement de siège après la reconnexion')
         }
         if (message.type !== 'frame') return
         const s = message.state
@@ -96,7 +100,14 @@ export async function recoverFerry({ n, origin, backup, code, key, profiles, com
             ws.stats?.games !== completed + 1 ||
             (retry && JSON.stringify(ws.stats) !== JSON.stringify(peer.stats))
           )
-            throw Error('Règlement divergent')
+            throw Error(
+              'Règlement divergent · place ' +
+                (seat + 1) +
+                ' · compteur ' +
+                (ws.stats?.games ?? 'absent') +
+                ' · identité ' +
+                (ws.stats?.id === peer.stats?.id ? 'vérifiée' : 'incohérente'),
+            )
           ws.receipt = s.receipt
           return
         }
@@ -108,6 +119,46 @@ export async function recoverFerry({ n, origin, backup, code, key, profiles, com
     })
     return ws
   }
+  // Deux incidents distincts de la perte d'hôte. Le premier groupe doit
+  // récupérer son billet de relève depuis une nouvelle connexion au principal.
+  // Le deuxième reprend sur le serveur promu, avant le règlement de fin.
+  async function reconnect(group, remote) {
+    if (!churn) return
+    const start = performance.now()
+    const cut = []
+    for (const [index, s] of group.entries()) {
+      if (s.slot % 4 !== (remote ? 1 : 0)) continue
+      cut.push({ index, s })
+      s.cut = true
+      s.terminate()
+    }
+    await until(
+      () => cut.every(({ s }) => s.readyState === WebSocket.CLOSED),
+      'Fermeture de la vague incomplète',
+    )
+    await wait(350)
+    for (const { index, s } of cut) {
+      const next = run(
+        { slot: s.slot, ticket: s.local, local: s.local, stats: s.stats ?? s.prior },
+        false,
+        null,
+        remote,
+      )
+      if (!remote) next.stats = s.stats
+      group[index] = next
+    }
+    await until(
+      () => cut.every(({ index }) => group[index].received && (remote || group[index].ticket)),
+      'Reconnexion après coupure individuelle incomplète',
+      12000,
+    )
+    for (const { s, index } of cut) {
+      const current = group[index]
+      if (current.local !== s.local || (!remote && current.ticket !== s.ticket) || current.first < s.time)
+        throw Error('Billet ou chronologie perdus pendant la reconnexion')
+    }
+    return { places: cut.length, delaiMs: Math.round(performance.now() - start) }
+  }
   try {
     const before = Array.from({ length: n }, (_, i) => run(null, false, profiles?.[i]))
     await until(
@@ -117,6 +168,7 @@ export async function recoverFerry({ n, origin, backup, code, key, profiles, com
     )
     if (new Set(before.map((c) => c.slot)).size !== n || new Set(before.map((c) => c.ticket)).size !== n)
       throw Error('Place ou ticket manquant')
+    const principal = await reconnect(before, false)
     for (const c of before) c.cut = true
     const signal = performance.now()
     console.log(
@@ -134,6 +186,7 @@ export async function recoverFerry({ n, origin, backup, code, key, profiles, com
     const recovered = Math.max(...after.map((c) => c.received)) - closed
     const gap = Math.max(...after.map((c, i) => Math.abs(c.first - before[i].time)))
     if (gap > 3) throw Error('Horloge de relève décalée de plus de trois secondes')
+    const secours = await reconnect(after, true)
     await until(
       () => after.every((c) => c.receipt && c.readyState === WebSocket.CLOSED),
       'Bilans non délivrés',
@@ -150,6 +203,8 @@ export async function recoverFerry({ n, origin, backup, code, key, profiles, com
       JSON.stringify({
         clients: n,
         releve: true,
+        principal,
+        secours,
         secondes: +((performance.now() - started) / 1000).toFixed(2),
         arretMs: Math.round(closed - signal),
         reconnexionMs: Math.round(recovered),
@@ -169,7 +224,12 @@ async function untilRole(backup, role) {
   while (performance.now() < deadline) {
     const res = await fetch(backup + '/sante', { redirect: 'error', signal: AbortSignal.timeout(3500) })
     const status = res.ok && (await res.json())
-    if (['0.14', '0.15'].includes(status.version) && status.ready && status.ledger && status.role === role)
+    if (
+      ['0.14', '0.15', '0.16'].includes(status.version) &&
+      status.ready &&
+      status.ledger &&
+      status.role === role
+    )
       return
     await wait(200)
   }
@@ -182,7 +242,7 @@ export async function checkFerryPair(origin, backup, status) {
     backup === origin ||
     !status.paired ||
     !status.ledger ||
-    !['0.14', '0.15'].includes(status.version)
+    !['0.14', '0.15', '0.16'].includes(status.version)
   )
     throw Error('Deux origines HTTPS jumelées avec registre partagé sont nécessaires.')
   await untilRole(backup, 'standby')

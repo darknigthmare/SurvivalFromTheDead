@@ -1,3 +1,4 @@
+import { chartCentre, ownMark } from './earth-control.mjs'
 import { bridges } from './earth-cycle.mjs'
 import { earthSpace, coordinates, tile } from './earth-space.mjs'
 import { earthPosts, targetEarth } from './earth.mjs'
@@ -113,8 +114,13 @@ export function drawEarth(c, g, size, mini, colors, sector) {
   const d = mini ? Math.min(89, map.r) : map.r
   const s = size / (2 * d),
     shift = (v) => Math.max(d - map.r, Math.min(map.r - d, v))
-  const centre =
-    map.stream && p ? Math.max(map.west + d, Math.min(map.r - d, p.x)) : mini && p ? shift(p.x) : 0
+  const centre = !mini
+    ? chartCentre(map, p)
+    : map.stream && p
+      ? Math.max(map.west + d, Math.min(map.r - d, p.x))
+      : p
+        ? shift(p.x)
+        : 0
   const ox = size / 2 - centre * s,
     oz = size / 2 - (mini && p ? shift(p.z) * s : 0)
   c.save()
@@ -217,6 +223,19 @@ export function drawEarth(c, g, size, mini, colors, sector) {
     (!mini || Math.abs(q.bike.z - p.z) < d)
   )
     dot(q.bike, '#b3ff96', mini ? 8 : 14, 'V')
+  const mark = ownMark(g)
+  if (mark && p) {
+    c.save()
+    c.strokeStyle = '#7adaff'
+    c.lineWidth = mini ? 1.6 : 2.6
+    c.setLineDash([6, 5])
+    c.beginPath()
+    c.moveTo(ox + s * p.x, oz + s * p.z)
+    c.lineTo(ox + s * mark.x, oz + s * mark.z)
+    c.stroke()
+    c.restore()
+    dot(mark, '#7adaff', mini ? 7 : 14, 'G')
+  }
   if (p) {
     c.save()
     c.translate(ox + s * p.x, oz + s * p.z)
@@ -245,9 +264,9 @@ export function drawEarth(c, g, size, mini, colors, sector) {
     c.fillText(
       map.city.city.toUpperCase() +
         '   ' +
-        fix.lat.toFixed(5) +
+        fix.lat.toFixed(6) +
         '°   ' +
-        fix.lon.toFixed(5) +
+        fix.lon.toFixed(6) +
         '°   /  16/' +
         (tile(map.city, p ?? { x: 0, z: 0 }) ?? '—'),
       12,

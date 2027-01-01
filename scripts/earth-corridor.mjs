@@ -1,24 +1,20 @@
 // Run after earth-corridor.py. The input folder holds the pinned SDK and
 // public OSM + radar archives. No SDK or request credential ships in-game.
 import { readFileSync, writeFileSync } from 'node:fs'
-import { execFileSync } from 'node:child_process'
 import { resolve } from 'node:path'
-import { pathToFileURL } from 'node:url'
+import { sdkAt, unprojector } from './earth-sdk.mjs'
 import { createHash } from 'node:crypto'
 import { compileRoad, corridorSpace } from '../src/earth-stream.mjs'
 import base from '../src/art/earth.json' with { type: 'json' }
 const dir = resolve(process.argv[2] || '.')
-const checkout = resolve(dir, 'earth')
-if (execFileSync('git', ['rev-parse', 'HEAD'], { cwd: checkout, encoding: 'utf8' }).trim() !== base.sdk)
-  throw Error('SDK Earth requis · ' + base.sdk)
-const S = await import(pathToFileURL(resolve(checkout, 'sdk/index.mjs')))
+const S = await sdkAt(dir, base.sdk)
 const file = (name) => readFileSync(resolve(dir, name))
 const geometry = JSON.parse(file('corridor.json'))
 const slopes = JSON.parse(file('slopes.json'))
 const centre = (c) => ({ lon: c.lon, lat: c.lat, height: 0 })
 const origin = centre(base.cities.utrecht)
-const coordinate = (x, z) => S.localToWGS84({ x, z }, origin)
 const frame = new S.FloatingOrigin(origin)
+const coordinate = unprojector(frame, origin)
 const round = (t) => Math.round(t * 100) / 100
 const west = -5380,
   r = 246

@@ -1,3 +1,4 @@
+import { validCrossing } from '../src/crossing-team.mjs'
 import { validateTokyo, restoreTokyo } from '../src/tokyo-team.mjs'
 import { validJournal } from '../src/manhattan-journal.mjs'
 import { restoreManhattan } from '../src/manhattan.mjs'
@@ -89,6 +90,7 @@ export function decode(text) {
     !Array.isArray(g.actors) ||
     !Array.isArray(g.vehicles) ||
     !validateTokyo(g) ||
+    !validCrossing(g) ||
     !g.squad.every(
       (p, i) =>
         p.slot === i &&

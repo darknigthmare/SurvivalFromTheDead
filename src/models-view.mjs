@@ -384,6 +384,12 @@ export function animateView({
         bolt.position.z * 0.54,
       )
     if (rightHand) {
+      // Index outside the trigger guard when carrying, reloading or reaching.
+      const squeeze = (1 - ramp(since, 0.044, 0.181)) * (1 - hold)
+      const flex = Math.max(squeeze, aim * 0.76)
+      rightHand.morphTargetInfluences[0] = flex * (1 - Math.max(grabbing, sprint, reader, melee))
+    }
+    if (rightHand && spec.mode === 'bolt') {
       // Follow the moving handle throughout the lift, draw and lock cycle.
       const cycle = Math.max(
         ramp(since, 0.038, 0.137) * (1 - ramp(since, 0.617, 0.786)) * (1 - hold),

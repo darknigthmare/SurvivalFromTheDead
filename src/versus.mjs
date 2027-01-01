@@ -1,3 +1,4 @@
+import { salvage } from './salvage.mjs'
 import { startAssists, advanceAssists } from './team-aid.mjs'
 import { pactClock, underPact } from './team-pact.mjs'
 import { boardingAction, finishFerry, ferryResult } from './team-ferry.mjs'
@@ -120,6 +121,10 @@ function playerTurn(g, p, input, select) {
   advanceTrauma(g, p, dt)
   if (p.infection) infect(g, { seconds: dt })
   if (!p.hp) return
+  if (input.salvage) {
+    salvage(g, input.salvage)
+    input={}
+  }
   treatPlayer(g, input, dt)
   if (input.ration) ration(g)
   if (input.antidote) antidote(g, p)

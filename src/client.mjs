@@ -1,3 +1,4 @@
+import { RenderBudget } from './render-budget.mjs'
 import { crossingCamera } from './crossing-art.mjs'
 import { displayPose } from './infected-view.mjs'
 import { readField } from './field-report.mjs'
@@ -9,6 +10,7 @@ import { advanceRide, boardCamera } from './tokyo-exit.mjs'
 import { eyeLine, low } from './stance.mjs'
 import { scent } from './turn.mjs'
 import { focusedCase } from './search.mjs'
+import { previewCase,manifest as caseManifest } from './salvage.mjs'
 import { departureCamera } from './ferry-departure.mjs'
 import { skydive } from './skydive-art.mjs'
 import { cameraFlight } from './airframe-art.mjs'
@@ -24,6 +26,7 @@ import { Photograph } from './photography.mjs'
 import { fixtures, target, visitStep } from './refuge.mjs'
 import { createShelter } from './refuge-art.mjs'
 import { createWorld } from './world.mjs'
+import { cabinInertia } from './cabin-dynamics.mjs'
 import { doorContact } from './air-contact.mjs'
 import { vehicleGrip } from './vehicle-contact.mjs'
 import { createActor, createWeapon, createCrate } from './models.mjs'
@@ -151,8 +154,7 @@ export class GameClient {
     this.controls.player = g.player
     if (this.controls.aid) this.controls.aid.hidden = true
     this.accumulator = 0
-    this.smooth = 0
-    this.sampleWindow = 0
+    this.budget = new RenderBudget()
     this.render()
     this.resume()
   }
@@ -279,13 +281,7 @@ export class GameClient {
   }
   // The HUD is always full resolution. Only the 3D framebuffer scales.
   adapt(dt) {
-    if (this.settings.quality !== 'auto') return
-    this.smooth += dt
-    if (++this.sampleWindow < 60) return
-    const mean = this.smooth / this.sampleWindow
-    if (mean > 1 / 40) this.scale = Math.max(0.5, this.scale - 0.12)
-    if (mean < 1 / 54) this.scale = Math.min(1, this.scale + 0.08)
-    this.sampleWindow = this.smooth = 0
+    this.scale = this.budget.sample(this.scale, dt, this.settings.quality)
   }
   render() {
     const { scene, camera, renderer, game: g, settings: s } = this,
@@ -324,11 +320,16 @@ export class GameClient {
       camera.rotation.z = Math.sin(g.time * 2.13) * 0.008 + g.flight.jolt * Math.sin(g.time * 18) * 0.026
     }
     if (s.motion && p.lean) camera.rotation.z -= 0.115 * p.lean
+    if (g.phase === 'plane' && s.motion) {
+      const inertia = cabinInertia(g)
+      camera.rotation.z += inertia.bank * 0.44
+      camera.rotation.x -= inertia.pitch * 0.32
+    }
     const film = g.phase === 'plane' && g.intro > 0
     if (film && s.motion) cameraFlight(g, camera)
     this.skydive(g, camera, s)
     if (g.vehicle) chaseCamera(g, camera)
-    if (g.crossing) crossingCamera(g.crossing, camera, s.motion)
+    if (g.crossing) crossingCamera(g.crossing, camera, s.motion, p.slot)
     let showSelf =
       !g.crossing &&
       !boarding &&
@@ -385,6 +386,7 @@ export class GameClient {
       }
       this.selectCity(scene, view, this.economy)
     }
+    const nearbyLoot=previewCase(g)
     const focus =
       g.prompt?.action === 'use' && ['ground', 'plane', 'tokyo'].includes(g.phase) ? focusedCase(g) : null
     const hand = handAction(g, s, this.controls, this.gesture)
@@ -449,8 +451,9 @@ export class GameClient {
         time: poseTime,
         ...(playable ? hand : null),
         focused: body === focus,
+        manifest: (nearbyLoot && nearbyLoot.id === body.id) ? nearbyLoot : (body.bag && body.rev && Math.hypot(body.x-p.x, body.z-p.z)<7 ? caseManifest(body):null),
         opened:
-          body.cash === 0
+          body.cash === 0 || body.rev
             ? this.gesture?.crate && this.gesture.crate.x === body.x && this.gesture.crate.z === body.z
               ? lidTravel(g.time - this.gesture.start)
               : 1
@@ -471,6 +474,7 @@ export class GameClient {
         rise: sample?.rise ?? body.rise,
         latent: body.latent,
         alert: body.alert,
+        listen: body.listen,
         crawl: body.crawl,
         brace: body.brace,
         assist: body.assist,
@@ -539,6 +543,7 @@ export class GameClient {
           (actor.slot === p.carriedBy && p.carriedBy != null))
       )
         continue
+      if (g.crossing && g.mates?.includes(actor)) continue
       if (g.phase === 'drop' && actor.descent) continue
       if (actor.vehicleId != null && !actor.ridingBike) continue
       if (hidden(g, camera.position, actor, this.economy)) {
@@ -609,7 +614,7 @@ export class GameClient {
           obj.userData.openedAt ??= this.looting.time
           const t = g.time - obj.userData.openedAt
           if (t < 1.6) {
-            obj.userData.animate({ time: g.time, opened: lidTravel(t) })
+            obj.userData.animate({ time: g.time, opened: lidTravel(t),manifest:body.previewContents })
             obj.position.y = (body.y ?? 0) - clamp((t - 1.25) / 0.35, 0, 1) * 1.3
             continue
           }
@@ -654,7 +659,7 @@ export class GameClient {
       const mount = showSelf ? this.models.get(p)?.getObjectByName('field-weapon') : this.gun
       laserPoint = this.laser.update(g, mount, camera, showSelf ? null : this.gunCamera, scale, s)
     } else this.laser?.hide()
-    if (enhanced) this.photo.expose(renderer, scene, camera, w, h, g, this.lamp, s.motion, scale >= 0.78)
+    if (enhanced) this.photo.expose(renderer, scene, camera, w, h, g, this.lamp, s.motion, scale >= 0.78, s.volumetric !== false)
     else {
       renderer.clear()
       renderer.render(scene, camera)
@@ -693,7 +698,7 @@ export class GameClient {
       gl.flush()
     }
     this.hud.draw(g, camera, showSelf, laserPoint)
-    if (g.drill) this.nextPing = 0
+    if (g.drill || (g.crossing && !this.controls.inspect && !this.controls.hold.listen)) this.nextPing = 0
     else if (s.diegetic) (this.receiver ??= new Receiver()).draw(this)
     else if (this.controls.hold.listen && !g.turned && !g.intro && !g.warming && !g.ferryFilm && !g.railFilm)
       listenTo(this, g, readField(g, s), this.sound, true)

@@ -139,16 +139,42 @@ Les deux registres ont conservé **1 136 règlements uniques** sur les 212 compt
 
 Ces essais utilisent une seule machine physique, les serveurs et les sondes occupant des processus distincts. Aucune mesure sur Internet ni sur trois GPU physiques n’est déduite de ce laboratoire. Les [45 minutes accélérées](DERNIERE-VEDETTE.md#endurance-accélérée-de-45-minutes) portent sur l’horloge de jeu. La validation de 45 minutes réelles par palier sur deux machines distantes reste ouverte.
 
+### Reconnexions individuelles et changement d’hôte en 0.16
+
+Le banc ajoute deux interruptions pendant la manche de relève. Le quart des clients perd sa connexion au principal pendant au moins 350 ms, puis reprend le même siège avec son billet. La sonde attend un nouvel état et vérifie que le billet du secours reste valable avant de demander la relève. Après la perte du principal, tous les sièges basculent. Un autre quart des clients se déconnecte alors du secours pendant au moins 350 ms. Il reprend avec les billets **locaux du secours**. Le banc vérifie l’identité, l’horloge de chaque reprise individuelle, le compteur de parties et la relecture du même reçu.
+
+Les quatre paliers ont tourné en parallèle sur une machine Linux, avec deux processus HTTPS par palier, un registre de test dédié et des clients WSS sans rendu. Le principal a été interrompu brutalement aux paliers 16, 32 et 100. À 64, il a reçu une demande de transfert. Les délais des deux vagues incluent l’interruption imposée. Le délai de bascule porte sur la totalité des places. Les relevés de ping concernent les manches de charge précédant la relève.
+
+| Joueurs | Charge réelle | États | Ping p95 | Coupure au principal | Bascule de tous | Coupure au secours | Règlements uniques |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 16 | 114,91 s | 18 192 | 39 ms | 4 en 836 ms | 304 ms | 4 en 517 ms | 64 |
+| 32 | 115,24 s | 36 048 | 53 ms | 8 en 673 ms | 468 ms | 8 en 1 280 ms | 128 |
+| 64 | 118,39 s | 54 608 | 103 ms | 16 en 1 033 ms | 829 ms | 16 en 1 946 ms | 256 |
+| 100 | 306,71 s | 195 750 | 180 ms | 25 en 736 ms | 777 ms | 25 en 779 ms | 800 |
+
+Les deux registres ont confirmé **1 248 règlements uniques** sur 212 profils. La sonde a relu 212 reçus de fin de manche. À 100, elle a terminé sept manches de charge puis la manche de relève en 40,95 s supplémentaires. L’écart d’horloge maximal au changement d’hôte était de 183 ms. Sur les 29 345 requêtes de ping, 29 311 réponses étaient arrivées à la fermeture. Le RSS maximal échantillonné sur le principal était de 331 040 Kio. Les chiffres dépendent des travaux concurrents sur cette machine.
+
+Un essai séparé à 100 places en transfert volontaire a terminé une manche de charge de 47,75 s puis la relève en 40,96 s. Les 100 connexions ont repris en 477 ms. Les 100 reçus ont été relus sans second dépôt. Les 25 coupures de la première vague ont été résolues en 597 ms et celles de la seconde en 1 012 ms.
+
+La première version du contrôle a rejeté le règlement du deuxième groupe, faute de conserver l’identité de référence sur la nouvelle connexion. La sonde garde désormais l’identité initiale et exige toujours le bilan du serveur. L’essai initial de 624,52 s à 100 clients, interrompu à ce contrôle, est exclu des résultats. Aucune durée locale ne valide les 45 minutes sur deux machines distantes.
+
+```sh
+COOP_PACKAGE=dist-coop node scripts/ferry-pair.mjs 16 --wall=90
+COOP_PACKAGE=dist-coop node scripts/ferry-pair.mjs 32 --wall=90
+COOP_PACKAGE=dist-coop node scripts/ferry-pair.mjs 64 --transfert --wall=90
+COOP_PACKAGE=dist-coop node scripts/ferry-pair.mjs 100 --wall=300
+```
+
 ### Deux machines de qualification distantes
 
-1. Réservez deux hôtes de test de même version 0.15 aux noms DNS contrôlés, un registre de test dédié et des dossiers locaux neufs. Suivez [l’installation sur deux machines](#installation-sur-deux-machines-de-confiance). Aucun autre participant ne doit rejoindre les salons. Choisissez le même nombre de places sur les deux hôtes et gardez accès à la commande de relève du principal.
+1. Réservez deux hôtes de test de même version 0.16 aux noms DNS contrôlés, un registre de test dédié et des dossiers locaux neufs. Suivez [l’installation sur deux machines](#installation-sur-deux-machines-de-confiance). Aucun autre participant ne doit rejoindre les salons. Choisissez le même nombre de places sur les deux hôtes et gardez accès à la commande de relève du principal.
 2. Sur un troisième poste équipé de Node.js, placez l’invitation complète du principal dans un fichier privé. Remplacez `secours.invalid` par l’origine HTTPS vérifiée du secours, avec le port si nécessaire, sans barre finale. Le programme contrôle les réponses HTTPS, les rôles, le jumelage et la disponibilité du registre. Seule l’origine attendue peut recevoir les billets.
 
 ```sh
 node scripts/ferry-private.mjs /chemin/prive/invitation.txt 2700 --releve=https://secours.invalid
 ```
 
-3. La durée est un minimum pour cet essai. Après 45 minutes, le banc termine la manche en cours puis commence celle de relève. À l’affichage de **RELÈVE PRÊTE**, dans les 22 secondes, tapez **B** puis Entrée sur la console du principal. Pour le service Docker jumelé sous Linux en version 0.15, envoyez à la place le signal de relève au seul conteneur principal depuis le répertoire de la configuration.
+3. La durée est un minimum pour cet essai. Après 45 minutes, le banc termine la manche en cours puis commence celle de relève. À l’affichage de **RELÈVE PRÊTE**, dans les 22 secondes, tapez **B** puis Entrée sur la console du principal. Pour le service Docker jumelé sous Linux en version 0.16, envoyez à la place le signal de relève au seul conteneur principal depuis le répertoire de la configuration.
 
 ```sh
 docker compose -f deploy/compose.peer.yaml -f deploy/compose.peer.public.yaml kill -s SIGQUIT massilia
@@ -156,4 +182,4 @@ docker compose -f deploy/compose.peer.yaml -f deploy/compose.peer.public.yaml ki
 
 4. Le serveur transfère un dernier état et ferme les connexions de jeu lorsque toutes les places connectées ont reçu leur billet. Le banc attend que le secours se déclare actif, vérifie le passage de chaque joueur et collecte les reçus de fin, puis les relit. La révocation du jumelage impose de préparer de nouveaux dossiers avant le palier suivant. Conservez les rapports JSON et relevez séparément les mémoires résidentes des deux serveurs. Recommencez à 16, 32, 64 et 100 places, avec un registre vierge par palier.
 
-`reconnexionMs` mesure le délai réel entre la détection de la fermeture des anciennes connexions et la réception d’un premier état du secours par tous les participants. `ecartSimuleMs` donne le plus grand écart absolu d’horloge de jeu par place. `arretMs` inclut le temps de réaction de l’opérateur. Les commandes de règlement tardif sur les deux disques font uniquement partie du banc local. Le banc distant ne lit aucun disque des serveurs.
+`reconnexionMs` mesure le délai réel entre la détection de la fermeture des anciennes connexions et la réception d’un premier état du secours par tous les participants. `ecartSimuleMs` donne le plus grand écart absolu d’horloge de jeu par place. `arretMs` inclut le temps de réaction de l’opérateur. Les commandes de règlement tardif sur les deux disques font uniquement partie du banc local. Le banc distant ne lit aucun disque des serveurs. Sur les hôtes 0.16, `principal` et `secours` indiquent chacun le nombre de connexions interrompues et le délai de reprise de cette vague dans le rapport JSON.

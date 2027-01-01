@@ -1,3 +1,4 @@
+import { orderAction, tradeStock, updateOrders } from './work-orders.mjs'
 import {
   stations,
   connected,
@@ -24,6 +25,7 @@ export function yardAction(g, input) {
     p.vehicleId != null
   )
     return false
+  if (orderAction(g,input)) return true
   const m = g.mission
   const lines = () => depotLines(g) + ' / 2 lignes au dépôt'
   if (distance(p, pad) < 5 && !connected(g)) {
@@ -62,7 +64,7 @@ export function yardAction(g, input) {
   const text = old
     ? mark + ' · ' + circuits[old] + ' → ' + circuits[target] + ' · ' + lines()
     : mark + ' · Alimenter le dépôt et ouvrir la réserve'
-  g.prompt = { action: 'use', text }
+  g.prompt = { action: 'use', text: m.jobs?.[mark]?.stage==='panel'?text+' · Secours actif':text }
   // A station has one physical relay. Two players pressing on the same tick
   // cannot advance the selector twice, or collect a second stock case.
   if (input.use && g.time >= (m.switchAfter?.[mark] ?? 0)) {
@@ -93,6 +95,7 @@ export function yardAction(g, input) {
 }
 
 export function watchYards(g, spawn) {
+  updateOrders(g)
   if (g.phase === 'ground' && !g.garagesInstalled && Array.isArray(g.destructibles)) installWorkshopDoors(g)
   if (!switchable(g) || g.siege || !g.mission || g.yardScan > g.time) return
   g.yardScan = g.time + 0.48
@@ -103,7 +106,12 @@ export function watchYards(g, spawn) {
       continue
     visited.push(shop.id)
     const at = street(shop.x + shop.w * 0.5 - 1.11, shop.z - shop.d * 0.19, g)
-    placeCrate(g, ['supply', 'ammo', 'medical', 'treasure'][shop.id % 4], at)
+    const stock=tradeStock(shop)
+    placeCrate(g,stock.kind,at)
+    const crate=g.crates.at(-1)
+    crate.bag.items=stock.items
+    crate.trade=stock.trade
+    crate.cash=shop.id%4===3?80:25
   }
   for (const [i, loc] of stations.entries()) {
     if (g.postsSeen & (1 << i)) continue

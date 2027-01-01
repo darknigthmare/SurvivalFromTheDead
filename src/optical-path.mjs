@@ -18,7 +18,7 @@ vec2 projectUV(vec3 p) {
 vec3 reflection(vec3 image, vec3 point) {
   vec3 world=origin+toWorld*point;
   bool sea=abs(world.y+2.)<.31;
-  bool road=wetness>.07 && abs(world.y)<.022;
+  bool road=wetness>.07 && abs(world.y)<.039;
   if(!sea&&!road) return image;
   vec3 up=vec3(toWorld[0].y,toWorld[1].y,toWorld[2].y);
   vec3 viewDir=normalize(point);
@@ -26,9 +26,21 @@ vec3 reflection(vec3 image, vec3 point) {
   if(incidence<.035 || incidence>.89) return image;
   vec3 direction=reflect(viewDir,up);
   if(direction.z>=-.05) return image;
-  float amplitude=sea?.46:.25*wetness;
+  float amplitude=sea?.48:.35*wetness;
+  vec2 puddle=world.xz*vec2(.71,.55);
+  float breakup=sin(puddle.x+sin(puddle.y*1.76))*sin(puddle.y+.6*sin(puddle.x*.77));
+  if(!sea)amplitude*=mix(.24,1.,smoothstep(-.4,.51,breakup+.65*wetness));
   vec2 slope=sin(world.zx*vec2(4.12,3.8)+world.xz*1.72+waterTime*1.42);
   slope+=sin(world.xz*vec2(12.,8.)-waterTime*.9)*.39;
+  // Rings on the water film. Stable cells keep the ripples fixed to the road.
+  if(wetness>.1) {
+    vec2 h=world.xz*3.1;
+    vec2 disk=fract(h)-.5;
+    float seed=fract(dot(floor(h),vec2(.721,.352)));
+    float a=fract(seed+waterTime*1.76);
+    float ring=length(disk)-a*.44;
+    slope+=disk*wetness*6.*(1.-a)*sin(ring*105.)*exp(-abs(ring)*21.);
+  }
   direction.xy+=slope*vec2(.016,.038)*(sea?1.:.16);
   float last=.035;
   for(int i=1;i<=16;i++) {

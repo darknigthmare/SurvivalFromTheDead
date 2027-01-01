@@ -1,4 +1,4 @@
-import { endings, pilotJournal } from './pilot.mjs'
+import { endings, pilotJournal, lastTestimony } from './pilot.mjs'
 import { add } from './scavenger-inventory.mjs'
 const roles = {
   medic: [
@@ -135,6 +135,10 @@ export function promote(p, g) {
   return updates
 }
 export function perks(g, b) {
+  if (g.mode === 'factions' && !g.squad && !g.net && b.pilotReady) {
+    const choice = lastTestimony(b)
+    if (choice) g.pilotSupport ??= { choice, presence: 0, delivered: false }
+  }
   if (b.pilotReady && !g.squad && ['classic', 'signal', 'horde', 'endless', 'rescue'].includes(g.mode)) {
     g.pilot = { played: false, choice: null }
     if (b.nextPilot && b.nextPilot === b.pilotLog?.at(-1))

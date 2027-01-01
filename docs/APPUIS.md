@@ -40,3 +40,39 @@ Le seuil de 1 mm concerne les positions des os aux instants testés. Les doigts 
 ```sh
 node --test tests/cabin-silence.test.mjs tests/models-contacts.test.mjs tests/cabin-wake.test.mjs tests/flight-view.test.mjs
 ```
+
+## Repérer le transfert de poids
+
+Au réveil, les épaules basculent et les mains prennent appui avant l’extension des genoux. Dans le cargo, les paumes suivent l’affaissement de la toile près de l’ourlet. Sur ML 218 elles se posent sur les accoudoirs. Au sol et sur le brancard, les bras poussent de part et d’autre du bassin. Lorsque l’allée est occupée, la pose attend avec les mains encore posées, puis la main côté allée se dégage en dernier sur le siège civil. Un bras manquant ne sert plus d’appui.
+
+Le contrôle utilise les deux poignets du squelette et un point de contact dans chaque paume. Il couvre les 27 assises en toile installées, les 22 sièges civils côté allée, les deux positions au sol et les deux types de voyageur transformé. Il alterne passage libre et passage occupé. Pendant la charge, chaque paume doit rester à moins d’un millimètre de sa hauteur de référence et de sa première position horizontale. Cette mesure porte sur des repères anatomiques liés aux os. Une vérification WebGL complémentaire montre le voyageur en entier et la main côté allée dans le même plan de deux secondes.
+
+## Réagir au roulis
+
+Au premier mouvement des bagages, relâchez le sprint ou accroupissez-vous. Les personnages debout compensent avec les genoux, le bassin et le torse. Les bagages sur roues accélèrent le long de la pente, rebondissent contre le bord de l’allée et ralentissent plus vite une fois renversés. La détection d’une chute utilise leur position courante. Le mode de caméra stable conserve les déplacements, les gestes et les sons, sans incliner le regard du joueur.
+
+| Appareil | Début de la première rafale | Déplacement maximal observé d’un bagage | Dérive latérale sur 22 pas de sprint |
+| --- | ---: | ---: | ---: |
+| Cargo | 2,14 s | 40 cm | 6,8 cm |
+| ML 218 | 2,61 s | 51 cm | 5,7 cm |
+| Aster 07 | 3,26 s | 40 cm | 6,6 cm |
+
+Les distances proviennent de la graine 1. Le premier essai suit les deux bagages pendant 430 pas à 60 Hz. Le sprint commence à 2,74 s, 3,31 s et 3,88 s respectivement dans les trois allées. Le même déplacement accroupi reste dans l’axe à 1 mm près. La relève en équipe conserve la position, la vitesse, le pivot et le dernier choc de chaque bagage. Les rafales suivent une chronologie écrite. Le calcul utilise un plan incliné avec gravité, frottement et rebond aux bords de l’allée. Les bagages ne font pas office de barricades.
+
+### Origine du rééquilibrage
+
+La réception du saut dans [FAIR 1, jumping.bvh](https://github.com/facebookresearch/AnimatedDrawings/blob/b859684857519c7424da51a0b0862fbd1fd258f4/examples/bvh/fair1/jumping.bvh) fournit la flexion, le retour du buste et le mouvement asymétrique des bras. La prise appartient au jeu de données Animated Drawings de Meta, sous [licence MIT](../src/art/fair-motion.txt). Les images 347 à 527 incluses, comptées à partir de zéro, couvrent 2,894674 à 4,396234 s. L’extrait déjà employé pour le saut aérien s’arrête à 2,86 s.
+
+Le script `scripts/bake-capture.mjs` prend une image sur six et calcule 31 poses. Chacune comporte dix angles et la compression relative du bassin. Les infectés debout et libres de leurs bras utilisent ce geste pendant la rafale. La direction du roulis détermine le bras qui part en premier. Les chevilles continuent de suivre le plancher. Un coup en cours garde la priorité. Le contrôle compare les deux paumes à des instants communs à 30, 60 et 120 Hz, avec une tolérance de 1 mm. Ce geste adapte une réception déjà enregistrée. Il n’y a eu ni nouvelle prise en studio ni mesure sur un avion réel.
+
+## Détourner un infecté
+
+Au port, frappez un rideau métallique fermé avec **F** puis éloignez-vous accroupi. Le coup inflige les dégâts habituels au rideau. Tant que le panneau tient, le bruit garde pour origine la face frappée. Un infecté situé derrière la cloison oriente la tête vers ce point. Il attend environ 0,32 s, en plus du délai de propagation, avant de chercher un passage. Les deux entrées d’un atelier sont réévaluées en fonction des rideaux, des barricades et des véhicules garés. Après avoir atteint le point entendu, le personnage balaye les lieux du regard pendant au plus 1,82 s. Le bruit ne transmet pas les déplacements suivants du joueur. Un adversaire directement visible ou une nouvelle alerte peut interrompre cette recherche.
+
+Dans l’avion, la radio, les pas et les chutes de bagages peuvent aussi orienter l’attention. Dans le cargo, les deux passages autour du pupitre permettent de contourner la cloison. L’équipier accroupi derrière celle-ci cesse de guider l’infecté dès la perte du contact visuel. Le serveur conserve la source et l’échéance de recherche. Le client distant reçoit l’angle du regard.
+
+Les essais parcourent les 26 ateliers avec un coureur, depuis le côté fermé jusqu’à la source par l’autre porte. Ils couvrent aussi un changement d’accès pendant le détour, le silence puis l’appel radio du cockpit, un coup réel de crosse en équipe et une reprise du serveur pendant l’écoute. Les distances et l’atténuation par les parois sont des paramètres de jeu. Le choix explicite entre deux accès concerne le cockpit et les ateliers. Les autres secteurs conservent leur navigation habituelle.
+
+```sh
+node --test tests/cabin-forces.test.mjs tests/infected-search.test.mjs tests/models-capture.test.mjs
+```

@@ -1,4 +1,5 @@
 import { plateFinish } from './plate-finish.mjs'
+import { balanceCabin, wakeBrace } from './models-brace.mjs'
 import { transferPose, standUp } from './models-transfer.mjs'
 import { contactTarget, gripSurface, newContacts, solveContacts } from './models-contacts.mjs'
 import { idlePose, assistPose } from './models-rest.mjs'
@@ -168,6 +169,7 @@ export function createActor(kind, variant = 0, weapon, airborne = false) {
     rise = 0,
     latent = 0,
     alert = 0,
+    listen = 0,
     crawl = 0,
     brace = 0,
     assist,
@@ -537,7 +539,13 @@ export function createActor(kind, variant = 0, weapon, airborne = false) {
         hand.rotation.z -= s * flinch * 0.133
       }
     }
-    if (grounded) solveContacts(actor, b, contacts)
+    if (grounded) {
+      if (world?.phase === 'plane') {
+        const free = !human && !passenger && !hit && !windup && !attack && !recover && !lost && !stagger
+        balanceCabin(actor, b, world, bent, time, free)
+      }
+      solveContacts(actor, b, contacts)
+    }
     if (!human && !passenger) attackPose(b, infected, side, windup, recover, stagger, punch, lost)
     if (lost && !human) compensate(b, lost, time, pace)
     if (!human && !passenger && (rest || latent || crawl))
@@ -597,6 +605,12 @@ export function createActor(kind, variant = 0, weapon, airborne = false) {
       }
       if (converted) transfer?.blend(rise, actor.position.y)
     }
+    if (listen && !human && !passenger) {
+      b.head.rotation.y += listen * .77
+      b.head.rotation.z += listen * .065
+      b.chest.rotation.y += listen * .19
+    }
+    if(rest)wakeBrace(actor,b,world,rest,rise,seatOrigin,litter,lost)
     if (!human && doorGrip && !crawl) gripSurface(actor, b, doorGrip, doorGrip.arm)
     if (human) {
       b.receiver.rotation.set(0, 0, 0)

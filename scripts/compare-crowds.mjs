@@ -20,9 +20,11 @@ export function compareCrowds(reports) {
     if (hardware.has(data.renderer)) throw Error('Pilote déjà présent')
     hardware.add(data.renderer)
     const { resolution, browser, quality, scene, actors, webgl, runs } = data
+    const walk = scene === 'port-track-v16',
+      frames = walk ? 30 : 15
     if (
-      scene !== 'port-112-v15' ||
-      actors !== 112 ||
+      !['port-112-v15', 'port-112-v16', 'port-track-v16'].includes(scene) ||
+      actors !== (walk ? 0 : 112) ||
       !browser ||
       !webgl ||
       !['low', 'high'].includes(quality) ||
@@ -35,7 +37,7 @@ export function compareCrowds(reports) {
     expected ??= signature
     if (signature !== expected) throw Error('Configurations différentes')
     const p95 = runs.map(({ fenceMs }) => {
-      if (fenceMs?.n !== 15 || !Number.isFinite(fenceMs.p95) || fenceMs.p95 <= 0)
+      if (fenceMs?.n !== frames || !Number.isFinite(fenceMs.p95) || fenceMs.p95 <= 0)
         throw Error('Série interrompue')
       return fenceMs.p95
     })
@@ -45,7 +47,10 @@ export function compareCrowds(reports) {
       pixels: resolution.join('×'),
       medianOfP95: p95.sort((a, b) => a - b)[1],
       worstP95: p95[2],
-      gpuP95: data.gpuMs?.n === 45 ? data.gpuMs.p95 : null,
+      gpuP95: data.gpuMs?.n === 3 * frames ? data.gpuMs.p95 : null,
+      geometries: data.memory?.geometries ?? null,
+      textures: data.memory?.textures ?? null,
+      programs: data.programs ?? null,
       within33ms: p95[2] <= 1000 / 30,
     })
   }

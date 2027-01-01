@@ -1,0 +1,51 @@
+# Port de Massilia · Canal 16
+
+Le coffret **V** près du garde-corps du ponton nord lance une mission facultative en vedette. Rapportez la balise orange, choisissez la rive la moins exposée et évacuez ensuite avec le fret. Le **B** reste disponible pour l’évacuation. Le mode [Dernière vedette](DERNIERE-VEDETTE.md) garde ses deux camps et ses propres règles.
+
+## Prendre la mer
+
+En solo, jouez en Survie classique, Zéro, Signal, Hardcore ou Horde. En escouade, choisissez l’expédition au port pour deux à quatre personnes. Rendez-vous à pied au coffret V, dix mètres à l’est du ponton, en (10, −78).
+
+En solo, **E** lance la traversée. En équipe, chaque personne confirme avec **E** à moins de 3,4 m du coffret. L’écran du coffret indique les postes. L’ordre de confirmation décide du rôle. Pour changer, annulez avec **E** ou éloignez-vous puis reprenez une place. Une personne à terre, en véhicule, en plein soin ou restée hors ligne empêche le départ. La vedette part après confirmation du dernier membre.
+
+| Poste | Agir à bord |
+| --- | --- |
+| Pilote | Avancez et virez avec les commandes de déplacement. Reculez pour freiner plus vite. Récupérez et livrez le fret avec **E**. |
+| Mécanicien | Avec **E**, passez du plein régime au régime discret et inversement. En panne, lancez le réamorçage avec **E** une fois la vedette ralentie. |
+| Vigies bâbord et tribord | Chaque vigie peut tirer une fusée avec **E** vers la rive la plus proche. Les infectés proches peuvent la suivre. Les deux fusées doivent être espacées de dix secondes. |
+| Tout l’équipage | Deux pressions sur **Saut** par la même personne en moins de 3,5 s appellent le remorqueur. Après six secondes, retour à V sans la balise. Les sacs restent intacts et le groupe peut repartir. |
+
+Sur écran tactile, utilisez le stick, **Utiliser** et **Saut**. Sur clavier, les libellés de barre et de secours suivent la configuration. Les touches indiquées ici sont celles d’origine. Fermez le terminal avec **I** avant de presser **E**.
+
+## Du chenal au quai
+
+1. Visez le flotteur orange en (120, −156). La flèche indique le changement de cap. À 62 m du ponton, la propulsion cale. Attendez la fin de la dérive. La remise en service dure quatre secondes. En solo ou si seul le pilote reste à bord, il assure aussi la remise en service.
+2. Revenez sous environ quatre nœuds à moins de dix mètres du flotteur. Le pilote presse **E**. La caisse orange apparaît à bord. Aucun crédit n’est encore attribué.
+3. Choisissez entre le **ponton V** et le **quai est**, du côté du radoub. La carte et le compas indiquent le quai le plus proche. Les deux destinations restent possibles. Contournez l’hydravion par le large.
+4. Le son du moteur se propage à la côte. À plein régime, la vedette atteint 27 nœuds et s’entend jusqu’à 121 m. Le régime discret limite la vitesse à 14 nœuds et la portée à environ 45 m. Une coupure du moteur supprime sa contribution au bruit. Un contact déjà en route peut continuer sa recherche.
+5. Le compteur de chaque rive indique les infectés en vue depuis le point de débarquement et le total dans un rayon de 27 m. Le message d’interception se déclenche au retour à moins de 66 m d’un quai occupé. Freinez en avance ou détournez la colonne avec une fusée. Le point lumineux sur la carte indique la rive visée. Le remorqueur émet lui aussi du bruit.
+6. Accostez sous quatre nœuds avec **E**. Reprenez aussitôt la défense du quai. Les infectés, les attaques entre groupes et les colonnes de réserve continuent d’évoluer pendant la traversée. L’interception utilise les corps déjà présents et l’ordonnanceur des vagues du port.
+
+## Coupure, blessure et partage
+
+Le serveur décide de chaque changement de place, de cap et d’état du moteur. À l’écran, la caméra et la coque interpolent les poses reçues. En cas de retard du réseau, le mouvement s’arrête au dernier état confirmé. Une coupure réserve le poste pendant le délai normal de reprise du salon, en général **12 secondes**. Si le pilote manque, la vedette ralentit. Une interruption du mécanicien annule le réamorçage en cours. Tant qu’un équipier manque, le pilote ne peut ni charger ni livrer.
+
+Le billet de reprise rend son poste au joueur. Après un départ définitif, les suivants prennent les postes libres dans l’ordre du manifeste. L’identité de la personne ayant lancé une fusée est conservée. Le manifeste d’origine et la liste des survivants ayant débarqué restent consultables dans la sauvegarde après livraison. Une mise à terre en mer provoque le remorquage. Le délai de réanimation continue de s’écouler pendant le trajet.
+
+Sur un serveur hébergé par un joueur, la [procédure de reprise du salon](ESCOUADE.md) conserve aussi la file, le manifeste, la panne, les fusées, la balise et le remorquage. En cas de transfert manuel du fichier de relais, rejoignez dans l’ordre initial des places du salon. La reprise par fichier exige au moins deux personnes.
+
+Les **95 CR** de la balise vont une seule fois dans les sacs des équipiers restants. À quatre, les parts sont de 24, 24, 24 et 23 CR par numéro de joueur croissant. À deux, elles sont de 48 et 47 CR. Le remorquage n’accorde aucune part. Une livraison réussie ferme V pour la partie. Il faut encore évacuer pour déposer le butin. Après cette évacuation, le serveur garde un reçu individuel rejouable pendant 30 secondes. Le même identifiant de partie protège les comptes contre un second dépôt.
+
+## Contrôles de la version 0.16
+
+```sh
+node --test tests/crossing.test.mjs tests/crossing-team.test.mjs
+node scripts/crossing-smoke.mjs
+```
+
+Le contrôle WebGL utilise Chromium et les états transmis par le serveur. Définissez `CHROMIUM_PATH` si nécessaire et `SHOT_DIR` sur un dossier existant pour enregistrer les vues du coffret, de l’aller, du réamorçage, de la diversion et du retour avec leurs cartes.
+
+- Les deux trajets à quatre utilisent les commandes normales depuis le coffret avec une interruption du mécanicien et une reprise par fichier. La simulation a parcouru 251 m en 40 s jusqu’au ponton et 192 m en 34 s jusqu’au quai est. Ces temps isolent la navigation des combats.
+- Un scénario distinct laisse circuler les colonnes, lance un SOS puis reprend un relais en cours de remorquage. Le total de 408 infectés de secteur reste stable entre réserve, individus actifs et éliminés. Les identifiants revenus en réserve ne sont jamais actifs en même temps.
+- Deux connexions WebSocket locales reprennent une partie avec la balise déjà chargée. La seconde coupe au quai puis revient avec son billet. La livraison attend son retour. Après évacuation et relecture du reçu, les profils neufs conservent 98 et 97 CR, prime ordinaire de 50 CR comprise.
+- Le [banc WSS à deux hôtes](HEBERGEMENT-PAIRE.md) mesure les grands salons de Dernière vedette. Cette épreuve est distincte du pilotage coopératif à quatre et ne mesure pas sa qualité sur Internet.

@@ -1,7 +1,10 @@
 import { lowContact } from './combat-prone.mjs'
+import { shoreline } from './crossing-shore.mjs'
 import { pierAction, stepCrossing } from './crossing.mjs'
 import { yardAction } from './outer-port-action.mjs'
 import { cockpitAction, cockpitClock, cockpitDrop, cockpitLanded } from './cockpit.mjs'
+import { knock } from './infected-search.mjs'
+import { crossStep } from './cabin-dynamics.mjs'
 import { cargoPatients, wakeCabin } from './cabin-wake.mjs'
 import { shoulder, peek } from './lean.mjs'
 import { pedal } from './earth-cycle.mjs'
@@ -42,8 +45,9 @@ import { begin, board, createMatch, jump, loot, settle } from './match.mjs'
 import { exits, bounds } from './world-layout.mjs'
 import { clamp, clear, distance, move, navigator, street, traceCover, walkingSpace } from './sim-space.mjs'
 import { random, safeSpawn, spawn, spawnPack, updateActors, wound } from './sim-actors.mjs'
-import { consume, createRaid, describe, supplyAmmo } from './scavenger-raid.mjs'
-import { collect, equip, infect, placeCrate, ration, treatPlayer } from './sim-supplies.mjs'
+import { consume, createRaid, supplyAmmo } from './scavenger-raid.mjs'
+import { pickup, salvage } from './salvage.mjs'
+import { equip, infect, placeCrate, ration, treatPlayer } from './sim-supplies.mjs'
 import { createSiege, startSiege, stepSiege } from './sim-siege.mjs'
 import { initCover, damageCover, buildCover } from './sim-cover.mjs'
 import { initMission, missionStep, missionInteract, canExtract } from './mission.mjs'
@@ -424,7 +428,8 @@ function movePlayer(g, input, dt) {
     return
   }
   if (g.phase === 'ground' && parkour(g, input, dt, dx, dz)) return
-  move(p, dx, dz, g.phase === 'plane', g)
+  const drift = g.phase === 'plane' ? crossStep(g, p, dt, sprint) : 0
+  move(p, dx + drift, dz, g.phase === 'plane', g)
   p.speed = Math.hypot(p.x - x, p.z - z) / dt
   p.sprint += (Number(Boolean(sprint)) - p.sprint) * Math.min(dt * 9, 1)
   p.aim +=
@@ -565,6 +570,7 @@ function combat(g, input, dt) {
       const blocked = traceCover(g, p, end, 1, 1, 0.08)
       if (blocked) {
         damageCover(g, blocked.cover, 55)
+        knock(g, blocked, p)
         return
       }
     }
@@ -602,43 +608,6 @@ function combat(g, input, dt) {
   g.noise = { x: p.x, z: p.z, until: g.time + gun.noise, radius: gun.radius }
   emit(g, 'shot')
   pattern(g, gun, input.aim, (yaw, pitch) => projectile(g, traceShot, gun, yaw, pitch, input.aim))
-}
-
-function pickup(g, crate) {
-  const p = g.player
-  const { cash, items } = collect(g, crate, g.raid.bag)
-  const rewards = []
-  if (cash) {
-    if (crate.kind === 'medical') {
-      p.trauma.doses++
-      rewards.push('1 antidote')
-    }
-    p.loot += cash
-    if (
-      g.phase === 'ground' ||
-      g.phase === 'heights' ||
-      g.phase === 'bunker' ||
-      g.phase === 'alps' ||
-      g.phase === 'tokyo' ||
-      g.phase === 'paris' ||
-      g.phase === 'earth'
-    )
-      loot(g.match, SELF, cash)
-    rewards.push('+' + cash + ' CR')
-  }
-  if (Object.keys(items).length) rewards.push(describe({ items }))
-  equip(p, g.raid.bag)
-  if (!rewards.length) return emit(g, 'message', 'Sac plein')
-  if (crate.identity) {
-    g.recoveredIdentity = true
-    rewards.unshift('Ancien sac')
-  }
-  if (g.crates.includes(crate)) rewards.push('Reste sur place')
-  g.events.push({
-    type: 'loot',
-    text: rewards.join('  ·  '),
-    crate: { x: crate.x, y: crate.y ?? 0, z: crate.z, yaw: crate.yaw ?? 0 },
-  })
 }
 
 function interact(g, input) {
@@ -793,6 +762,10 @@ export function step(g, input, dt) {
     if (g.rivals <= 0) return finish(g, g.hunt > 0 ? 'victory' : 'dead')
     return
   }
+  if (input.salvage) {
+    salvage(g, input.salvage)
+    input = {}
+  }
   roadPulse(g)
   if (stepHeights(g, input, dt)) return
   if (stepMetro(g, input, dt)) return
@@ -816,6 +789,7 @@ export function step(g, input, dt) {
   if (g.crossing) {
     missionStep(g, dt)
     stepCrossing(g, input, dt)
+    if (g.crossing) shoreline(g, dt)
     if (!p.hp) return finish(g, 'dead')
     return
   }

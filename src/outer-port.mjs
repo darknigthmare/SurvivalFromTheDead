@@ -13,7 +13,7 @@ export const circuits = { depot: 'Dépôt', lights: 'Éclairage', clinic: 'Soins
 export const nextCircuit = { depot: 'lights', lights: 'clinic', clinic: 'depot' }
 export const circuit = (g, mark) =>
   g?.mission?.feeds?.includes(mark) ? (g.mission.routing?.[mark] ?? 'depot') : null
-export const depotLines = (g) => stations.filter((s) => circuit(g, s.mark) === 'depot').length
+export const depotLines = (g) => stations.filter((s) => circuit(g, s.mark) === 'depot' || g?.mission?.jobs?.[s.mark]?.stage === 'panel').length
 export const connected = (g) => depotLines(g) >= 2
 export const infirmary = (station) => ({
   x: station.x - 11.6,

@@ -22,6 +22,7 @@ function pressure(g, c, plan) {
     // Un pas calme n'est audible qu'à proximité. Sous le feu ou pendant
     // une alerte, la même équipe peut être repérée au fond d'une salle.
     const loud = g.noise?.until > g.time && distance(p, g.noise) < 7
+    if (!loud && p.crouch > 0.55 && p.speed < 2.6 && !p.melee && !(p.recoil > 0.01)) continue
     if (gap >= danger || gap > (loud ? 14 : p.speed > 5 ? 9 : 5.8)) continue
     const sign = Math.sign(p[n] - c[n])
     if (!sign || !clear(p, point(c, sign * (face + 0.06), 0), 1.1, 1.1, 0, g)) continue

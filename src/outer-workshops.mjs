@@ -1,3 +1,4 @@
+import { equipment,workSigns } from './work-orders-art.mjs'
 import * as T from 'three'
 import { decal, face } from './city-detail.mjs'
 import { circuit, stations, workshops, infirmary, treatedAt } from './outer-port.mjs'
@@ -101,6 +102,7 @@ export function workshopShells(b) {
       b.box(x, h - 2.1, az, 1.67, 0.17, 0.3, steel)
       b.box(x, h - 2.2, az, 1.54, 0.04, 0.22, 0xffe6af, 0, 0, 0, 'lit')
     }
+    equipment(b,workshops[id])
     const [bench, rack, ...freight] = worktops
     for (const a of freight) {
       const X = a.x,
@@ -170,7 +172,7 @@ export function workshopShells(b) {
       const t = bench.z + i * bench.d * 0.31
       b.box(bench.x + 0.466, 0.56, t, 0.036, 0.4, bench.d * 0.285, steel)
       b.box(bench.x + 0.5, 0.65, t, 0.052, 0.055, 0.32, ink)
-      if (!medical || i < 1) b.pipe(bench.x - 0.19, 1.1, t, 0.139, 0.26, i === 0 ? brass : ink)
+      if (i&&(!medical || i < 1)) b.pipe(bench.x - 0.19, 1.1, t, 0.139, 0.26, i === 0 ? brass : ink)
     }
     for (const i of [-1, 1])
       for (const j of [-1, 1])
@@ -192,6 +194,7 @@ export function workshopShells(b) {
 // A single dynamic point light follows the nearest powered fixture. Far
 // pools remain independent of graphics quality and use one draw per street.
 export function poweredDistrict(group) {
+  const signs=workSigns(group)
   const light = new T.PointLight(0xffda8b, 0, 15, 2)
   group.add(light)
   const glow = paint(64, 64, (c) => {
@@ -249,6 +252,7 @@ export function poweredDistrict(group) {
     return { s, targets, lamps, med, led }
   })
   return (g) => {
+    signs(g)
     let nearest = 22
     light.intensity = 0
     const room =

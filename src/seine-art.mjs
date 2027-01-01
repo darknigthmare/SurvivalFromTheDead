@@ -1,3 +1,5 @@
+import { riverRain } from './airlight.mjs'
+import { precipitation } from './storm.mjs'
 import * as T from 'three'
 import { batch } from './world-batch.mjs'
 import { planeTrees } from './paris-art.mjs'
@@ -527,6 +529,7 @@ export function createSeine(parent, textures, economy) {
   daylight(parent)
   lattice(b)
   const water = river(parent, 0)
+  const shower=precipitation(parent,economy,[{x:0,z:0,w:0,d:0}])
   roads(parent, b, random, economy)
   riverfront(parent, b, random, economy)
   crossings(b, economy)
@@ -549,11 +552,13 @@ export function createSeine(parent, textures, economy) {
   sun.shadow.bias = -0.00015
   sun.shadow.normalBias = 0.063
   parent.add(sun, fill)
-  function update(g) {
+  function update(g,settings) {
     const closed = !!g.paris?.closed
     if (gateGroup.visible !== closed) sun.shadow.needsUpdate = true
     gateGroup.visible = closed
-    water(g.time)
+    const time=settings?.motion===false?0:g.time
+    water(time)
+    shower(time,g.phase==='paris'?riverRain(g.time):0,false,0)
     guide(g.time, g.paris?.relayed)
     boat(g.time, g.extraction)
   }

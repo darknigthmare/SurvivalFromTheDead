@@ -1,7 +1,7 @@
 import { exitPose, smooth } from './exit-path.mjs'
 import * as T from 'three'
 import { createActor } from './models-actors.mjs'
-import { Assembly } from './models-geometry.mjs'
+import { flightGrip } from './models-gloves.mjs'
 import { lofts, paint } from './cabin-finish.mjs'
 import { batch } from './world-batch.mjs'
 import { randomSource } from './world-art.mjs'
@@ -86,36 +86,6 @@ function chute(id) {
   lines.flush()
   return { wing, suspension }
 }
-function gloves(side) {
-  const group = new T.Group(),
-    g = new Assembly()
-  const sleeve = 0x5e6451,
-    leather = 0x403f35,
-    rubber = 0x202528
-  const arm = [side * 0.132, -0.208, 0.263]
-  g.tube(sleeve, arm, [0, -0.016, 0.03], 0.085, 16, 0.049)
-  for (let i = 0; i < 7; i++) {
-    const k = i * 0.05 + 0.056
-    const at = (f) => [arm[0] * f, -0.016 + arm[1] * f, 0.03 + 0.233 * f]
-    g.tube(i < 4 ? rubber : sleeve, at(k), at(k + 0.05), 0.052 + i * 0.0017, 16, 0.056 + i * 0.0016)
-  }
-  g.oval(leather, 0, 0, -0.009, 0.12, 0.08, 0.134, 16)
-  g.oval(rubber, 0, 0.026, -0.024, 0.084, 0.035, 0.086, 16)
-  for (let i = 0; i < 4; i++) {
-    const x = (i - 1.5) * 0.024,
-      z = -0.11 + Math.abs(i - 1) * 0.008
-    g.tube(leather, [x, 0, -0.038], [x * 1.31, 0.001, z], 0.0145, 10, 0.012)
-    g.oval(rubber, x, 0.017, -0.052, 0.025, 0.02, 0.036)
-    g.tube(rubber, [x * 1.31, 0.001, z], [x * 1.44, 0.012, z - 0.032], 0.012, 10, 0.01)
-    g.oval(rubber, x * 1.44, 0.012, z - 0.032, 0.02, 0.02, 0.02)
-  }
-  g.tube(leather, [-side * 0.029, 0, 0], [-side * 0.077, -0.012, -0.051], 0.024, 12, 0.015)
-  g.oval(rubber, -side * 0.077, -0.012, -0.05, 0.033, 0.031, 0.034)
-  const mat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.69 })
-  group.add(new T.Mesh(g.build(), mat))
-  return group
-}
-
 function jumper(id) {
   const root = new T.Group(),
     pivot = new T.Group(),
@@ -163,7 +133,7 @@ export function skydive(scene) {
   const group = new T.Group(),
     hands = new T.Group(),
     crew = []
-  const arms = [gloves(-1), gloves(1)]
+  const arms = [flightGrip(-1), flightGrip(1)]
   hands.add(...arms)
   group.add(hands)
   scene.add(group)
@@ -234,6 +204,7 @@ export function skydive(scene) {
             (pose && s.motion ? 0.086 * pose.lean * (side * sin(19 * t) + 1) : 0),
           -0.374,
         )
+        glove.userData.hold(k)
         glove.rotation.set(-0.22 + k * 1.41, 0.331 * side, -side * (0.23 + 0.46 * k))
       }
     }

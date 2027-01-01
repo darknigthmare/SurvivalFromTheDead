@@ -1,6 +1,25 @@
 # Feuille de route et critères de validation
 
-## Dix priorités après Massilia 0.15
+## Dix priorités après Massilia 0.16
+
+| N° | Étape | Critère de vérification |
+| --- | --- | --- |
+| 1 | Débarquer sous la menace | Amarrer à chaque quai, descendre par la passerelle, porter un blessé à deux et garder les mêmes assaillants à terre. |
+| 2 | Partager une destination en Terre | Faire accepter un repère WGS84 par trois équipiers. Vérifier la rue après reconnexion et lors d’un changement de tuile. |
+| 3 | Étendre Monaco sur le relief Earth | Auditer les droits du lot voisin et ses références verticales. Raccorder le relief à deux escaliers sans marche invisible. |
+| 4 | Animer la prise des objets | Faire saisir une trousse ou une plaque par la main libre selon sa taille. Interrompre la prise sans déplacer le butin. |
+| 5 | Reproduire les plis et les pressions | Acquérir des prises autorisées de mains gantées lors du rechargement et du portage. Vérifier les points de contact dans trois éclairages. |
+| 6 | Éclairer la brume par les ouvertures | Faire varier le faisceau quand un volet descend, comparer les bords sous la pluie et dans un atelier sec. |
+| 7 | Prolonger la décision du Poste central | Le refuge garde la trace des Remnants sauvés ou perdus. Rendre une mission différente accessible après chaque issue. |
+| 8 | Relier la panne de courant au convoi | Rétablir un aiguillage depuis un établi, changer le trajet du convoi et préserver ses occupants après un transfert de secteur. |
+| 9 | Étalonner le rendu sur trois cartes physiques | Rejouer foule et travelling à résolution identique en Léger et Haute. Mesurer la mémoire vidéo, la régularité et les temps GPU valides. |
+| 10 | Qualifier le serveur sur Internet | Deux hôtes indépendants, 45 minutes à chacun des paliers 16, 32, 64 et 100 avec panne, reconnexion et vérification de chaque règlement. |
+
+[Résultats de la 0.16](MASSILIA.md) · [Bible](GAME_BIBLE.md) · [Terre](TERRE.md) · [Mesures](RENDU.md)
+
+## Objectifs initiaux de la 0.16
+
+Les chantiers 4, 9 et 10 ont progressé sans remplir toutes les conditions matérielles. Les autres ont une implémentation jouable et des essais dans le [bilan](MASSILIA.md).
 
 | N° | Étape | Critère de vérification |
 | --- | --- | --- |
@@ -189,6 +208,6 @@ Le [guide de validation](MASSILIA.md) précise les scénarios reproductibles et 
 - P6: factions, contrats, modes, véhicules, météo, audio, animation, UI diégétique.
 - P7: optimisation, accessibilité, QA, sécurité, déploiement.
 ## Mutualisation à auditer
-https://github.com/darknigthmare/earth-centralisations : cartographie 1:1 et composants génériques. Dead World: assets et survie; Jurassic Arsenal: population/destruction; Yautja Hive Warriors: foules; SPEE: streaming. Vérifier branches, PR, licences, interfaces et versions avant import. Aucun import réalisé.
+[Earth Centralisations](TERRE.md) intervient à la préparation des quatre secteurs métriques. La 0.16 utilise la révision `d614525` du dépôt principal. Les composants de Dead World, Jurassic Arsenal, Yautja Hive Warriors et SPEE restent à auditer avant toute reprise. Vérifier les branches, licences, interfaces et versions.
 ## Mesures
 Ne déclarer une fonctionnalité terminée qu'après tests et preuve jouable. Cibles AAA et nombres de joueurs non validés. Séparer couverture documentaire, implémentation, tests et déploiement.

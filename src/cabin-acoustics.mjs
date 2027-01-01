@@ -1,3 +1,4 @@
+import { looseBags } from './cabin-dynamics.mjs'
 // Acoustic distances in metres, shared by host, instruments and aural cues.
 // Timing uses the simulation clock, never an audio context's clock.
 const profiles = {
@@ -54,7 +55,12 @@ export function hearCabin(g, crew, dt) {
   const audio = (g.hearing ??= { drops: [-1, -1], masked: 0 })
   const travel = (g.footPulse ??= [])
   const profile = cabinProfile(g)
+  const bags = looseBags(g, profile, audio, dt)
   const sounds = []
+  for (const b of bags) {
+    if (b.bump > g.phaseTime - dt && b.bump <= g.phaseTime)
+      sounds.push({ x: b.x, z: b.z, r: 0.95, source: 'roulettes' })
+  }
   let quiet = true
   let active = 0
   for (let i = 0; i < crew.length; i++) {
@@ -66,7 +72,7 @@ export function hearCabin(g, crew, dt) {
     if (p.speed > 2.65 && !low)
       for (let j = 0; j < profile.bags.length; j++) {
         if (audio.drops[j] >= 0) continue
-        const [x, z] = profile.bags[j]
+        const { x, z } = bags[j]
         if (Math.hypot(p.x - x, p.z - z) > 0.527) continue
         audio.drops[j] = g.phaseTime
         // The hard case pivots on the outer wheels before striking the deck.
@@ -86,7 +92,7 @@ export function hearCabin(g, crew, dt) {
   }
   for (const [j, t] of audio.drops.entries()) {
     if (t < 0 || g.phaseTime < t + 0.32 || g.phaseTime - dt >= t + 0.32) continue
-    const [x, z] = profile.bags[j]
+    const { x, z } = bags[j]
     sounds.push({ x, z: z - 0.25, r: reachOfSound(g, 'bagage'), source: 'bagage' })
   }
   audio.quiet = !!(active && quiet)
@@ -100,7 +106,14 @@ export function listenToCabin(g, a, sounds, dt) {
   for (const noise of sounds) {
     const d = Math.hypot(a.x - noise.x, a.z - noise.z)
     if (d >= noise.r) continue
-    const impulse = noise.source === 'bagage' ? 1.34 : noise.source === 'course' ? 1.2 : 0.76
+    const impulse =
+      noise.source === 'roulettes'
+        ? 0.18
+        : noise.source === 'bagage'
+          ? 1.34
+          : noise.source === 'course'
+            ? 1.2
+            : 0.76
     b.level += impulse * (1 - (0.51 * d) / noise.r)
     if (b.level >= 1 || noise.source === 'bagage') return noise.source
   }

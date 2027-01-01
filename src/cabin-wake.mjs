@@ -1,3 +1,4 @@
+import { hearAisle } from './infected-search.mjs'
 import { hearCabin, listenToCabin } from './cabin-acoustics.mjs'
 import { cargoFloor } from './air-contact.mjs'
 import { spawn, random } from './sim-actors.mjs'
@@ -160,7 +161,7 @@ export function wakeCabin(g, dt) {
   if (!g.flight) for (const p of crew) if (!p.left) p.y = cargoFloor(g, p.z)
   for (const a of g.actors) {
     if (!g.flight && !a.dead) a.y = cargoFloor(g, a.z)
-    if (!a.hp || !a.rest || !a.bunk) continue
-    rise(g, a, dt, crew, sounds)
+    if (a.hp && a.rest && a.bunk) rise(g, a, dt, crew, sounds)
+    if (sounds.length) hearAisle(g, a, sounds)
   }
 }

@@ -23,16 +23,18 @@ La condition de victoire habituelle s’applique toujours. Terminez par exemple 
 
 ## Traverser un atelier
 
+Suivez les enseignes pour [diagnostiquer la panne et trier les pièces](BUTIN.md). L’atelier 1 identifie le défaut, le 2 permet la réparation. Affectez le kit au véhicule ou à la ligne de secours du dépôt marquée **+**.
+
 Les 26 ateliers s’ouvrent au sud et au nord. Le rideau nord est initialement fermé. Un trait rouge le signale sur le plan. **E** le lève ou le baisse. Le rideau fermé coupe la vue et peut céder aux assauts. On ne peut pas le rabattre sur un occupant. Le porteur de tête peut ouvrir le passage en gardant la civière en main.
 
 L’allée centrale mesure 3,38 m de large. Les établis, les rayonnages et les caisses de fret des grands ateliers offrent une couverture latérale. Fouillez le côté est pour trouver la réserve intérieure. Dans les parties avec réserves de la rocade, la première approche à moins de 24 m la fait apparaître une seule fois, sauf en Siège. Depuis la cour O, le chemin vers l’atelier de soins contourne la rangée de conteneurs. Le détour par le sud laisse le rideau nord intact pour couvrir une retraite.
 
 ## Traversée en vedette
 
-En solo, les modes Survie classique, Zéro, Signal, Hardcore et Horde proposent une course facultative en mer. Approchez à pied du **V** près du garde-corps bleu, à dix mètres à l’est de l’embarcadère. Le **B** conserve son rôle d’extraction. L’embarquement depuis **V** place directement le joueur à la barre.
+Les équipages de un à quatre joueurs peuvent embarquer en [expédition coopérative au port](TRAVERSEE.md). En solo, les modes Survie classique, Zéro, Signal, Hardcore et Horde proposent une course facultative en mer. Approchez à pied du **V** près du garde-corps bleu, à dix mètres à l’est de l’embarcadère. Le **B** conserve son rôle d’extraction. L’embarquement depuis **V** place directement le joueur à la barre.
 
 1. Pressez **E** au coffret. Avec les touches de déplacement ou le stick, commandez la poussée, la marche arrière et la barre. La flèche donne la direction à prendre. Lâchez les gaz pour freiner.
-2. À 62 m du ponton, le moteur cale. Attendez la fin de la dérive puis appuyez sur **E** pour réamorcer le moteur en quatre secondes. Les blessures et la météo évoluent pendant le trajet. Les combats terrestres et les vagues reprennent au débarquement.
+2. À 62 m du ponton, le moteur cale. Attendez la fin de la dérive puis appuyez sur **E** pour réamorcer le moteur en quatre secondes. Les blessures et la météo évoluent pendant le trajet. Les combats terrestres et les vagues continuent. Le bruit attire les infectés vers la rive. Consultez le nombre de contacts sur chaque quai avant de choisir celui du retour.
 3. La balise orange flotte en (120, −156). À moins de 10 m et sous environ 4 nœuds, pressez **E** pour la charger. Une caisse orange apparaît à l’arrière.
 4. Le quai est mène aux ateliers de radoub. Le ponton de départ ramène près du bateau d’évacuation. Le compas vise le plus proche des deux et les deux restent disponibles. Accostez de la même façon qu’à la balise. Une seule livraison ajoute **95 CR** au sac. Il faut encore évacuer pour rapporter le butin.
 

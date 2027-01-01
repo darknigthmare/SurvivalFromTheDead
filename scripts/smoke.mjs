@@ -13,6 +13,7 @@ const types = {
   css: 'text/css',
   woff2: 'font/woff2',
   webp: 'image/webp',
+  jpg: 'image/jpeg',
   glb: 'model/gltf-binary',
 }
 if (web) {
@@ -251,8 +252,26 @@ async function earth() {
   await until('0/3')
   await page.keyboard.press('m')
   await page.waitForSelector('#tactical')
+  const chart = page.locator('.survey-controls')
+  const box = await page.locator('#tactical').boundingBox()
+  await page.mouse.click(box.x + box.width * 0.62, box.y + box.height * 0.52)
+  await chart.getByText('Rue accessible', { exact: false }).waitFor()
+  const [lat, lon] = await chart.locator('input').all()
+  const x = await lat.inputValue(),
+    y = await lon.inputValue()
+  if (!x.startsWith('52.') || !y.startsWith('13.')) throw Error('Inversion des axes à Berlin')
+  await lat.fill('90')
+  await chart.getByText('Viser').click()
+  await chart.getByText('hors du secteur', { exact: false }).waitFor()
+  await chart.getByText('Effacer').click()
+  if (await lon.inputValue()) throw Error('Effacement incomplet')
+  await lat.fill(x)
+  await lon.fill(y)
+  await lon.press('Enter')
+  await chart.getByText('Rue accessible', { exact: false }).waitFor()
+  if (process.env.SHOT_DIR) await page.screenshot({ path: process.env.SHOT_DIR + '/gps.jpg', quality: 94 })
   await page.close()
-  console.log('OK · Carrières, globe, export ODbL, sélection persistante, première rue et carte de Berlin')
+  console.log('OK · Carrières, globe, export ODbL, première rue, repère WGS84 et carte de Berlin')
 }
 async function terminal() {
   const page = await open({ viewport: { width: 1024, height: 576 } })

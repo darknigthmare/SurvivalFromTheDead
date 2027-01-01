@@ -20,7 +20,7 @@ export function globeMenu(profile) {
   <p id="geo-desc">Activez deux postes sur trois puis rejoignez X.</p>
   ${prior !== undefined ? ' <button class="geo-resume" data-action="resumetrail">Reprendre Utrecht · ' + prior + ' m parcourus</button>' : ''}
   <button class="primary" data-action="sector-${profile.sector}"></button>
-  </div></section><div class="geo-credit">Rues et emprises © OpenStreetMap contributors · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">ODbL 1.0</a> · <button type="button" id="database">Données de la carte (.json)</button><br>Globe Natural Earth · Projection Earth Centralisation · Relief SRTM NASA/NGA · Habillage fictif</div>`
+  </div></section><div class="geo-credit">Rues et emprises © OpenStreetMap contributors · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">ODbL 1.0</a> · <button type="button" id="database">Données de la carte (.json)</button><br>Globe Natural Earth · Earth Centralisations · ${archive.sdk.slice(0, 7)} · Relief SRTM NASA/NGA · Habillage fictif</div>`
 }
 let pixels
 function coastline() {

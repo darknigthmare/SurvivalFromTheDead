@@ -1,3 +1,74 @@
+# Massilia 0.16 · Du cargo au poste central
+
+**Démarrage.** Choisissez **Paramètres → Qualité graphique → Haute**, activez le brouillard volumétrique puis lancez **Survie classique → Cargo → HALO**. Au premier roulis, observez les bras et les valises. À la rampe, sautez avec **Espace** puis ouvrez la voile avec la même touche. Au sol, utilisez **B** devant une caisse pour trier son contenu. Au nord du port, cherchez **V** au ponton.
+
+## Bilan des dix priorités de la 0.15
+
+| Priorité | Dans la 0.16 | Vérification ou limite |
+| --- | --- | --- |
+| 1 · [Prise d’appui](APPUIS.md) | Les paumes suivent l’ourlet et les accoudoirs. Le réveil au sol, le brancard, le bras manquant et l’allée encombrée ont leurs propres réponses. | 27 places en toile, 22 sièges civils côté allée et deux positions au sol. Le seuil de 1 mm concerne les repères du squelette. |
+| 2 · Turbulences | Jambes, bassin, bras et bagages réagissent au roulis, même avec la caméra stable. | Sur la graine 1, déplacement maximal de valise de 40 cm en cargo, 51 cm sur ML 218 et 40 cm sur Aster. |
+| 3 · Recherche sonore | La tête précède la marche vers la dernière source audible. Un rideau peut imposer un détour ou une brèche. | Le coureur atteint la source par la seconde porte des 26 ateliers. Un test de siège a identifié puis permis de corriger un détour autour des barricades fraîchement posées. |
+| 4 · [Gestes et matériaux](RENDU.md) | Les doigts de la main d’appui, l’index et les commandes du HALO ont des poses distinctes. Tissu Poly Haven CC0 et 31 poses supplémentaires extraites de la réception d’un saut FAIR 1. | 15 vues de contrôle, éclairages de jour, de nuit et en soute. Flexion des doigts en HALO à 30, 60 et 120 Hz. Les prises dédiées sur acteur et les photographies de terrain restent à faire. |
+| 5 · [Ateliers et butin](BUTIN.md) | Diagnostic, réparation puis choix entre véhicule et tableau. La caisse permet de déposer, prendre et répartir les objets sous contrainte de poids. | O1, caisse puis O2 en 19,37 s de simulation sans adversaire. Vérification du refus de seconde prise concurrente et des présentations tactile et clavier. |
+| 6 · [Horde au ponton](TRAVERSEE.md) | Le moteur, les fusées et la position des assaillants modifient l’accostage. Le remorqueur peut ramener l’équipage sans la balise. | Deux rives, interception, secours et conservation des identités. Le retour à terre se fait encore par transfert. |
+| 7 · Équipage | Un pilote, un mécanicien, jusqu’à deux vigies. Les 95 crédits sont répartis une seule fois après livraison, avant l’extraction. | Contrôles de deux à quatre, pilote à terre, coupure, récupération de la place et cinq vues WebGL de l’équipage à quatre. |
+| 8 · [Pluie et volumes](RENDU.md) | Brume de densité variable, ombres du soleil, lumière de la lampe, pluie sur la Seine et reflets mouillés à Tokyo. | Contrôles WebGL des deux profils, option coupée puis rétablie, sortie du volume en souterrain, reflets sur les deux rives. |
+| 9 · Profils de rendu | Résolution automatique sensible aux lenteurs répétées, essai de foule, travelling hors charge et comparaison de trois rapports compatibles. | Deux scènes mesurées en logiciel. Aucun GPU physique disponible dans ce cloud. |
+| 10 · [Endurance](HEBERGEMENT-PAIRE.md) | Paliers WSS avec deux vagues de coupures et une relève du serveur. | 16, 32, 64 et 100 connexions, 1 248 règlements uniques vérifiés en local. À 100, reprise en 777 ms après panne. Deux hôtes indépendants et 45 minutes réelles par palier restent à qualifier. |
+
+## Deux compléments de la bible
+
+- **[Terre 1:1](TERRE.md).** La révision `d614525` du dépôt Earth Centralisations sert à recalculer les quatre secteurs. Le SDK passe 223 tests. Les 15 972 points de contrôle de la carte ont conservé leur tuile. En solo, **M** permet de choisir une rue par clic ou coordonnées WGS84. La fréquence **G** du récepteur guide ensuite le joueur. Le test Chromium de Berlin vérifie le placement, le rejet hors secteur, l’effacement et la saisie.
+- **[Le deuxième pilote](PILOTE.md).** Les décisions du Fort modifient la bataille de Factions solo. Après deux secondes au relais à pied, Samia attire la horde vers une rue libre, ou Lina aide les blessés des Remnants. Le prochain contact en cabine reste disponible.
+
+## Contrôles reproductibles
+
+Le guide de conception des niveaux a été vérifié à la révision `027a641`. Les parcours privilégient deux accès, une lecture visuelle de la panne, un détour de la horde et une décision avec conséquence au retour.
+
+Sur Node.js 22, **688 tests du jeu réussis** et douze trajets du port simulés. Les deux distributions ont été recompilées. Les essais du serveur couvrent les invitations, la reprise après interruption, le transfert volontaire, les huit places au carrefour, les casiers et le rejet d’un paiement répété. L’audit npm ne signale aucune vulnérabilité connue. Le parcours web couvre le refuge, le saut HALO, Tokyo, la fouille, l’évacuation, la sauvegarde, le redéploiement et les commandes tactiles émulées.
+
+```sh
+npm ci
+npm test
+npm run routes
+npm run build
+npm run build:coop
+npm run smoke -- --earth
+npm run smoke -- --halo
+npm run smoke -- --field
+npm run smoke -- --web
+npm run smoke:studio -- --software
+npm run smoke:render -- --software
+npm run smoke:crossing
+COOP_PACKAGE=dist-coop npm run smoke:coop
+```
+
+Deux navigateurs ont rejoint le même salon, franchi la rampe et atteint le port avec leurs instruments respectifs. Le premier essai mené en parallèle du banc de rendu a dépassé le délai de commande de 18 s sur le pilote logiciel. La reprise isolée du même test sur la distribution finale a réussi sans changer les délais ni les règles de la partie.
+
+### Mesures du moteur
+
+Sur ce serveur Linux partagé, les trois séries de 600 mises à jour de 112 acteurs ont donné des médianes de 1,86, 1,72 et 1,77 ms. Les 95ᵉ percentiles atteignent 7,68, 2,79 et 10,24 ms. Les autres travaux de la machine ont influencé ces résultats.
+
+Rendu Chromium 156.0.8078.79, WebGL 2, SwiftShader, profil Léger. Image de 528 × 297 pour une fenêtre de 960 × 540. Le délai mesure la soumission et l’attente de fin du rendu logiciel synchronisé.
+
+| Scène | Mesure | 95ᵉ percentile des trois séries en ms | Triangles moyens approximatifs | Géométries, textures, programmes chargés |
+| --- | --- | --- | --- | --- |
+| 112 acteurs | 3 × 15 images | 1 129 / 1 805 / 1 441 | 605 000 | 312 / 148 / 40 |
+| Travelling de 12 m sans foule | 3 × 30 images | 578 / 543 / 675 | 230 550 | 349 / 40 / 39 |
+
+Ces délais logiciels sont trop élevés pour garantir la fluidité sur une machine dépourvue d’accélération graphique. Les comptes d’objets indiquent les ressources enregistrées dans WebGL. La mémoire vidéo en octets, les durées sur cartes physiques et les performances mobiles réelles sont inconnues. Le [protocole de comparaison](RENDU.md) écarte les séries incomplètes, les pilotes répétés et les versions incompatibles.
+
+### Disponibilité
+
+La 0.16 fonctionne dans le HTML autonome servi localement puis testé hors connexion, dans la distribution web et sur le conteneur local au port 3000. Le contrôle de santé a répondu `{"version":"0.16","ready":true}`. Le HTML du conteneur est identique à la compilation web. Le profil de cet environnement expose uniquement le port SSH. Le lanceur Windows est inclus avec son moteur Node.js et reste à tester sur Windows.
+
+La CLI Vercel a refusé la 0.16 avec `api-deployments-free-per-day`. L’inspection du [domaine de production](https://survival-from-the-dead.vercel.app) confirme que la 0.14 est encore en place. Le site statique ne prend pas en charge les connexions persistantes de l’Escouade.
+
+[Bible à jour](GAME_BIBLE.md) · [Dix prochaines priorités](ROADMAP.md)
+
+
+---
 # Massilia 0.15 · Le réveil du cargo et la traversée du port
 
 **Démarrage.** Dans la version 0.15, sélectionnez **Survie classique → Cargo → HALO**. Observez les deux premiers malades sans avancer. Essayez ensuite **L** en longeant les sièges au bruit des turbines. Recommencez sur un autre vol, cette fois en courant près d’un bagage. En profil **Haute**, regardez la lumière sur les tissus et le sol, puis l’horizon depuis la rampe et les vagues depuis le quai.

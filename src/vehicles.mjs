@@ -1,3 +1,4 @@
+import { repairStock, restoreMotor } from './work-orders.mjs'
 import { perks } from './careers.mjs'
 import { bounds, districts } from './world-layout.mjs'
 import { clamp, distance, clear, street, move } from './sim-space.mjs'
@@ -84,6 +85,7 @@ function service(g, v, repair) {
   const item = repair ? 'repair' : 'tank'
   if (repair ? [v.hp, v.engine, v.tank, ...v.wheels].every((n) => n === 100) : v.fuel >= 100)
     return notify(g, repair ? 'Véhicule intact' : 'Réservoir plein')
+  if(repair&&restoreMotor(g,v))return
   if (!g[item] && !consume(g.raid.bag, 'parts', 2)) return notify(g, 'Il faut 2 pièces')
   g[item] = g[item] === 2 ? true : false
   if (repair) {
@@ -204,7 +206,7 @@ function control(g, input, dt) {
   if (p.role === 'gunner') p.aim += (Number(Boolean(input.aim && !p.reload)) - p.aim) * Math.min(1, dt * 15)
   syncCrew(g, v)
   if (Math.abs(v.v) <= 2) {
-    const note = !v.hp || !v.engine ? ' · Moteur HS' : !v.fuel ? ' · Réservoir vide' : ''
+    const note = !v.fuel ? ' · Réservoir vide' : repairStock(g)&&p.role==='driver'?' · Kit atelier disponible':!v.hp || !v.engine ? ' · Moteur HS' : ''
     g.prompt = { action: 'use', text: 'Descendre' + note }
     if (g.squad && Math.abs(v.v) <= 0.2) {
       const request = v.request

@@ -1,6 +1,7 @@
 import { cargoFloor } from './air-contact.mjs'
 import { watchYards } from './outer-port-action.mjs'
 import { notices, settle, sidestep, approachSpeed } from './infected-motion.mjs'
+import { listen, investigate, facePassage, quietRetreat } from './infected-search.mjs'
 import { cockpitPath } from './cockpit.mjs'
 import { committed, prepare, strikes } from './infected-attack.mjs'
 import { low } from './stance.mjs'
@@ -110,10 +111,20 @@ function decide(g, a) {
   const rival = a.kind === 'rival'
   const inFlight = g.phase === 'plane'
   const d = distance(p, a)
+  if (!rival && a.inquiry && investigate(g, a, p, d)) return
   if (inFlight) {
     // The cabin has one continuous aisle. Reach the nearest cross-aisle
     // before turning into either door, without using the city pathfinder.
     const sight = clear(a, p, 0, 0, g.flight ? a.radius : Math.min(a.radius, p.radius) - 0.02, g)
+    // A quiet occupant behind the bulkhead cannot steer an enemy remotely.
+    // The enemy can inspect an old contact but must reacquire the person.
+    if (!sight && d > 1.15 && quietRetreat(p)) {
+      a.target = null
+      a.waypoint = a.lastSeen?.until > g.time ? a.lastSeen : null
+      a.think = 0.105
+      return
+    }
+    if (sight) a.lastSeen = { x: p.x, z: p.z, until: g.time + 1.1 }
     a.target = sight ? p : null
     a.waypoint = sight
       ? d > 1.05
@@ -186,7 +197,8 @@ function decide(g, a) {
 
   a.waypoint = null
   if (!a.target && !rival && orders(g, a)) return
-  if (!a.target && !inFlight && d < 11 && !rival && (alerted || d < acquisition)) {
+  if (!a.target && !inFlight && d < 11 && !rival && (alerted || d < acquisition) &&
+    (!quietRetreat(p) || heard || directed || a.lastSeen?.until > g.time)) {
     const blocked = traceCover(g, a, p, 0.85, 0.85)
     if (
       blocked &&
@@ -365,6 +377,7 @@ export function updateActors(g, dt) {
       continue
     a.think -= dt
     a.cooldown -= dt
+    listen(g, a, dt)
     if (a.rally && a.rally.until <= g.time) a.rally = null
     if (a.rest) {
       a.speed = a.vx = a.vz = 0
@@ -387,7 +400,7 @@ export function updateActors(g, dt) {
       decide(g, a)
     if (a.kind !== 'rival') settle(g, a, dt, locked, cabin)
     const facing = a.target ?? a.waypoint
-    if (!locked && facing) a.yaw = aimAt(a, facing)
+    if (!locked && facing) a.yaw = facePassage(a, facing, dt)
     if (a.call || a.vault) continue
     if (!locked && a.obstruction) batter(g, a)
     if (!a.hp) continue
@@ -399,8 +412,9 @@ export function updateActors(g, dt) {
       const base = cabin ? 1 : a.pace * (a.rally ? 1.16 : 1) + a.dash * 4.5
       const pace = a.kind === 'rival' ? base : base * approachSpeed(a, g.time)
       const direction = aimAt(a, a.waypoint)
-      a.vx = -Math.sin(direction) * pace
-      a.vz = -Math.cos(direction) * pace
+      const aligned = a.inquiry && !a.target ? Math.max(0, Math.cos(direction-a.yaw)) : 1
+      a.vx = -Math.sin(direction) * pace * aligned
+      a.vz = -Math.cos(direction) * pace * aligned
     }
     if (g.squad) {
       for (const ally of g.squad) if (ally.hp && !ally.left) avoid(a, ally, 24)

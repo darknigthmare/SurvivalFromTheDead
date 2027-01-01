@@ -3,6 +3,7 @@ https://github.com/facebookresearch/AnimatedDrawings/tree/b859684857519c7424da51
 Excerpts sampled, converted to local joint curves, looped and quantized for the SFTD skeleton.
 
 Two four-stride passes in zombie.bvh (3.70–10.80 s and 15.07–22.54 s) were phase aligned and filtered.
+The distinct landing recovery from jumping.bvh uses frames 347-527 (zero indexed, 0.008342 s/frame). The airborne arc uses 2.40-2.86 s.
 Gesture arcs sampled and retimed from dab (129–155) and wave_hello (392–494, 546–610).
 These motions have been adapted for the game, including IK and generated poses.
 MIT License

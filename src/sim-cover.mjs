@@ -154,7 +154,7 @@ export function buildCover(g) {
   if (!consume(g.raid.bag, 'parts', 3)) return false
   c.built = true
   place(g, c)
-  g.noise = { x: c.x, z: c.z, until: g.time + 2.5 }
+  g.noise = { x: c.x, z: c.z, until: g.time + 2.5, source: 'construction' }
   g.events.push({ type: 'build', kind: c.kind, x: c.x, y: 1, z: c.z, text: 'Barricade déployée' })
   return true
 }
@@ -182,7 +182,7 @@ export function doorAction(g, input) {
   c.changed = g.time
   ++g.coverVersion
   g.events.push({ type: 'door', x: c.x, z: c.z })
-  g.noise = { x: c.x, z: c.z, until: g.time + 3 }
+  g.noise = { x: c.x, z: c.z, until: g.time + 3, source: 'rideau' }
   return true
 }
 

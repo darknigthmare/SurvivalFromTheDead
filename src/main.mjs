@@ -3,6 +3,7 @@ import { cities as earthCities, site } from './earth-space.mjs'
 import { globeMenu, attachGlobe } from './earth-globe.mjs'
 import { channels, channelPanel } from './channels.mjs'
 import './style.css'
+import { packHeader, attachManifest } from './loot-ui.mjs'
 import './panel.css'
 import './flight.css'
 import { arsenal, browseFamily, workshop, modAction, inspectWeapon, planPanel } from './workshop.mjs'
@@ -37,6 +38,7 @@ import {
 import { resumeTrails, saveTrail, clearTrail } from './earth-save.mjs'
 import { createGame, weapons } from './simulation.mjs'
 import { Sound } from './sound.mjs'
+import { bindChart } from './earth-control.mjs'
 import { drawMap } from './map.mjs'
 
 import { openStorage } from './storage.mjs'
@@ -231,6 +233,7 @@ const pages = {
     `<p>Ce salon est indisponible ou le serveur de jeu ne répond pas. Vérifiez le code, la taille et la connexion. La version autonome et un hébergement statique sans serveur WebSocket permettent le jeu solo.</p>${button('squad', 'Réessayer', 'primary')}${button('modes', 'Changer de mode')}`,
   licenses: () => '<pre id="licenses"></pre>',
   bag: () => `<div class="row"><b>${weight(game.raid.bag).toFixed(1)} / 15 kg</b>${balance(game.player.loot)}</div>
+    ${packHeader(game)}
     ${game.post ? '<small>' + postText(game.post) + '</small>' : ''}
     ${game.net ? button('carry', game.player.carryPose ? 'Déposer le blessé' : 'Porter un blessé ou aider un porteur', 'secondary', !!game.vehicle || !game.player.hp) : ''}
     ${inventory(game.raid.bag)}
@@ -343,6 +346,7 @@ const pages = {
       .join('')}</select></label>` +
     setting('diagnostics', 'Afficher les performances') +
     setting('third', 'Vue à la troisième personne') +
+    setting('volumetric', 'Brouillard volumétrique · Haute et Auto GPU') +
     setting('motion', 'Balancement de caméra') +
     setting('gore', 'Démembrements et projections de sang') +
     setting('largeText', 'Grands caractères sur le terminal') +
@@ -396,7 +400,7 @@ const pages = {
       [
         'Package',
         'Fouiller Massilia',
-        'Les caisses contiennent des crédits, des munitions, des plaques ou des soins. Une trousse restaure la santé et freine l’infection. Consultez le sac pour voir les ressources trouvées. La mort vous fait perdre le butin.',
+        'Interagissez pour prendre le maximum. Ouvrez le sac à portée de caisse pour choisir les quantités, prendre les crédits ou déposer du matériel. Une trousse restaure la santé et freine l’infection. Consultez le sac pour voir les ressources trouvées. La mort vous fait perdre le butin.',
       ],
       [
         'Biohazard',
@@ -465,7 +469,7 @@ const pages = {
       )
       .join('') + button('controls', 'Commandes'),
   map: () =>
-    `<canvas id="tactical" width="720" height="720"></canvas><p>${game?.manhattan ? 'A dispensaire, B immeuble, C station. Récupérez A et B. Rejoignez X dans la rue ou Y au fond de la station. Les issues 1 et 2 ramènent à la rue. Après sauvetage sur invitation, les accès 3 (A) et 4 (B) empruntent les issues de la précédente équipe.' : game?.tokyo || (!game && p.mode === 'tokyo') ? 'Interphone I puis diesel G ou fusible F et sous-station B. Orientez l’aiguillage A. En cas de panne, réarmez L. Montez au feu vert X. À bord, verrou D puis R vers le refuge ou S vers le triage. En équipe, rejoignez X à pied, votez chacun en rame. Égalité en faveur du refuge. Réunissez-vous en Y. Suivez la balise de quartier. Les détours C et M apportent soins ou munitions. Tenez Z pendant huit secondes.' : game?.earth || (!game && p.mode === 'earth') ? 'À Utrecht, T0 puis E au vélo. Avancez pour pédaler, reculez pour freiner, sautez pour garer. Deux postes requis. A donne deux soins, B réduit les renforts, C attire les infectés. Maintenez X pendant huit secondes. © OpenStreetMap contributors · ODbL 1.0 · openstreetmap.org/copyright' : game?.paris || (!game && p.mode === 'paris') ? 'P et S conduisent à la Seine. Au nord, activez R puis rejoignez N ou revenez vers B. J signale le récepteur de Jules. Recalez O ou alimentez E avec D. U indique les souterrains et L le standard d’écoute. B indique la vedette.' : game?.alps || (!game && p.mode === 'alps') ? 'N indique Noor, R le registre. F alimente la télécabine T. H reste accessible. Les braseros + vous réchauffent.' : game?.phase === 'bunker' ? 'G alimente le laboratoire L. Fouillez les archives P en chemin. Avec le dossier, rejoignez X avant la fermeture ou empruntez le déversoir Y. Évitez les zones rayées sous les dalles fissurées.' : game?.duel?.ferry ? 'VEDETTE signale le ponton au nord. Interagissez pour réserver une place. Une sortie du quai, une coupure ou une mise à terre libère la place. Seuls les occupants confirmés au départ gardent leur sac.' : game?.sos?.team && game.sos.phase !== 'saved' && game.phase === 'ground' ? 'SOS signale le patient d’Aster puis le hall de Saint-Roch. La commande de portage permet de soulever le blessé, de déployer le brancard à deux et de charger ou décharger à l’arrière d’une ambulance arrêtée. Un accompagnant reste au hall pendant cinq secondes.' : game?.duel ? 'POSTE indique le carrefour. Il faut 35 points pour gagner.' : game?.flight ? (game.flight.aid ? 'Approchez des lits et des colis. Lancez l’action et restez à côté jusqu’à la fin du décompte. Les triangles signalent les sorties ouvertes.' : 'Repérez les sorties 1 et 2, libérez les passagers et évitez les foyers NEX-13. Les triangles indiquent les issues utilisables.') : game?.phase === 'heights' ? 'Fouillez le hameau, la ferme et le poste militaire. Les triangles signalent les escaliers et H les points d’évacuation. À Bellevue, ! signale la façade à ouvrir. Le treuil T remplace les marches détruites. Le port reste accessible aux portes de l’A7.' : game?.phase === 'metro' ? 'P donne accès à la bande du vol 07 après les trois archives. Rétablissez le courant au poste central et rejoignez Saint-Roch. F indique le frein d’urgence. Tenez la visée pendant le freinage pour éviter le choc.' : p.mode === 'factions' ? 'Prenez le poste central avec les Remnants ou éliminez Black Meridian.' : p.mode === 'infected' ? 'Rejoignez la horde et traquez les sept survivants.' : p.mode === 'royale' ? 'Évacuation verrouillée. Restez le dernier en vie.' : 'H en vert indique une piste pour l’hélicoptère. B en bleu indique le bateau. Le losange ambre indique l’épave ou le relais. Le S marque le sas des douanes quand il est accessible. V signale un véhicule et M une entrée du métro. R indique la radio du poste partagé. D signale votre ancien personnage infecté ou son sac. F signale le fourgon abandonné à fouiller, C désigne le convoi, A l’hydravion et K son kit de réparation. SOS indique le contact ou sa destination. Sur la rocade extérieure, choisissez au poste O, E ou S entre dépôt, éclairage et soins. Deux lignes sont nécessaires au Dépôt Sud. Les traits rouges sur les ateliers marquent les portes fermées. En solo, le V près du bateau permet de piloter la vedette vers la balise orange quand elle apparaît. Sur l’A7, rassemblez l’équipe sur la même porte. Freinez puis interagissez pour traverser en véhicule.'}</p>`,
+    `<canvas id="tactical" width="720" height="720"></canvas><p>${game?.manhattan ? 'A dispensaire, B immeuble, C station. Récupérez A et B. Rejoignez X dans la rue ou Y au fond de la station. Les issues 1 et 2 ramènent à la rue. Après sauvetage sur invitation, les accès 3 (A) et 4 (B) empruntent les issues de la précédente équipe.' : game?.tokyo || (!game && p.mode === 'tokyo') ? 'Interphone I puis diesel G ou fusible F et sous-station B. Orientez l’aiguillage A. En cas de panne, réarmez L. Montez au feu vert X. À bord, verrou D puis R vers le refuge ou S vers le triage. En équipe, rejoignez X à pied, votez chacun en rame. Égalité en faveur du refuge. Réunissez-vous en Y. Suivez la balise de quartier. Les détours C et M apportent soins ou munitions. Tenez Z pendant huit secondes.' : game?.earth || (!game && p.mode === 'earth') ? ((game?.earth?.id ?? p.sector) === 'utrecht' ? 'T0 puis E au vélo. Avancez pour pédaler, reculez pour freiner, sautez pour garer. ' : (game?.earth?.id ?? p.sector) === 'monaco' ? 'Les courbes indiquent le dénivelé. Cherchez les escaliers entre les rues. ' : '') + 'Deux postes requis. A donne deux soins, B réduit les renforts, C attire les infectés. Maintenez X pendant huit secondes. © OpenStreetMap contributors · ODbL 1.0 · openstreetmap.org/copyright' : game?.paris || (!game && p.mode === 'paris') ? 'P et S conduisent à la Seine. Au nord, activez R puis rejoignez N ou revenez vers B. J signale le récepteur de Jules. Recalez O ou alimentez E avec D. U indique les souterrains et L le standard d’écoute. B indique la vedette.' : game?.alps || (!game && p.mode === 'alps') ? 'N indique Noor, R le registre. F alimente la télécabine T. H reste accessible. Les braseros + vous réchauffent.' : game?.phase === 'bunker' ? 'G alimente le laboratoire L. Fouillez les archives P en chemin. Avec le dossier, rejoignez X avant la fermeture ou empruntez le déversoir Y. Évitez les zones rayées sous les dalles fissurées.' : game?.duel?.ferry ? 'VEDETTE signale le ponton au nord. Interagissez pour réserver une place. Une sortie du quai, une coupure ou une mise à terre libère la place. Seuls les occupants confirmés au départ gardent leur sac.' : game?.sos?.team && game.sos.phase !== 'saved' && game.phase === 'ground' ? 'SOS signale le patient d’Aster puis le hall de Saint-Roch. La commande de portage permet de soulever le blessé, de déployer le brancard à deux et de charger ou décharger à l’arrière d’une ambulance arrêtée. Un accompagnant reste au hall pendant cinq secondes.' : game?.duel ? 'POSTE indique le carrefour. Il faut 35 points pour gagner.' : game?.flight ? (game.flight.aid ? 'Approchez des lits et des colis. Lancez l’action et restez à côté jusqu’à la fin du décompte. Les triangles signalent les sorties ouvertes.' : 'Repérez les sorties 1 et 2, libérez les passagers et évitez les foyers NEX-13. Les triangles indiquent les issues utilisables.') : game?.phase === 'heights' ? 'Fouillez le hameau, la ferme et le poste militaire. Les triangles signalent les escaliers et H les points d’évacuation. À Bellevue, ! signale la façade à ouvrir. Le treuil T remplace les marches détruites. Le port reste accessible aux portes de l’A7.' : game?.phase === 'metro' ? 'P donne accès à la bande du vol 07 après les trois archives. Rétablissez le courant au poste central et rejoignez Saint-Roch. F indique le frein d’urgence. Tenez la visée pendant le freinage pour éviter le choc.' : p.mode === 'factions' ? 'Prenez le poste central avec les Remnants ou éliminez Black Meridian.' : p.mode === 'infected' ? 'Rejoignez la horde et traquez les sept survivants.' : p.mode === 'royale' ? 'Évacuation verrouillée. Restez le dernier en vie.' : 'H en vert indique une piste pour l’hélicoptère. B en bleu indique le bateau. Le losange ambre indique l’épave ou le relais. Le S marque le sas des douanes quand il est accessible. V signale un véhicule et M une entrée du métro. R indique la radio du poste partagé. D signale votre ancien personnage infecté ou son sac. F signale le fourgon abandonné à fouiller, C désigne le convoi, A l’hydravion et K son kit de réparation. SOS indique le contact ou sa destination. Sur la rocade extérieure, choisissez au poste O, E ou S entre dépôt, éclairage et soins. Deux lignes sont nécessaires au Dépôt Sud. En atelier, diagnostiquez au repère 1 de votre secteur puis apportez deux pièces au repère 2. Branchez le kit au repère + ou réparez un véhicule à l’arrêt avec la commande de rechargement. Les traits rouges sur les ateliers marquent les portes fermées. En solo, le V près du bateau permet de piloter la vedette vers la balise orange quand elle apparaît. Sur l’A7, rassemblez l’équipe sur la même porte. Freinez puis interagissez pour traverser en véhicule.'}</p>`,
   pause: () =>
     (game.net ? '<p>La partie continue en ligne.</p>' : '') +
     button('resume', 'Reprendre', 'primary') +
@@ -545,6 +549,7 @@ function open(name) {
     page === 'pause' ? 'resume' : 'close',
     page === 'result' ? modes[p.mode][0] : 'Opération Massilia',
   )
+  if (name === 'bag') attachManifest($('#loot-tray'), game, order=>{resume();engine.controls.press.salvage=order})
   if (name === 'atlas') attachGlobe(p)
   if (name === 'market') marketPanel($('#market'), accessKey)
   if (name === 'workshop') inspectWeapon(p)
@@ -596,8 +601,12 @@ function open(name) {
     panel.querySelector('.panel-body').append(el)
   }
   if (name === 'licenses') $('#licenses').textContent = __LICENSES__
-  if (name === 'map')
-    drawMap($('#tactical').getContext('2d'), game, p.mode, 720, false, settings.palette, p.sector)
+  if (name === 'map') {
+    const canvas = $('#tactical')
+    const redraw = () => drawMap(canvas.getContext('2d'), game, p.mode, 720, false, settings.palette, p.sector)
+    redraw()
+    bindChart(canvas, game, engine, redraw)
+  }
 }
 function close() {
   waitingKey = null

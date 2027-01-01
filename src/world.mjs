@@ -186,7 +186,7 @@ export function createWorld(scene, { night = false, economy = false } = {}) {
       scene.environmentIntensity = sewers.visible ? 0.12 : 0.48
       if (seine.visible) {
         bridges ??= createSeine(seine, textures, economy)
-        bridges(game)
+        bridges(game, settings)
       } else if (sewers.visible) {
         basement ??= createParisBasement(sewers, textures, economy)
         basement(game, settings)

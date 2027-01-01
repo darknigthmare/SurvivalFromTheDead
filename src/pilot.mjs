@@ -80,8 +80,21 @@ export function pilotRadio(g) {
   })
 }
 
+// The last archived testimony remains in force after the one-time
+// flight parcel has been claimed. Ignore malformed legacy entries.
+function testimonies(base) {
+  return Array.isArray(base?.pilotLog)
+    ? base.pilotLog.filter((id) => typeof id === 'string' && Object.hasOwn(endings, id))
+    : []
+}
+
+export function lastTestimony(base) {
+  return base.pilotReady ? testimonies(base).at(-1) : undefined
+}
+
 export function pilotJournal(base) {
   if (!base.pilotReady) return ''
+  const aid = lastTestimony(base)
   return (
     '<article class="recording"><small>M2  /  LIGNE 07</small><h3>Le deuxième pilote</h3>' +
     '<p>En Survie classique solo, descendez au Fort et lisez la bande P sur le meuble à 7,5 m à l’est de l’ascenseur. Réarmez le poste central. Au fond de Joliette-Basse, R relaie le nom de Samia et attire les infectés. S protège son identité. Évacuez. Une nouvelle sortie permet de conserver l’autre témoignage.</p>' +
@@ -90,7 +103,14 @@ export function pilotJournal(base) {
       : base.nextPilot === 'seal'
         ? '<p>Prochain vol en Survie classique · Un pli scellé vous attend chez Lina.</p>'
         : '') +
-    base.pilotLog
+    (aid
+      ? '<h4>Guerre de factions · Poste central</h4><p>Restez deux secondes à pied dans les six mètres du relais. ' +
+        (aid === 'relay'
+          ? 'Samia attire les infectés dans une rue voisine. Si votre leurre émet encore, restez au poste jusqu’à son arrêt.'
+          : 'Lina rend jusqu’à 25 points de vie à chaque Remnant blessé à moins de huit mètres du poste, vous compris.') +
+        ' Un seul appui par bataille, indépendant du prochain envoi en avion.</p>'
+      : '') +
+    testimonies(base)
       .map(
         (id) =>
           '<h4>' +

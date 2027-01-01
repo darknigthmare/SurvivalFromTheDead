@@ -24,9 +24,11 @@ export function equip(body, bag) {
 // Currency does not weigh anything. Emptying the wallet must not delete
 // a remaining stack, or let the next scavenger collect the credits again.
 export function collect(g, crate, bag) {
+  if (!g.crates.includes(crate)) return { cash: 0, items: {} }
   const cash = crate.cash
   crate.cash = 0
   const items = takeLoot(crate.bag, bag)
+  if (cash || Object.keys(items).length) crate.rev = (crate.rev ?? 0) + 1
   if (empty(crate.bag)) g.crates.splice(g.crates.indexOf(crate), 1)
   return { cash, items }
 }
@@ -42,7 +44,7 @@ export function dropPack(g, rival) {
   const cash = rival.loot
   rival.loot = 0
   if (cash || !empty(bag)) {
-    g.crates.push({ id: ++g.nextId, kind: 'treasure', x: rival.x, z: rival.z, bag, cash })
+    g.crates.push({ id: ++g.nextId, kind: 'treasure', fallen: true, x: rival.x, z: rival.z, bag, cash })
   }
 }
 

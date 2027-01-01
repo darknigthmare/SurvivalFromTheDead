@@ -367,6 +367,7 @@ export function attachSquads(server, accounts = null, host = null) {
             'antidote',
             'carry',
             'build',
+            'salvage',
           ])
             s.input[k] = false
         if (!warming) warming = boardingWait(room, clock)
@@ -393,7 +394,9 @@ export function attachSquads(server, accounts = null, host = null) {
         const batch = eventBatch(room, plan, g.events)
         const individualReceipt =
           g.outcome &&
-          (g.ferry || (g.tokyo?.ward && g.extraction?.exit?.code === 'Z' && g.outcome === 'extracted'))
+          (g.ferry ||
+            (g.outcome === 'extracted' &&
+              (g.mission?.sailed?.manifest || (g.tokyo?.ward && g.extraction?.exit?.code === 'Z'))))
         for (const s of room.seats) {
           const events = batch.eventsAt(s.slot)
           if (!events) continue

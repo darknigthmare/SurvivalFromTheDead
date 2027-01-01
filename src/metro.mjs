@@ -20,9 +20,9 @@ import {
 } from './metro-layout.mjs'
 import { createSpace, distance, clear, street, walkingSpace, navigator } from './sim-space.mjs'
 import { canExtract } from './mission.mjs'
-import { placeCrate, collect, equip, infect, treatPlayer, ration } from './sim-supplies.mjs'
-import { describe } from './scavenger-raid.mjs'
-import { loot, settle } from './match.mjs'
+import { placeCrate, infect, treatPlayer, ration } from './sim-supplies.mjs'
+import { pickup as lootCache } from './salvage.mjs'
+import { settle } from './match.mjs'
 import { spawn, updateActors, wound } from './sim-actors.mjs'
 import { advanceTrauma, antidote } from './medical.mjs'
 
@@ -175,27 +175,6 @@ function finish(g, outcome) {
   g.phaseTime = 0
   g.player.speed = 0
   g.prompt = null
-}
-
-function lootCache(g, c) {
-  const { cash, items } = collect(g, c, g.raid.bag)
-  const rewards = []
-  if (cash) {
-    g.player.loot += cash
-    loot(g.match, 'local', cash)
-    rewards.push('+' + cash + ' CR')
-    if (c.kind === 'medical') {
-      ++g.player.trauma.doses
-      rewards.push('Antidote')
-    }
-  }
-  if (Object.keys(items).length) rewards.push(describe({ items }))
-  equip(g.player, g.raid.bag)
-  if (c.identity && rewards.length) {
-    g.recoveredIdentity = true
-    rewards.unshift('Ancien sac')
-  }
-  message(g, rewards.join(' · ') || 'Sac plein', rewards.length ? 'loot' : 'message')
 }
 
 function lock(g) {

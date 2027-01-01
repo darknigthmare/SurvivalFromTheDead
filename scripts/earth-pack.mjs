@@ -1,15 +1,10 @@
 // Compilation hors ligne. Les fichiers d’entrée et les programmes du SDK restent hors du client.
 import { readFileSync, writeFileSync } from 'node:fs'
-import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { resolve } from 'node:path'
-import { pathToFileURL } from 'node:url'
-const sdk = 'dc3b0cd0be423f4d9e5c48d24197bb3e2452404c'
+import { sdkRevision as sdk, sdkAt, unprojector, controlGrid } from './earth-sdk.mjs'
 const dir = resolve(process.argv[2] || '.')
-const checkout = resolve(dir, 'earth')
-if (execFileSync('git', ['rev-parse', 'HEAD'], { cwd: checkout, encoding: 'utf8' }).trim() !== sdk)
-  throw new Error('Révision Earth requise · ' + sdk)
-const S = await import(pathToFileURL(resolve(checkout, 'sdk/index.mjs')))
+const S = await sdkAt(dir)
 const world = S.worldProfile({
   id: 'earth',
   kind: 'earth',
@@ -18,18 +13,20 @@ const world = S.worldProfile({
 })
 const cities = JSON.parse(readFileSync(resolve(dir, 'geometry.json')))
 const round = (v) => Math.round(v * 100) / 100
-for (const c of Object.values(cities)) {
+for (const [site, c] of Object.entries(cities)) {
   const centre = { lat: c.lat, lon: c.lon, height: 0 }
   const frame = new S.FloatingOrigin(centre)
+  const inverse = unprojector(frame, centre)
+  c.grid = controlGrid(inverse, site === 'utrecht' ? -5380 : -c.extent, c.extent)
   c.ecef = S.toECEF(centre)
   c.scale = ['x', 'z'].map((k) => {
-    const d = S.localToWGS84({ x: 0, z: 0, [k]: 1 }, centre)
+    const d = inverse(k === 'x' ? 1 : 0, k === 'z' ? 1 : 0)
     return k === 'x' ? d.lon - c.lon : d.lat - c.lat
   })
   const tiles = new Map()
   for (let x = -c.extent; x <= c.extent + 40; x += 40)
     for (let z = -c.extent; z <= c.extent + 40; z += 40) {
-      const p = S.localToWGS84({ x, z }, centre),
+      const p = inverse(x, z),
         tile = S.tileAt(p.lat, p.lon, 16)
       const key = tile.x + '/' + tile.y
       if (!tiles.has(key)) tiles.set(key, S.bounds(tile))

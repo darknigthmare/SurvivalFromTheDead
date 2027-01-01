@@ -1,3 +1,4 @@
+import { localTasks } from './work-orders.mjs'
 import { stations, connected, switchable, circuit, circuits, infirmary, treatedAt } from './outer-port.mjs'
 import { canSail } from './crossing.mjs'
 import { crossingMarkers } from './crossing-hud.mjs'
@@ -215,7 +216,7 @@ export function drawMap(ctx, game, mode, size = ctx.canvas.width, mini = false, 
       }
     for (const point of stations) {
       const line = circuit(game, point.mark)
-      const label = line ? point.mark + ' · ' + circuits[line] : point.name
+      const label = line ? point.mark + ' · ' + circuits[line]+(game?.mission?.jobs?.[point.mark]?.stage==='panel'?' + Dépôt':'') : point.name
       if (line === 'clinic' && !treatedAt(game, point)) {
         const med = infirmary(point)
         ctx.fillStyle = colors.mint
@@ -235,6 +236,12 @@ export function drawMap(ctx, game, mode, size = ctx.canvas.width, mini = false, 
       }
       ctx.fillStyle = '#10181d'
       ctx.fillText(point.mark, point.x, point.z + 2)
+    }
+    if(game&&!mini)for(const {point,stage,mark} of localTasks(game)){
+       const code=stage==='ready'?mark+'+':point.code
+       ctx.fillStyle=stage==='ready'?colors.mint:'#f8bc74'
+       ctx.strokeText(code,point.x,point.z+2)
+       ctx.fillText(code,point.x,point.z+2)
     }
     ctx.restore()
   }

@@ -36,7 +36,10 @@ export function cabinBags(parent, textures) {
         at = g?.hearing?.drops?.[j] ?? -1
       const t = at < 0 ? 0 : Math.max(0, g.phaseTime - at)
       const bounce = t > 0.32 ? Math.abs(Math.sin(29 * (t - 0.32))) * Math.exp(-11 * (t - 0.32)) * 0.151 : 0
-      bag.position.set(x, 0, z - 0.118)
+      const body = g?.hearing?.bags?.[j]
+      bag.position.set(body?.x ?? x, 0, (body?.z ?? z) - 0.118)
+      bag.rotation.order = 'YXZ'
+      bag.rotation.y = body?.yaw ?? 0
       bag.rotation.x = -Math.PI * 0.5 * Math.min(1, t / 0.32) ** 1.62 + bounce
     }
   }

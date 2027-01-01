@@ -1,4 +1,5 @@
-import { approach, canSail, order as crossingOrder, pilot } from './crossing.mjs'
+import { localTasks } from './work-orders.mjs'
+import { approach, canSail, crewOrder, pilot } from './crossing.mjs'
 import { stations as yards, switchable, circuit, infirmary, treatedAt } from './outer-port.mjs'
 import { wardChoices } from './tokyo-ward.mjs'
 import { metroStops } from './metro-layout.mjs'
@@ -7,6 +8,7 @@ import { landings, uplinks } from './heights-layout.mjs'
 import { treatmentAction, treatmentLabel } from './treatment.mjs'
 import { tokyoGoal } from './tokyo.mjs'
 import { manhattanGoal } from './manhattan.mjs'
+import { ownMark } from './earth-control.mjs'
 import { earthGoal } from './earth.mjs'
 import { routeGoal } from './evac-routes.mjs'
 import { rescueGoal } from './channels.mjs'
@@ -27,7 +29,8 @@ export function orders(g, target) {
   const p = g.player,
     m = g.mission
   let goal
-  if (g.crossing) goal = crossingOrder(g.crossing)
+  if (g.crossing) goal = crewOrder(g.crossing, p.slot)
+  else if (g.muster?.length) goal = 'Ponton V · ' + g.muster.length + ' en attente · Rejoignez le coffret'
   else if (g.vehicle?.clinic?.patient != null) {
     const c = g.vehicle.clinic
     goal = 'Réanimation J' + (c.patient + 1) + ' · ' + Math.floor(c.progress * 100) + ' %'
@@ -79,7 +82,8 @@ export function orders(g, target) {
       Math.floor(g.war.blue) +
       ' / ' +
       Math.floor(g.war.red) +
-      ' s'
+      ' s' +
+      (g.war.support ? ' · ' + g.war.support : '')
   else if (g.sos && rescueGoal(g)) goal = rescueGoal(g)
   else if (g.mode === 'endless')
     goal = g.wave < 4 ? 'Survivez jusqu’à la vague 4' : 'Évacuez ou tentez la vague suivante'
@@ -139,6 +143,7 @@ function primary(g) {
   if (g.phase === 'refuge' || g.phase === 'drop') return null
   if (g.extraction) return g.extraction.exit
   if (g.crossing) return approach(g.crossing)
+  if (g.muster?.length) return pilot
   if (g.manhattan) return manhattanTarget(g)
   if (g.tokyo) return tokyoTarget(g)
   if (g.earth) return targetEarth(g)
@@ -177,6 +182,8 @@ export function frequencies(g) {
   if (g.tokyo?.ward)
     for (const point of wardChoices(g))
       list.push({ id: 'ward' + point.code, point, name: point.code + ' · ' + point.name })
+  const mark = ownMark(g)
+  if (mark) list.push({ id: 'G', point: mark, name: 'GPS · Ma balise' })
   if (g.earth?.bike && !g.earth.bike.mounted)
     list.push({ id: 'V', point: g.earth.bike, name: 'V · Vélo garé' })
   if (g.phase === 'ground' && !g.duel && !g.war)
@@ -184,6 +191,7 @@ export function frequencies(g) {
       if (canExtract(g, point)) list.push({ id: 'ex' + i, point, name: point.name })
   if (canSail(g)) list.push({ id: 'vedette', point: pilot, name: pilot.name })
   if (switchable(g)) {
+    for(const t of localTasks(g))list.push({id:'job'+t.mark,point:t.point,name:t.point.name})
     for (const point of yards) {
       if (!g.mission?.feeds?.includes(point.mark))
         list.push({ id: 'poste' + point.mark, point, name: point.mark + ' · ' + point.name })

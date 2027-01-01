@@ -1,8 +1,12 @@
-# Massilia 0.15 · Sortir ensemble
+# Massilia 0.16 · Sortir ensemble
 
 Les expéditions incluent [Manhattan](MANHATTAN.md) et [Tokyo](TOKYO.md). Consultez le [récepteur](DIEGESE.md) avec **I** et parcourez les balises avec **E** pour guider votre escouade. Refermez-le avant de relever un équipier. **L** abaisse la posture. Au ponton, les deux camps peuvent proposer une [trêve](DERNIERE-VEDETTE.md). Les permissions et les reçus du [registre partagé](REGISTRE.md) nécessitent une configuration sur les deux serveurs.
 
 Le salon propose une **expédition** de deux à quatre joueurs ou deux opérations adverses. **Carrefour** accueille de un à quatre équipiers par camp. [Dernière vedette](DERNIERE-VEDETTE.md) sépare les camps dans deux cargos puis ouvre un embarquement individuel à capacité limitée. Des salons expérimentaux de 16 à 100 joueurs y sont aussi accessibles. En expédition, [choisissez le vol](VOL.md) et répartissez les opérations en cabine. Pour les trois formats, le [guide d’hébergement](HEBERGEMENT.md) couvre la connexion, la reprise, le marché et la liaison de compte.
+
+## Le port à deux, trois ou quatre
+
+Au ponton, chaque membre confirme à **V**. L’ordre d’embarquement détermine les rôles. Le pilote manœuvre et livre le fret, le mécanicien réduit le régime ou relance le moteur, les vigies détournent les infectés avec leurs fusées. Le [guide de traversée](TRAVERSEE.md) décrit le partage du fret et le remorquage. Les [caisses et ateliers](BUTIN.md) sont partagés. Une caisse déjà modifiée par un équipier demande de vérifier le contenu avant de confirmer l’échange.
 
 ## Tokyo à deux, trois ou quatre
 

@@ -1,5 +1,11 @@
 # Instruments et gestes de terrain
 
+## Nouveautés de la 0.16
+
+- Sur la carte du mode [Terre](TERRE.md), placez un objectif personnel avec la souris, le doigt ou une paire de coordonnées WGS84. La fréquence **G** du récepteur suit ce point.
+- Près d’une caisse, ouvrez le [sac](BUTIN.md) pour inspecter les objets en trois dimensions et arbitrer le poids de chaque prise.
+- À bord de la [vedette](TRAVERSEE.md), la fonction de **E** dépend de votre rôle. Une vigie peut couvrir le débarquement avec une fusée.
+
 ## Nouveautés de la 0.15
 
 À bord des [trois vols](APPUIS.md), appuyez sur **L** pour assourdir les pas. Avancez quand les moteurs montent en régime. Un bagage renversé peut réveiller un malade avant la prochaine alarme. Le récepteur indique la menace en cabine.

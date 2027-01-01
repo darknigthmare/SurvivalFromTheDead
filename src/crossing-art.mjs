@@ -1,3 +1,6 @@
+import { pierMonitor } from './crossing-panel.mjs'
+import { sailPose } from './crossing-pose.mjs'
+import { crewDeck } from './crossing-crew-art.mjs'
 import * as T from 'three'
 import { batch } from './world-batch.mjs'
 import { berths, blackBox, pilot, waters, sailSpeed, canSail } from './crossing.mjs'
@@ -19,6 +22,16 @@ export function crossingObjects(city, boat, textures) {
   b.box(x, 0.78, z - 1.42, 0.73, 1.56, 0.42, ink, 0, 0, 0, 'steel')
   b.box(x, 1.24, z - 1.172, 0.51, 0.313, 0.08, 0x458995, 0, 0, 0, 'lit')
   b.pipe(x - 0.18, 1.89, z - 1.42, 0.04, 0.68, ink)
+  for (const s of [-1, 1]) {
+    for (const level of [0.14, 1.475])
+      b.pipe(x + s * 0.296, level, z - 1.203, 0.031, 0.051, 0x92a19d, 'steel')
+    b.box(x + s * 0.29, 1.25, z - 1.136, 0.032, 0.407, 0.114, 0x354b51, 0, 0, 0, 'steel')
+    b.box(x + s * 0.082, 1.012, z - 1.189, 0.071, 0.026, 0.057, s === 1 ? 0x75dfc7 : 0xff9f22, 0, 0, 0, 'lit')
+  }
+  b.box(x, 1.454, z - 1.11, 0.61, 0.039, 0.19, ink, 0, -0.078, 0, 'steel')
+  b.box(x, 0.46, z - 1.2, 0.51, 0.18, 0.033, 0x313d3b)
+  for (let i = 0; i < 4; i++)
+    b.box(x, 0.4 + i * 0.04, z - 1.169, 0.43, 0.014, 0.078, ink, 0, 0.24, 0, 'steel')
   for (const s of [-1, 1]) {
     b.box(x + s * 0.128, 1.934, z - 1.39, 0.109, 0.64, 0.115, 0x9fe0fa, 0, 0, -s * 0.426, 'lit')
     b.box(x + s * 0.175, 0.76, z - 1.152, 0.18, 0.08, 0.063, orange)
@@ -89,8 +102,13 @@ export function crossingObjects(city, boat, textures) {
     )
     smoke.add(plume)
   }
+  const refresh = pierMonitor(marks, z)
+  let deck
   return (g, time) => {
     const q = g?.crossing
+    refresh(g)
+    if (q?.manifest) deck ??= crewDeck(boat, marks, textures)
+    deck?.(q, time)
     marks.visible = !!q || canSail(g)
     cargo.visible = q?.stage === 'in'
     buoy.visible = !cargo.visible
@@ -120,6 +138,7 @@ export function crossingObjects(city, boat, textures) {
 }
 
 export function crossingPose(q, time, waterline, boat, trail, beacon) {
+  q = sailPose(q)
   const speed = q.speed / sailSpeed
   waterline.visible = true
   waterline.position.set(q.x, -2, q.z)
@@ -134,8 +153,14 @@ export function crossingPose(q, time, waterline, boat, trail, beacon) {
   trail.material.uniforms.speed.value = Math.max(0, speed)
   beacon.material.opacity = 0.13 + 0.87 * Math.max(0, Math.cos(time * 9.2)) ** 16
 }
-export function crossingCamera(q, camera, motion) {
-  const follow = 13.8 + q.speed * 0.14
-  camera.position.set(q.x + Math.sin(q.yaw) * follow, 6.15, q.z + Math.cos(q.yaw) * follow)
-  camera.rotation.set(-0.37, q.yaw, motion ? q.turn * q.speed * 0.00121 : 0, 'YXZ')
+export function crossingCamera(q, camera, motion, slot) {
+  q = sailPose(q)
+  const seat = q.stations?.indexOf(slot) ?? 0
+  const mechanic = seat === 1 && (q.engine === 'repair' || q.engine === 'failed') && !q.towing
+  const watch = seat >= 2
+  const side = seat === 2 ? 1 : -1
+  const follow = mechanic ? 9.6 : 13.8 + q.speed * 0.14
+  const yaw = q.yaw + (watch ? 0.4 * side : mechanic ? -0.28 : 0)
+  camera.position.set(q.x + Math.sin(yaw) * follow, mechanic ? 2.95 : 6.15, q.z + Math.cos(yaw) * follow)
+  camera.rotation.set(mechanic ? -0.424 : -0.37, yaw, motion ? q.turn * q.speed * 0.00121 : 0, 'YXZ')
 }

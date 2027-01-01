@@ -69,7 +69,7 @@ if (!process.argv.includes('--render')) {
     await page.goto('http://127.0.0.1:' + server.httpServer.address().port)
     await page.addScriptTag({ content: population.toString() })
     const runs = await page.evaluate(
-      async (quality) => {
+      async ({ quality, walk }) => {
         const loadStart = performance.now()
         const { GameClient, profile, preparePort, prepareWreck, prepareFleet, prepareMetro, fieldHooks } =
           await import('/scripts/measure-client.mjs')
@@ -94,6 +94,7 @@ if (!process.argv.includes('--render')) {
         deploy(g)
         land(g)
         window.population(g, spawn)
+        if (walk) g.actors.length = 0
         g.player.hp = 100
         engine.start(g)
         const gl = engine.renderer.getContext(),
@@ -104,8 +105,16 @@ if (!process.argv.includes('--render')) {
         const ext = gl.getExtension('EXT_disjoint_timer_query_webgl2')
         const timer = []
         const render = async (i, measured = false) => {
-          g.player.yaw = 0.12 * Math.sin((i * Math.PI * 2) / 15)
-          g.time += 1 / 60
+          if (walk) {
+            // Closed 12 m tracking shot down a clear lane and back, no crowd.
+            const t = (i * Math.PI * 2) / 30
+            g.player.z = 3 * Math.cos(t)
+            g.player.yaw = 0.75 * Math.sin(t)
+            g.time += 0.1
+          } else {
+            g.player.yaw = 0.12 * Math.sin((i * Math.PI * 2) / 15)
+            g.time += 1 / 60
+          }
           info.reset()
           const start = performance.now()
           const query = ext && measured ? gl.createQuery() : null
@@ -137,7 +146,7 @@ if (!process.argv.includes('--render')) {
         const warmedMs = performance.now() - loadStart
         for (let j = 0; j < 3; j++) {
           const rows = []
-          for (let i = 0; i < 15; i++) rows.push(await render(i, true))
+          for (let i = 0; i < (walk ? 30 : 15); i++) rows.push(await render(i, true))
           runs.push(rows)
         }
         return {
@@ -153,14 +162,17 @@ if (!process.argv.includes('--render')) {
           resolution: [gl.drawingBufferWidth, gl.drawingBufferHeight],
         }
       },
-      process.argv.includes('--high') ? 'high' : 'low',
+      { quality: process.argv.includes('--high') ? 'high' : 'low', walk: process.argv.includes('--walk') },
     )
     if (errors.length) throw Error(errors.join('\n'))
     runs.browser = browser.version()
-    runs.scene = 'port-112-v15'
+    const walk = process.argv.includes('--walk')
+    runs.scene = walk ? 'port-track-v16' : 'port-112-v16'
     runs.software = /swiftshader|llvmpipe|software|basic render/i.test(runs.renderer)
     runs.gpuMs =
-      !runs.software && runs.timer.length === 45 && runs.timer.every((n) => n > 0) ? stats(runs.timer) : null
+      !runs.software && runs.timer.length === (walk ? 90 : 45) && runs.timer.every((n) => n > 0)
+        ? stats(runs.timer)
+        : null
     delete runs.timer
     runs.runs = runs.runs.map((rows) =>
       Object.fromEntries(

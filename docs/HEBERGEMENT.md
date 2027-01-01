@@ -1,4 +1,4 @@
-# Héberger une escouade 0.15
+# Héberger une escouade 0.16
 
 Pour deux serveurs HTTPS, consultez le [guide de jumelage Docker et de relève WSS](HEBERGEMENT-PAIRE.md). Il inclut un essai isolé de marché et d’extraction sans publication. Sur invitation, le [journal de Manhattan](MANHATTAN.md#le-passage-de-léquipe-suivante) accompagne le Poste Nord.
 

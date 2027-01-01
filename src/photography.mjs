@@ -1,3 +1,4 @@
+import { Airlight, medium, reconstruct } from './airlight.mjs'
 import { optics } from './optical-path.mjs'
 import * as T from 'three'
 
@@ -22,6 +23,9 @@ export class Photograph {
         beam: { value: new T.Vector4(0, 0, 0, 0) },
         lampTint: { value: new T.Color() },
         port: { value: false },
+        mist: { value: false },
+        hazeSize: { value: new T.Vector2() },
+        hazeMap: { value: null },
         waterTime: { value: 0 },
         wetness: { value: 0 },
         depthField: { value: this.buffer.depthTexture },
@@ -43,6 +47,7 @@ export class Photograph {
           return lens.x*lens.y/(lens.y-d*(lens.y-lens.x));
         }
         ${optics}
+        ${reconstruct}
         // Paired samples reject planar slopes and large depth discontinuities.
         float occlusion(float z,vec2 offset) {
           float a=z-distanceAt(coord-offset);
@@ -66,7 +71,8 @@ export class Photograph {
               +occlusion(z,r*vec2(.36,0.))+occlusion(z,r*vec2(0.,.36));
             image*=1.-.105*ao;
           }
-          if(beam.w>0.) image=particulate(image,ray,z);
+          if(mist) image=airlight(image,z);
+          else if(beam.w>0.) image=particulate(image,ray,z);
           vec2 offset=texel*4.;
           vec3 bloom=highlight(offset)+highlight(-offset)+highlight(offset*vec2(1.,-1.))+highlight(offset*vec2(-1.,1.));
           image+=bloom*.011;
@@ -91,10 +97,12 @@ export class Photograph {
     this.quad = new T.Mesh(new T.PlaneGeometry(2, 2), this.material)
     this.quad.frustumCulled = false
   }
-  expose(renderer, scene, camera, width, height, g, lamp, motion, reflections) {
+  expose(renderer, scene, camera, width, height, g, lamp, motion, reflections, volumetric = true) {
     const u = this.material.uniforms
-    u.port.value = reflections && g.phase === 'ground' && !g.vault
-    u.wetness.value = g.phase === 'plane' ? 0 : (g.weather?.rain ?? 0)
+    const air = medium(g)
+    u.mist.value = !!(air && volumetric)
+    u.port.value = !!(reflections && air && ['ground', 'paris', 'tokyo'].includes(g.phase))
+    u.wetness.value = air?.[3] ?? 0
     u.waterTime.value = motion ? g.time : 0
     const projection = camera.projectionMatrix.elements
     u.field.value.set(2 / projection[0], 2 / projection[5])
@@ -115,6 +123,18 @@ export class Photograph {
     renderer.setRenderTarget(this.buffer)
     renderer.clear()
     renderer.render(scene, camera)
+    if (!volumetric && this.air) {
+      this.air.dispose()
+      this.air = null
+      u.hazeMap.value = null
+    }
+    if (u.mist.value) {
+      this.air ??= new Airlight(u, this.buffer.texture.type, this.material.vertexShader, this.quad.geometry)
+      const base = g.phase === 'alps' || g.phase === 'earth' ? (g.player?.y ?? 0) : 0
+      this.air.render(renderer, scene, this.camera, air, width, height, base, reflections)
+      u.hazeMap.value = this.air.target.texture
+      u.hazeSize.value.set(this.air.target.width, this.air.target.height)
+    }
     renderer.setRenderTarget(null)
     renderer.clear()
     renderer.render(this.quad, this.camera)

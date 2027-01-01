@@ -1,3 +1,4 @@
+import { supportDigits, firingDigits, animateIndex, fieldGloveMaterial } from './models-gloves.mjs'
 import { fitHandgun } from './weapon-scale.mjs'
 import { tuned } from './armory.mjs'
 import {
@@ -425,18 +426,7 @@ function grip(g, left, z, fingers) {
     }
     // Keep the ranges of the five digits in the indexed glove. The
     // motion of the knuckles is baked once after vertex compaction.
-    const digits = [g.vertices.length]
-    g.tube(glove, [-0.062, -0.058, z + 0.026], [-0.053, -0.007, z + 0.062], 0.017, 7, 0.015)
-    g.oval(seams, -0.053, -0.009, z + 0.061, 0.029, 0.044, 0.032, 7)
-    for (let i = 0; i < 4; i++) {
-      digits.push(g.vertices.length)
-      const p = z + 0.036 - i * 0.024
-      g.tube(glove, [-0.046, -0.077, p], [0.032, -0.068, p], 0.014, 6, 0.012)
-      g.tube(seams, [0.028, -0.071, p], [0.045, -0.035, p - 0.003], 0.014, 7, 0.011)
-      g.tube(0x766c58, [-0.079, -0.048, p], [-0.062, -0.027, p], 0.011, 6)
-    }
-    digits.push(g.vertices.length)
-    return digits
+    return supportDigits(g, z)
   } else {
     g.tile = camo
     g.sleeve(
@@ -455,11 +445,22 @@ function grip(g, left, z, fingers) {
       18,
     )
     g.tile = nylon
-    g.oval(glove, 0.032, -0.09, 0.113, 0.098, 0.112, 0.127)
-    g.tube(black, [0.056, -0.127, 0.147], [0.085, -0.139, 0.166], 0.061, 9, 0.066)
-    g.tube(glove, [0.041, -0.063, 0.089], [0.018, -0.064, 0.014], 0.014)
-    for (let i = 0; i < 3; i++)
-      g.tube(seams, [-0.027, -0.081 - i * 0.022, 0.088], [-0.024, -0.081 - i * 0.022, 0.049], 0.013, 6)
+    g.loft(
+      glove,
+      [
+        [0.041, -0.139, 0.125, 0.043, 0.05],
+        [0.039, -0.128, 0.112, 0.061, 0.084, 0.013],
+        [0.038, -0.113, 0.108, 0.068, 0.091, 0.022],
+        [0.038, -0.097, 0.107, 0.068, 0.094, 0.012],
+        [0.039, -0.084, 0.108, 0.065, 0.09, 0.019],
+        [0.04, -0.069, 0.107, 0.062, 0.088, 0.012],
+        [0.039, -0.052, 0.107, 0.05, 0.071, 0.011],
+        [0.036, -0.047, 0.113, 0.035, 0.044],
+      ],
+      18,
+    )
+    g.tube(black, [0.056, -0.127, 0.147], [0.085, -0.139, 0.166], 0.052, 17, 0.062)
+    return firingDigits(g)
   }
 }
 
@@ -720,10 +721,11 @@ export function createWeapon(id, spec = tuned(id), inspect = false) {
     mesh(action, gun).name = 'bolt'
     return gun
   }
-  const firing = spec.mode === 'bolt' ? new Surface(nylon) : null
-  grip(firing ?? main, false)
-  const rightHand = firing ? mesh(firing, gun, materials.fabric) : null
-  if (rightHand) rightHand.name = 'firing-hand'
+  const firing = new Surface(nylon)
+  const trigger = grip(firing, false)
+  const rightHand = mesh(firing, gun, fieldGloveMaterial())
+  animateIndex(rightHand, trigger)
+  rightHand.name = 'firing-hand'
   const lid = linked ? mesh(lidPanel, gun) : null
   const belt = linked ? mesh(beltLinks, gun) : null
   if (linked) {
@@ -745,7 +747,7 @@ export function createWeapon(id, spec = tuned(id), inspect = false) {
   flash.name = 'muzzle-flash'
   flash.position.y = gun.userData.bore
   const eject = ejector(gun, pump, smg, fit)
-  const hand = mesh(fingers, gun, materials.fabric)
+  const hand = mesh(fingers, gun, fieldGloveMaterial())
   articulateGlove(hand, digits, gripZ)
   const bolt = mesh(action, gun)
   let round

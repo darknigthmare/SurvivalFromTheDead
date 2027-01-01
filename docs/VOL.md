@@ -1,4 +1,6 @@
-# Massilia 0.15 — de la cabine aux terrasses
+# Massilia 0.16 — de la cabine aux terrasses
+
+Les [appuis en cabine](APPUIS.md) décrivent le réveil, les réactions au roulis, le déplacement des bagages et la recherche d’un son. À l’ouverture du parachute, les deux mains se referment sur les commandes de frein. Le [guide de rendu](RENDU.md) précise les réglages de la brume et des matières.
 
 ## Survol et saut HALO
 

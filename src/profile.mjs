@@ -294,6 +294,7 @@ export function profile(data = {}) {
       sensitivity: 50,
       fov: 72,
       quality: 'auto',
+      volumetric: true,
       motion: true,
       flashes: true,
       gore: true,

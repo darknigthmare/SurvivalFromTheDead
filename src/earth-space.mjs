@@ -5,19 +5,10 @@ import { terrain, ground, barriers, hitsCeiling, stairBlock } from './earth-alti
 export const { cities, world } = data
 Object.assign(cities.utrecht.tiles, west.tiles)
 export const site = (key) => (Object.hasOwn(cities, key) ? key : 'nyc')
+import { survey } from './earth-control.mjs'
 export function coordinates(city, p) {
-  if (city === cities.utrecht) {
-    const n = Math.max(0, Math.min(west.anchors.length - 2, Math.floor((p.x - west.west) / 135)))
-    const [x, lon, lat, lean] = west.anchors[n],
-      next = west.anchors[n + 1],
-      t = (p.x - x) / 135
-    return {
-      lat: lat + (next[2] - lat) * t + p.z * city.scale[1],
-      lon: lon + (next[1] - lon) * t + (lean + (next[3] - lean) * t) * p.z,
-    }
-  }
-  // Dérivées locales calculées par le SDK à la compilation. Le négatif Z pointe vers le nord.
-  return { lat: city.lat + p.z * city.scale[1], lon: city.lon + p.x * city.scale[0] }
+  const { lat, lon } = survey(city, p.x, p.z)
+  return { lat, lon }
 }
 export function tile(city, p) {
   const { lat, lon } = coordinates(city, p)

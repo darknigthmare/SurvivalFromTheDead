@@ -44,11 +44,11 @@ const service = async (path, auth) => {
 }
 const status = await service('/sante')
 if (
-  !['0.13', '0.14', '0.15'].includes(status.version) ||
+  !['0.13', '0.14', '0.15', '0.16'].includes(status.version) ||
   !status.ready ||
   (status.role && status.role !== 'primary')
 )
-  throw Error('Le service de qualification doit être principal et en version 0.13, 0.14 ou 0.15.')
+  throw Error('Le service de qualification doit être principal et en version 0.13, 0.14, 0.15 ou 0.16.')
 const room = await service('/poste', true)
 if (room.resume !== false || room.base?.version !== 1)
   throw Error('Un salon vierge sans reprise en attente est nécessaire.')
@@ -68,4 +68,14 @@ const completed = await watchFerry({
   seconds,
   protocol: status.version === '0.13' ? 1 : 2,
 })
-if (opt) await recoverFerry({ n, origin, backup, code: match[1], key, profiles, completed })
+if (opt)
+  await recoverFerry({
+    n,
+    origin,
+    backup,
+    code: match[1],
+    key,
+    profiles,
+    completed,
+    churn: status.version === '0.16',
+  })

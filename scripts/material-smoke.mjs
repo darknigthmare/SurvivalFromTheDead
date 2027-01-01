@@ -62,6 +62,14 @@ try {
         return frame.toDataURL('image/jpeg', 0.93)
       }
       const cabin = grab()
+      const fog = () => !!engine.photo.material.uniforms.mist.value
+      const cabinMist = fog()
+      const fibre = engine.gun.getObjectByName('support-hand').material.normalMap?.name
+      const size = engine.photo.air?.target.width
+      settings.volumetric = false
+      const direct = quality === 'high' ? grab() : cabin
+      const manualOff = !fog()
+      settings.volumetric = true
       const sky = engine.scene.getObjectByName('Cumulus maritimes')
       const sea = engine.scene.getObjectByName('Houle côtière')
       const channels = new Set()
@@ -87,6 +95,10 @@ try {
       g.weather = { rain: 0.88, flash: 0 }
       engine.controls.torch = true
       const rain = grab()
+      const shadow = !!engine.photo.air?.uniforms.solar.value
+      const drops = engine.photo.air?.uniforms.volume.value.x
+      const fogTime = engine.photo.air?.uniforms.waterTime.value
+      const cabinChanged = direct !== cabin
       const beam = engine.photo.material.uniforms.beam.value.w
       engine.controls.torch = false
       g.weather.rain = 0
@@ -106,7 +118,60 @@ try {
         wound(g, g.player, a, 100, false, { x, y, z: a.z })
       g.events.length = 0
       const dents = grab()
+      const photos = { cabin, water, rain, dents }
+      let districts
+      if (quality === 'high') {
+        photos.clear = direct
+        const { prepareParis } = await import('/src/paris-art.mjs')
+        await prepareParis()
+        const observe = (mode) => {
+          engine.stop()
+          const game = createGame({
+            mode,
+            seed: 543,
+            cinema: false,
+            halo: false,
+            hooks: fieldHooks(profile().base),
+          })
+          deploy(game)
+          land(game)
+          game.actors = []
+          game.time = 5
+          engine.start(game)
+          return game
+        }
+        const check = () => [
+          fog(),
+          engine.photo.material.uniforms.port.value,
+          engine.photo.material.uniforms.wetness.value,
+        ]
+        const paris = observe('paris')
+        Object.assign(paris.player, { x: 0, z: 53, pitch: -0.066, yaw: 0.031 })
+        photos.paris = grab()
+        districts = [check()]
+        paris.paris.river = true
+        Object.assign(paris.player, { x: 46, z: 46, yaw: 0.45, pitch: -0.14 })
+        photos.seine = grab()
+        districts.push(check())
+        paris.paris.river = false
+        paris.paris.below = true
+        grab()
+        districts.push(check())
+        const tokyo = observe('tokyo')
+        Object.assign(tokyo.player, { pitch: -0.1 })
+        photos.tokyo = grab()
+        districts.push(check())
+      }
       return {
+        cabinMist,
+        manualOff,
+        fibre,
+        size,
+        shadow,
+        drops,
+        fogTime,
+        cabinChanged,
+        districts,
         detailed: !!sky?.material.uniforms.cellNoise.value?.isData3DTexture,
         waves: !!sea,
         channels: [...channels],
@@ -117,7 +182,7 @@ try {
         hp: a.hp - old,
         marks: a.scars?.length,
         changed: clear !== dents,
-        photos: { cabin, water, rain, dents },
+        photos,
       }
     }, quality)
     assert.deepEqual(issues, [])
@@ -129,7 +194,17 @@ try {
     assert.equal(checks.hp, 0)
     assert.equal(checks.marks, 4)
     assert.ok(checks.changed && photos.water !== photos.rain)
+    assert.equal(checks.cabinMist, high)
+    assert.equal(checks.manualOff, true)
+    assert.match(checks.fibre, /Fabric Pattern 07/)
     if (high) {
+      assert.equal(checks.size, 416)
+      assert.ok(checks.shadow && checks.cabinChanged && checks.drops > 0.007 && checks.fogTime === 4)
+      for (const i of [0, 1, 3]) {
+        const [fog, reflect, rain] = checks.districts[i]
+        assert.ok(fog && reflect && rain > 0)
+      }
+      assert.deepEqual(checks.districts[2], [false, false, 0])
       assert.ok(checks.time > 0 && checks.still === 0 && checks.beam > 0)
       for (const m of ['road', 'steel', 'deck', 'fabric', 'facade']) assert.ok(checks.channels.includes(m), m)
     }

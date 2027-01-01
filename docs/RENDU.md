@@ -1,4 +1,4 @@
-# Massilia 0.15 · Le rendu de la matière et de la mer
+# Massilia 0.16 · Le rendu de la matière et de la mer
 
 Dans **Paramètres → Qualité graphique**, choisissez **Haute** avant de partir. Au port, regardez la coque du cargo depuis le ponton, puis la ligne de lumière au ras des vagues. En longeant le quai, le reflet des objets visibles change avec le point de vue. Les marches d’un infecté, son ouïe et la résistance des plaques suivent les mêmes règles quel que soit le profil.
 
@@ -9,9 +9,17 @@ Dans **Paramètres → Qualité graphique**, choisissez **Haute** avant de parti
 | Ciel | Panorama, brume et deux bancs de chute à cinq échantillons | Deux bancs à quatorze échantillons, couche haute éclairée intégrée sur dix tranches |
 | Mer | Surface plane, normales animées et reflet panoramique | Maillage déformé, écume, transmission, diffusion et réflexion |
 | Éclairage | Rendu direct | Profondeur, occlusion des contacts, diffusion dans le faisceau et réponse des hautes lumières |
-| Reflets des objets visibles | Désactivés | Port et surface mouillée sur le plan du sol, si l’échelle de rendu atteint 78 % |
+| Brouillard volumétrique | Brume du décor | Volume éclairé, réglable séparément |
+| Reflets des objets visibles | Désactivés | Port, Paris sur les deux rives et voies humides de Tokyo, si l’échelle de rendu atteint 78 % |
 
-En mode automatique sur SwiftShader ou llvmpipe, le jeu privilégie le profil léger. Le mode Haute permet de contrôler les effets sur un tel pilote avec une cadence potentiellement très faible. En automatique sur GPU, le moteur réévalue l’échelle sur 60 images. Il réduit la résolution au-dessus de 25 ms de moyenne, puis la remonte sous 18,52 ms. Le rendu de la montre, de la carte et du récepteur conserve la résolution de l’écran. La réduction des mouvements immobilise les déplacements de la couche supérieure et de la houle. Les éclairs dépendent de l’option des flashs.
+En mode automatique sur SwiftShader ou llvmpipe, le jeu privilégie le profil léger. Le mode Haute permet de contrôler les effets sur un tel pilote avec une cadence potentiellement très faible. En automatique sur GPU, le moteur réévalue l’échelle sur 60 images. Il réduit la résolution si la médiane dépasse 25 ms ou si le 90ᵉ percentile dépasse 33,33 ms. Il faut deux fenêtres fluides consécutives pour l’augmenter. Un chargement ponctuel pèse ainsi moins sur la résolution de toute la partie. Le rendu de la montre, de la carte et du récepteur conserve la résolution de l’écran. La réduction des mouvements immobilise les déplacements de la couche supérieure et de la houle. Les éclairs dépendent de l’option des flashs.
+
+## Voir les changements de la 0.16
+
+En **Haute**, laissez **Brouillard volumétrique** actif. Regardez la rampe dans la soute, puis les rayons de la lampe sous la pluie au port. Coupez l’option pour comparer depuis la même position. À Paris, traversez le pont vers la rive nord, puis entrez dans les galeries. À Tokyo, suivez le reflet des enseignes jusqu’à la rame. Les profils graphiques ne modifient ni les dégâts ni la détection.
+
+- **Brouillard.** `airlight.mjs` suit seize échantillons de densité 3D par rayon, jusqu’à la première surface opaque ou la limite du secteur. La hauteur, le vent, la pluie, le cône de la lampe et la visibilité du soleil modulent la diffusion. Le filtrage en profondeur limite les débordements sur les silhouettes. La cible mesure au plus la moitié de la résolution et 720 pixels de large, un tiers et 432 pixels quand le profil automatique réduit les effets. Les intérieurs couverts tels que le métro, les égouts et la rame de Tokyo restent isolés du brouillard extérieur. Les surfaces transparentes et les objets hors champ ont des limites de profondeur ou de reflet.
+- **Gants.** Les coutures, les renforts et les profils des doigts sont modélisés. L’index se replie à la visée et au tir. En HALO, les deux mains se referment autour des sangles de frein. Les cartes [Fabric Pattern 07](https://polyhaven.com/a/fabric_pattern_07) de Poly Haven, sous CC0, apportent les normales OpenGL, l’occlusion, la rugosité et le canal métallique en 1 024 × 1 024. Le textile reste diélectrique. Le jeu garde sa couleur de base. [Provenance et empreintes](../src/art/cloth-credit.txt).
 
 ## Choix techniques
 
@@ -28,11 +36,15 @@ Le moteur est **Three.js r180**, sous licence MIT, rendu WebGL 2. Les fonctions 
 
 ```sh
 npm run smoke:render -- --software
+npm run smoke:studio -- --software
 node scripts/profile-crowd.mjs
 node scripts/profile-crowd.mjs --render --software
+node scripts/profile-crowd.mjs --render --software --walk
 ```
 
 Le test WebGL alterne les deux profils et vérifie les canaux chargés, la couche de nuages, le profil maritime, l’arrêt de la houle, le faisceau, les tirs sur le casque et le plastron et les erreurs de shader. `SHOT_DIR` permet d’écrire les images dans un dossier existant. Les tests `marine.test.mjs` et `infected-view.test.mjs` contrôlent les textures, le maillage maritime, les impacts, la reprise et la continuité d’animation.
+
+Le studio produit quinze vues des modèles du jeu avec trois éclairages. Il montre la prise de la poignée, le tir, la main ouverte, la commande de frein et les impacts sur le casque et le plastron à environ un mètre. Ces cadrages de contrôle ne reproduisent pas l’interface d’une partie.
 
 Pour comparer trois cartes, lancer la première commande sur chaque poste avec le même Chromium, la même version du jeu et des noms de sortie distincts. `CHROMIUM_PATH` permet d’indiquer le chemin local. L’option `--high` doit être identique sur les trois postes.
 
@@ -41,6 +53,6 @@ node scripts/profile-crowd.mjs --render --high > poste1.json
 node scripts/compare-crowds.mjs poste1.json poste2.json poste3.json
 ```
 
-Le programme refuse un pilote logiciel, anonyme ou répété, des résolutions ou versions différentes et des séries incomplètes. Le nom du pilote doit être recoupé avec l’inventaire physique. Le temps de soumission CPU, la durée de fin de rendu et les mesures de [minuteur GPU WebGL](https://registry.khronos.org/webgl/extensions/EXT_disjoint_timer_query_webgl2/) sont distincts. Le temps GPU reste inconnu si les 45 relevés matériels valides manquent. Chaque panoramique de 15 images est une vérification courte. Sur 15 valeurs, le 95ᵉ percentile est le maximum.
+Le programme refuse un pilote logiciel, anonyme ou répété, des résolutions ou versions différentes et des séries incomplètes. Le nom du pilote doit être recoupé avec l’inventaire physique. Le temps de soumission CPU, la durée de fin de rendu et les mesures de [minuteur GPU WebGL](https://registry.khronos.org/webgl/extensions/EXT_disjoint_timer_query_webgl2/) sont distincts. Le temps GPU reste inconnu si les 45 relevés matériels valides manquent. Refaire ensuite les trois mesures avec `--walk` dans d’autres fichiers. Ce second essai déplace la caméra de 12 m par aller-retour sur une voie libre du port, sans foule, sur trois séries de 30 images. Les deux scènes ont des identifiants distincts. Les compteurs de géométries, textures et programmes indiquent des objets WebGL, pas un nombre d’octets de mémoire vidéo. Chaque panoramique de 15 images est une vérification courte. Sur 15 valeurs, le 95ᵉ percentile est le maximum.
 
 [Mesures et limites de la version](MASSILIA.md)

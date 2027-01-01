@@ -90,6 +90,7 @@ const types = {
   css: 'text/css',
   woff2: 'font/woff2',
   webp: 'image/webp',
+  jpg: 'image/jpeg',
   glb: 'model/gltf-binary',
   html: 'text/html; charset=utf-8',
 }
@@ -100,7 +101,7 @@ const serve = async (req, res) => {
     res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' })
     return res.end(
       JSON.stringify({
-        version: '0.15',
+        version: '0.16',
         ready: true,
         ...(peerOrigin
           ? {

@@ -1,3 +1,4 @@
+import { bookSeat, assemble, landCrew, postName } from './crossing-team.mjs'
 import { clamp, distance, clear, street } from './sim-space.mjs'
 import { loot } from './match.mjs'
 import { atCustoms } from './operations.mjs'
@@ -16,12 +17,14 @@ export const berthSpeed = 2.2,
   cargoValue = 95
 export const canSail = (g) =>
   g?.phase === 'ground' &&
-  ['classic', 'zero', 'signal', 'hardcore', 'horde'].includes(g.mode) &&
+  ((['classic', 'zero', 'signal', 'hardcore', 'horde'].includes(g.mode) && !g.net && !g.squad) ||
+    (g.mode === 'coop' &&
+      g.operation === 'port' &&
+      !g.assault &&
+      ((g.squad?.length > 0 && g.squad.length <= 4) || (g.net && g.mates?.length < 4)))) &&
   !!g.mission &&
   !g.mission.sailed &&
   !g.duel &&
-  !g.squad &&
-  !g.net &&
   !g.war &&
   !g.turned &&
   !atCustoms(g) &&
@@ -30,33 +33,48 @@ export const canSail = (g) =>
 
 export function pierAction(g, input) {
   const p = g.player
-  if (!canSail(g) || p.vehicleId != null || distance(p, pilot) > 2.6 || !clear(p, pilot, 1, 1, 0, g))
+  if (
+    !canSail(g) ||
+    p.vehicleId != null ||
+    distance(p, pilot) > (g.squad ? 3.4 : 2.6) ||
+    !clear(p, pilot, 1, 1, 0, g)
+  )
     return false
-  g.prompt = { action: 'use', text: 'Piloter la vedette · Rapportez la balise · +' + cargoValue + ' au sac' }
-  if (input.use) {
-    g.crossing = {
-      x: 0,
-      z: -98,
-      yaw: 0,
-      speed: 0,
-      turn: 0,
-      stage: 'out',
-      engine: 'ok',
-      odometer: 0,
-      clock: 0,
-      repair: 0,
-      warning: 0,
-      towing: 0,
-      wall: 0,
-    }
-    Object.assign(p, { x: 0, y: 0, z: -98, yaw: 0, pitch: 0, sprint: 0, speed: 0, aim: 0, lean: 0 })
-    g.prompt = null
-    g.events.push({ type: 'radio', text: 'Canal 16 · Balise à récupérer au large' })
+  if (g.squad) {
+    bookSeat(g, pilot, input)
+    return true
   }
+  g.prompt = { action: 'use', text: 'Piloter la vedette · Rapportez la balise · +' + cargoValue + ' au sac' }
+  if (input.use) start(g)
   return true
+}
+export function readyToLaunch(g) {
+  if (g.muster) assemble(g, pilot, !!canSail(g), start)
+}
+function start(g) {
+  const p = g.player
+  g.crossing = {
+    x: 0,
+    z: -98,
+    yaw: 0,
+    speed: 0,
+    turn: 0,
+    stage: 'out',
+    engine: 'ok',
+    odometer: 0,
+    clock: 0,
+    repair: 0,
+    warning: 0,
+    towing: 0,
+    wall: 0,
+  }
+  Object.assign(p, { x: 0, y: 0, z: -98, yaw: 0, pitch: 0, sprint: 0, speed: 0, aim: 0, lean: 0 })
+  g.prompt = null
+  g.events.push({ type: 'radio', text: 'Canal 16 · Balise à récupérer au large' })
 }
 
 export function approach(q) {
+  if (q.towing) return berths[0]
   const home = berths[0],
     east = berths[1]
   const nearest = distance(q, east) < distance(q, home) ? east : home
@@ -93,6 +111,22 @@ export function order(q) {
   return 'Retour · Ponton ou quai est'
 }
 
+export function crewOrder(q, slot) {
+  if (!q.manifest || q.towing) return order(q)
+  const i = q.stations.indexOf(slot)
+  if (q.warning > 0) return q.sos === slot ? order(q) : 'SOS demandé par J' + (q.sos + 1)
+  const absent = q.online.indexOf(false)
+  if (absent >= 0) return 'Attente de J' + (q.stations[absent] + 1) + ' · ' + postName(absent)
+  if (q.engine === 'repair') return order(q)
+  if (q.engine === 'failed' && q.stations.length > 1 && i !== 1)
+    return 'Panne · Moteur pour J' + (q.stations[1] + 1)
+  if (i <= 0 || q.engine === 'failed') return order(q)
+  if (i === 1) return q.quiet ? 'Repasser à plein régime' : 'Passer en régime discret'
+  if (q.flare?.until > q.clock)
+    return 'Diversion · ' + berths[q.flare.dock].name + ' · ' + Math.ceil(q.flare.until - q.clock) + ' s'
+  if (!q.flares[q.manifest.indexOf(slot)]) return 'Fusée dépensée · Surveillez la rive'
+  return 'Diversion · ' + berths[q.nearest ?? 0].name + ' · 1 fusée'
+}
 function disembark(g, dock, complete) {
   const m = g.mission,
     q = g.crossing,
@@ -101,8 +135,10 @@ function disembark(g, dock, complete) {
   Object.assign(p, { ...at, y: 0, yaw: Math.PI, pitch: 0, speed: 0 })
   const reward = complete && !m.sailed && q.stage === 'in'
   if (reward) {
-    loot(g.match, 'local', cargoValue)
-    p.loot += cargoValue
+    if (!g.squad) {
+      loot(g.match, 'local', cargoValue)
+      p.loot += cargoValue
+    }
     m.sailed = {
       dock: dock.name,
       metres: Math.round(q.odometer),
@@ -110,13 +146,40 @@ function disembark(g, dock, complete) {
       value: cargoValue,
     }
   }
+  if (g.squad) landCrew(g, dock, reward, cargoValue)
+  // Les poursuivants conservent leur position réelle et reprennent
+  // l'acquisition normale après l'accostage.
+  for (const a of g.actors)
+    if (a.rally?.marine) {
+      a.rally = null
+      a.think = 0
+    }
+  if (g.noise?.motor) g.noise = null
   g.crossing = null
   g.prompt = null
   g.events.push({
     type: 'radio',
     text: reward
-      ? dock.name + ' · Balise +' + cargoValue + ' au sac · Évacuez'
+      ? dock.name + ' · Balise +' + cargoValue + (g.squad ? ' répartis · Évacuez' : ' au sac · Évacuez')
       : 'Retour au ponton · Fret abandonné',
+  })
+}
+
+function aboard(g, q) {
+  for (const p of g.squad ?? [g.player]) {
+    if (p.left) continue
+    Object.assign(p, { x: q.x, z: q.z, yaw: q.yaw, pitch: 0, y: 0, speed: 0 })
+  }
+}
+
+function tow(g, q, emergency) {
+  q.towing = 6
+  q.tow = { x: q.x, z: q.z }
+  q.turn = q.speed = q.warning = q.repair = 0
+  if (q.engine === 'repair') q.engine = 'failed'
+  g.events.push({
+    type: 'radio',
+    text: emergency ? 'Blessé à bord · Retour de secours immédiat' : 'SOS reçu · Retour au ponton',
   })
 }
 
@@ -129,18 +192,32 @@ export function stepCrossing(g, input, dt) {
   if (q.towing > 0) {
     q.towing -= dt
     if (q.towing < 1e-8) return disembark(g, berths[0], false)
+    // Dégager l'hydravion par le large avant d'aborder le ponton.
+    const u = 1 - q.towing / 6
+    const t = u * u * (3 - 2 * u)
+    const prev = { x: q.x, z: q.z }
+    q.x = q.tow.x * (1 - t)
+    q.z =
+      q.tow.z * (1 - t) +
+      berths[0].z * t -
+      (q.tow.x > 19 ? Math.sin(t * Math.PI) * Math.min(32, q.tow.z + 194) : 0)
+    if (q.x > 19 && q.x < 69) q.z = Math.min(q.z, -106)
+    if (distance(prev, q) > 0.0001) q.yaw = Math.atan2(prev.x - q.x, prev.z - q.z)
+    aboard(g, q)
     return
   }
+  if (input.emergency) return tow(g, q, true)
   if (input.jump) {
-    if (q.warning > 0) {
-      q.towing = 6
-      q.speed = 0
-      q.turn = 0
-      return
-    }
+    if (q.warning > 0) return tow(g, q, false)
     q.warning = 3.5
   }
-  if (q.engine === 'failed' && input.use && Math.abs(q.speed) <= berthSpeed) {
+  if (q.engine === 'repair' && input.interrupt) {
+    q.engine = 'failed'
+    q.repair = 0
+    q.interrupted = false
+    g.events.push({ type: 'radio', text: 'Réamorçage interrompu · Reprenez au moteur' })
+  }
+  if (q.engine === 'failed' && input.use && !input.interrupt && Math.abs(q.speed) <= berthSpeed) {
     q.engine = 'repair'
     q.repair = 4
     g.events.push({ type: 'door', x: q.x, z: q.z })
@@ -161,7 +238,7 @@ export function stepCrossing(g, input, dt) {
   }
   const ready = q.engine === 'ok' || q.engine === 'fixed'
   const forward = ready ? clamp(input.forward || 0, -1, 1) : 0
-  const speed = forward * (forward > 0 ? sailSpeed : 5)
+  const speed = forward * (forward > 0 ? (q.quiet ? 7.2 : sailSpeed) : 5)
   const drag = forward * q.speed < 0 ? 8 : forward ? 4.7 : ready ? 6.2 : 4.7
   q.speed += clamp(speed - q.speed, -drag * dt, drag * dt)
   const steer = ready ? -clamp(input.right || 0, -1, 1) : 0
@@ -184,7 +261,7 @@ export function stepCrossing(g, input, dt) {
   q.odometer += Math.hypot(x - q.x, z - q.z)
   q.x = x
   q.z = z
-  Object.assign(g.player, { x, z, yaw: q.yaw, pitch: 0 })
+  aboard(g, q)
   if (q.engine === 'ok' && distance(q, berths[0]) >= 62) {
     q.engine = 'failed'
     g.events.push({ type: 'door', x, z })

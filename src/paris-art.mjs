@@ -1,3 +1,5 @@
+import { riverRain } from './airlight.mjs'
+import { precipitation } from './storm.mjs'
 import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { batch } from './world-batch.mjs'
@@ -54,6 +56,7 @@ export function createParis(parent, textures, economy) {
   shadow.normalBias = 0.063
   parent.add(sun, fill)
   const water = quai(parent, b, random)
+  const shower = precipitation(parent,economy,buildings)
   pavement(parent, b, random, economy)
   architecture(parent, b, random, economy)
   planeTrees(parent, b, random)
@@ -68,10 +71,12 @@ export function createParis(parent, textures, economy) {
   }
   const boat = rescueBoat(parent, textures, slip)
   b.flush()
-  function update(g) {
+  function update(g,settings) {
     for (const obj of parent.children) if (obj.isLight || obj.userData.parisSky) obj.visible = true
     signals(g.paris)
-    water(g.time)
+    const time=settings?.motion===false?0:g.time
+    water(time)
+    shower(time,g.phase==='paris'?riverRain(g.time):0,false,0)
     boat(g.time, g.extraction ? { exit: { kind: 'boat' }, progress: g.extraction.progress } : null)
   }
   update.dispose = () => sun.shadow.dispose()

@@ -158,13 +158,14 @@ export function supportHand(b, feed, weapon, grabbing = 0, phase = 0, medical = 
   if (grasp) hand.rotateX(-0.28 * grasp)
 }
 
-function reachWrist(arm, elbow, hand, gripping = false) {
+function reachWrist(arm, elbow, hand, gripping = false, support = null) {
   const a = elbow.position.length(),
     c = hand.position.length()
   const d = Math.min(a + c - 0.0001, Math.max(Math.abs(a - c) + 0.0001, target.length()))
   const along = (a * a + d * d - c * c) / (2 * d)
   target.normalize()
-  if (gripping) pole.set(arm.position.x, -1, 0.46)
+  if (support) pole.copy(support)
+  else if (gripping) pole.set(arm.position.x, -1, 0.46)
   else pole.copy(elbow.position)
   pole.addScaledVector(target, -pole.dot(target)).normalize()
   upper
@@ -183,11 +184,11 @@ function reachWrist(arm, elbow, hand, gripping = false) {
 
 // Fit a hand to an anchor expressed in the actor frame. The anchor stays
 // fixed even as the chest twists independently of the pelvis.
-export function liftWrist(b, s, x, y, z) {
+export function liftWrist(b, s, x, y, z, support = null) {
   const arm = b['arm' + s]
   target.set(x, y, z).sub(b.hips.position).applyQuaternion(rotation.copy(b.hips.quaternion).invert())
   target.sub(b.chest.position).applyQuaternion(rotation.copy(b.chest.quaternion).invert()).sub(arm.position)
-  reachWrist(arm, b['elbow' + s], b['hand' + s], true)
+  reachWrist(arm, b['elbow' + s], b['hand' + s], true, support)
 }
 
 // The rider and its motorcycle share their origin, with the front along -Z.

@@ -1,3 +1,4 @@
+import { previewCase, nameOf } from './salvage.mjs'
 import { treatmentAction, treatmentLabel } from './treatment.mjs'
 import { crossingHud } from './crossing-hud.mjs'
 import { drillHud } from './dodge-ui.mjs'
@@ -685,6 +686,11 @@ export class HUD {
         ? { aid: 'Aide · ', reload: 'Recharger · ', heal: 'Soin · ' }[k] || ''
         : '[' + key(k) + '] ',
     )
+    const box = !nurse && g.phase!=='refuge' ? previewCase(g) : null
+    if(box) {
+      const desc = (this.mobile?'Sac':'['+key('bag')+']')+'   Trier · '+nameOf(box)+(box.cash?' · '+box.cash+' CR':'')
+      label(desc,x,h*(compact?.4:.66)+size+13,size-1,mint,'center',true)
+    }
     if (nurse || (!g.prompt && action)) {
       const ordinate = h * (compact ? 0.418 : 0.66)
       label(action, x, ordinate, size + 1, mint, 'center', true)

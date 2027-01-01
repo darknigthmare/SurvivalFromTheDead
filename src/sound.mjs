@@ -159,6 +159,16 @@ export class Sound {
       play('lowpass', 920, 160, 0.62 * strength, 0.19, delay)
     }
     switch (type) {
+      case 'panelKnock':
+        snap(0, 0.6)
+        thud(0.75, 0.03)
+        play('bandpass', 1640, 250, 0.36, 0.33, 0.036)
+        play('triangle', 190, 131, 0.08, 0.48, 0.012)
+        break
+      case 'caseKnock':
+        snap(0, 0.16)
+        play('bandpass', 470, 103, 0.19, 0.1, 0.024)
+        break
       case 'bagFall':
         snap(0, 0.28)
         thud(0.94, 0.32)
@@ -422,14 +432,17 @@ export class Sound {
     }
     const { time, phase, player } = game
     if (game.crossing && time >= (this.nextMotor || 0)) {
-      const { engine, speed, towing } = game.crossing
+      const { engine, speed, towing, quiet } = game.crossing
       this.nextMotor = time + 0.1
       const rate = Math.abs(speed) / 14
       if (!towing && (engine === 'ok' || engine === 'fixed')) {
         const rpm = 45 + rate * 68
-        this.voice('triangle', rpm, rpm * 0.94, 0.12, 0.21, 0, -0.21, 0, this.effects)
-        this.voice('triangle', rpm * 1.04, rpm, 0.093, 0.217, 0.028, 0.2, 0, this.effects)
-      } else if (engine === 'repair' && !towing) {
+        const level = quiet ? 0.43 : 1
+        this.voice('triangle', rpm, rpm * 0.94, level * 0.12, 0.21, 0, -0.21, 0, this.effects)
+        this.voice('triangle', rpm * 1.04, rpm, level * 0.093, 0.217, 0.028, 0.2, 0, this.effects)
+      } else if (towing) {
+        this.voice('triangle', 88, 59, 0.19, 0.19, 0, 0.47, 0, this.effects)
+      } else if (engine === 'repair') {
         this.voice('bandpass', 361, 233, 0.16, 0.098, 0, -0.13, 0, this.effects)
       }
       if (rate > 0.08) this.voice('lowpass', 710 + 1230 * rate, 770, 0.46 * rate, 0.36)

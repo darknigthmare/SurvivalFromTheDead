@@ -1,3 +1,6 @@
+import { stepCrossing, readyToLaunch } from './crossing.mjs'
+import { shipOrders } from './crossing-team.mjs'
+import { shoreline } from './crossing-shore.mjs'
 import { flyTokyoTeam, lineLanded, lineUse, embark, teamTokyoStep, tokyoFrame } from './tokyo-team.mjs'
 import { cockpitClock } from './cockpit.mjs'
 import { wakeCabin } from './cabin-wake.mjs'
@@ -56,6 +59,7 @@ import {
   checkCarriers,
   revive,
 } from './team-carry.mjs'
+import { previewCase, readSelection, salvage } from './salvage.mjs'
 import { fieldHooks } from './vehicles.mjs'
 import { initRider, reconcileSeats, vehicleFor } from './vehicle-seats.mjs'
 import { distance, clamp, street, navigator } from './sim-space.mjs'
@@ -90,6 +94,8 @@ export function readCommand(input, prev = {}) {
   if (Number.isFinite(input.yaw)) clean.yaw = input.yaw % (2 * Math.PI)
   if (Number.isFinite(input.pitch)) clean.pitch = clamp(input.pitch, -1.47, 1.47)
   for (const key of taps) clean[key] = prev?.[key] === true || input[key] === true
+  const order = readSelection(prev?.salvage) ?? readSelection(input.salvage)
+  if (order) clean.salvage = order
   return clean
 }
 export function createTeam(
@@ -359,6 +365,40 @@ function radio(g, leader) {
   missionStep(g, dt)
 }
 
+function voyage(g, inputs) {
+  for (const p of g.squad) {
+    if (p.left) continue
+    select(g, p)
+    const input = inputs[p.slot]
+    if (p.hp) {
+      advanceTrauma(g, p, dt)
+      if (p.infection) infect(g, { seconds: dt })
+    }
+    if (p.hp) {
+      const first = g.events.length
+      if (input.antidote) antidote(g, p)
+      treatPlayer(g, input, dt)
+      if (input.ration) ration(g)
+      for (let i = first; i < g.events.length; ++i) g.events[i].slot = p.slot
+    } else if (p.down && (p.down -= dt) <= 0) {
+      g.outcome = 'dead'
+      return
+    }
+  }
+  markDown(g)
+  const leader = chooseLeader(g.squad)
+  if (!leader) {
+    g.outcome = 'dead'
+    return
+  }
+  select(g, leader)
+  missionStep(g, dt)
+  stepCrossing(g, shipOrders(g, inputs), dt)
+  if (g.crossing) shoreline(g, dt)
+  markDown(g)
+  if (!chooseLeader(g.squad)) g.outcome = 'dead'
+}
+
 export function teamStep(g, commands = []) {
   if (g.outcome) return
   if (g.wings) return formationStep(g, commands, teamStep, readCommand, select)
@@ -386,6 +426,8 @@ export function teamStep(g, commands = []) {
     return
   }
   const inputs = g.squad.map((p) => readCommand(p.disconnected ? null : commands?.[p.slot]))
+  if (g.crossing) return voyage(g, inputs)
+  if (g.muster && g.phase !== 'ground') g.muster = null
   if (g.phase === 'refuge') return prepareStep(g, inputs, dt)
   if (g.tokyo?.journey?.stage === 'boarding') return embark(g, inputs, dt)
   if (g.phase === 'plane' && !g.flight) cockpitClock(g, dt)
@@ -415,7 +457,7 @@ export function teamStep(g, commands = []) {
   // secours. Une explosion peut toucher un autre joueur pendant cette boucle.
   for (const p of team) {
     if (!p.hp) continue
-    const input = inputs[p.slot]
+    let input = inputs[p.slot]
     select(g, p)
     const previousYaw = p.yaw
     look(g, p, input)
@@ -423,6 +465,10 @@ export function teamStep(g, commands = []) {
       advanceTrauma(g, p, dt)
     if (p.infection) infect(g, { seconds: dt })
     if (!p.hp) continue
+    if (input.salvage) {
+      salvage(g,input.salvage)
+      input = {}
+    }
     const personal = g.events.length
     if (input.antidote) antidote(g, p)
     treatPlayer(g, input, dt)
@@ -495,6 +541,8 @@ export function teamStep(g, commands = []) {
   if (g.phase === 'heights') return heightsExit(g, dt)
   if (g.phase === 'metro') return teamTrain(g, dt)
   if (g.phase !== 'ground') return
+  readyToLaunch(g)
+  if (g.crossing) return
   const service = stepRoutes(g, dt)
   if (service === 'departed') g.outcome = 'extracted'
   if (!service) rescue(g)
@@ -510,7 +558,7 @@ export function teamStep(g, commands = []) {
 
 // État de rendu uniquement. Ne pas sérialiser le graphe de navigation ou les cibles IA.
 const actorKeys =
-  'id kind hp x y z floor yaw speed crouch lean attack dead hit plates scars dash climb sleep scream height radius limp impact lost severAt sever windup recover stagger latent crawl alert brace rest rise handle converted litter trauma seatOrigin'.split(
+  'id kind hp x y z floor yaw speed crouch lean attack dead hit plates scars dash climb sleep scream height radius limp impact lost severAt sever windup recover stagger latent crawl alert brace rest rise handle converted litter trauma seatOrigin listen'.split(
     ' ',
   )
 const actorState = (a) => {
@@ -610,6 +658,8 @@ export function snapshot(g, slot, cache, events = g.events) {
     paris: parisView(g.paris),
     ...nyFrame(g),
     ...tokyoFrame(g, p),
+    crossing: g.crossing ?? null,
+    muster: g.muster ?? null,
     flight:
       g.phase === 'plane' && g.flight
         ? { ...g.flight, crank: p.handle ?? 0, panel: Math.max(...g.squad.map((a) => a.handle ?? 0)) }
@@ -662,7 +712,7 @@ export function snapshot(g, slot, cache, events = g.events) {
     crates: g.crates
       .filter((c) => distance(c, p) <= 112)
       .map(
-        project(cache?.crates, ({ id, kind, x, y, z, floor, flight, yaw }) => ({
+        project(cache?.crates, ({ id, kind, x, y, z, floor, flight, yaw, rev }) => ({
           id,
           kind,
           x,
@@ -671,6 +721,7 @@ export function snapshot(g, slot, cache, events = g.events) {
           floor,
           ...(yaw ? { yaw } : {}),
           ...(flight ? { flight } : {}),
+          ...(rev ? {rev} : {}),
         })),
       ),
     player: {
@@ -679,6 +730,7 @@ export function snapshot(g, slot, cache, events = g.events) {
       y: p.role === 'gunner' ? vehicleFor(g, p).gunHeight - 1.6 : p.y,
       parkour: p.parkour ?? null,
     },
+    search: previewCase(g,p),
     prompt: p.prompt,
     weapon: p.gun,
     ...loungeState(g, p),

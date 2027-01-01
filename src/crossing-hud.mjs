@@ -1,4 +1,5 @@
-import { pilot, berths, approach, blackBox, order, steering, berthSpeed } from './crossing.mjs'
+import { pilot, berths, approach, blackBox, crewOrder, steering, berthSpeed } from './crossing.mjs'
+import { postName } from './crossing-team.mjs'
 import { distance } from './sim-space.mjs'
 
 const ink = '#0b181edb',
@@ -23,7 +24,13 @@ export function marineChart(q, c, x, y, w, h, accent, mint) {
   for (const [i, p] of berths.entries()) {
     c.fillStyle = q.stage === 'in' ? mint : '#c8cdcb'
     c.fillRect(p.x - 4, p.z - 3, 8, 7)
-    c.fillText(i ? 'EST' : 'V', p.x, p.z + 16)
+    const contacts = q.contact?.[i]
+    if (contacts?.count) c.fillStyle = contacts.visible ? '#ff8b67' : '#ffce87'
+    c.fillText(
+      (i ? 'EST' : 'V') + (contacts?.count ? ' · ' + contacts.count : ''),
+      p.x + (i ? 0 : 4),
+      p.z + 16,
+    )
   }
   if (q.stage === 'out') {
     c.fillStyle = accent
@@ -35,6 +42,12 @@ export function marineChart(q, c, x, y, w, h, accent, mint) {
     c.beginPath()
     c.arc(blackBox.x, blackBox.z, 10, 0, Math.PI * 2)
     c.stroke()
+  }
+  if (q.flare?.until > q.clock) {
+    c.fillStyle = '#ff8055'
+    c.beginPath()
+    c.arc(q.flare.x, -89, 3 + Math.sin(q.clock * 4), 0, Math.PI * 2)
+    c.fill()
   }
   const pt = approach(q)
   c.strokeStyle = '#dae5e7ad'
@@ -91,13 +104,27 @@ export function crossingHud(g, { c, w, h, key, mobile, orange, mint, danger }) {
     delta = steering(q, target)
   const fault = q.engine === 'failed' || q.engine === 'repair'
   const tint = fault || q.warning || q.towing ? danger : q.stage === 'out' ? orange : mint
+  const slot = g.player.slot
+  const i = q.stations?.indexOf(slot) ?? 0
+  const chief = q.stations?.length > 1 ? 1 : 0
+  const activate = i === 1 || (i >= 2 && !(q.flare?.until > q.clock) && q.flares[q.manifest.indexOf(slot)])
   const use =
+    !q.online?.includes(false) &&
     !q.towing &&
     !q.warning &&
-    Math.abs(q.speed) <= berthSpeed &&
-    (q.engine === 'failed' || (meters <= 10 && q.engine === 'fixed'))
+    ((!fault && activate) ||
+      (Math.abs(q.speed) <= berthSpeed &&
+        ((q.engine === 'failed' && i === chief) || (i === 0 && meters <= 10 && q.engine === 'fixed'))))
   const ask =
-    q.warning && !q.towing ? (mobile ? 'Saut' : key('jump')) : use ? (mobile ? 'Utiliser' : key('use')) : ''
+    q.warning && (!q.manifest || q.sos === slot) && !q.towing
+      ? mobile
+        ? 'Saut'
+        : key('jump')
+      : use
+        ? mobile
+          ? 'Utiliser'
+          : key('use')
+        : ''
   const draw = (text, x, y, size, color = white, align = 'left', max = w - 30) => {
     c.font = '600 ' + size + 'px "Barlow Condensed", sans-serif'
     c.textAlign = align
@@ -109,12 +136,12 @@ export function crossingHud(g, { c, w, h, key, mobile, orange, mint, danger }) {
   const margin = narrow ? 10 : 24
   const width = Math.min(w - margin * 2, narrow ? 342 : 410)
   c.fillStyle = ink
-  c.fillRect(margin, margin, width, 82)
+  c.fillRect(margin, margin, width, 107)
   c.fillStyle = tint
-  c.fillRect(margin, margin, 3, 82)
+  c.fillRect(margin, margin, 3, 107)
   const ox = margin + 14
   draw(
-    'V  /  ' +
+    (q.manifest ? 'J' + (slot + 1) + ' · ' + (i < 0 ? 'Blessé' : postName(i)) + '   /   ' : 'V  /  ') +
       (q.stage === 'out' ? 'ALLER' : 'FRET À BORD') +
       '     ' +
       Math.round(Math.abs(q.speed) * 1.944) +
@@ -122,13 +149,24 @@ export function crossingHud(g, { c, w, h, key, mobile, orange, mint, danger }) {
       (q.speed < 0 ? ' AR' : '') +
       '    ' +
       Math.ceil(g.player.hp) +
-      ' PV',
+      ' PV' +
+      (q.quiet ? '    DISCRET' : ''),
     ox,
     margin + 17,
     15,
     tint,
+    'left',
+    width - 24,
   )
-  draw((ask ? ask + '    ' : '') + order(q), ox, margin + 42, narrow ? 19 : 23, white, 'left', width - 25)
+  draw(
+    (ask ? ask + '    ' : '') + crewOrder(q, slot),
+    ox,
+    margin + 42,
+    narrow ? 19 : 23,
+    white,
+    'left',
+    width - 25,
+  )
   const bearing =
     meters < 10
       ? 'sur zone'
@@ -136,31 +174,61 @@ export function crossingHud(g, { c, w, h, key, mobile, orange, mint, danger }) {
         ? 'droit devant'
         : (delta > 0 ? 'gauche ' : 'droite ') + Math.round((Math.abs(delta) * 180) / Math.PI) + '°'
   draw(target.name + '    ' + Math.round(meters) + ' m    ·    ' + bearing, ox, margin + 65, 16, tint)
+  const threats = q.contact ?? []
+  const exposure = (index) => (threats[index]?.visible ?? 0) + '/' + (threats[index]?.count ?? 0)
+  const interception = (q.stage === 'in' || q.towing) && q.warned?.[q.nearest] && threats[q.nearest]?.count
+  const alert = interception || threats.some((v) => v.visible)
+  draw(
+    (interception ? 'Interception · ' : '') +
+      'Bruit ' +
+      Math.round(q.range ?? 0) +
+      ' m     ·     En vue     V   ' +
+      exposure(0) +
+      '     Est   ' +
+      exposure(1),
+    ox,
+    margin + 89,
+    15,
+    alert ? danger : white,
+    'left',
+    width - 23,
+  )
   if (q.repair) {
     c.fillStyle = tint
-    c.fillRect(margin, margin + 79, width * (1 - q.repair / 4), 3)
+    c.fillRect(margin, margin + 104, width * (1 - q.repair / 4), 3)
   }
-  const sw = compact ? 113 : narrow ? 148 : 218
-  marineChart(q, c, w - margin - sw, compact ? margin + 87 : margin, sw, sw * 0.555, orange, mint)
-  const nav = mobile
-    ? 'Stick · Pilotage     Saut ×2 · SOS'
-    : key('forward') +
-      ' / ' +
-      key('back') +
-      '    Gaz / marche arrière      ' +
-      key('left') +
-      ' / ' +
-      key('right') +
-      '    Barre      ' +
-      key('jump') +
-      ' ×2    SOS'
+  const sw = compact ? 113 : narrow ? Math.min(148, w - 3 * margin - width) : 218
+  marineChart(q, c, w - margin - sw, compact ? margin + 112 : margin, sw, sw * 0.555, orange, mint)
+  const nav =
+    i > 0
+      ? q.stations
+          .map(
+            (seat, index) =>
+              'J' + (seat + 1) + ' ' + postName(index) + (q.online[index] ? '' : ' · hors ligne'),
+          )
+          .join('    ') +
+        '    /    ' +
+        (mobile ? 'Saut' : key('jump')) +
+        ' ×2 SOS'
+      : mobile
+        ? 'Stick · Pilotage     Saut ×2 · SOS'
+        : key('forward') +
+          ' / ' +
+          key('back') +
+          '    Gaz / marche arrière      ' +
+          key('left') +
+          ' / ' +
+          key('right') +
+          '    Barre      ' +
+          key('jump') +
+          ' ×2    SOS'
   const bw = Math.min(560, w - 2 * margin),
     base = mobile ? h - 80 : h - margin - 30
   c.fillStyle = ink
   c.fillRect((w - bw) / 2, base, bw, 30)
   draw(nav, w / 2, base + 15, 16, white, 'center', bw - 14)
-  if (!fault && !q.towing && !q.warning && meters > 10) {
-    c.translate(w * 0.5, h * (compact ? 0.37 : 0.265))
+  if (!fault && !q.towing && !q.warning && meters > 10 && h > 315) {
+    c.translate(w * 0.5, Math.max(131, h * (compact ? 0.37 : 0.265)))
     c.rotate(-delta)
     c.strokeStyle = ink
     c.lineWidth = 3
