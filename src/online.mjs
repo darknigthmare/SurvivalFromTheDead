@@ -107,6 +107,8 @@ export function joinSquad(selection, status, ready, failed, finished, sound) {
     store = window.localStorage
   } catch {}
   const profile = accountFor(endpoint, store)
+  // Les clients sans écran n’ont aucune image à confirmer.
+  const syncScenes = typeof requestAnimationFrame === 'function'
   const queue = {},
     game = { events: [] }
   const voice =
@@ -180,7 +182,7 @@ export function joinSquad(selection, status, ready, failed, finished, sound) {
         JSON.stringify(
           ticket
             ? { type: 'join', resume: transferred ? spare.ticket : ticket }
-            : { type: 'join', ...selection, profile, syncScenes: true },
+            : { type: 'join', ...selection, profile, syncScenes },
         ),
       )
     }
@@ -228,7 +230,7 @@ export function joinSquad(selection, status, ready, failed, finished, sound) {
       const starting = !game.player || (game.phase === 'refuge') !== (m.state.phase === 'refuge')
       applyFrame(game, m.state)
       if (starting) ready(game)
-      if (m.state.warming && presented !== game.phase) {
+      if (syncScenes && m.state.warming && presented !== game.phase) {
         const stage = game.phase
         presented = stage
         // Laisser au navigateur le temps de terminer la première frame GPU.
