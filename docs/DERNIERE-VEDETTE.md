@@ -153,3 +153,35 @@ Le nombre d’écarts correspond aux trames de simulation attendues entre deux �
 | 100 | 60,37 s | 41 657 | 0 | 5 944 / 5 965 | 364 ms | 300 ms | 276 088 Kio |
 
 Chaque palier a terminé une première manche avec un bilan par participant puis démarré la suivante. Les quatre essais totalisent 97 898 états livrés et 97 686 commandes. À cent clients, les retards deviennent sensibles même sur la boucle locale. Ces mesures d’une minute ne suffisent pas à qualifier des salons publics ou une session réelle de 45 minutes.
+
+## Latence des grands salons en 0.14
+
+Au-delà de huit places, les nouveaux clients demandent le protocole 2. Les clients précédents peuvent encore demander le protocole 1 ou des états complets. L’hôte partage le travail de sérialisation des silhouettes visibles puis envoie les propriétés modifiées pour chaque connexion. Les objets imbriqués comme les plaies et la pose de la main sont comparés à leur dernière valeur transmise. Une propriété qui disparaît, par exemple la pose assise d’un infecté qui se lève, est supprimée du modèle. Après une coupure ou une sortie du champ de visibilité, la prochaine vue de la silhouette repart d’un état complet.
+
+Le serveur répartit les sièges en deux groupes à 16 et 32, quatre à 64 et 100. Chaque groupe comprend des joueurs des deux camps. Les événements sont mis de côté jusqu’au prochain envoi de leur groupe. L’hôte filtre ensuite les événements privés par destinataire. Une trame finale force la livraison à toutes les places, y compris les groupes servis au pas précédent. Les fréquences de simulation et d’envoi par personne restent les mêmes. En cas de retard, l’hôte laisse les entrées réseau s’exécuter entre deux lots de deux pas de simulation au maximum.
+
+### Comparaison WSS en boucle locale
+
+Mesures de développement avec deux versions compilées du service en processus séparés, même ordinateur Linux, Node.js 22.24.0, certificat local vérifié, sans rendu sur les postes simulés. Chaque ligne représente un essai d’une minute réelle dans un seul salon. Les deux essais à 100 ont été enchaînés pendant une période de faible activité des autres tâches. Les trois autres paliers partageaient le processeur avec des rendus logiciels et des tests. La génération de partie emploie la graine du serveur à l’ouverture. Les manches jouées peuvent donc différer.
+
+| Version | Places | Durée | États | Réponses aux pings | Ping médian | Ping p95 | Intervalle p95 | Octets reçus | RSS serveur |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 0.13 | 100 | 60,03 s | 44 612 | 6 400 / 6 400 | 18 ms | 58 ms | 156 ms | 1 962 023 425 | 251 984 Kio |
+| 0.14 | 100 | 60,02 s | 44 650 | 6 400 / 6 400 | 4 ms | 11 ms | 144 ms | 624 506 006 | 269 368 Kio |
+| 0.14 | 16 | 60,01 s | 9 560 | 1 008 / 1 008 | 2 ms | 38 ms | 115 ms | 52 803 014 | 153 640 Kio |
+| 0.14 | 32 | 60,03 s | 19 104 | 2 011 / 2 011 | 2 ms | 28 ms | 125 ms | 135 979 608 | 184 520 Kio |
+| 0.14 | 64 | 60,01 s | 28 624 | 4 128 / 4 128 | 3 ms | 15 ms | 160 ms | 291 269 616 | 191 696 Kio |
+
+Les cinq essais ont livré une première manche complète et le début de la suivante, sans écart détecté dans les temps simulés. À cent places, le volume des états JSON reçus diminue de **68,2 %**, hors en-têtes et trafic TLS. Le maximum RSS relevé augmente de **6,9 %**. Les intervalles entre états reflètent la cadence et les délais de traitement. Le ping seul ne mesure pas le délai entre la commande et son affichage. Un autre essai avec quatre groupes sous charge simultanée a donné un ping p95 de 54 ms à 100. Ces valeurs ne prédisent ni la latence Internet ni le coût du rendu.
+
+Pour comparer localement, conservez la distribution 0.13 dans un dossier séparé et lancez depuis les sources 0.14 avec OpenSSL disponible. L’option `--legacy` sélectionne la version 1 du protocole.
+
+```sh
+COOP_PACKAGE=/chemin/vers/paquet-0.13 node scripts/ferry-scale.mjs 100 --legacy --wall=60
+COOP_PACKAGE=dist-coop node scripts/ferry-scale.mjs 100 --wall=60
+node --test tests/team-delta.test.mjs tests/team-aid.test.mjs
+```
+
+Deux contrôles courts ont également relancé le service sur le même disque pendant d’autres essais. À seize places, `node scripts/ferry-scale.mjs 16 --retard` a simulé 74 entrées omises et en a retardé 1 449. Les 1 568 états livrés n’ont montré aucun trou dans la cadence simulée. À cent places sans perturbation ajoutée, le vol et l’arrivée ont livré 5 974 états puis la reprise 1 200, également sans trou. Le ping p95 a atteint 51 ms puis 162,6 ms pendant la courte reprise de 2,54 secondes. Prévoyez des délais plus élevés au rétablissement simultané de toutes les places.
+
+Le [banc à deux services](HEBERGEMENT-PAIRE.md#qualification-de-dernière-vedette-à-grande-échelle) ajoute la relève d’hôte, les places, les bilans et la relecture des reçus. La campagne de quatre fois 45 minutes sur deux machines distantes reste à réaliser.

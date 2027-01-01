@@ -56,11 +56,16 @@ export class Photograph {
           }
           vec2 offset=texel*4.;
           vec3 bloom=highlight(offset)+highlight(-offset)+highlight(offset*vec2(1.,-1.))+highlight(offset*vec2(-1.,1.));
-          image+=bloom*.024;
+          image+=bloom*.011;
           vec2 radial=coord-.5;
-          image*=1.11-.60*dot(radial,radial);
+          image*=1.075-.46*dot(radial,radial);
           float luma=dot(image,vec3(.2126,.7152,.0722));
-          image=mix(vec3(luma),image,.92);
+          image=mix(vec3(luma),image,.846);
+          // Keep the colour of the skylight in the penumbra, roll off
+          // individual specular highlights without bleaching the midtones.
+          image+=vec3(.002,.003,.0045)*(1.-smoothstep(.0,.24,luma));
+          vec3 excess=max(image-.77,0.);
+          image-=excess*excess/(excess+.55);
           // Film response with a gradual shoulder, preserving colour ratios.
           float peak=max(image.r,max(image.g,image.b));
           float x=max(0.,peak-.62);

@@ -1,3 +1,4 @@
+import { planBroadcast, eventBatch } from './broadcast-plan.mjs'
 import { boardingWait, readyForScene } from './boarding.mjs'
 import { INTRO } from '../src/halo.mjs'
 import { WebSocketServer, WebSocket } from 'ws'
@@ -265,7 +266,7 @@ export function attachSquads(server, accounts = null, host = null) {
         if (msg.type !== 'join' || !(pair = connect(peer, msg))) return peer.close(1008)
         if (msg.resume)
           send(peer, { type: 'start', ticket: pair.seat.id, slot: pair.seat.slot, session: pair.room.id })
-        if (msg.patch === 1 && pair.room.size > 8) peer.history = {}
+        if ((msg.patch === 1 || msg.patch === 2) && pair.room.size > 8) peer.history = { version: msg.patch }
         clearTimeout(handshake)
       } else if (msg.type === 'leave') {
         // Retirer immédiatement la place, y compris si le client se ferme
@@ -317,11 +318,15 @@ export function attachSquads(server, accounts = null, host = null) {
   let last = performance.now(),
     lag = 0,
     frames = 0
-  const loop = setInterval(() => {
+  let recovery
+  function simulate() {
     const now = performance.now()
     lag += Math.min(0.2, (now - last) / 1000)
     last = now
-    while (lag >= 1 / 60) {
+    // Rendre la main aux commandes et aux pings entre deux rattrapages.
+    // Le solde reste dans lag, sans changer le pas fixe ni sa cadence cible.
+    let budget = 2
+    while (lag >= 1 / 60 && budget-- > 0) {
       lag -= 1 / 60
       frames++
       const clock = Date.now()
@@ -353,6 +358,7 @@ export function attachSquads(server, accounts = null, host = null) {
           for (const k of [
             'jump',
             'heal',
+            'aid',
             'use',
             'decoy',
             'reload',
@@ -374,8 +380,8 @@ export function attachSquads(server, accounts = null, host = null) {
             }
           } else if (g.time >= room.nextBackup) checkpoint(room)
         }
-        const stride = warming ? 15 : room.size > 32 ? 8 : room.size > 8 ? 6 : 4
-        if (frames % stride !== 0 && !g.outcome) continue
+        const plan = planBroadcast(room, frames, warming, !!g.outcome)
+        if (!plan) continue
         const leader = room.seats.find((s) => s.peer && !g.squad[s.slot].left && g.squad[s.slot].hp > 0)?.slot
         if (leader !== undefined && leader !== room.leader) {
           if (room.leader !== undefined)
@@ -384,7 +390,10 @@ export function attachSquads(server, accounts = null, host = null) {
         }
         const cache = room.size > 8 ? broadcastCache() : null
         const strings = cache && new Map()
+        const batch = eventBatch(room, plan, g.events)
         for (const s of room.seats) {
+          const events = batch.eventsAt(s.slot)
+          if (!events) continue
           let stats
           if (g.outcome && s.profile && (g.ferry || !g.squad[s.slot].left)) {
             try {
@@ -396,11 +405,11 @@ export function attachSquads(server, accounts = null, host = null) {
             }
           }
           if (s.peer || (g.outcome && g.ferry && tickets.has(s.id))) {
-            const state = snapshot(g, s.slot, cache)
+            const state = snapshot(g, s.slot, cache, events)
             state.warming = warming ? room.scene.pending.size : 0
             state.leader = room.leader
             if (g.post && !g.assault) state.post = g.post
-            for (const e of g.events)
+            for (const e of events)
               if (
                 e.type === 'shot' &&
                 e.slot != null &&
@@ -423,15 +432,23 @@ export function attachSquads(server, accounts = null, host = null) {
             s.peer?.close(1000)
           }
         }
+        batch.finish()
         g.events.length = 0
         if (g.outcome) rooms.delete(room)
       }
     }
-  }, 10)
+    if (lag >= 1 / 60 && !recovery)
+      recovery = setImmediate(() => {
+        recovery = null
+        simulate()
+      })
+  }
+  const loop = setInterval(simulate, 10)
   loop.unref()
   function close() {
     clearInterval(heartbeat)
     clearInterval(loop)
+    clearImmediate(recovery)
     server.off('upgrade', upgrade)
     for (const peer of ws.clients) peer.terminate()
     rooms.clear()
@@ -445,7 +462,17 @@ export function attachSquads(server, accounts = null, host = null) {
     close,
     takeover({ id, g, seats }) {
       if (!host?.backup || rooms.size) throw Error('Secours indisponible')
-      const room = { id, g, seats, size: seats.length, invited: true, waiting: true, nextBackup: g.time + 1 }
+      const room = {
+        id,
+        g,
+        seats,
+        size: seats.length,
+        invited: true,
+        assault: !!g.assault,
+        ferry: !!g.ferry,
+        waiting: true,
+        nextBackup: g.time + 1,
+      }
       for (const seat of seats) {
         Object.assign(seat, { input: {}, received: 0, until: Date.now() + 45000 })
         g.squad[seat.slot].disconnected = true

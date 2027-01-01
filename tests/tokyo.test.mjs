@@ -7,6 +7,7 @@ import { navigator, clear, distance } from '../src/sim-space.mjs'
 import { readField } from '../src/field-report.mjs'
 import { trainPosts, destination } from '../src/tokyo-journey.mjs'
 
+import { wardLayout } from '../src/tokyo-layout.mjs'
 function onward(g, route, live = false) {
   const p = g.player,
     r = g.tokyo.journey
@@ -67,7 +68,51 @@ function onward(g, route, live = false) {
   assert.match(gps().status, /Y/)
   assert.equal(g.outcome, null)
   assert.ok(clear({ x: to.x, z: -85.41 }, to, 1, 1, 0.33, g))
+  const { hp, reserve, medkits, loot } = p
   go(to)
+  assert.equal(g.outcome, null)
+  assert.equal(r.stage, 'district')
+  assert.equal(g.tokyo.ward.route, route)
+  assert.deepEqual([p.hp, p.reserve, p.medkits, p.loot], [hp, reserve, medkits, loot])
+  const { posts } = wardLayout(route)
+  const q = g.tokyo.ward
+  const path = route === 'R' ? (live ? 'HNMTZ' : 'HVTZ') : live ? 'JNMTZ' : 'JVTZ'
+  const start = g.time
+  let metres = 0
+  const results = []
+  for (const id of path) {
+    const t = posts[id],
+      nav = navigator(g)
+    let guard = 220 * 60
+    while (!g.outcome && !q.done[id] && --guard) {
+      const enemy =
+        live &&
+        g.actors
+          .filter((a) => a.hp && distance(p, a) < 17 && clear(p, a, 1.5, 1.35, 0.04, g))
+          .sort((a, b) => distance(a, p) - distance(b, p))[0]
+      const cmd = { heal: p.hp < 58 }
+      const { x, z } = p
+      if (enemy && (p.ammo || p.reserve)) {
+        p.yaw = Math.atan2(p.x - enemy.x, p.z - enemy.z)
+        p.pitch = Math.atan2(-0.3, distance(enemy, p))
+        cmd.fire = cmd.aim = true
+      } else {
+        p.pitch = 0
+        cmd.reload = p.ammo < 9
+        if (distance(p, t) > 1.21) {
+          const waypoint = nav(p, t, g.time)
+          p.yaw = Math.atan2(p.x - waypoint.x, p.z - waypoint.z)
+          cmd.forward = 1
+          cmd.sprint = true
+        } else cmd.use = !g.extraction
+      }
+      frame(cmd)
+      metres += Math.hypot(p.x - x, p.z - z)
+    }
+    assert.ok(guard, JSON.stringify({ id, x: p.x, z: p.z, state: q.done }))
+    results.push(id + ' ' + Math.round(metres) + ' m / ' + (g.time - start).toFixed(2) + ' s')
+  }
+  console.log(route + path, start.toFixed(2), results.join(', '), p.hp, p.reserve, p.kills)
   assert.equal(g.outcome, 'extracted')
 }
 function game() {
@@ -150,7 +195,7 @@ for (const order of ['IGALX', 'IFBAX'])
     record(data, g)
     assert.equal(data.lastTrain, 1)
     assert.equal(data.quietRail, Number(order.includes('F')))
-    t.diagnostic(Math.round(metres) + ' m, ' + g.time.toFixed(2) + ' s, ' + p.loot + ' CR')
+    t.diagnostic(Math.round(metres) + ' m avant X, total ' + g.time.toFixed(2) + ' s, ' + p.loot + ' CR')
   })
 test('Tokyo · HALO au-dessus du parvis sans toit de Massilia', () => {
   const g = createGame({ mode: 'tokyo', halo: true, cinema: false, seed: 7 })

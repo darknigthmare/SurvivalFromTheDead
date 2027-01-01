@@ -94,10 +94,12 @@ test('AC-130J · collision du pont, caisse accessible, allée, seuil de saut et 
     move(actor, side * 11, 0, true, g)
     close(actor.x, side * (cargo.aisle / 2 - actor.radius))
     move(actor, 0, 18, true, g)
-    close(actor.z, 7.895 - actor.radius) // Mounted extinguishers in front of the bulkhead.
+    close(actor.z, 10.219 - actor.radius) // Right and left pilot seats.
     move(actor, -actor.x, 0, true, g)
-    move(actor, 0, 1, true, g)
-    close(actor.z, cargo.front - actor.radius)
+    move(actor, 0, 2, true, g)
+    close(actor.z, 11.42 - actor.radius)
+    move(actor, 0, -1.26, true, g)
+    move(actor, side * 0.644, 0, true, g)
     move(actor, 0, -18, true, g)
     close(actor.z, cargo.lip + actor.radius)
   }

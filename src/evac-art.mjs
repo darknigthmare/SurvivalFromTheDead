@@ -267,14 +267,14 @@ export function routeScenery(city, textures, economy) {
   plane.add(prop)
   yard.add(plane)
   const wrecks = new T.Group()
-  yard.add(wrecks)
+  city.add(wrecks)
   const door = parts('Porte')
   for (const [z, yaw, roll] of [
     [stranded.z, Math.PI / 2, 0.055],
-    [stranded.z + 11, 1.33, -0.124],
+    [stranded.z - 10.2, Math.PI / 2, -0.124],
   ]) {
     const van = parts('Calanques')
-    van.position.set(z === stranded.z ? -111.68 : -112.6, -0.171, z)
+    van.position.set(-110.35, -0.171, z)
     van.rotation.set(roll, yaw, 0.026, 'YXZ')
     van.traverse((object) => {
       if (!object.isMesh) return
@@ -290,7 +290,7 @@ export function routeScenery(city, textures, economy) {
     van.add(z === stranded.z ? door : parts('Porte'))
     wrecks.add(van)
   }
-  const register = board(wrecks, -110.04, 3.16, stranded.z, Math.PI / 2, 4.76, 0.92, 'F')
+  const register = board(yard, -108.98, 3.16, stranded.z, Math.PI / 2, 4.76, 0.92, 'F')
   const motor = kit(yard, textures)
   const announce = road(yard, textures)
   const repair = dock(yard, textures)

@@ -1,3 +1,4 @@
+import { idlePose, assistPose } from './models-rest.mjs'
 import { attackPose, attackDrop } from './models-infected.mjs'
 import { patientSupport, transport } from './models-carry.mjs'
 import { fragments, compensate } from './models-fragments.mjs'
@@ -148,6 +149,16 @@ export function createActor(kind, variant = 0, weapon, airborne = false) {
     parkour,
     impact,
     lost = 0,
+    crowded = false,
+    distant = false,
+    rest,
+    rise = 0,
+    latent = 0,
+    alert = 0,
+    crawl = 0,
+    brace = 0,
+    assist,
+    slot,
     severAt,
     sever,
     world,
@@ -178,6 +189,9 @@ export function createActor(kind, variant = 0, weapon, airborne = false) {
     const carried = (human || passenger) && !dead && carryPose
     const liftOffset = carried ? 0.016 * Math.sin(time * 8.46) : 0
     support?.(carried, liftOffset)
+    // On the reduced profile, reserve close geometry for the front
+    // ranks. Hysteresis is applied by the LOD object in both directions.
+    lod.levels[1].distance = crowded ? 9.5 : 16
     updatePieces?.(time, lost, sever, severAt, impact, world)
     if (dead > 0) {
       if (!body || dead < deathTime) {
@@ -460,6 +474,8 @@ export function createActor(kind, variant = 0, weapon, airborne = false) {
     }
     if (!human && !passenger) attackPose(b, kind, side, windup, recover, stagger, punch, lost)
     if (lost && !human) compensate(b, lost, time, pace)
+    if (!human && !passenger && (rest || latent || crawl))
+      idlePose(b, time, seed, rest, rise, latent, alert, crawl, brace, lost, speed, windup, attack)
     if (passenger) {
       const tuck = ramp(seated)
       b.hips.position.y = mix(b.hips.position.y, 0.575, tuck)
@@ -519,10 +535,16 @@ export function createActor(kind, variant = 0, weapon, airborne = false) {
         if (handhold && grabbing) reachObject(b, actor, handhold, grabbing)
       }
     }
+    if (human && assist) assistPose(b, assist, slot, time)
     if (passenger && carried) transport(b, carried, time, breath, liftOffset)
     if (spark?.visible) {
-      // Barrel tip relative to the chest bone in bind pose.
-      spark.position.set(0.132, 0.351, kit?.tip ?? -0.892)
+      if (kit) {
+        spark.position
+          .copy(kit.muzzle)
+          .multiply(b.receiver.scale)
+          .applyQuaternion(b.receiver.quaternion)
+          .add(b.receiver.position)
+      } else spark.position.set(0.132, 0.351, -0.892)
       spark.material = kit?.glow ?? flash
       for (const bone of [b.chest, b.hips, b.root]) {
         spark.position.applyQuaternion(bone.quaternion).add(bone.position)
@@ -530,7 +552,7 @@ export function createActor(kind, variant = 0, weapon, airborne = false) {
     }
     material.emissive.copy(hurt).multiplyScalar(kick * 0.092)
     distantMaterial.emissive.copy(material.emissive)
-    shade.visible = !riding && carried !== 'shouldered' && (y < 0.065 || parkour?.kind === 'roof')
+    shade.visible = !distant && !riding && carried !== 'shouldered' && (y < 0.065 || parkour?.kind === 'roof')
     shade.scale.set(1.37 + curled * 0.16, 1.11 + curled * 0.38, 1)
     shade.position.z = 0
   }

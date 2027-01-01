@@ -1,3 +1,4 @@
+import { outerRoads } from './outer-port.mjs'
 import * as T from 'three'
 import { surface } from './port-media.mjs'
 import { bounds, exits, obstacles, shore } from './world-layout.mjs'
@@ -55,6 +56,7 @@ export function groundArt(night, random) {
       for (let z = shore - 1; z < size / 2; z += 6)
         rect(c, random() > 0.5 ? '#c2b9a2' : '#b4aea0', x, z, 5.94, 5.94)
     const roads = [
+      ...outerRoads,
       [0, 0, 15, 162],
       [-103 / 2, -34, 59, 8],
       [-34, -3, 94, 8],
@@ -66,12 +68,17 @@ export function groundArt(night, random) {
       [37, 0, 7, 162],
       [-79, 15, 8, 192],
       [79, 15, 8, 192],
-      [0, 78, 222, 8],
+      [0, 78, 400, 8],
       [0, 96, 15, 30],
       [-60, 0, 6, 162],
     ]
     for (const [x, z, rw, rd] of roads) {
       rect(c, '#777674', x - rw / 2, z - rd / 2, rw, rd)
+      if (rw > 250 || rd > 250)
+        for (let i = 3; i < Math.max(rd, rw); i += 6) {
+          if (rd > rw) rect(c, '#beb6a3', x, z - rd / 2 + i, 0.15, 2.46)
+          else rect(c, '#beb6a3', x - rw / 2 + i, z, 2.46, 0.15)
+        }
       if (rw < rd)
         for (const s of [-1, 1]) {
           rect(c, '#e1d8be', x + s * (rw / 2 - 0.55), z - rd / 2, 0.12, rd)
@@ -79,11 +86,11 @@ export function groundArt(night, random) {
         }
     }
     // Chaussée périphérique, passages protégés et voies prioritaires.
-    for (let i = -108; i < 109; i += 5) {
+    for (let i = 2 - bounds; i < bounds; i += 5) {
       rect(c, '#e1d8be', i, 78, 2.85, 0.17)
       if (i > shore) for (const x of [-79, 79]) rect(c, '#e1d8be', x, i, 0.16, 2.4)
     }
-    for (const z of [74.6, 81.4]) rect(c, '#e1d8be', -110, z, 220, 0.12)
+    for (const z of [74.6, 81.4]) rect(c, '#e1d8be', -bounds, z, 2 * bounds, 0.12)
     for (const x of [-54, 41])
       for (let j = 0; j < 8; j++) rect(c, '#dcd5be', x - 1.6, 74.4 + j * 0.96, 3, 0.52)
     for (const [x, z] of [
@@ -414,14 +421,14 @@ export function roadSurface(night, random) {
       float puddle = smoothstep(.1,.45,damp+.1*wear);
       float wet = streetRain*(.33+.67*puddle);
       float aggregate=clamp(0.23+gravel.g*2.35+wear*1.1,.33,1.52);
-      diffuseColor.rgb*=aggregate*(1.-damp*.23-wet*.3);
+      diffuseColor.rgb*=aggregate*(.86-damp*.17-wet*.26);
     `,
       )
       .replace(
         '#include <roughnessmap_fragment>',
         `
       #include <roughnessmap_fragment>
-      roughnessFactor=mix(clamp(.68+.24*aggregate-damp*.47,.28,.96),.105,wet);
+      roughnessFactor=mix(clamp(.72+.18*aggregate-damp*.22,.47,.97),.17,wet);
     `,
       )
   }

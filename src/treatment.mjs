@@ -6,12 +6,32 @@ const sides = (t) => t.leftArm > 0 || t.rightArm > 0
 const notice = (g, p, text) => g.events.push({ type: 'message', slot: p.slot, text })
 
 export function treatmentLabel(p) {
+  if (p.assist) {
+    const a = p.assist
+    const partner = a.medic === p.slot ? a.patient : a.medic
+    return (
+      'J' +
+      (partner + 1) +
+      ' · Bras ' +
+      arm(a.side) +
+      ' · ' +
+      (a.paused ? 'Attente' : Math.floor(a.progress * 100) + ' %')
+    )
+  }
   const a = p.treatment
   if (!a) return ''
   const label = a.kind === 'arm' ? 'Bras ' + arm(a.side) : a.kind === 'bleed' ? 'Compression' : 'Attelle'
   return label + ' · ' + Math.floor(a.progress * 100) + ' %'
 }
 export function treatmentAction(p, key) {
+  if (p.assist) {
+    const a = p.assist
+    const side =
+      a.medic === p.slot && a.alternate && !a.paused ? key('reload') + 'Bras ' + arm(-a.side) + ' · ' : ''
+    return side + key('aid') + 'Arrêter'
+  }
+  if (!p.treatment && p.assistTarget != null && !p.prompt)
+    return key('aid') + 'Soigner J' + (p.assistTarget + 1)
   const a = p.treatment
   if (!a) return ''
   const flip =
@@ -20,7 +40,18 @@ export function treatmentAction(p, key) {
       : ''
   return flip + key('heal') + 'Arrêter'
 }
+export function releaseAssist(g, p) {
+  const a = p?.assist
+  if (!a) return
+  for (const slot of [a.medic, a.patient]) {
+    const member = g.squad?.[slot]
+    if (member?.assist?.medic !== a.medic || member?.assist?.patient !== a.patient) continue
+    member.assist = null
+    if (!member.left) notice(g, member, 'Compression interrompue · Trousse conservée')
+  }
+}
 export function stopTreatment(g, p) {
+  if (p.assist) releaseAssist(g, p)
   if (!p.treatment) return
   p.treatment = null
   notice(g, p, 'Soin interrompu · Trousse conservée')

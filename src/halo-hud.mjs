@@ -111,6 +111,15 @@ export function flightHud(g, { c, w, h, x, edge, small, label, rect, key, mobile
   rect(x, y - 5, 1, 11, paper)
   if (g.pilotFlight?.response && g.phaseTime < 4.8)
     label(g.pilotFlight.response, x, h * 0.428, small ? 15 : 18, paper, 'center', true)
+  if (g.cockpit?.channel) {
+    const status =
+      g.cockpit.channel === 'guide'
+        ? d.open
+          ? 'Tour · Dérive compensée'
+          : 'Tour · Guidage armé'
+        : 'Clinique · Une trousse au sol'
+    label(status, x, h * 0.605, small ? 13 : 16, paper, 'center', true)
+  }
   const center = mobile ? h * 0.67 : h * 0.791
   label(action, x, center, small ? 18 : 22, color, 'center', true)
   if (settings.help && !d.landed) {

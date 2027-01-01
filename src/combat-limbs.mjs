@@ -28,6 +28,7 @@ export function hitLimb(g, a, point, amount) {
   a.pushX = (a.pushX || 0) * 0.5 + recoil * mark.x
   a.pushZ = (a.pushZ || 0) * 0.5 + recoil * mark.z
   // Only damage that went through the armour counts, never plated hits.
+  if (a.crawl > 0.85 && part !== 'head') return
   if (!bit || a.lost & bit || amount < 6) return
   if (part === 'head') {
     if (a.hp > amount || amount < 50) return
@@ -43,10 +44,21 @@ export function hitLimb(g, a, point, amount) {
   if (part === 'arm') a.damage = Math.max(2, Math.round(a.damage * 0.6))
   if (part === 'leg') {
     a.pace *= 0.64
-    // Both knees now bear the load. Lower the target to match the skeleton.
-    if ((a.lost & 12) === 12) a.height *= 0.79
     a.dash = 0
     a.dashUntil = 0
+  }
+  if (!a.crawling && ((a.lost & 12) === 12 || (a.lost & 12 && a.lost & 3))) {
+    a.crawling = true
+    a.crawl = 0
+    a.height = a.kneeHeight = (a.bunk?.top ?? a.height) * 0.79
+    a.dash = a.dashUntil = a.sleep = 0
+    a.reachHeight = 0
+    if (a.rest) {
+      a.rest = undefined
+      a.bunk = null
+      a.y = 0
+    }
+    a.pace = Math.min(0.91, a.pace)
   }
   a.cooldown = Math.max(a.cooldown, 0.31)
   g.events.push({

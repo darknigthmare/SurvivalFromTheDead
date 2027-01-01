@@ -1,8 +1,8 @@
-# Armurerie de Massilia 0.11
+# Armurerie de Massilia 0.14
 
 ## Choisir une arme
 
-**Armurerie** présente huit familles de trois armes chacune. Parcourez les onglets, cliquez sur une fiche pour l’équiper, puis choisissez **Personnaliser** ou **Valider le paquetage**. Les images du catalogue montrent les armes de série. Les chiffres de chaque fiche tiennent compte de ses accessoires sauvegardés.
+**Armurerie** présente huit familles de trois armes chacune. Parcourez les onglets, cliquez sur une fiche pour l’équiper, puis choisissez **Personnaliser** ou **Valider le paquetage**. Les images du catalogue montrent les armes de série. La longueur de série accompagne chaque image. Les performances affichées tiennent compte des accessoires sauvegardés.
 
 Dans **Atelier d’armes**, changer de famille équipe la première arme de cette famille. Sélectionnez ensuite une arme, un emplacement et sa pièce. Le profil mémorise chaque changement. L’aperçu affiche l’assemblage en cours. Faites glisser la souris ou le doigt pour le tourner. Avec le focus sur le modèle, les flèches permettent la rotation et la touche Début le recentrage. Les boutons + et − modifient le grossissement de l’aperçu.
 
@@ -105,6 +105,27 @@ Le mode classique fournit cinq chargeurs de série au total. Le mode Hardcore en
 
 `readMods` ignore les armes inconnues et les codes invalides, incompatibles ou de série. Les autres réglages restent intacts. `tuned` calcule les performances, avec un cache limité à 512 assemblages. La portée maximale reste de 95 m et les trames de jeu conservent les cibles jusqu’à 112 m. Le serveur reçoit les codes du profil à l’entrée. Les trames diffusent uniquement les pièces de l’arme équipée. La reprise utilise le fichier du serveur pour restaurer l’arme, les cartouches et les accessoires de chaque place.
 
+## Longueur et encombrement
+
+L’atelier mesure les sommets de l’assemblage 3D au repos, sur l’axe du canon, de l’extrémité arrière à la pièce la plus avancée. La valeur sous l’aperçu indique les mètres et, entre parenthèses, la variation en millimètres depuis la série. Ainsi le Fario C passe de **0,171 m** à **0,254 m** en configuration Infiltration. Une lampe ou un laser peut dépasser d’un canon court. Le grossissement de l’aperçu et le cadrage individuel des vignettes n’affectent jamais la mesure.
+
+Les cotes concernent les modèles fictifs de Massilia. L’unité Three.js vaut un mètre. Ces dimensions de conception s’inspirent des gabarits de chaque famille, sans attribution à un constructeur réel.
+
+| Famille | Modèle | Longueur | Modèle | Longueur | Modèle | Longueur |
+| --- | --- | ---: | --- | ---: | --- | ---: |
+| Assaut | FA-47 | 0,959 m | Tamaris A2 | 0,916 m | Molène 62 | 1,025 m |
+| Pistolets-mitrailleurs | Vesper 9 | 0,822 m | Nacre 18 | 0,735 m | Tramont 45 | 0,858 m |
+| Fusils lisses | Bastion 12 | 1,023 m | Casside 16 | 0,927 m | Ganivelle S | 1,088 m |
+| Pistolets | Silex P9 | 0,200 m | Fario C | 0,171 m | Maures 50 | 0,275 m |
+| Carabines | Cairn 14 | 1,031 m | Cormoran K | 0,949 m | Figueras 80 | 1,142 m |
+| Précision | Belvédère M | 1,259 m | Narval 11 | 1,343 m | Alcyon 7 | 1,152 m |
+| Mitrailleuses | Vigie 56 | 1,040 m | Émeraude L | 0,982 m | Balaruc 60 | 1,141 m |
+| Rafales | Caïre B3 | 0,916 m | Goéland C | 0,820 m | Arsin 72 | 1,057 m |
+
+En vue à l’épaule, la crosse repose contre l’épaule et les bras s’ajustent à la position de la poignée. La réduction globale à 82,5 % a été retirée. Les trois pistolets ont été recalibrés autour du point de prise. Leur optique, leur culasse et leurs accessoires suivent la même transformation, y compris les points d’émission du laser et de la flamme. Les mains gardent leur taille. Les dimensions visuelles ne modifient ni les dégâts ni la trajectoire des projectiles.
+
+Le test `tests/weapon-scale.test.mjs` compare le modèle complet du banc et les sommets du corps de l’arme en vue subjective et à l’épaule pour les 24 références. Il exclut les gants intégrés au même maillage. Il vérifie aussi le poignet de tir, la visée et plusieurs montages avec crosse, canon, silencieux et laser. La silhouette lointaine simplifiée reste hors mesure, comme les poses transitoires de rechargement.
+
 ## Modèles et contrôles
 
 Les corps, garde-mains, pièces mobiles et accessoires sont construits dans Three.js à partir des surfaces et matériaux originaux de Massilia. L’atelier et le rendu FPS partagent ces assemblages. Le rechargement en vue subjective anime notamment la glissière du pistolet vide, la main sur le levier des fusils à verrou et l’ouverture du capot, la bande et la caisse des mitrailleuses. Le rechargement des fusils lisses illustre jusqu’à trois insertions par fenêtre de recharge. La troisième personne utilise les attaches du squelette proche, puis une silhouette générique à distance. Le détail des gestes est supérieur en première personne.
@@ -118,7 +139,7 @@ Le laser utilise le tracé du tir et les volumes de collision du secteur. Les co
 Les 24 vignettes WebP sont des rendus locaux des modèles d’origine. Pour les régénérer, lancer `node scripts/render-armory.mjs` avec Chromium installé. La variable `CHROMIUM_PATH` permet de choisir son chemin. La génération n’est pas nécessaire au lancement du jeu.
 
 ```sh
-node --test tests/armory*.test.mjs tests/weapon-plans.test.mjs tests/laser.test.mjs tests/models*.test.mjs tests/simulation.test.mjs tests/team-hub.test.mjs
+node --test tests/armory*.test.mjs tests/weapon*.test.mjs tests/laser.test.mjs tests/models*.test.mjs tests/simulation.test.mjs tests/team-hub.test.mjs
 node scripts/relay-smoke.mjs
 npm run smoke:audio
 ```

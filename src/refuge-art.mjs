@@ -1,3 +1,4 @@
+import { drillFloor } from './dodge-art.mjs'
 import { pilotArchive } from './pilot-art.mjs'
 import { annex } from './hangar-art.mjs'
 import * as T from 'three'
@@ -680,6 +681,7 @@ export function createShelter(scene, fixtures, target) {
   const refreshBay = annex(root, maps, random)
   const refreshBoard = workshop(root, maps, b)
   const archive = pilotArchive(root, maps)
+  const exercise = drillFloor(root, maps)
   b.flush()
   finishMetal(room, maps)
   for (const obj of room.children) {
@@ -758,6 +760,7 @@ export function createShelter(scene, fixtures, target) {
     refreshBay(game)
     refreshBoard(game?.base)
     archive(game)
+    exercise(game)
     const series = game?.range?.series
     const refresh = previousSeries !== series || previousShots !== game?.shots
     previousSeries = series
@@ -779,7 +782,7 @@ export function createShelter(scene, fixtures, target) {
         })
       }
       mesh.position.set(x, y, z)
-      mesh.visible = !game?.watch
+      mesh.visible = !game?.watch && !game?.drill
     }
     const pulse = 0.98 + 0.02 * Math.sin(time * 5) + 0.016 * Math.sin(time * 12)
     amber.color.set(game?.watch ? 0xff391e : 0xffad59)

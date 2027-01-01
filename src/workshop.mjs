@@ -1,4 +1,5 @@
 import './workshop.css'
+import { factoryLength, lengthLabel } from './weapon-scale.mjs'
 import { planLimit, planSlots } from './weapon-plans.mjs'
 import { weapons, compatible, standard, tuned } from './armory.mjs'
 import { families, familyGuns, fireModes } from './weapon-catalog.mjs'
@@ -59,7 +60,7 @@ export function arsenal(p) {
       return `<button class="rack-card" data-action="gun-${id}" aria-pressed="${selected}">
       <span class="rack-name">${s.name} <i>${selected ? 'Équipé' : s.code !== standard ? 'Modifié' : 'Série'}</i></span>
       <span class="rack-plate"><img src="${plates['./art/armory/' + id + '.webp']}" alt=""></span>
-      <span class="rack-mode">${fireModes[s.mode]} · ${format(s.reload, 2)} s au rechargement</span>
+      <span class="rack-mode">${fireModes[s.mode]} · ${format(s.reload, 2)} s · ${lengthLabel(factoryLength[id])} de série</span>
       <span class="rack-facts">${cards.map((v, i) => `<span><b>${values[i]}</b>${v}</span>`).join('')}</span>
     </button>`
     })
@@ -103,7 +104,7 @@ export function workshop(p) {
     .map((id) => button(id, weapons[id].name, p.weapon === id))
     .join('')}</div>
   <div id="bench-view" role="group" aria-label="Aperçu de l’arme"><span>Aperçu en cours…</span></div>
-  <div class="bench-tools"><span>Glisser pour tourner</span>
+  <div class="bench-tools"><span><b id="bench-length" aria-live="polite"></b>Glisser pour tourner</span>
    <button id="bench-minus" aria-label="Réduire">−</button><button id="bench-centre">Recentrer</button><button id="bench-plus" aria-label="Agrandir">+</button></div>
   <div class="bench-values">
   ${line('Dégâts', qty(s))}
@@ -169,7 +170,14 @@ export async function inspectWeapon(p) {
     if (!host.isConnected || !host.closest('dialog[open]')) return
     if (view?.canvas?.getContext('webgl2')?.isContextLost()) view = null
     view ??= presentation()
-    view.install(host, tuned(p.weapon, p.mods))
+    const mm = view.install(host, tuned(p.weapon, p.mods))
+    const measurement = document.getElementById('bench-length')
+    if (measurement) {
+      const diff = mm - factoryLength[p.weapon]
+      measurement.textContent =
+        lengthLabel(mm) + (diff ? ' (' + (diff > 0 ? '+' : '') + diff + ' mm)' : '') + ' · '
+      measurement.title = 'Longueur équipée, variation par rapport à la série'
+    }
     const { canvas } = view
     const refresh = () => view.draw(orientation, elevation, zoom)
     let drag

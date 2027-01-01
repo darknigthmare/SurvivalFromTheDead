@@ -1,3 +1,6 @@
+import { cockpitClock } from './cockpit.mjs'
+import { wakeCabin } from './cabin-wake.mjs'
+import { startAssists, advanceAssists } from './team-aid.mjs'
 import { cargoPlace } from './cargo-layout.mjs'
 import { flyParis, parisUse, teamParisStep, parisView } from './paris.mjs'
 import { prepareJump, rollFilm } from './halo.mjs'
@@ -59,7 +62,19 @@ import { equippedMods } from './armory.mjs'
 
 const dt = 1 / 60
 const axes = (n) => (Number.isFinite(n) ? clamp(n, -1, 1) : 0)
-const taps = ['use', 'melee', 'reload', 'heal', 'jump', 'ration', 'decoy', 'antidote', 'carry', 'build']
+const taps = [
+  'use',
+  'melee',
+  'reload',
+  'heal',
+  'aid',
+  'jump',
+  'ration',
+  'decoy',
+  'antidote',
+  'carry',
+  'build',
+]
 export function readCommand(input, prev = {}) {
   if (!input || typeof input !== 'object' || Array.isArray(input)) input = {}
   const clean = {
@@ -367,6 +382,7 @@ export function teamStep(g, commands = []) {
   }
   const inputs = g.squad.map((p) => readCommand(p.disconnected ? null : commands?.[p.slot]))
   if (g.phase === 'refuge') return prepareStep(g, inputs, dt)
+  if (g.phase === 'plane' && !g.flight) cockpitClock(g, dt)
   if (g.phase === 'plane' && g.flight) {
     select(g, team[0])
     if (flightClock(g, dt)) return launch(g)
@@ -388,6 +404,7 @@ export function teamStep(g, commands = []) {
   if (g.phase === 'metro') g.metro.clock += dt
   if (['metro', 'ground', 'heights', 'bunker', 'alps', 'paris', 'earth'].includes(g.phase))
     handleCarries(g, inputs)
+  if (g.phase !== 'plane') startAssists(g, inputs)
   // Faire jouer les survivants du début de la frame avant les délais de
   // secours. Une explosion peut toucher un autre joueur pendant cette boucle.
   for (const p of team) {
@@ -444,6 +461,7 @@ export function teamStep(g, commands = []) {
     return
   }
   select(g, leader)
+  if (g.phase === 'plane') wakeCabin(g, dt)
   if (g.phase === 'ground') g.hooks.simulate(g, null, dt)
   if (g.slabs && (g.phase === 'ground' || g.phase === 'bunker')) structureStep(g)
   if (g.phase === 'heights') {
@@ -454,6 +472,7 @@ export function teamStep(g, commands = []) {
   } else updateActors(g, dt)
   if (g.phase === 'ground' || g.phase === 'heights') reconcileSeats(g)
   markDown(g)
+  advanceAssists(g, dt)
   checkCarriers(g)
   if (g.phase === 'ground') admitPatient(g, dt)
   const survivor = chooseLeader(g.squad)
@@ -484,10 +503,14 @@ export function teamStep(g, commands = []) {
 
 // État de rendu uniquement. Ne pas sérialiser le graphe de navigation ou les cibles IA.
 const actorKeys =
-  'id kind hp x y z floor yaw speed crouch lean attack dead hit plates dash climb sleep scream height radius limp impact lost severAt sever windup recover stagger'.split(
+  'id kind hp x y z floor yaw speed crouch lean attack dead hit plates dash climb sleep scream height radius limp impact lost severAt sever windup recover stagger latent crawl alert brace rest rise'.split(
     ' ',
   )
-const actorState = (a) => Object.fromEntries(actorKeys.map((k) => [k, a[k]]))
+const actorState = (a) => {
+  const row = {}
+  for (const key of actorKeys) if (a[key] !== undefined) row[key] = a[key]
+  return row
+}
 // Les objets de visibilité sont immuables pendant une seule diffusion.
 // Garder deux projections distinctes d'une même personne selon le camp.
 export function broadcastCache() {
@@ -501,10 +524,10 @@ function project(map, build) {
     return v
   }
 }
-export function snapshot(g, slot, cache) {
+export function snapshot(g, slot, cache, events = g.events) {
   const p = g.squad[slot]
   if (g.wings && p.airborne) {
-    const { state, slot: seat, flight } = cargoState(g, p)
+    const { state, slot: seat, flight } = cargoState(g, p, events)
     const view = snapshot(state, seat, cache)
     view.flightCode = flight
     view.airOffset = state.airOffset
@@ -541,6 +564,7 @@ export function snapshot(g, slot, cache) {
         parkour: a.parkour ?? null,
         trauma: a.trauma,
         treatment: a.treatment,
+        assist: a.assist,
         disconnected: a.disconnected,
         kind: 'player',
         pitch: a.pitch,
@@ -580,6 +604,7 @@ export function snapshot(g, slot, cache) {
     ...nyFrame(g),
     flight: g.phase === 'plane' && g.flight ? { ...g.flight, crank: p.handle ?? 0 } : null,
     flightReport: p.manifest ?? g.flightReport,
+    cockpit: g.phase === 'plane' || g.phase === 'drop' ? (g.cockpit ?? null) : null,
     transport: g.transport,
     metro: metroSnapshot(g.metro),
     front: frontSnapshot(g),
@@ -648,6 +673,6 @@ export function snapshot(g, slot, cache) {
     raid: p.raid,
     mode: 'coop',
     rivals: 0,
-    events: g.events.filter((e) => (!e.wing || !g.duel) && (e.slot == null || e.slot === p.slot)),
+    events: events.filter((e) => (!e.wing || !g.duel) && (e.slot == null || e.slot === p.slot)),
   }
 }

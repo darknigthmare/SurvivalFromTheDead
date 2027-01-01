@@ -43,7 +43,7 @@ export class Effects {
     if (e.type === 'sever' || (!e.plated && e.kind !== 'rival')) return
     if (e.x == null) return
     for (let i = 0; i < 9; i++) {
-      const radius = 0.016 + Math.random() * 0.038
+      const radius = e.plated ? 0.004 + Math.random() * 0.015 : 0.016 + Math.random() * 0.038
       const color = new T.Color(!gore || e.plated || i % 4 === 0 ? 0xffbe6e : 0x90231a)
       this.particles.push({
         x: e.x,
@@ -52,9 +52,9 @@ export class Effects {
         start: t,
         radius,
         color,
-        dx: Math.random() * 5 - 2.5,
+        dx: (e.dx || 0) * 2 + Math.random() * 5 - 2.5,
         dy: Math.random() * 3,
-        dz: Math.random() * 5 - 2.5,
+        dz: (e.dz || 0) * 2 + Math.random() * 5 - 2.5,
       })
     }
     if (this.particles.length > 128) this.particles.splice(0, this.particles.length - 128)

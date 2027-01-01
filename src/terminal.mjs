@@ -148,7 +148,7 @@ function mapView(c, g, s, f) {
     green,
     181,
   )
-  label(c, f.nav, 143, 34, 18, paper, 183)
+  label(c, g.player.assist || g.player.treatment ? f.alert : f.nav, 143, 34, 18, paper, 183)
   label(
     c,
     f.urgent ||
@@ -203,7 +203,7 @@ function print(c, g, s, hud, f, large) {
   if (s.largeText || f.listening) {
     const text = f.urgent || f.action || f.alert || hud.messages.find((m) => m.until > g.time)?.label
     const cue = f.listening
-    const cueText = cue?.label ?? f.nav
+    const cueText = p.assist || p.treatment ? f.alert : (cue?.label ?? f.nav)
     if (large && !cue) {
       c.save()
       c.beginPath()
@@ -211,7 +211,7 @@ function print(c, g, s, hud, f, large) {
       c.clip()
       mapView(c, g, s, f)
       c.restore()
-      label(c, f.nav, 141, 20, 25, paper, 183)
+      label(c, cueText, 141, 20, 25, paper, 183)
       label(
         c,
         text || (f.pointer ? f.pointer.metres + ' m   /   ' + f.heading + '°' : f.status),

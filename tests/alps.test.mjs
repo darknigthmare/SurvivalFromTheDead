@@ -247,7 +247,10 @@ function expedition(stop, { seed = 113, sprint = false, combat = false } = {}) {
         .sort((a, b) => distance(a, p) - distance(b, p))[0]
       if (threat) {
         p.yaw = Math.atan2(p.x - threat.x, p.z - threat.z)
-        p.pitch = Math.atan2(threat.y + 1.49 - p.y - 1.6, distance(p, threat))
+        p.pitch = Math.atan2(
+          threat.y + (threat.plates ? threat.height * 0.84 : 1.49) - p.y - 1.6,
+          distance(p, threat),
+        )
         control = {
           ...control,
           forward: 0,

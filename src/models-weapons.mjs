@@ -1,3 +1,4 @@
+import { fitHandgun } from './weapon-scale.mjs'
 import { tuned } from './armory.mjs'
 import {
   finish,
@@ -246,7 +247,7 @@ function handguard(g, color, smg, length, device) {
   g.rail(orange, 0, -0.001, tip + 0.018, 0.074, 0.072, 0.009, 0.016)
   g.tube(black, [0, 0, tip], [0, 0, tip - 0.091], 0.016, 12)
   g.tube(steel, [0, 0, tip - 0.046], [0, 0, tip - 0.054], 0.02, 12)
-  g.tube(gunmetal, [0, 0, tip - 0.061], [0, 0, tip - 0.159], 0.023, 12)
+  g.tube(gunmetal, [0, 0, tip - 0.061], [0, 0, tip - 0.16], 0.023, 12)
   for (let i = 0; i < 4; i++)
     g.tube(black, [0, 0, tip - 0.068 - i * 0.008], [0, 0, tip - 0.072 - i * 0.008], 0.024, 12)
   if (device) return tip - 0.16
@@ -261,7 +262,7 @@ function handguard(g, color, smg, length, device) {
 }
 
 function shotgunBarrel(g, pump) {
-  g.tube(black, [0, 0.01, -0.032], [0, 0.01, -0.522], 0.021, 12)
+  g.tube(black, [0, 0.01, -0.032], [0, 0.01, -0.523], 0.021, 12)
   g.tube(steel, [0, -0.034, -0.032], [0, -0.034, -0.368], 0.018, 12)
   g.rail(steel, 0, 0.029, -0.272, 0.014, 0.012, 0.493)
   g.rail(gunmetal, 0, -0.01, -0.447, 0.05, 0.09, 0.024)
@@ -613,16 +614,18 @@ function fire(gun, z) {
 
 // Short-lived empty cases are local to the view model. Allocate a small pool
 // once so firing continuously does not churn GPU buffers.
-function ejector(gun, pump, smg) {
+function ejector(gun, pump, smg, fit) {
   const shape = new Surface(metal)
   const r = pump ? 0.01 : 0.005,
-    h = pump ? 0.055 : smg ? 0.022 : 0.037
+    h = pump ? 0.055 : fit ? 0.018 : smg ? 0.022 : 0.037
+  const port = fit ? [0.021, fit.y(0.018), fit.z(0.032)] : [0.043, 0.01, 0.054]
   shape.tube(pump ? 0x96281f : brass, [0, -h / 2, 0], [0, h / 2, 0], r)
   shape.tube(0xedbc5c, [0, -h / 2, 0], [0, -h / 2 - 0.004, 0], r * 1.1)
   shape.tube(black, [0, h / 2, 0], [0, h / 2 + 0.001, 0], r * 0.72)
   const geometry = shape.build(0.062)
   const pool = Array.from({ length: pump ? 1 : 3 }, () => {
     const shell = new THREE.Mesh(geometry, materials.weapon)
+    shell.name = 'spent-case'
     gun.add(shell)
     return { shell, start: -1 }
   })
@@ -645,7 +648,7 @@ function ejector(gun, pump, smg) {
       const t = time - start
       shell.visible = t >= 0 && t < 0.195
       if (!shell.visible) continue
-      shell.position.set(0.043 + t * 1.6, 0.01 + 1.41 * t - 4.9 * t * t, 0.054 + t * 0.21)
+      shell.position.set(port[0] + t * 1.6, port[1] + 1.41 * t - 4.9 * t * t, port[2] + t * 0.21)
       shell.rotation.set(t * 31, t * 17, t * 38)
     }
   }
@@ -703,8 +706,12 @@ export function createWeapon(id, spec = tuned(id), inspect = false) {
       for (const sign of [-1, 1]) main.rail(color, sign * 0.032, 0.083, 0.025, 0.007, 0.044, 0.032, 0.004)
     }
   } else dot = sight(main, gun, smg)
-  const tip = muzzle(main, spec, end)
+  const crown = muzzle(main, spec, end)
+  const fit = pistol && fitHandgun(gun, [main, slide, action])
+  const tip = fit ? fit.z(crown) : crown
   gun.userData.tip = tip
+  gun.userData.bore = fit ? fit.y(0.008) : pump ? 0.01 : 0
+  gun.userData.receiverIndices = main.vertices.length
   if (inspect) {
     mesh(main, gun).name = 'receiver'
     mesh(slide, gun).name = pump ? 'pump' : 'magazine'
@@ -727,13 +734,15 @@ export function createWeapon(id, spec = tuned(id), inspect = false) {
   const digits = grip(hands, true, gripZ, fingers)
   const bareIndexCount = hands.vertices.length
   const dial = watch(hands, gripZ)
-  mesh(main, gun)
+  mesh(main, gun).name = 'receiver'
   const support = mesh(hands, gun, materials.fabric)
   support.userData.bareIndexCount = bareIndexCount
   support.add(dial)
   const magazine = mesh(slide, gun)
   const flash = fire(gun, tip)
-  const eject = ejector(gun, pump, smg)
+  flash.name = 'muzzle-flash'
+  flash.position.y = gun.userData.bore
+  const eject = ejector(gun, pump, smg, fit)
   const hand = mesh(fingers, gun, materials.fabric)
   articulateGlove(hand, digits, gripZ)
   const bolt = mesh(action, gun)
@@ -766,7 +775,7 @@ export function createWeapon(id, spec = tuned(id), inspect = false) {
     gun,
     pump,
     smg,
-    axis,
+    axis: fit ? fit.y(axis) : axis,
     dot,
     dial,
     flash,
@@ -792,10 +801,12 @@ export function createWeapon(id, spec = tuned(id), inspect = false) {
 // simplified receiver so a squad at long range costs no extra draw calls.
 export function equipModel(bones, spec) {
   const gun = createWeapon(spec.id, spec, true)
-  const scale = 0.825
+  // Seat the butt against the shoulder instead of shrinking the entire
+  // assembly to hide it inside the chest. Keep a little bend at the elbow.
+  const rear = new THREE.Box3().setFromObject(gun).max.z
+  bones.receiver.position.z = spec.family === 'pistol' ? -0.411 : 0.09 - rear - 0.046
   gun.name = 'field-weapon'
   gun.position.set(0, 0.067, -0.09)
-  gun.scale.setScalar(scale)
   bones.receiver.add(gun)
   const coating = materials.weapon.clone()
   coating.fog = true
@@ -812,13 +823,12 @@ export function equipModel(bones, spec) {
   if (magazine) {
     bones.magazine.add(magazine)
     magazine.position.set(0, 0.101, 0.027)
-    magazine.scale.setScalar(scale)
   }
   const glow = spec.flash === 1 ? null : materials.flash.clone()
   if (glow) glow.opacity *= spec.flash
   return {
     glow,
-    tip: gun.userData.tip * scale - 0.342,
+    muzzle: new THREE.Vector3(0, gun.userData.bore, gun.userData.tip).add(gun.position),
     animate(recoil) {
       bolt.position.z = recoil * 0.046
       if (pump) pump.position.z = recoil * 0.075

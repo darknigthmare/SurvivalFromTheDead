@@ -145,6 +145,7 @@ export class GameClient {
       this.gun.traverse(simplifyMaps)
     }
     this.controls.player = g.player
+    if (this.controls.aid) this.controls.aid.hidden = true
     this.accumulator = 0
     this.smooth = 0
     this.sampleWindow = 0
@@ -285,6 +286,7 @@ export class GameClient {
   render() {
     const { scene, camera, renderer, game: g, settings: s } = this,
       p = g.player
+    if (this.controls.aid) this.controls.aid.hidden = !(p.assist || p.assistTarget != null)
     const aspect = innerWidth / innerHeight
     const scale =
       s.quality === 'low' ? 0.55 : s.quality === 'high' ? Math.min(devicePixelRatio, 1.6) : this.scale
@@ -311,7 +313,7 @@ export class GameClient {
     const bob = s.motion ? Math.sin(g.time * 14) * 0.005 * p.speed * (1 - p.aim) : 0
     const eyePosition = shoulder(p)
     const boarding = g.tokyo?.journey?.stage === 'boarding'
-    const handsBusy = boarding || g.earth?.bike?.mounted || p.treatment
+    const handsBusy = boarding || g.drill || g.earth?.bike?.mounted || p.treatment || p.assist
     camera.position.set(eyePosition.x, p.y + eyeLine(p) + bob * (1 - low(p) * 0.63), eyePosition.z)
     camera.rotation.set(p.pitch, p.yaw, 0, 'YXZ')
     if (g.flight && s.motion) {
@@ -386,6 +388,7 @@ export class GameClient {
     }
     const active = new Set()
     renderFleet(this, g, active)
+    const packed = this.economy && g.actors.length > 38
     const update = (body, model, playable = false) => {
       active.add(body)
       model.visible = true
@@ -405,6 +408,8 @@ export class GameClient {
       if (
         !playable &&
         !body.dead &&
+        !body.rest &&
+        !body.assist &&
         !body.windup &&
         !body.stagger &&
         !body.recover &&
@@ -429,6 +434,16 @@ export class GameClient {
             : 0,
         crouch: low(body),
         lean: body.lean,
+        crowded: packed && !!strikes[body.kind],
+        distant: packed && !!strikes[body.kind] && (body.x - p.x) ** 2 + (body.z - p.z) ** 2 > 289,
+        rest: body.rest,
+        rise: body.rise,
+        latent: body.latent,
+        alert: body.alert,
+        crawl: body.crawl,
+        brace: body.brace,
+        assist: body.assist,
+        slot: body.slot,
         windup: body.windup,
         recover: body.recover,
         stagger: body.stagger,
@@ -612,6 +627,7 @@ export class GameClient {
     }
     if (
       !departingFerry &&
+      !g.drill &&
       !g.turned &&
       !boarding &&
       !g.earth?.bike?.mounted &&
@@ -624,12 +640,12 @@ export class GameClient {
       g.phase !== 'drop'
     ) {
       this.keylight.position.set(-32, 51, -167).applyQuaternion(camera.quaternion.clone().invert())
-      this.keylight.color.set(g.vault ? 0xafdeea : cabin ? 0xff654b : this.night ? 0xa2c8ff : 0xffd7aa)
+      this.keylight.color.set(g.vault ? 0xafdeea : cabin ? 0xffd0b1 : this.night ? 0xa2c8ff : 0xffd7aa)
       const rain = cabin ? 0 : g.weather?.rain || 0
       this.keylight.color.lerp(stormTint, rain)
-      this.keylight.intensity = g.vault ? 1.2 : cabin ? 2.45 : this.night ? 1.25 : 3.3 - rain * 1.45
-      this.fill.intensity = g.vault ? 0.86 : cabin ? 1.24 : this.night ? 1.02 : 1.55
-      this.fill.groundColor.set(cabin ? 0xd33f27 : this.night ? 0x52667a : 0xa59486)
+      this.keylight.intensity = g.vault ? 1.2 : cabin ? 1.82 : this.night ? 1.25 : 3.3 - rain * 1.45
+      this.fill.intensity = g.vault ? 0.86 : cabin ? 1.61 : this.night ? 1.02 : 1.55
+      this.fill.groundColor.set(cabin ? 0x956960 : this.night ? 0x52667a : 0xa59486)
       this.flare.intensity = muzzle * 1.6
       this.gunScene.environmentIntensity = this.scene.environmentIntensity
       if (!laserOn) animateWeapon()
@@ -642,7 +658,8 @@ export class GameClient {
       gl.flush()
     }
     this.hud.draw(g, camera, showSelf, laserPoint)
-    if (s.diegetic) (this.receiver ??= new Receiver()).draw(this)
+    if (g.drill) this.nextPing = 0
+    else if (s.diegetic) (this.receiver ??= new Receiver()).draw(this)
     else if (this.controls.hold.listen && !g.turned && !g.intro && !g.warming && !g.ferryFilm && !g.railFilm)
       listenTo(this, g, readField(g, s), this.sound, true)
     else this.nextPing = 0

@@ -1,4 +1,4 @@
-# Massilia 0.12 · Sortir ensemble
+# Massilia 0.14 · Sortir ensemble
 
 Les expéditions incluent [Manhattan](MANHATTAN.md). Consultez le [récepteur](DIEGESE.md) avec **I** et parcourez les balises avec **E** pour guider votre escouade. Refermez-le avant de relever un équipier. **L** abaisse la posture. Au ponton, les deux camps peuvent proposer une [trêve](DERNIERE-VEDETTE.md). Les permissions et les reçus du [registre partagé](REGISTRE.md) nécessitent une configuration sur les deux serveurs.
 
@@ -50,6 +50,8 @@ Le serveur calcule les tirs sans dommages entre alliés. Le poste vaut un point 
 Une escouade de deux à quatre personnes partage les caisses, les portes et les décisions de trajet. Le premier saut entraîne tout le groupe. Chaque joueur garde ses propres munitions, soins, blessures et objets. Les touches ci-dessous sont celles de la configuration initiale.
 
 ## Secourir un équipier
+
+Si votre partenaire tient debout avec un bras blessé, placez-vous face à lui à 2 m maximum et appuyez sur **N** pour [comprimer sa plaie](SOINS.md#comprimer-le-bras-dun-partenaire). Restez immobiles. Avec deux bras atteints, **R** change le côté traité. Vous pouvez tous deux annuler avec **N**. En cas de coupure du soignant, un autre équipier peut reprendre la compression en cours. Seule la trousse du soignant qui termine est consommée.
 
 Dans la soute, en ville ou dans le métro, approchez-vous à moins de 2,5 m de votre équipier à terre. Gardez-le en vue et appuyez une fois sur **E**. La réanimation prend deux secondes. Un second appui l’interrompt. L’équipier se relève avec 55 PV, sans infection ni saignement. Une seule réanimation est comptée, même si deux joueurs interviennent ensemble.
 

@@ -19,7 +19,7 @@ for (const path of ['dist-web', 'node_modules/ws']) {
 const windows = [
   '@echo off',
   'cd /d "%~dp0"',
-  'echo MASSILIA 0.13 - HEBERGER ET JOUER',
+  'echo MASSILIA 0.14 - HEBERGER ET JOUER',
   'choice /c 23468 /n /m "Nombre de joueurs [2,3,4 ou 6,8 en PvP] : "',
   'set /a N=%errorlevel%+1',
   'if "%N%"=="6" set N=8',
@@ -36,7 +36,7 @@ await writeFile(folder + '/Jouer.cmd', windows.join('\r\n'))
 const resumeWindows = [
   windows[0],
   windows[1],
-  'echo MASSILIA 0.13 - REPRISE',
+  'echo MASSILIA 0.14 - REPRISE',
   ...windows.slice(7).map((line) => line.replace('--listen %N%', '--resume')),
 ]
 await writeFile(folder + '/Reprendre.cmd', resumeWindows.join('\r\n'))
@@ -64,12 +64,16 @@ exec node scripts/serve.mjs --listen "$size"
 await writeFile(folder + '/Jouer.command', unix, { mode: 0o755 })
 await writeFile(
   folder + '/LIRE-MOI.txt',
-  `SURVIVAL FROM THE DEAD    /    MASSILIA 0.13    /    HÉBERGER ET JOUER
+  `SURVIVAL FROM THE DEAD    /    MASSILIA 0.14    /    HÉBERGER ET JOUER
 
 I déplie le terminal. E change la balise sur le terminal ouvert.
 Rabattez-le avec I puis utilisez E pour agir. L active la marche accroupie.
 À New York, récupérez A et B puis rejoignez X ou Y ensemble.
 M ouvre la carte, B ouvre le sac. En équipe, le temps continue dans les menus.
+H vous soigne. N comprime la plaie au bras d’un allié à moins de 2 m.
+R change de bras si les deux sont touchés, N interrompt le geste.
+En cas de coupure du soignant, un autre équipier peut prendre la relève.
+Seul celui qui termine la compression utilise une trousse.
 
 Un seul ordinateur héberge la partie et peut aussi jouer. Les autres rejoignent
 le salon avec un navigateur compatible WebGL 2 sur le même réseau de confiance.
@@ -142,7 +146,7 @@ L’équipement solo reste dans le navigateur.
 CHANGER DE PC HÔTE OU REPRENDRE
 Pendant la partie sur invitation, dans la fenêtre du serveur, tapez S puis Entrée.
 Le serveur s’arrête. Conservez le fichier Relais.massilia ou copiez-le à côté du
-lanceur sur le nouveau PC, dans une nouvelle extraction du paquet 0.13. Lancez
+lanceur sur le nouveau PC, dans une nouvelle extraction du paquet 0.14. Lancez
 Reprendre.cmd ou sh Reprendre.command et partagez la nouvelle invitation.
 Rejoignez dans le même ordre pour retrouver vos places. Il faut au moins deux
 joueurs. Le dernier point automatique date normalement de moins de 5 s de jeu.

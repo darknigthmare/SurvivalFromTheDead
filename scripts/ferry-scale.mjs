@@ -13,11 +13,12 @@ import { WebSocket } from 'ws'
 import { unpackFormation } from '../src/team-patch.mjs'
 
 const delayed = process.argv.includes('--retard')
+const protocol = process.argv.includes('--legacy') ? 1 : 2
 const wallOption = process.argv.find((a) => a.startsWith('--wall='))
 const seconds = Number(wallOption?.split('=')[1])
 if (wallOption && (!Number.isInteger(seconds) || seconds < 15 || seconds > 2700 || delayed))
   throw Error('Prévoir 15 à 2700 secondes, sans retard simulé.')
-const target = process.argv.slice(2).find((a) => a !== '--retard' && a !== wallOption)
+const target = process.argv.slice(2).find((a) => a !== '--retard' && a !== wallOption && a !== '--legacy')
 if (target && !['16', '32', '64', '100'].includes(target)) throw Error('Palier 16, 32, 64 ou 100 requis')
 const root = mkdtempSync(join(tmpdir(), 'vedette-wss-'))
 const cert = join(root, 'test.crt')
@@ -67,7 +68,16 @@ async function measure(n, resume = false) {
     }
     assert.equal(Number(invite?.[2]), n)
     if (wallOption)
-      return await watchFerry({ n, origin, ca, code: invite[1], key: invite[3], seconds, pid: host.pid })
+      return await watchFerry({
+        n,
+        origin,
+        ca,
+        code: invite[1],
+        key: invite[3],
+        seconds,
+        pid: host.pid,
+        protocol,
+      })
     const begin = performance.now()
     const stride = n > 32 ? 8 : n > 8 ? 6 : 4
     for (let i = 0; i < n; i++) {
@@ -82,7 +92,7 @@ async function measure(n, resume = false) {
         client.send(
           JSON.stringify({
             type: 'join',
-            patch: 1,
+            patch: protocol,
             size: n,
             ferry: true,
             code: invite[1],
@@ -95,7 +105,7 @@ async function measure(n, resume = false) {
       client.on('message', (raw) => {
         const { type, state: s, patch } = JSON.parse(raw)
         if (type !== 'frame') return
-        assert.equal(patch, 1)
+        assert.equal(patch, protocol)
         unpackFormation(s, history)
         const now = performance.now()
         slots.add(s.player.slot)

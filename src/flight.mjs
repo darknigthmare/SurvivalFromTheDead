@@ -2,7 +2,7 @@ import { steerPassenger } from './cabin-flow.mjs'
 import { aidInteraction, boardPatients } from './flight-aid.mjs'
 import { createFlight, advanceFlight } from './aircraft.mjs'
 import { createSpace, move, clamp, distance } from './sim-space.mjs'
-import { spawn } from './sim-actors.mjs'
+import { firstCase, turnPatient } from './cabin-wake.mjs'
 import { wound } from './sim-damage.mjs'
 import { placeCrate } from './sim-supplies.mjs'
 import {
@@ -23,27 +23,6 @@ import {
 let cabinSpace, aidSpace
 const ramp = (n) => clamp(n, 0, 1)
 const message = (g, text, type = 'message', pos) => g.events.push({ type, text, ...pos })
-// Leave reaction time even if the outbreak starts at the back of the plane.
-const positions = [-7.93, 1.34, 6.17]
-function outbreak(g, section, first = false) {
-  const index = sections.indexOf(section)
-  const f = g.flight
-  const target = f.passengers.find((a) => a.section === section && a.seated === 1 && !a.rescued)
-  if (!first && target) {
-    // A seat opens onto the aisle. Convert the occupant, never an
-    // additional copy of the same passenger or somebody already running.
-    f.passengers.splice(f.passengers.indexOf(target), 1)
-    spawn(g, 'walker', { x: Math.sign(target.x) * 0.267, z: target.z })
-  } else {
-    spawn(g, index === 0 && !first ? 'runner' : 'walker', { x: 0, z: positions[index] })
-  }
-  if (!first)
-    message(g, 'NEX-13 · ' + section + ' contaminé' + (index === 1 ? 'e' : ''), 'scream', {
-      x: 0,
-      z: positions[index],
-    })
-}
-
 export function boarding(g, kind) {
   const aid = kind === 'aid'
   const side = (g.seed >>> 1) & 1 ? -1 : 1
@@ -94,7 +73,7 @@ export function boarding(g, kind) {
         rescued: false,
       })
     }
-  outbreak(g, origin, true)
+  firstCase(g, origin)
   if (!aid) placeCrate(g, 'supply', { x: side * 1.35, z: 9.19 })
   placeCrate(g, 'medical', { x: -side * 1.56, z: -9.03 })
 }
@@ -165,7 +144,7 @@ function conditions(g, dt) {
     const leak = outlet(f)
     const wind = ramp((t - 8) * 3) * ramp((20 - t) / 6)
     for (const a of [...(g.squad ?? [p]), ...g.actors]) {
-      if (!a.hp) continue
+      if (!a.hp || a.rest) continue
       const d = distance(a, leak)
       // The galley bulkheads shield the ends of the cabin. Grasping a
       // rail, restraint or door handle allows a short action under pressure.
@@ -273,7 +252,11 @@ export function flightClock(g, dt) {
   // does a new set of affected compartments need to be allocated.
   if (Math.floor(g.phaseTime / 15) !== Math.floor(f.elapsed / 15)) {
     const next = advanceFlight(f, g.phaseTime - f.elapsed)
-    for (const section of next.infected) if (!f.infected.includes(section)) outbreak(g, section)
+    for (const section of next.infected) {
+      if (f.infected.includes(section)) continue
+      const changed = turnPatient(g, section)
+      if (!changed) message(g, 'NEX-13 · ' + section + ' évacué' + (section === 'cabine' ? 'e' : ''))
+    }
     f.infected = next.infected
   }
   f.elapsed = g.phaseTime

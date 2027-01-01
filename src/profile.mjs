@@ -1,3 +1,4 @@
+import { readDodges } from './dodge-record.mjs'
 import { promote, recount } from './careers.mjs'
 import { readPlans } from './weapon-plans.mjs'
 import { readMods, selectGun } from './armory.mjs'
@@ -200,6 +201,7 @@ export const initialBindings = {
   build: 'KeyX',
   antidote: 'KeyJ',
   carry: 'KeyK',
+  aid: 'KeyN',
   speak: 'KeyY',
   radio: 'KeyU',
 }
@@ -209,6 +211,7 @@ export function profile(data = {}) {
     credits: 250,
     mods: {},
     plans: {},
+    dodges: readDodges(data?.dodges),
     vaults: 0,
     evidence: 0,
     alpine: 0,
@@ -341,6 +344,7 @@ export function profile(data = {}) {
     'torch',
     'build',
     'antidote',
+    'aid',
     'carry',
     'speak',
     'radio',

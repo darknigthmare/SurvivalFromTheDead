@@ -105,6 +105,10 @@ export function fly(g, p, input, dt) {
   const port = portLanding(g)
   const drift = Math.min(1, d.altitude / 22)
   d.wind = port ? glideWind(g, p, d) : { x: 1.6 * drift, z: 0.55 * drift }
+  if (g.cockpit?.channel === 'guide' && d.open > 0) {
+    const factor = 1 - 0.72 * d.open
+    d.wind = { x: d.wind.x * factor, z: d.wind.z * factor }
+  }
   const smooth = Math.min(1, dt * (d.openedAt ? 3.9 : 2.6))
   d.bank += (r - d.bank) * smooth
   d.vx += ((r * Math.cos(p.yaw) - f * Math.sin(p.yaw)) * scale + d.wind.x - d.vx) * smooth

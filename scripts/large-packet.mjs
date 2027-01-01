@@ -1,3 +1,4 @@
+import { deltaRows } from './formation-delta.mjs'
 // En grand salon, un objet visible sur 50 écrans n'est sérialisé qu'une
 // fois par diffusion. Les listes restent filtrées pour chaque observateur.
 // L'identité de l'objet est la clé, jamais son numéro d'affichage.
@@ -17,6 +18,10 @@ export function largePacket(state, cache, history = null) {
     const lists = { mates, actors, crates }
     const parts = []
     for (const [k, list] of Object.entries(lists)) {
+      if (history.version === 2) {
+        parts.push('"' + k + '":[' + deltaRows(list, cache, history, k) + ']')
+        continue
+      }
       const previous = history[k]
       const current = new Map()
       const entries = list.map((item) => {
@@ -35,7 +40,9 @@ export function largePacket(state, cache, history = null) {
       history[k] = raw
     }
     return (
-      '{"type":"frame","patch":1,"state":' +
+      '{"type":"frame","patch":' +
+      (history.version === 2 ? '2' : '1') +
+      ',"state":' +
       JSON.stringify(personal).slice(0, -1) +
       ',' +
       parts.join(',') +

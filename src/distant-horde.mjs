@@ -1,6 +1,6 @@
 import { crossfire, relayPoint, investigate, hiddenRunoff, migrate } from './regional-alerts.mjs'
 import { clamp, clear, distance, walkingSpace } from './sim-space.mjs'
-import { districts } from './world-layout.mjs'
+import { districts, bounds } from './world-layout.mjs'
 import { audible, followScent } from './survival.mjs'
 import { floodAt } from './hazards.mjs'
 import { floorMap } from './heights-space.mjs'
@@ -145,7 +145,7 @@ function drift(g, level, zone, secondary = false) {
       const dx = Math.sin(angle + turn) * step,
         dz = Math.cos(angle + turn) * step
       const next = { x: a.x + dx, z: a.z + dz }
-      if (Math.max(Math.abs(next.x), Math.abs(next.z)) > 107) continue
+      if (Math.max(Math.abs(next.x), Math.abs(next.z)) > (zone === 'ground' ? bounds - 1 : 107)) continue
       if (site && location(next) !== site) continue
       if (
         zone === 'ground' &&

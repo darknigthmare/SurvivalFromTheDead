@@ -1,4 +1,4 @@
-# Héberger une escouade 0.13
+# Héberger une escouade 0.14
 
 Pour deux serveurs HTTPS, consultez le [guide de jumelage Docker et de relève WSS](HEBERGEMENT-PAIRE.md). Il inclut un essai isolé de marché et d’extraction sans publication. Sur invitation, le [journal de Manhattan](MANHATTAN.md#le-passage-de-léquipe-suivante) accompagne le Poste Nord.
 
@@ -128,6 +128,7 @@ node scripts/manhattan-smoke.mjs
 npm run smoke:scale
 COOP_PACKAGE=dist-coop npm run smoke:ferry
 COOP_PACKAGE=dist-coop npm run smoke:ferry -- 16 --retard
+COOP_PACKAGE=dist-coop node scripts/ferry-pair.mjs 16 --transfert
 ```
 
-Le premier test requiert OpenSSL. Il crée un certificat éphémère pour la boucle locale, le passe uniquement aux deux clients de test et vérifie l’accès avec et sans invitation. Il transfère la partie entre deux serveurs sur des ports différents. Le second contrôle le vote puis le saut en duo dans Chromium. La relève est testée avec deux processus serveur, une coupure brutale et un transfert volontaire. Le micro est simulé dans Chromium. Le test `smoke:scale` répartit les connexions entre des salons de quatre. Avec OpenSSL, `smoke:ferry` réunit au contraire chaque effectif sur une carte unique en WSS. L’option `--retard` simule des délais et des omissions de commandes. Les [résultats par palier](DERNIERE-VEDETTE.md#résultats-sur-la-boucle-locale) précisent les conditions de mesure. Ces essais locaux ne mesurent pas la latence Internet, la traversée de routeurs ou le comportement d’un fournisseur externe.
+Le premier test requiert OpenSSL. Il crée un certificat éphémère pour la boucle locale, le passe uniquement aux deux clients de test et vérifie l’accès avec et sans invitation. Il transfère la partie entre deux serveurs sur des ports différents. Le second contrôle le vote puis le saut en duo dans Chromium. La relève est testée avec deux processus serveur, une coupure brutale et un transfert volontaire. Le micro est simulé dans Chromium. Le test `smoke:scale` répartit les connexions entre des salons de quatre. Avec OpenSSL, `smoke:ferry` réunit au contraire chaque effectif sur une carte unique en WSS. L’option `--retard` simule des délais et des omissions de commandes. Les [mesures 0.14](DERNIERE-VEDETTE.md#latence-des-grands-salons-en-014) précisent les conditions de chaque essai. La dernière commande vérifie la relève avec deux services WSS sur la même machine et un [registre temporaire](HEBERGEMENT-PAIRE.md#qualification-de-dernière-vedette-à-grande-échelle). Ces essais locaux ne mesurent pas la latence Internet, la traversée de routeurs ou le comportement d’un fournisseur externe.

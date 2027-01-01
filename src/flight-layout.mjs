@@ -50,7 +50,7 @@ for (const crate of pallets) clinic.push({ ...crate, w: 1.2, d: 1.103, h: 1.343 
 export const flights = {
   cargo: [
     'Cargo',
-    `${cargoDuration} s pour rejoindre la rampe et fouiller la caisse. En escouade, le groupe vote pour son vol.`,
+    `${cargoDuration} s pour appeler la tour depuis le cockpit, fouiller la caisse et rejoindre la rampe. Deux corps sont déjà à bord.`,
   ],
   civil: [
     'Vol civil',

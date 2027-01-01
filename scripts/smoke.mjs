@@ -268,7 +268,7 @@ async function terminal() {
   await key('i')
   await until('Rabattre')
   await key('i')
-  await until('Rejoignez la rampe')
+  await until('Radio derrière')
   await page.keyboard.down('w')
   await until('Sauter en parachute')
   await page.keyboard.up('w')

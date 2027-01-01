@@ -374,8 +374,8 @@ export function outskirts(group, textures) {
       const x = col * 36,
         z = row * 36 - 62
       if (Math.hypot(x, z) > 530) continue
-      if (Math.abs(x) < 127 && z < 128) continue
-      const zz = z === 118 ? 128 : z
+      if (Math.abs(x) < 218 && z < 218) continue
+      const zz = z
       b.box(x, -1, zz, 36, 1.56, 36, 0x64615a, 0, 0, 0, 'rough')
       const buildings = r() > 0.18
       b.box(x, -0.21, zz, 31.9, 0.26, 31.9, buildings ? 0x948b81 : 0x49543a)

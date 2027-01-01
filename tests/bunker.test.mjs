@@ -38,7 +38,7 @@ function shoot(g, p) {
   const player = g.player,
     d = distance(player, p)
   player.yaw = Math.atan2(player.x - p.x, player.z - p.z)
-  player.pitch = Math.atan2((p.height ?? 1.6) * 0.68 - player.y - 1.6, d)
+  player.pitch = Math.atan2((p.height ?? 1.6) * (p.plates ? 0.84 : 0.68) - player.y - 1.6, d)
 }
 function walk(g, to, { sprint = false, fight = false, radius = 1.2 } = {}) {
   const p = g.player,

@@ -16,17 +16,27 @@ export const cargo = Object.freeze({
   aisle: 2.18,
   propeller: 4.12,
 })
+export const station = Object.freeze({
+  lane: 0.643,
+  post: 0.38,
+  gateway: 0.9,
+  doorHeight: 2.144,
+  front: 11.42,
+})
 export const portholes = [1, 4, 7, 10]
 export const supply = Object.freeze({ x: -1.305, z: 2.65 })
 // A low lip stops walking at the edge, never blocks the scripted exit.
 // Every rack, case or jump seat stays outside the same clear central aisle.
 export const hold = [
-  { x: 0, z: cargo.front + 0.1, w: 4, d: 0.2, h: 3 },
+  { x: 0, z: station.front + 0.1, w: 4, d: 0.2, h: 3 },
+  { x: 0, z: 8.68, w: station.post, d: 1.28, h: 2.74 },
   { x: 0, z: cargo.lip - 0.1, w: 4, d: 0.2, h: 0.045 },
   { x: 1.33, z: 4.866, w: 0.48, d: 1.071, h: 1.944 },
   { x: supply.x, z: supply.z, w: 0.43, d: 0.875, h: 0.65 },
   ...[-1, 1].flatMap((s) => [
-    { x: s * 0.834, z: 8.04, w: 0.241, d: 0.29, h: 1.78 },
+    { x: s * 1.35, z: 8.78, w: 0.52, d: 1.16, h: 2.74 },
+    { x: s * 1.457, z: 10.72, w: 0.244, d: 3.74, h: 2.74 },
+    { x: s * 1.057, z: 10.579, w: 0.532, d: 0.72, h: 1.486 },
     { x: s * (cargo.width / 2 + 0.1), z: 0.4, w: 0.2, d: 16, h: 3 },
     { x: s * (cargo.aisle / 2 + 0.25), z: (cargo.front + cargo.hinge) / 2, w: 0.5, d: cargo.floor, h: 0.52 },
     { x: s * 1.35, z: 7.54, w: 0.52, d: 1.32, h: 1.98 },

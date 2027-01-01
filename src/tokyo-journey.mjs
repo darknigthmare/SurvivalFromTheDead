@@ -1,3 +1,4 @@
+import { enterWard } from './tokyo-ward.mjs'
 import { createSpace, navigator, distance, clear, clamp } from './sim-space.mjs'
 import { spawn } from './sim-actors.mjs'
 import { placeCrate } from './sim-supplies.mjs'
@@ -198,11 +199,8 @@ export function travel(g, input, dt, pickup) {
         return
       }
   if (r.stage === 'arrival' && near(destination(r.route))) {
-    g.prompt = { action: 'use', text: 'Y · Finir l’évacuation' }
-    if (input.use) {
-      g.extraction = { exit: { ...destination(r.route), kind: 'rail' }, progress: 1 }
-      return 'extracted'
-    }
+    g.prompt = { action: 'use', text: 'Y · Descendre dans le quartier' }
+    if (input.use) enterWard(g)
     return
   }
   const item = focusedCase(g, p, 2.4)

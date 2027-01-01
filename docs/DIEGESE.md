@@ -1,5 +1,11 @@
 # Instruments et gestes de terrain
 
+## Nouveautés de la 0.14
+
+Au départ du cargo, retournez-vous pour trouver le cockpit. Au port, **I** puis **E** font défiler les trois postes de la rocade. Deux alimentations rendent le Dépôt Sud disponible si le mode autorise l’évacuation. Dans le quartier de Tokyo, vérifiez la fréquence du prochain objectif après le terminus.
+
+En escouade, la touche **N** ou le bouton tactile **Aide** lance ou annule la compression du bras d’un partenaire. Le récepteur nomme le partenaire, indique le côté et affiche la progression. **R** change le côté à soigner quand les deux bras sont atteints.
+
 ## Première sortie
 
 Les codes clavier suivent les positions physiques QWERTY. Sur un AZERTY français courant, les deux appuis correspondent aux emplacements **A** et **W**. Vous pouvez réaffecter les touches. **Paramètres → Grands caractères sur le terminal** agrandit les chiffres et donne la priorité aux instructions essentielles. Avec le son coupé, maintenez **O** pour lire la direction, les obstacles et la distance sur le boîtier. Le mode Hardcore conserve ses restrictions de guidage.

@@ -23,21 +23,20 @@ export function splitFormation(g, createTeam) {
       p.airborne = true
       Object.assign(p, cargoPlace(i, crew.length))
     })
-    if (crew.length > 42) w.actors[0].z = -4.88
     for (const k of ['squad', 'player', 'raid', 'hooks', 'navigate']) delete w[k]
     return w
   })
   g.intro = 0
 }
 
-export function cargoState(g, p) {
+export function cargoState(g, p, events = g.events) {
   const wing = g.wings?.[p.side - 1]
   if (!wing) return
   const squad = g.squad.filter((a) => a.side === p.side)
   const state = {
     ...wing,
     squad,
-    events: g.events.filter((e) => !e.wing || e.wing === p.side),
+    events: events.filter((e) => !e.wing || e.wing === p.side),
   }
   return { state, slot: squad.indexOf(p), flight: flights[p.side - 1] }
 }

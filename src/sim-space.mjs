@@ -80,7 +80,7 @@ function space(g) {
   if (g?.phase === 'metro' && g.metro?.space) return g.metro.space
   if (!g?.destructibles?.length) return g?.baseSpace ?? base
   if (g._space && g._space.version === g.coverVersion) return g._space
-  const extra = g.destructibles.filter((b) => b.hp > 0 && !b.open).map(footprint)
+  const extra = g.destructibles.filter((b) => b.hp > 0 && !b.open).map((b) => ({ ...footprint(b), panel: b }))
   const origin = g.baseSpace ?? base
   const road = origin.road.slice()
   block(road, extra)
@@ -135,7 +135,7 @@ function entry(a, dx, dz, from, to, p, left, right, back, front, height) {
   return enter
 }
 
-export function clear(a, b, startHeight, endHeight, padding = 0, g) {
+export function clear(a, b, startHeight, endHeight, padding = 0, g, occupant) {
   if (g?.phase === 'heights' && !g.heights.local && (startHeight || endHeight))
     return g.heights.sight(a, b, startHeight, endHeight, padding)
   const dx = b.x - a.x,
@@ -151,6 +151,17 @@ export function clear(a, b, startHeight, endHeight, padding = 0, g) {
       ? (map.cells[bucket(a.x) + bucket(a.z) * stride] ?? map.boxes)
       : map.boxes
   for (const box of nearby) {
+    // The target's own seat is represented by a full rectangular prism.
+    // Keep every other backrest, wall and stretcher in the sight test.
+    if (
+      occupant &&
+      box.height <= 1.55 &&
+      occupant.x > box.left &&
+      occupant.x < box.right &&
+      occupant.z > box.back &&
+      occupant.z < box.front
+    )
+      continue
     if (
       box.left >= maxX ||
       box.right <= minX ||
@@ -328,4 +339,17 @@ export function navigator(match) {
     }
     return waypoint
   }
+}
+
+// Short parabolic effects only need the collision buckets intersecting
+// their flight. Keep a reference to movable panels, never cache a player.
+export function nearbySurfaces(g, x, z, range) {
+  const map = g.phase === 'plane' && !g.flight ? cargoMap : space(g)
+  if (!map.cells) return []
+  const set = new Set()
+  for (let j = Math.max(0, bucket(z - range)); j <= Math.min(stride - 1, bucket(z + range)); j++) {
+    for (let i = Math.max(0, bucket(x - range)); i <= Math.min(stride - 1, bucket(x + range)); i++)
+      for (const b of map.cells[j * stride + i] ?? []) set.add(b)
+  }
+  return [...set]
 }

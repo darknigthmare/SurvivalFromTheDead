@@ -1,0 +1,125 @@
+import { spawn, random } from './sim-actors.mjs'
+import { distance, clamp } from './sim-space.mjs'
+import { cargo } from './cargo-layout.mjs'
+import { rows, seatX, sections } from './flight-layout.mjs'
+
+const smooth = (t) => {
+  const v = clamp(t, 0, 1)
+  return v * v * (3 - 2 * v)
+}
+
+// Rest, reaction and stand-up all belong to the same actor. No client timer,
+// no asynchronous spawn and no second copy on reconnect.
+function rest(g, kind, point, posture, alarm, fromLitter = false) {
+  const a = spawn(g, kind, point, point.id)
+  if (!a) return
+  const lift = fromLitter ? 0.724 : 0
+  const low = posture === 'seat' ? 1.285 : 0.486
+  a.bunk = {
+    x: a.x,
+    y: lift,
+    z: a.z,
+    angle: point.yaw,
+    base: low,
+    top: a.height,
+    alarm,
+    duration: fromLitter ? 2.16 : posture === 'seat' ? 1.56 : 2.06,
+  }
+  Object.assign(a, { rest: posture, rise: 0, y: lift, yaw: point.yaw, height: low })
+  return a
+}
+
+export function cargoPatients(g) {
+  const side = random(g) < 0.5 ? -1 : 1
+  const z = cargo.hinge + (1.25 * cargo.floor) / 12 + cargo.pitch * 4.5
+  rest(g, 'walker', { x: side * 1.39, z, yaw: (side * Math.PI) / 2 }, 'seat', 2.45)
+  // The extra crew member must not change the port's map seed.
+  const seed = g.seed
+  rest(g, seed % 3 === 1 ? 'runner' : 'walker', { x: -side * 0.945, z: -5.816, yaw: Math.PI }, 'floor', 11)
+  g.seed = seed
+}
+
+export function firstCase(g, section) {
+  const index = sections.indexOf(section)
+  const f = g.flight
+  if (f.aid) {
+    const z = [-5.22, 1.52, 5.83][index]
+    return rest(g, 'walker', { x: index === 1 ? -0.324 : 0.324, z, yaw: 0 }, 'floor', 2.8)
+  }
+  const z = rows[[8, 5, 2][index]]
+  return rest(g, 'walker', { x: f.side * seatX[0], z, yaw: 0 }, 'seat', 2.8)
+}
+
+export function turnPatient(g, section) {
+  const passengers = g.flight.passengers
+  const i = passengers.findIndex((a) => a.section === section && a.seated === 1 && !a.rescued)
+  if (i < 0) return
+  const guest = passengers[i]
+  // Use the passenger's identity, stretcher height and exact coordinates.
+  // Evacuating a compartment in time really removes this threat.
+  const actor = rest(g, 'walker', guest, guest.litter ? 'floor' : 'seat', g.phaseTime, !!guest.litter)
+  if (!actor) return
+  passengers.splice(i, 1)
+  if (g.flight.task?.target === guest) g.flight.task = null
+  return actor
+}
+
+function stimulus(g, a, crew) {
+  if (a.hit || a.impact) return 'blessure'
+  if (g.noise?.until > g.time && distance(g.noise, a) < 30 * (g.noise.radius ?? 1))
+    return g.noise.cockpit ? 'radio' : 'tir'
+  for (const p of crew) {
+    if (p.left || p.hp <= 0) continue
+    const d = distance(a, p)
+    if (d < (p.crouch > 0.55 ? 1.19 : 2.14)) return 'présence'
+    if ((p.speed > 5.4 && d < 5.24) || (p.melee > 0 && d < 4.2)) return 'bruit'
+  }
+  if (g.phaseTime + 1e-8 >= a.bunk.alarm) return 'alarme'
+}
+
+function rise(g, a, dt, crew) {
+  const b = a.bunk
+  if (!b.trigger) {
+    b.trigger = stimulus(g, a, crew)
+    if (!b.trigger) return
+    g.events.push({
+      type: 'scream',
+      x: a.x,
+      z: a.z,
+      text:
+        b.trigger === 'alarme' ? 'Alarme cabine · Un infecté se redresse' : 'Mouvement à bord · ' + b.trigger,
+    })
+  }
+  const t = Math.min(1, a.rise + dt / b.duration)
+  const slide = smooth((t - 0.18) / 0.69)
+  const destination = Math.sign(b.x) * (g.flight ? 0.21 : 0.366)
+  // Before committing to the aisle, wait briefly for someone to pass.
+  // A parked player cannot prevent a hostile from rising indefinitely.
+  const occupied = (p) => p.hp && !p.left && Math.abs(p.z - b.z) < 0.51 && Math.abs(p.x - destination) < 0.555
+  if (t > 0.298 && a.rise < 0.33 && (crew.some(occupied) || g.actors.some((o) => o !== a && occupied(o)))) {
+    b.pause = (b.pause ?? 0) + dt
+    if (b.pause < 0.68) return
+  }
+  const up = smooth((t - 0.134) / 0.84)
+  a.x = b.x + (destination - b.x) * slide
+  a.y = b.y * (1 - smooth((t - 0.274) / 0.566))
+  a.height = b.base + (b.top - b.base) * up
+  a.yaw = b.angle + (!b.angle ? Math.sign(b.x) * Math.sin(slide * Math.PI) * 0.82 : 0)
+  a.rise = t
+  if (t < 1) return
+  a.y = 0
+  a.height = b.top
+  a.cooldown = 0.39
+  a.think = 0
+  delete a.rest
+  delete a.rise
+  delete a.bunk
+}
+
+export function wakeCabin(g, dt) {
+  const crew = g.squad ?? [g.player]
+  for (const a of g.actors) {
+    if (!a.hp || !a.rest || !a.bunk) continue
+    rise(g, a, dt, crew)
+  }
+}

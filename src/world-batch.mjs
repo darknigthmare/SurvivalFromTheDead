@@ -40,7 +40,7 @@ export function batch(parent, textures, split = false) {
     // Découpage spatial des petits objets pour le rejet hors champ.
     const { x, z } = transform.position
     const cell =
-      split && Math.abs(x) < 111 && Math.abs(z) < 111 && !key
+      split && Math.abs(x) < 201 && Math.abs(z) < 201 && !key
         ? '/' + Math.floor(x / 40) + '/' + Math.floor(z / 40)
         : ''
     const id = shape + key + cell

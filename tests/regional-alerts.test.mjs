@@ -196,3 +196,11 @@ test('Une heure · 60 changements de secteur, une coupure en transit, une en cru
   assert.equal(changes, 60)
   t.diagnostic(JSON.stringify({ changes, wet, dry, actors: baseline.length, ...g.regional }))
 })
+
+test('Une horde reste mobile au-delà du premier périphérique quand le joueur descend au métro', () => {
+  const a = actor(8, 155, 130)
+  const surface = { actors: [a], rain: 0, flood: 0, noise: { x: 155, z: 137, until: 20 } }
+  const g = { phase: 'metro', time: 5, metro: { surface }, events: [] }
+  distantPulse(g)
+  assert.ok(a.z > 130)
+})

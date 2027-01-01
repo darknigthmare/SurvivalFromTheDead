@@ -9,7 +9,7 @@ const ledges = [...new Set(obstacles.map((o) => o.h).filter((h) => h <= handhold
 export const infected = {
   walker: { hp: 70, pace: 1.7, radius: 0.32, height: standing, damage: 9 },
   runner: { hp: 56, pace: 4.65, radius: 0.3, height: 1.72, damage: 7 },
-  brute: { hp: 235, pace: 1.35, radius: 0.46, height: 2.1, damage: 22 },
+  brute: { plates: 1, hp: 235, pace: 1.35, radius: 0.46, height: 2.1, damage: 22 },
   armored: { hp: 70, pace: 1.65, radius: 0.36, height: standing, damage: 13, plates: 1 },
   sleeper: { hp: 56, pace: 3.85, radius: 0.32, height: crouched, damage: 8, sleep: 1 },
   screamer: { hp: 64, pace: 2.15, radius: 0.32, height: standing, damage: 7 },
@@ -123,6 +123,7 @@ function traverse(g, a) {
 
 // Called on AI decision ticks after selecting a visible opponent.
 export function pursue(g, a, range) {
+  if (a.crawl || a.crawling) return
   if (a.kind === 'climber') vault(g, a, range)
   if (a.kind === 'screamer' && range <= 15 && g.time >= (a.readyAt ?? 0)) {
     a.call = { start: g.time, fired: false }

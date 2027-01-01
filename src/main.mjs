@@ -8,6 +8,8 @@ import './flight.css'
 import { arsenal, browseFamily, workshop, modAction, inspectWeapon, planPanel } from './workshop.mjs'
 import { changePlan } from './weapon-plans.mjs'
 import { equipRange } from './range-trial.mjs'
+import { startDrill, leaveDrill, isExercise } from './dodge.mjs'
+import { drillInfo, drillResult } from './dodge-ui.mjs'
 import { selectGun } from './armory.mjs'
 import { flights } from './flight-layout.mjs'
 import { flightResult } from './flight-panel.mjs'
@@ -74,6 +76,7 @@ const labels = {
   sprint: 'Courir',
   use: 'Interagir',
   heal: 'Se soigner',
+  aid: 'Comprimer la plaie d’un allié',
   reload: 'Recharger',
   melee: 'Corps à corps',
   map: 'Carte',
@@ -101,6 +104,8 @@ const invited = /^[A-F0-9]{6}(?:[2-9]|[1-9][0-9]|100)$/.test(invite)
 const locked = invited && accessKey
 const names = {
   watchInfo: 'Veille de nuit',
+  drillInfo: 'École d’esquive',
+  drillResult: 'Bilan de la séance',
   watchResult: 'Bilan de la défense',
   dialogue: 'Personnel du refuge',
   recruit: 'Missions de recrutement',
@@ -174,6 +179,8 @@ const inventory = (bag) =>
     )
     .join('')}</div>`
 const pages = {
+  drillInfo: () => drillInfo(p, button),
+  drillResult: () => drillResult(game, button),
   dialogue: () =>
     `<h3>${staff[game.speaker.person][0]}</h3><blockquote>« ${game.speaker.line} »</blockquote>${button('guard-' + game.speaker.person, 'Confier la garde', 'primary', p.base.duty === game.speaker.person)}${button('resume', 'Continuer la visite')}`,
   watchInfo: () =>
@@ -217,7 +224,7 @@ const pages = {
     }
     ${locked ? button('market', 'Marché et compte') : ''}
     ${button('join', invited ? 'Rejoindre le salon' : 'Chercher des partenaires', 'primary')}
-    <small>Le premier saut lance la descente du groupe. ${keyName(settings.keys.carry)} pour porter un blessé ou aider le porteur. ${keyName(settings.keys.use)} pour le relever au sol. Rejoignez la même sortie, à pied. La partie continue dans les menus.</small>`,
+    <small>Le premier saut lance la descente du groupe. ${keyName(settings.keys.carry)} pour porter un blessé ou aider le porteur. ${keyName(settings.keys.aid)} pour comprimer une plaie. ${keyName(settings.keys.use)} pour le relever au sol. Rejoignez la même sortie, à pied. La partie continue dans les menus.</small>`,
   waiting: () =>
     `<small id="teamProfile"></small><p id="teamStatus" role="status">Connexion au serveur…</p>${button('close', 'Annuler la recherche')}`,
   offline: () =>
@@ -280,6 +287,7 @@ const pages = {
     <div class="stats">${stat('Sorties', p.games)}${stat('Extractions', p.evacs)}${stat('Victoires', p.wins)}${stat('Éliminations', p.infected + p.rivals)}</div>
     ${button('journal', icon('NotebookText') + ' Carrières, quartiers et insignes')}
     ${button('watchInfo', icon('ShieldHalf') + ' Veille de nuit')}
+    ${button('drillInfo', 'École d’esquive · 8 familles')}
     ${button('recruit', icon('Users') + ' Missions de recrutement')}
     ${button('construction', icon('Hammer') + ' Développer le refuge · ' + p.base.power + ' / 3')}
     ${button('channels', icon('Users') + ' Réseau d’urgence · ' + p.reports + ' / 7')}
@@ -457,7 +465,7 @@ const pages = {
       )
       .join('') + button('controls', 'Commandes'),
   map: () =>
-    `<canvas id="tactical" width="720" height="720"></canvas><p>${game?.manhattan ? 'A dispensaire, B immeuble, C station. Récupérez A et B. Rejoignez X dans la rue ou Y au fond de la station. Les issues 1 et 2 ramènent à la rue. Après sauvetage sur invitation, les accès 3 (A) et 4 (B) empruntent les issues de la précédente équipe.' : game?.tokyo || (!game && p.mode === 'tokyo') ? 'Interphone I puis diesel G ou fusible F et sous-station B. Orientez l’aiguillage A. En cas de panne, réarmez L. Montez au feu vert X. À bord, verrou D puis R vers le refuge ou S vers le triage. Sortez en Y.' : game?.earth || (!game && p.mode === 'earth') ? 'À Utrecht, T0 puis E au vélo. Avancez pour pédaler, reculez pour freiner, sautez pour garer. Deux postes requis. A donne deux soins, B réduit les renforts, C attire les infectés. Maintenez X pendant huit secondes. © OpenStreetMap contributors · ODbL 1.0 · openstreetmap.org/copyright' : game?.paris || (!game && p.mode === 'paris') ? 'P et S conduisent à la Seine. Au nord, activez R puis rejoignez N ou revenez vers B. J signale le récepteur de Jules. Recalez O ou alimentez E avec D. U indique les souterrains et L le standard d’écoute. B indique la vedette.' : game?.alps || (!game && p.mode === 'alps') ? 'N indique Noor, R le registre. F alimente la télécabine T. H reste accessible. Les braseros + vous réchauffent.' : game?.phase === 'bunker' ? 'G alimente le laboratoire L. Fouillez les archives P en chemin. Avec le dossier, rejoignez X avant la fermeture ou empruntez le déversoir Y. Évitez les zones rayées sous les dalles fissurées.' : game?.duel?.ferry ? 'VEDETTE signale le ponton au nord. Interagissez pour réserver une place. Une sortie du quai, une coupure ou une mise à terre libère la place. Seuls les occupants confirmés au départ gardent leur sac.' : game?.sos?.team && game.sos.phase !== 'saved' && game.phase === 'ground' ? 'SOS signale le patient d’Aster puis le hall de Saint-Roch. La commande de portage permet de soulever le blessé, de déployer le brancard à deux et de charger ou décharger à l’arrière d’une ambulance arrêtée. Un accompagnant reste au hall pendant cinq secondes.' : game?.duel ? 'POSTE indique le carrefour. Il faut 35 points pour gagner.' : game?.flight ? (game.flight.aid ? 'Approchez des lits et des colis. Lancez l’action et restez à côté jusqu’à la fin du décompte. Les triangles signalent les sorties ouvertes.' : 'Repérez les sorties 1 et 2, libérez les passagers et évitez les foyers NEX-13. Les triangles indiquent les issues utilisables.') : game?.phase === 'heights' ? 'Fouillez le hameau, la ferme et le poste militaire. Les triangles signalent les escaliers et H les points d’évacuation. À Bellevue, ! signale la façade à ouvrir. Le treuil T remplace les marches détruites. Le port reste accessible aux portes de l’A7.' : game?.phase === 'metro' ? 'P donne accès à la bande du vol 07 après les trois archives. Rétablissez le courant au poste central et rejoignez Saint-Roch. F indique le frein d’urgence. Tenez la visée pendant le freinage pour éviter le choc.' : p.mode === 'factions' ? 'Prenez le poste central avec les Remnants ou éliminez Black Meridian.' : p.mode === 'infected' ? 'Rejoignez la horde et traquez les sept survivants.' : p.mode === 'royale' ? 'Évacuation verrouillée. Restez le dernier en vie.' : 'H en vert indique une piste pour l’hélicoptère. B en bleu indique le bateau. Le losange ambre indique l’épave ou le relais. Le S marque le sas des douanes quand il est accessible. V signale un véhicule et M une entrée du métro. R indique la radio du poste partagé. D signale votre ancien personnage infecté ou son sac. F signale le fourgon abandonné à fouiller, C désigne le convoi, A l’hydravion et K son kit de réparation. SOS indique le contact ou sa destination. Sur l’A7, rassemblez l’équipe sur la même porte. Freinez puis interagissez pour traverser en véhicule.'}</p>`,
+    `<canvas id="tactical" width="720" height="720"></canvas><p>${game?.manhattan ? 'A dispensaire, B immeuble, C station. Récupérez A et B. Rejoignez X dans la rue ou Y au fond de la station. Les issues 1 et 2 ramènent à la rue. Après sauvetage sur invitation, les accès 3 (A) et 4 (B) empruntent les issues de la précédente équipe.' : game?.tokyo || (!game && p.mode === 'tokyo') ? 'Interphone I puis diesel G ou fusible F et sous-station B. Orientez l’aiguillage A. En cas de panne, réarmez L. Montez au feu vert X. À bord, verrou D puis R vers le refuge ou S vers le triage. Descendez en Y puis suivez votre balise de quartier. Les détours C et M apportent soins ou munitions. Tenez Z pendant huit secondes.' : game?.earth || (!game && p.mode === 'earth') ? 'À Utrecht, T0 puis E au vélo. Avancez pour pédaler, reculez pour freiner, sautez pour garer. Deux postes requis. A donne deux soins, B réduit les renforts, C attire les infectés. Maintenez X pendant huit secondes. © OpenStreetMap contributors · ODbL 1.0 · openstreetmap.org/copyright' : game?.paris || (!game && p.mode === 'paris') ? 'P et S conduisent à la Seine. Au nord, activez R puis rejoignez N ou revenez vers B. J signale le récepteur de Jules. Recalez O ou alimentez E avec D. U indique les souterrains et L le standard d’écoute. B indique la vedette.' : game?.alps || (!game && p.mode === 'alps') ? 'N indique Noor, R le registre. F alimente la télécabine T. H reste accessible. Les braseros + vous réchauffent.' : game?.phase === 'bunker' ? 'G alimente le laboratoire L. Fouillez les archives P en chemin. Avec le dossier, rejoignez X avant la fermeture ou empruntez le déversoir Y. Évitez les zones rayées sous les dalles fissurées.' : game?.duel?.ferry ? 'VEDETTE signale le ponton au nord. Interagissez pour réserver une place. Une sortie du quai, une coupure ou une mise à terre libère la place. Seuls les occupants confirmés au départ gardent leur sac.' : game?.sos?.team && game.sos.phase !== 'saved' && game.phase === 'ground' ? 'SOS signale le patient d’Aster puis le hall de Saint-Roch. La commande de portage permet de soulever le blessé, de déployer le brancard à deux et de charger ou décharger à l’arrière d’une ambulance arrêtée. Un accompagnant reste au hall pendant cinq secondes.' : game?.duel ? 'POSTE indique le carrefour. Il faut 35 points pour gagner.' : game?.flight ? (game.flight.aid ? 'Approchez des lits et des colis. Lancez l’action et restez à côté jusqu’à la fin du décompte. Les triangles signalent les sorties ouvertes.' : 'Repérez les sorties 1 et 2, libérez les passagers et évitez les foyers NEX-13. Les triangles indiquent les issues utilisables.') : game?.phase === 'heights' ? 'Fouillez le hameau, la ferme et le poste militaire. Les triangles signalent les escaliers et H les points d’évacuation. À Bellevue, ! signale la façade à ouvrir. Le treuil T remplace les marches détruites. Le port reste accessible aux portes de l’A7.' : game?.phase === 'metro' ? 'P donne accès à la bande du vol 07 après les trois archives. Rétablissez le courant au poste central et rejoignez Saint-Roch. F indique le frein d’urgence. Tenez la visée pendant le freinage pour éviter le choc.' : p.mode === 'factions' ? 'Prenez le poste central avec les Remnants ou éliminez Black Meridian.' : p.mode === 'infected' ? 'Rejoignez la horde et traquez les sept survivants.' : p.mode === 'royale' ? 'Évacuation verrouillée. Restez le dernier en vie.' : 'H en vert indique une piste pour l’hélicoptère. B en bleu indique le bateau. Le losange ambre indique l’épave ou le relais. Le S marque le sas des douanes quand il est accessible. V signale un véhicule et M une entrée du métro. R indique la radio du poste partagé. D signale votre ancien personnage infecté ou son sac. F signale le fourgon abandonné à fouiller, C désigne le convoi, A l’hydravion et K son kit de réparation. SOS indique le contact ou sa destination. Sur la rocade extérieure, alimentez deux postes parmi O, E et S pour ouvrir le Dépôt Sud. Sur l’A7, rassemblez l’équipe sur la même porte. Freinez puis interagissez pour traverser en véhicule.'}</p>`,
   pause: () =>
     (game.net ? '<p>La partie continue en ligne.</p>' : '') +
     button('resume', 'Reprendre', 'primary') +
@@ -469,11 +477,15 @@ const pages = {
       : visiting()
         ? game.net
           ? ''
-          : (game.watch
-              ? ''
-              : button('workshop', 'Atelier d’armes') + button('range', 'Nouvelle série au stand')) +
-            button('deploy', 'Se déployer') +
-            button('base', 'Entrepôt')
+          : game.drill
+            ? button('drillResult', 'Terminer la séance')
+            : (game.watch
+                ? ''
+                : button('workshop', 'Atelier d’armes') +
+                  button('range', 'Nouvelle série au stand') +
+                  button('drillInfo', 'École d’esquive')) +
+              button('deploy', 'Se déployer') +
+              button('base', 'Entrepôt')
         : button('map', 'Carte tactique') + button('bag', 'Sac à dos')) +
     button('settings', 'Paramètres') +
     button('controls', 'Commandes') +
@@ -596,6 +608,8 @@ function close() {
   if (page === 'watchResult') {
     return action('endwatch')
   }
+  if (page === 'drillResult') return action('endpractice')
+  if (page === 'drillInfo' && !visiting()) return open('base')
   if (['journal', 'archives', 'channels', 'construction', 'watchInfo', 'recruit'].includes(page))
     return open('base')
   if (page === 'plans') return open('workshop')
@@ -630,10 +644,11 @@ function pause(request) {
   open(engine.quick || 'pause')
 }
 function resume() {
+  if (game?.drill && page === 'drillResult') leaveDrill(game)
   panel.close()
   page = null
   sound.unlock()
-  if (visiting() && !game.net && !game.watch && equipRange(game, p)) {
+  if (visiting() && !game.net && !game.watch && !game.drill && equipRange(game, p)) {
     engine.start(game, engine.controls.torch)
   } else engine.resume()
 }
@@ -671,7 +686,7 @@ function station(name) {
   sound.stop()
   open(name)
 }
-async function deploy(visit = false, matchmaking = null, watch = false, resuming = false) {
+async function deploy(visit = false, matchmaking = null, watch = false, resuming = false, exercise = null) {
   if (!$('#loading').hidden) return
   if (!visit && p.mode === 'coop' && !matchmaking) {
     home()
@@ -770,6 +785,7 @@ async function deploy(visit = false, matchmaking = null, watch = false, resuming
       game.base = p.base
       if (watch) startWatch(game)
       else roster(game)
+      if (exercise) startDrill(game, exercise, p.dodges, save)
     }
     $('#mission').hidden = false
     $('#mission').classList.toggle('visiting', visit)
@@ -817,6 +833,20 @@ function action(value) {
     case 'range':
     case 'visit':
       deploy(true)
+      break
+    case 'practice':
+      if (!isExercise(v)) break
+      if (!visiting()) deploy(true, null, false, false, v)
+      else if (startDrill(game, v, p.dodges, save)) {
+        page = null
+        resume()
+      }
+      break
+    case 'practiceMenu':
+    case 'endpractice':
+      leaveDrill(game)
+      if (a === 'practiceMenu') open('drillInfo')
+      else resume()
       break
     case 'defend':
       deploy(true, null, true)

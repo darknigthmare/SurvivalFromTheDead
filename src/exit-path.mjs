@@ -1,3 +1,4 @@
+import { station as deckStation } from './cargo-layout.mjs'
 import { stations } from './flight-layout.mjs'
 
 // Les points et les temps du passage sont en coordonnées cabine. Ils survivent
@@ -20,8 +21,16 @@ function route(f, p, side, station) {
     } else via(p.x, station)
     via(3.43 * side, station)
   } else {
-    if (p.z > -4) via(Math.min(0.7, Math.max(-0.7, p.x)), p.z)
-    via(Math.min(0.98, Math.max(-0.98, p.x)), -9.68)
+    if (p.z > 7.65) {
+      // A seated team member may be called to jump from either console.
+      // Cross between the chairs and the centre panel, then take the
+      // nearest door. Never draw a straight spline through the radio.
+      const lane = (p.x < 0 ? -1 : 1) * deckStation.lane
+      if (p.z > 9.83) via(p.x, 9.83)
+      via(lane, Math.min(p.z, 9.83))
+      via(lane, 7.53)
+    } else if (p.z > -4) via(Math.min(0.7, Math.max(-0.7, p.x)), p.z)
+    via(Math.min(0.705, Math.max(-0.705, p.x)), -9.68)
   }
   return { way, yaw: p.yaw, pitch: p.pitch, y: p.y, aim: p.aim ?? 0, sprint: p.sprint ?? 0 }
 }

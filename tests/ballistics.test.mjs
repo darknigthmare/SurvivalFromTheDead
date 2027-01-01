@@ -110,7 +110,10 @@ test('impacts cumulés, perte de mobilité et exclusion des humains et des impac
   assert.equal(rival.lost, undefined)
   const shield = spawn(g, 'armored', { x: -0.112, z: -8 })
   wound(g, g.player, shield, 37, false, { ...point, z: -8 })
-  assert.equal(shield.lost, undefined)
+  assert.equal(shield.lost, 8)
+  assert.equal(shield.hp, 33)
+  wound(g, g.player, shield, 37, false, { ...point, y: 1.25, z: -8 })
+  assert.equal(shield.hp, 33)
   const brute = spawn(g, 'brute', { x: 0, z: -5 })
   wound(g, g.player, brute, 74, true, { x: 0, y: 1.9, z: -5 })
   assert.equal(brute.lost, undefined)
@@ -123,7 +126,7 @@ test('les clients reçoivent la même perte de membre et un seul décompte de mo
   const b = g.squad[1]
   Object.assign(p, { x: 0, z: 0 })
   Object.assign(b, { x: -1, z: 0 })
-  Object.assign(a, { x: 0, z: -5, y: 0, yaw: Math.PI })
+  Object.assign(a, { x: 0, z: -5, y: 0, yaw: Math.PI, rest: undefined, bunk: null, height: 1.8 })
   teamStep(g, [{ fire: true, yaw: 0, pitch: 0 }, {}])
   assert.equal(p.infectedKills, 1)
   for (const i of [0, 1]) {

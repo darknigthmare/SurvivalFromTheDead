@@ -1,3 +1,4 @@
+import { protectedZone } from './combat-armor.mjs'
 import { interruptStrike } from './infected-attack.mjs'
 import { dropIdentity } from './identity.mjs'
 import { hitLimb } from './combat-limbs.mjs'
@@ -28,16 +29,33 @@ export function wound(g, source, target, amount, headshot = false, impact) {
     else vehicle.hp = Math.max(0, vehicle.hp - absorbed)
     amount -= absorbed
   }
-  const plated = !headshot && target.plates > 0
-  if (plated) {
-    const remaining = Math.round(target.plates * 100)
-    const absorbed = Math.min(remaining, Math.round(amount * 0.86))
-    target.plates = (remaining - absorbed) / 100
-    amount -= absorbed
-    if (source === p && !target.plates) g.events.push({ type: 'message', text: 'Blindage détruit' })
-    else if (source === p && remaining === 100)
-      g.events.push({ type: 'message', text: 'Infecté blindé · Visez la tête' })
+  if (infected[target.kind] && source && Number.isFinite(source.x)) {
+    target.lastSeen = { x: source.x, z: source.z, until: g.time + 3.1 }
+    target.think = 0
   }
+  const zone = protectedZone(target, source, impact)
+  if (zone) {
+    const phi = aimAt(source, target)
+    const dx = Math.sin(phi),
+      dz = Math.cos(phi)
+    g.events.push({
+      type: 'hit',
+      kind: target.kind,
+      headshot: false,
+      plated: true,
+      zone,
+      slot: source.slot,
+      floor: target.y,
+      fatal: false,
+      x: impact.x + dx * 0.17,
+      y: impact.y,
+      z: impact.z + dz * 0.17,
+      dx,
+      dz,
+    })
+    return
+  }
+  const plated = false
   if (target.armor) {
     const absorbed = Math.min(target.armor, Math.ceil(amount * 0.75))
     target.armor -= absorbed

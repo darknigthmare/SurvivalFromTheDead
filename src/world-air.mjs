@@ -65,8 +65,9 @@ export function atmosphere(parent, night, random) {
           clouds=mix(clouds,vec3(.125,.155,.205),smoothstep(.88,1.,d.y));
           vec3 sun=normalize(vec3(-32.,51.,-167.));
           float ds=length(d-sun);
-          vec3 light=vec3(1.,.57,.246);
-          vec3 color=clouds*1.35+light*(.3*exp(-ds*4.)+.7*exp(-ds*18.)+2.5*exp(-ds*76.));
+          vec3 light=vec3(1.,.796,.56);
+          vec3 balanced=mix(vec3(dot(clouds,vec3(.2126,.7152,.0722))),clouds,.52);
+          vec3 color=balanced*vec3(.96,1.04,1.13)+light*(.18*exp(-ds*4.)+.54*exp(-ds*18.)+2.5*exp(-ds*76.));
           color=mix(color,mix(vec3(.045,.127,.164),vec3(.62,.54,.48),smoothstep(-.44,.05,d.y)),fly*(1.-smoothstep(-.015,.15,d.y)));
           if(night) {
             float l=dot(clouds,vec3(.25,.58,.17));
@@ -262,7 +263,7 @@ export function effects(plane, city, textures, random, night) {
   const halos = billboards(city, textures.flare, 12 + 2 * fires.length + 2 * exits.length, true)
   const smoke = billboards(city, noise, 18 * fires.length + 12 * exits.length, false)
   const embers = billboards(city, textures.flare, 16 * fires.length, true)
-  return (time, inCabin) => {
+  return (time, inCabin, yardActive = false) => {
     const t = time
     if (inCabin) {
       let i = 0
@@ -277,6 +278,7 @@ export function effects(plane, city, textures, random, night) {
       j = 0,
       k = 0
     for (const { x, z, kind } of exits) {
+      const power = kind === 'yard' && !yardActive ? 0 : 1
       for (const s of [-1, 1]) {
         halos(
           i++,
@@ -285,7 +287,7 @@ export function effects(plane, city, textures, random, night) {
           z,
           3.8,
           kind === 'boat' ? 0x43bcff : 0x35ffce,
-          0.83 + Math.sin(t * 4) * 0.17,
+          power * (0.83 + Math.sin(t * 4) * 0.17),
         )
         for (let n = 0; n < 6; n++) {
           const a = ((n + t * 1.6) % 6) / 6
@@ -296,7 +298,7 @@ export function effects(plane, city, textures, random, night) {
             z + 0.35 * Math.sin(a * 7),
             0.7 + 2 * a,
             kind === 'boat' ? 0x62caff : 0x39e6ac,
-            (1 - a) * 0.44,
+            power * (1 - a) * 0.44,
           )
         }
       }

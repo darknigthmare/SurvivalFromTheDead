@@ -1,3 +1,4 @@
+import { bounds, shore } from './world-layout.mjs'
 import { clamp, clear, street, walkingSpace } from './sim-space.mjs'
 import { terraceAt } from './terraces.mjs'
 
@@ -18,8 +19,8 @@ export function approachPort(g, p, d, dx, dz, previousAltitude) {
   // la première rue libre entre 56 et 24 m. Garder la main tant que la
   // destination choisie reste praticable (rue ou dalle de réception).
   if (altitude > 24) {
-    p.x = clamp(p.x + dx, -99, 99)
-    p.z = clamp(p.z + dz, -78, 99)
+    p.x = clamp(p.x + dx, 2 - bounds, bounds - 2)
+    p.z = clamp(p.z + dz, shore + 2, bounds - 2)
     if (altitude <= 56) {
       if (surface(p, altitude) || open(p)) d.guide = null
       else {
@@ -37,8 +38,8 @@ export function approachPort(g, p, d, dx, dz, previousAltitude) {
     }
     // Ne jamais pénétrer dans un immeuble par le côté après avoir raté son toit.
     const valid = (q) => surface(q, previousAltitude) || open(q)
-    const x = clamp(p.x + dx, -99, 99)
-    const z = clamp(p.z + dz, -78, 99)
+    const x = clamp(p.x + dx, 2 - bounds, bounds - 2)
+    const z = clamp(p.z + dz, shore + 2, bounds - 2)
     if (valid({ x, z: p.z })) p.x = x
     if (valid({ x: p.x, z })) p.z = z
   }

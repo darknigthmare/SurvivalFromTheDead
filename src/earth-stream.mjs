@@ -198,13 +198,16 @@ export function compileRoad(archive) {
 }
 
 export function corridorSpace(city, archive) {
-  const { r, west } = archive
   const stream = corridorCache(archive)
-  const { solid } = stream
-  const { index, point, w, n } = grid(archive)
+  const { n } = grid(archive)
   const bits = atob(archive.mask)
   const road = new Uint8Array(n)
   for (let i = 0; i < n; i++) road[i] = (bits.charCodeAt(i >> 3) >> (i & 7)) & 1
+  return { ...metricSpace(archive, road, stream.solid), city, stream }
+}
+
+export function metricSpace({ r, west }, road, solid) {
+  const { index, point, w, n } = grid({ r, west })
   const street = (x, z) => {
     const X = Math.max(west + 1, Math.min(r - 1, Math.round(x)))
     const Z = Math.max(1 - r, Math.min(r - 1, Math.round(z)))
@@ -280,5 +283,5 @@ export function corridorSpace(city, archive) {
       return dest
     }
   }
-  return { city, street, visible, navigate, solid, road, r, west, stream, boxes: [], cells: [] }
+  return { street, visible, navigate, solid, road, r, west, boxes: [], cells: [] }
 }

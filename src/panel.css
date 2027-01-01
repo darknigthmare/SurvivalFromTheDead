@@ -739,3 +739,21 @@ dialog.field-kit {
     right: 94px;
   }
 }
+
+#touch [data-control='aid'] {
+  bottom: 34%;
+  left: 32%;
+  border-color: #b7d2c2;
+}
+#touch [data-control='aid']::after {
+  content: 'AIDE';
+  font-size: 9px;
+}
+#touch [data-control='aid'][hidden] {
+  display: none;
+}
+@media (orientation: landscape) and (max-height: 360px) {
+  #touch [data-control='aid'] {
+    left: 34%;
+  }
+}

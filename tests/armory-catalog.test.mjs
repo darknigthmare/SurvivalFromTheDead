@@ -166,7 +166,9 @@ test('Géométries d’atelier, optiques et cinématiques de chargement des 24 a
     const p = { weapon: id }
     const stock = createWeapon(id, tuned(id), true)
     const bounds = new Box3().setFromObject(stock).getSize(new Vector3())
-    assert.ok(bounds.z > 0.2 && bounds.z < 1.6 && bounds.y > 0.18, id)
+    if (weapons[id].family === 'pistol')
+      assert.ok(bounds.z > 0.16 && bounds.z < 0.29 && bounds.y > 0.15 && bounds.y < 0.21, id)
+    else assert.ok(bounds.z > 0.2 && bounds.z < 1.6 && bounds.y > 0.18, id)
     shapes.add([bounds.z, bounds.y, stock.getObjectByName('receiver').geometry.index.count].join('/'))
     stock.userData.dispose()
     for (let k = 0; k < limits.length; k++) configure(p, '' + k + (1 + (i % limits[k])))

@@ -1,6 +1,24 @@
 # Feuille de route et critères de validation
 
-## Dix priorités après Massilia 0.13
+## Dix priorités après Massilia 0.14
+
+| N° | Étape | Critère de vérification |
+| --- | --- | --- |
+| 1 | Conserver les vêtements et les blessures d’un voyageur pendant sa transformation | Filmer le même passager assis, debout et à terre sous deux angles sans coupe ni changement soudain de tenue. |
+| 2 | Rendre le silence jouable dès l’embarquement | Comparer les temps de réaction des trois cabines pour les pas, les bagages renversés et le bruit des moteurs. |
+| 3 | Ajouter des marques d’impact aux protections | Retrouver l’empreinte sur le bon panneau après un demi-tour et une reconnexion, en conservant zéro dégât. |
+| 4 | Guider les poignets et les pieds par les surfaces mobiles | Vérifier les mains sur une portière et les chevilles sur un escalier et une rampe en mouvement. |
+| 5 | Donner accès à l’intérieur des ateliers de la rocade | Deux entrées par bâtiment, chemin praticable pour une civière et ligne de vue bloquée aux portes fermées. |
+| 6 | Faire évoluer la distribution électrique | Choisir entre l’éclairage d’une rue, l’ouverture du dépôt et l’alimentation d’un poste de soins. Vérifier la reprise en équipe. |
+| 7 | Prolonger la traversée de Tokyo en escouade | Sauvegarder le vote en rame, réunir les retardataires et remettre un reçu par joueur à Z. |
+| 8 | Relier la vedette à une traversée jouable | Permettre de quitter le ponton, d’essuyer une panne et de regagner la rive sans doubler une récompense. |
+| 9 | Diriger une séance de capture et qualifier trois GPU | Intégrer de nouvelles prises autorisées, vérifier les poignets à 30, 60 et 120 Hz et mesurer le même plan de 112 infectés sur les trois machines. |
+| 10 | Qualifier les salons distants sur la durée | Vérifier quatre paliers de 45 minutes sur deux hôtes WSS, avec coupure, attente p95, débit et relecture des reçus. |
+
+[Résultats et limites des dix chantiers précédents](MASSILIA.md) · [Bible et travaux ouverts](GAME_BIBLE.md)
+
+## Objectifs initiaux de la 0.14
+
 
 | Priorité | Étape | Critère de vérification |
 | --- | --- | --- |

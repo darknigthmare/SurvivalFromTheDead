@@ -1,3 +1,7 @@
+import { lowContact } from './combat-prone.mjs'
+import { yardAction } from './outer-port-action.mjs'
+import { cockpitAction, cockpitClock, cockpitDrop, cockpitLanded } from './cockpit.mjs'
+import { cargoPatients, wakeCabin } from './cabin-wake.mjs'
 import { shoulder, peek } from './lean.mjs'
 import { pedal } from './earth-cycle.mjs'
 import { supply } from './cargo-layout.mjs'
@@ -162,7 +166,7 @@ export function createGame({
   for (let i = 0; i < g.rivals; i++) board(g.match, ++g.nextId)
   if ((flight === 'civil' || flight === 'aid') && mode !== 'coop') boarding(g, flight)
   else {
-    spawn(g, 'walker', { x: random(g) - 0.5, z: -3.2 })
+    cargoPatients(g)
     placeCrate(g, 'supply', supply)
     Object.assign(g.crates.at(-1), { y: 0.24, yaw: Math.PI / 2 })
   }
@@ -214,6 +218,7 @@ function deploy(g) {
   if (g.mode === 'alps') flyAlps(g)
   prepareJump(g, p)
   emit(g, 'drop')
+  cockpitDrop(g)
 }
 
 function land(g) {
@@ -230,6 +235,7 @@ function land(g) {
   g.wave = 1
   g.nextPack = 10
   emit(g, 'land')
+  cockpitLanded(g)
   if (g.pilotFlight) pilotLanding(g, weapons[g.weapon].mag)
   if (g.earth) {
     landEarth(g)
@@ -288,7 +294,7 @@ function land(g) {
   addCrate('treasure', street(p.x + 1, p.z - 4, g))
   addCrate('ammo', street(-1, -16))
   addCrate('medical', street(2, -25))
-  const sample = () => (random(g) * 2 - 1) * (bounds - 10)
+  const sample = () => (random(g) * 2 - 1) * 100
   for (let i = 0; i < 32; ++i) {
     const loc = street(sample(), sample(), g)
     if (
@@ -378,6 +384,7 @@ function movePlayer(g, input, dt) {
   const lowered = stance(g, p, input, dt)
   let speed = (sprint ? 7.4 : input.aim ? 2.5 : 4.5) * (1 - 0.59 * lowered)
   if (p.trauma?.fracture) speed *= 0.72
+  if (g.phase === 'drop' && !g.halo && g.cockpit?.channel === 'guide') speed *= 1.32
   if (g.phase === 'ground' && g.flood && !p.y) speed *= 1 - 0.38 * floodAt(g, p.x, p.z)
   if (g.phase === 'ground' && !p.y) {
     // A single enemy can be shouldered aside. Crowds impede movement until
@@ -466,18 +473,30 @@ export function traceShot(g, yaw, pitch, gun, excluded) {
       z = p.z - centre.z
       depth = x * sx + z * cz
     }
+    const prone = (a.rest === 'floor' && a.rise < 0.19) || a.crawl > 0.85
+    let lowHit
+    if (prone) {
+      lowHit = lowContact(a, p, eye, sx, cz, slope)
+      if (!lowHit) continue
+      depth = lowHit.depth
+    } else if (a.rest === 'seat' && a.rise < 0.85 && eye + depth * slope - a.y > a.height * 0.71) {
+      const offset = 0.193 * (1 - a.rise)
+      x += Math.sin(a.yaw) * offset
+      z += Math.cos(a.yaw) * offset
+      depth = x * sx + z * cz
+    }
     if (depth <= 0 || depth >= nearest) continue
     const y = eye + slope * depth
     const localY = y - a.y
     const height = a.height - 0.42 * low(a)
-    if (localY < 0 || localY > height + 0.04) continue
-    const head = localY >= height - 0.18 * a.height
+    if (!prone && (localY < 0 || localY > height + (a.rest ? 0.062 : 0.04))) continue
+    const head = prone ? lowHit.head : localY >= height - 0.18 * a.height
     const radius = a.radius * (head ? 0.8 : 1)
-    if (Math.abs(x * cz - z * sx) > radius) continue
+    if (!prone && Math.abs(x * cz - z * sx) > radius) continue
     const point = { x: p.x - sx * depth, y, z: p.z - cz * depth }
-    if (a.lost && missingAt(a, point)) continue
+    if (!prone && a.lost && missingAt(a, point)) continue
     if (g.alps && !alpineSight(g, p, point, eye, y)) continue
-    if (g.phase === 'plane' && !clear(p, point, eye, y, 0, g)) continue
+    if (g.phase === 'plane' && !clear(p, point, eye, y, 0, g, a.rest ? a : null)) continue
     if (
       (g.phase === 'tokyo' ||
         g.phase === 'paris' ||
@@ -524,7 +543,7 @@ function combat(g, input, dt) {
       if (!a.hp || d >= reach || a.y > p.y + 0.8) continue
       const facing = (p.x - a.x) * Math.sin(p.yaw) + (p.z - a.z) * Math.cos(p.yaw)
       if (g.alps && !alpineSight(g, p, a, p.y + 1, a.y + 1)) continue
-      if (g.phase === 'plane' && !clear(p, a, 1, 1, 0, g)) continue
+      if (g.phase === 'plane' && !clear(p, a, 1, 1, 0, g, a.rest ? a : null)) continue
       if (g.phase === 'heights' && (Math.abs(a.y - p.y) > 0.88 || !clear(p, a, p.y + 1, a.y + 1, 0, g)))
         continue
       if (
@@ -626,6 +645,7 @@ function interact(g, input) {
   if (g.flight && (g.prompt || g.flight.consumed)) return
   g.prompt = null
   if (p.parkour?.busy || p.parkour?.terrace) return
+  if (g.phase === 'plane' && cockpitAction(g, input)) return
   const oldBag =
     g.memory &&
     !g.extraction &&
@@ -635,6 +655,7 @@ function interact(g, input) {
     else g.prompt = { action: 'use', text: 'Reprendre mon ancien sac' }
     return
   }
+  if (yardAction(g, input)) return
   if (g.phase === 'ground' && helpContact(g, input)) return
   if (!g.duel && roadGate(g)) return
   if (g.phase === 'ground' && ((!g.squad && metroPrompt(g)) || doorAction(g, input))) return
@@ -742,7 +763,7 @@ function distraction(g) {
   for (let d = 1; d <= 16; d++) {
     const target = { x: p.x - Math.sin(p.yaw) * d, z: p.z - Math.cos(p.yaw) * d }
     if (
-      (!g.earth && Math.max(Math.abs(target.x), Math.abs(target.z)) > bounds - 1) ||
+      (!g.earth && !g.tokyo?.ward && Math.max(Math.abs(target.x), Math.abs(target.z)) > bounds - 1) ||
       !clear(p, target, 0, 0, 0.25, g)
     )
       break
@@ -816,11 +837,7 @@ export function step(g, input, dt) {
     if (!p.hp) return finish(g, 'dead')
   } else if (g.phase === 'plane') {
     if (g.phaseTime >= PLANE_TIME || (input.jump && p.z <= -4)) return deploy(g)
-    if (g.phaseTime >= 11 && !g.reinforcement) {
-      g.reinforcement = true
-      spawn(g, g.seed % 3 === 1 ? 'runner' : 'walker', { x: g.seed % 2 ? 0.91 : -0.91, z: -6.75 })
-      emit(g, 'message', 'Nouvelle contamination à bord')
-    }
+    cockpitClock(g, dt)
   }
   if (g.decoy && g.time >= g.decoy.until) g.decoy = null
   if (!riding && g.phase === 'ground' && input.build) buildCover(g)
@@ -837,6 +854,7 @@ export function step(g, input, dt) {
     g.hooks.simulate?.(g, input, dt)
     if (g.slabs) structureStep(g)
   }
+  if (g.phase === 'plane') wakeCabin(g, dt)
   updateActors(g, dt)
   if (!p.hp) return finish(g, 'dead')
   if (g.phase === 'ground') groundRules(g, dt)

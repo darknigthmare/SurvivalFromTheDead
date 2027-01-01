@@ -100,15 +100,27 @@ export function supportHand(b, feed, weapon, grabbing = 0, phase = 0, medical = 
   const scatter = weapon?.family === 'scatter'
   const grasp = scatter ? feed.reach : feed.grasp
   const vertical = weapon?.grip === 1 || weapon?.grip === 2 || weapon?.grip === 3
-  if (!grabbing && !grasp && !pistol && !compact && !vertical) return
+  if (weapon) {
+    target
+      .copy(b.receiver.position)
+      .sub(b.arm1.position)
+      .add(upper.set(0, -0.043, 0.019))
+    reachWrist(b.arm1, b.elbow1, b.hand1)
+  } else if (!grabbing && !grasp) return
   // Elbow bias taken from the bind pose, projected off the target axis.
   // This preserves the bend direction while the palm locks to the baseplate.
   target.copy(elbow.position).add(hand.position)
-  if (pistol || compact)
+  if (weapon)
     target
       .copy(b.receiver.position)
       .sub(arm.position)
-      .add(upper.set(-0.044, pistol ? -0.017 : 0.009, pistol ? -0.039 : -0.189))
+      .add(
+        upper.set(
+          pistol ? -0.072 : -0.044,
+          pistol ? -0.046 : 0.009,
+          pistol ? -0.011 : compact ? -0.161 : -0.188,
+        ),
+      )
   if (vertical) {
     target.y -= weapon.grip === 1 ? 0.047 : 0.026
     target.z += weapon.grip === 2 ? 0.028 : 0.011

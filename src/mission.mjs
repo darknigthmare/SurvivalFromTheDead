@@ -1,3 +1,4 @@
+import { connected, switchable } from './outer-port.mjs'
 import { atCustoms } from './operations.mjs'
 import { advanceHazards } from './hazards.mjs'
 import { wreck, relays, bunker } from './world-layout.mjs'
@@ -53,6 +54,7 @@ export function objective(g) {
   return m.recovered ? reports[m.chapter] : wreck.radio
 }
 export function canExtract(g, exit) {
+  if (exit?.kind === 'yard' && (!switchable(g) || !connected(g))) return false
   if (atCustoms(g)) {
     if (g.phase === 'ground') return exit === bunker && !!g.mission.transmitted
     return (

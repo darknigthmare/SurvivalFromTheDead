@@ -1,3 +1,4 @@
+import { stations, connected, switchable } from './outer-port.mjs'
 import { drawManhattan } from './manhattan-map.mjs'
 import { drawTokyo } from './tokyo-map.mjs'
 import { drawEarth } from './earth-map.mjs'
@@ -199,6 +200,23 @@ export function drawMap(ctx, game, mode, size = ctx.canvas.width, mini = false, 
       ctx.fillStyle = s.fallen ? '#030608' : s.start != null ? colors.danger : '#ffb95d66'
       ctx.fillRect(s.x - s.w / 2, s.z - s.d / 2, s.w, s.d)
     }
+  if (!portOnly && (!game || switchable(game))) {
+    ctx.save()
+    ctx.font = 'bold 6px "Barlow Condensed"'
+    ctx.lineWidth = 2
+    ctx.strokeStyle = '#10181d'
+    for (const point of stations) {
+      ctx.fillStyle = game?.mission?.feeds?.includes(point.mark) ? colors.mint : '#f8bc74'
+      ctx.fillRect(point.x - 4, point.z - 4, 8, 8)
+      if (!mini) {
+        ctx.strokeText(point.name, point.x, point.z - 7)
+        ctx.fillText(point.name, point.x, point.z - 7)
+      }
+      ctx.fillStyle = '#10181d'
+      ctx.fillText(point.mark, point.x, point.z + 2)
+    }
+    ctx.restore()
+  }
   if (!portOnly && mode !== 'royale' && (!['signal', 'bunker'].includes(mode) || game?.mission?.transmitted))
     for (const e of mode === 'bunker'
       ? [bunker]
@@ -206,6 +224,7 @@ export function drawMap(ctx, game, mode, size = ctx.canvas.width, mini = false, 
         ? [...exits, bunker]
         : exits) {
       ctx.beginPath()
+      if (e.kind === 'yard' && !connected(game)) continue
       ctx.arc(e.x, e.z, 5, 0, Math.PI * 2)
       const boat = e.kind === 'boat'
       ctx.fillStyle = boat ? colors.ally : colors.mint

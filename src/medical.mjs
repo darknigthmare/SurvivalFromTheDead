@@ -18,7 +18,7 @@ export function impactWound(g, source, target, amount, headshot, impact) {
   const side = dx * Math.cos(target.yaw) - dz * Math.sin(target.yaw) > 0 ? 1 : -1
   const y = impact ? clamp((impact.y - target.y) / height, 0, 1) : null
   const region =
-    headshot || y >= 0.82
+    headshot || (y >= 0.82 && !(target.crawl > 0.85 || target.rest === 'floor'))
       ? 'head'
       : y != null && y < 0.43
         ? 'leg'

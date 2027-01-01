@@ -1,3 +1,5 @@
+import { stations as yards, switchable } from './outer-port.mjs'
+import { wardChoices } from './tokyo-ward.mjs'
 import { metroStops } from './metro-layout.mjs'
 import { trainPosts } from './tokyo-journey.mjs'
 import { landings, uplinks } from './heights-layout.mjs'
@@ -169,11 +171,18 @@ export function frequencies(g) {
   if (g.tokyo?.journey?.stage === 'choice')
     for (const id of ['R', 'S'])
       list.push({ id, point: trainPosts[id], name: id + ' · ' + trainPosts[id].name })
+  if (g.tokyo?.ward)
+    for (const point of wardChoices(g))
+      list.push({ id: 'ward' + point.code, point, name: point.code + ' · ' + point.name })
   if (g.earth?.bike && !g.earth.bike.mounted)
     list.push({ id: 'V', point: g.earth.bike, name: 'V · Vélo garé' })
   if (g.phase === 'ground' && !g.duel && !g.war)
     for (const [i, point] of exits.entries())
       if (canExtract(g, point)) list.push({ id: 'ex' + i, point, name: point.name })
+  if (switchable(g))
+    for (const point of yards)
+      if (!g.mission?.feeds?.includes(point.mark))
+        list.push({ id: 'poste' + point.mark, point, name: point.mark + ' · ' + point.name })
   if (g.tokyo?.radio && !g.tokyo.power && !g.tokyo.work)
     for (const code of ['G', g.tokyo.fuse ? 'B' : 'F'])
       list.push({ id: code, point: panels[code], name: code + ' · ' + panels[code].name })
@@ -214,8 +223,15 @@ function flightOrders(g, key) {
   if (d.stage === 'flare') return 'Arrondi · Contact imminent'
   return d.automatic ? 'Voile de secours' : 'Ouverture manuelle'
 }
+export function rampOrders(g) {
+  return g.cockpit && !g.cockpit.channel && g.player.z >= 4.8
+    ? g.player.z > 7.5
+      ? 'Radio du cockpit'
+      : 'Radio derrière · Rampe devant'
+    : 'Rejoignez la rampe'
+}
 function objectiveText(g, point, key) {
-  if (g.phase === 'plane') return g.flight ? flightStatus(g) : 'Rejoignez la rampe'
+  if (g.phase === 'plane') return g.flight ? flightStatus(g) : rampOrders(g)
   if (g.phase === 'drop') return flightOrders(g, key)
   if (g.phase === 'refuge')
     return g.gathering
@@ -228,7 +244,7 @@ function objectiveText(g, point, key) {
 function alerts(g) {
   const p = g.player,
     t = p.trauma
-  if (p.treatment) return treatmentLabel(p)
+  if (p.assist || p.treatment) return treatmentLabel(p)
   if (t?.arm && t.leftArm && t.rightArm) return 'Deux bras touchés' + (t.bleed ? ' · Hémorragie' : '')
   if (t?.arm && t.armSide)
     return (t.armSide < 0 ? 'Bras gauche' : 'Bras droit') + (t.bleed ? ' · Hémorragie' : ' · Touché')
@@ -269,6 +285,7 @@ export function readField(g, s, channel = 'auto', mobile = false) {
           jump: 'SAUT · ',
           use: 'MAIN · ',
           heal: 'SOIN · ',
+          aid: 'AIDE · ',
           reload: 'RECH. · ',
           inspect: 'RADIO · ',
           carry: 'SAC · ',
@@ -284,6 +301,7 @@ export function readField(g, s, channel = 'auto', mobile = false) {
     d = p.descent
   const urgent = warningText(g)
   const progress =
+    p.assist?.progress ??
     p.treatment?.progress ??
     (g.paris?.recording
       ? g.paris.copy

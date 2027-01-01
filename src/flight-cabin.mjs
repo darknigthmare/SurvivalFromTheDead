@@ -326,7 +326,7 @@ function deckAndGalleys(b) {
   }
 }
 
-function door(parent, textures, map, station, which) {
+export function door(parent, textures, map, station, which) {
   const group = new T.Group()
   parent.add(group)
   const b = batch(group, textures)

@@ -1,4 +1,6 @@
-import { orders, fieldDisplay } from './field-report.mjs'
+import { treatmentAction, treatmentLabel } from './treatment.mjs'
+import { drillHud } from './dodge-ui.mjs'
+import { orders, fieldDisplay, rampOrders } from './field-report.mjs'
 import { bunkerTarget } from './bunker.mjs'
 import { drawDeparture } from './ferry-departure.mjs'
 import { cities as earthCities } from './earth-space.mjs'
@@ -98,6 +100,7 @@ export class HUD {
       drop = g.phase === 'drop'
     const size = small ? 15 : 19
     const key = (k) => keyLabel(this.settings.keys[k])
+    if (g.drill) return drillHud(g, { c, w, h, key, mobile: this.mobile, orange, mint, danger })
     const rect = (a, b, width, height, color) => {
       c.fillStyle = color
       c.fillRect(a, b, width, height)
@@ -361,7 +364,7 @@ export class HUD {
     } else if (flight) {
       label(g.flightCode ? 'VOL  /  ' + g.flightCode : 'VOL CONTAMINÉ', edge, top, size + 3, orange)
       label(`Largage dans ${Math.ceil(PLANE_TIME - t)} s`, edge, top + size + 5, size)
-      if (!g.prompt) label('Rejoignez la rampe', x, h * 0.235, size + 2, white, 'center', true)
+      if (!g.prompt) label(rampOrders(g), x, h * 0.235, size + 2, white, 'center', true)
     } else {
       const m = g.mission,
         target =
@@ -662,7 +665,20 @@ export class HUD {
       .forEach(({ label: text }, i) => {
         label(text, x, h * 0.32 - i * (size + 2), size - 1, white, 'center')
       })
-    if (g.prompt) {
+    const nurse = p.assist || p.treatment
+    const action = treatmentAction(p, (k) =>
+      this.mobile
+        ? { aid: 'Aide · ', reload: 'Recharger · ', heal: 'Soin · ' }[k] || ''
+        : '[' + key(k) + '] ',
+    )
+    if (nurse || (!g.prompt && action)) {
+      const ordinate = h * (compact ? 0.418 : 0.66)
+      label(action, x, ordinate, size + 1, mint, 'center', true)
+      if (nurse) {
+        label(treatmentLabel(p), x, ordinate - size - 6, size + 2, white, 'center', true)
+        rect(x - 67, ordinate + 9, 134 * nurse.progress, 3, mint)
+      }
+    } else if (g.prompt) {
       const prefix =
         this.mobile && g.prompt.action === 'carry'
           ? 'Sac · '

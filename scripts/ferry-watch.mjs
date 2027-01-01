@@ -19,7 +19,7 @@ function histogram() {
     },
   }
 }
-function controls(s, index) {
+export function controls(s, index) {
   const p = s.player
   if (s.phase === 'plane') return { yaw: 0, forward: 1, sprint: true, jump: true }
   if (s.phase !== 'ground' || !p.hp) return {}
@@ -33,7 +33,17 @@ function controls(s, index) {
     reload: p.ammo === 0,
   }
 }
-export async function watchFerry({ n, origin, ca, code, key, seconds, pid }) {
+export async function watchFerry({
+  n,
+  origin,
+  ca,
+  code,
+  key,
+  seconds,
+  pid,
+  protocol = 2,
+  finishRound = false,
+}) {
   const gaps = histogram(),
     ping = histogram()
   let bytes = 0,
@@ -56,6 +66,7 @@ export async function watchFerry({ n, origin, ca, code, key, seconds, pid }) {
     console.log(
       JSON.stringify({
         final,
+        protocol,
         clients: n,
         secondes: +((now() - start) / 1000).toFixed(2),
         manches: attempt,
@@ -97,7 +108,15 @@ export async function watchFerry({ n, origin, ca, code, key, seconds, pid }) {
         ws.on('error', (e) => (error = e))
         ws.on('open', () =>
           ws.send(
-            JSON.stringify({ type: 'join', patch: 1, size: n, code, key, ferry: true, weapon: 'rifle' }),
+            JSON.stringify({
+              type: 'join',
+              patch: protocol,
+              size: n,
+              code,
+              key,
+              ferry: true,
+              weapon: 'rifle',
+            }),
           ),
         )
         ws.on('pong', (data) => {
@@ -115,6 +134,7 @@ export async function watchFerry({ n, origin, ca, code, key, seconds, pid }) {
               return
             }
             if (m.type !== 'frame') return
+            if (m.patch !== protocol) throw Error('Version de protocole inattendue')
             const wall = now(),
               s = m.state
             unpackFormation(s, history)
@@ -129,7 +149,8 @@ export async function watchFerry({ n, origin, ca, code, key, seconds, pid }) {
             lastSim = s.time
             if (s.phase === 'ground') ground++
             if (s.outcome) {
-              if (!s.receipt) throw Error('Bilan manquant')
+              if (s.receipt !== [...games][0] + '/' + (ws.seat + 1))
+                throw Error('Bilan manquant ou mal attribué')
               receipts.add(s.receipt)
               ws.completed = true
               return
@@ -146,7 +167,9 @@ export async function watchFerry({ n, origin, ca, code, key, seconds, pid }) {
           }
         })
       }
-      while (now() < until) {
+      // Pour la qualification avec relève, laisser le service libérer le salon.
+      while (now() < until || finishRound) {
+        if (finishRound && now() - round > 180000) throw Error('Fin de manche non reçue')
         if (error) throw error
         if (
           clients.some(

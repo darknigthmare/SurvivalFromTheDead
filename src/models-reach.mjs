@@ -29,14 +29,15 @@ export function handAction(g, s, controls, act) {
     g.vehicle
   )
     return {}
-  if (p.treatment) {
-    const t = p.treatment.progress
+  if (p.treatment || p.assist) {
+    const treatment = p.assist ? { ...p.assist, giving: p.slot === p.assist.medic } : p.treatment
+    const t = treatment.progress
     return {
       grabbing: Math.min(1, t * 8, (1 - t) * 9),
       phase: t,
-      treatment: p.treatment,
+      treatment,
       medical: true,
-      twist: Math.sin(t * 5 * Math.PI) * (p.treatment.side || 1),
+      twist: Math.sin(t * 5 * Math.PI) * (treatment.side || 1),
     }
   }
   if (controls.inspect && s.diegetic) return { reader: 1 }

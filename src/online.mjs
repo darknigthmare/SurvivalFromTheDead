@@ -21,7 +21,14 @@ import { receiveFleet } from './vehicle-smoothing.mjs'
 // Les modèles Three.js restent attachés aux mêmes objets entre deux paquets.
 function mergeById(old = [], fresh) {
   const byId = new Map(old.map((o) => [o.id, o]))
-  return fresh.map((o) => Object.assign(byId.get(o.id) || {}, o))
+  return fresh.map((o) => {
+    const body = byId.get(o.id)
+    if (!body) return { ...o }
+    // Une silhouette réveillée perd notamment rest et rise. L'identité
+    // du modèle reste stable, ses propriétés reflètent la vue courante.
+    for (const key in body) if (!Object.hasOwn(o, key)) delete body[key]
+    return Object.assign(body, o)
+  })
 }
 export function applyFrame(game, state) {
   const { player, actors, mates, crates, events, extraction, vehicles: fleet = [], ...world } = state
@@ -145,6 +152,7 @@ export function joinSquad(selection, status, ready, failed, finished, sound) {
       for (const k of [
         'jump',
         'heal',
+        'aid',
         'use',
         'decoy',
         'reload',
@@ -204,9 +212,9 @@ export function joinSquad(selection, status, ready, failed, finished, sound) {
             ? {
                 type: 'join',
                 resume: transferred ? spare.ticket : ticket,
-                ...(selection.size > 8 ? { patch: 1 } : {}),
+                ...(selection.size > 8 ? { patch: 2 } : {}),
               }
-            : { type: 'join', ...selection, profile, syncScenes, patch: 1 },
+            : { type: 'join', ...selection, profile, syncScenes, patch: 2 },
         ),
       )
     }
@@ -255,7 +263,7 @@ export function joinSquad(selection, status, ready, failed, finished, sound) {
         attempts = 0
       }
       if (m.type !== 'frame') return
-      if (m.patch === 1) unpackFormation(m.state, history)
+      if (m.patch === 1 || m.patch === 2) unpackFormation(m.state, history)
       const starting = !game.player || (game.phase === 'refuge') !== (m.state.phase === 'refuge')
       applyFrame(game, m.state)
       if (starting) ready(game)

@@ -74,3 +74,49 @@ Les onglets ouverts reprennent la partie avec leurs billets individuels. Le marc
 Deux hôtes sans arbitre ne peuvent pas toujours distinguer une panne franche d’une liaison interrompue entre eux. Protégez le réseau privé et isolez l’ancien principal avant tout redémarrage. Le service jumelé laisse le redémarrage à l’administrateur. Une partition peut engendrer deux simulations divergentes. Les doublons d’un même reçu sont filtrés, et le premier règlement validé par le registre fait foi. Les postes de jeu ne fusionnent pas automatiquement.
 
 Après la manche, arrêtez le secours, sauvegardez les données, puis utilisez le dossier du serveur qui a terminé la partie comme nouveau principal. Relancez-le avec `MASSILIA_MODE=--service`. Pour recréer une relève, préparez un dossier local vierge sur l’autre hôte sans supprimer son ancienne sauvegarde. Un arrêt propre du principal demande une reprise manuelle depuis son dernier relais. Ce mode de secours protège une partie en cours et exige un nouveau jumelage après une bascule.
+
+## Qualification de Dernière vedette à grande échelle
+
+### Deux services sur la boucle locale
+
+Utilisez Node.js 22.12+, OpenSSL et les dépendances du dépôt. Le banc ouvre deux ports éphémères sur `127.0.0.1` et crée un certificat temporaire explicitement reconnu. Il crée son propre volume de registre et ses propres comptes. Il arrête uniquement les processus lancés pour cet essai.
+
+```sh
+npm run build:coop
+COOP_PACKAGE=dist-coop node scripts/ferry-pair.mjs 16 --transfert
+COOP_PACKAGE=dist-coop node scripts/ferry-pair.mjs 100
+```
+
+Le premier essai demande une bascule volontaire. Le second interrompt brutalement le principal. Tous deux effectuent une première manche de charge complète. La manche suivante attribue une identité éphémère à chaque siège. Le principal envoie les billets de secours après réception de la sauvegarde par le second service. Dès que tous sont au sol, le banc provoque la relève. Il contrôle ensuite les places, la continuité de la manche et les bilans. Chaque participant se reconnecte avec son billet après la fin pour demander son reçu une seconde fois. Enfin, les deux registres locaux tentent à nouveau de régler chaque compte avec davantage de butin. Le bilan doit rester strictement identique.
+
+### Résultats locaux de la relève 0.14
+
+Ces quatre essais sous Linux ont utilisé deux processus Node.js par palier sur le même ordinateur. La durée inclut la manche de relève et la relecture des reçus. La manche de préparation et le contrôle ultérieur des disques sont exclus de ce chronométrage. La fermeture est détectée par sondage toutes les 25 ms. Certains essais ont partagé le processeur avec d’autres bancs et ces valeurs ne garantissent pas le délai d’une machine distante.
+
+| Places | Arrêt du principal | Durée | Reconnexion de tous | Écart simulé maximal | Reçus relus | Profils réglés une fois |
+| ---: | --- | ---: | ---: | ---: | ---: | ---: |
+| 16 | Transfert volontaire | 38,65 s | 231 ms | 117 ms | 16 | 16 |
+| 32 | Arrêt brutal | 38,37 s | 271 ms | 67 ms | 32 | 32 |
+| 64 | Transfert volontaire | 39,55 s | 584 ms | 150 ms | 64 | 64 |
+| 100 | Arrêt brutal | 39,04 s | 317 ms | 183 ms | 100 | 100 |
+
+Les **212 billets** ont rendu à chacun sa place dans sa manche. La nouvelle demande de règlement sur chacun des deux disques n’a modifié aucun solde. Les simulations à 32 et 64 se reproduisent respectivement avec `node scripts/ferry-pair.mjs 32` et `node scripts/ferry-pair.mjs 64 --transfert`.
+
+### Deux machines de qualification distantes
+
+1. Réservez deux hôtes de test de même version 0.14 aux noms DNS contrôlés, un registre de test dédié et des dossiers locaux neufs. Suivez [l’installation sur deux machines](#installation-sur-deux-machines-de-confiance). Aucun autre participant ne doit rejoindre les salons. Choisissez le même nombre de places sur les deux hôtes et gardez accès à la commande de relève du principal.
+2. Sur un troisième poste équipé de Node.js, placez l’invitation complète du principal dans un fichier privé. Remplacez `secours.invalid` par l’origine HTTPS vérifiée du secours, avec le port si nécessaire, sans barre finale. Le programme contrôle les réponses HTTPS, les rôles, le jumelage et la disponibilité du registre. Seule l’origine attendue peut recevoir les billets.
+
+```sh
+node scripts/ferry-private.mjs /chemin/prive/invitation.txt 2700 --releve=https://secours.invalid
+```
+
+3. La durée est un minimum pour cet essai. Après 45 minutes, le banc termine la manche en cours puis commence celle de relève. À l’affichage de **RELÈVE PRÊTE**, dans les 22 secondes, tapez **B** puis Entrée sur la console du principal. Pour le service Docker jumelé sous Linux en version 0.14, envoyez à la place le signal de relève au seul conteneur principal depuis le répertoire de la configuration.
+
+```sh
+docker compose -f deploy/compose.peer.yaml -f deploy/compose.peer.public.yaml kill -s SIGQUIT massilia
+```
+
+4. Le serveur transfère un dernier état et ferme les connexions de jeu lorsque toutes les places connectées ont reçu leur billet. Le banc attend que le secours se déclare actif, vérifie le passage de chaque joueur et collecte les reçus de fin, puis les relit. La révocation du jumelage impose de préparer de nouveaux dossiers avant le palier suivant. Conservez les rapports JSON et relevez séparément les mémoires résidentes des deux serveurs. Recommencez à 16, 32, 64 et 100 places, avec un registre vierge par palier.
+
+`reconnexionMs` mesure le délai réel entre la détection de la fermeture des anciennes connexions et la réception d’un premier état du secours par tous les participants. `ecartSimuleMs` donne le plus grand écart absolu d’horloge de jeu par place. `arretMs` inclut le temps de réaction de l’opérateur. Les commandes de règlement tardif sur les deux disques font uniquement partie du banc local. Le banc distant ne lit aucun disque des serveurs.

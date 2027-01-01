@@ -1,3 +1,4 @@
+import { wardDistrict } from './tokyo-ward-art.mjs'
 import { leverAngle } from './reach-anchor.mjs'
 import { runningLine } from './tokyo-journey-art.mjs'
 import { rideView } from './tokyo-exit.mjs'
@@ -19,15 +20,7 @@ const shop = [
   '珈 琲   COFFEE',
   '電 気   DENKI',
 ]
-function district(parent, textures, economy) {
-  const root = new T.Group()
-  parent.add(root)
-  const rnd = randomSource(2110)
-  const rain = precipitation(root, economy, [
-    { x: 0, z: -62, d: 12, w: 141 },
-    { x: 0, z: -8, d: 12, w: 141 },
-    { x: 0, z: 13, w: 220, d: 8 },
-  ])
+function stationSigns(textures, rnd = randomSource(2110)) {
   const glass = paint(768, 768, (c) => {
     c.fillStyle = '#192334'
     c.fillRect(0, 0, 768, 768)
@@ -84,6 +77,18 @@ function district(parent, textures, economy) {
     }
   })
   const mat = { ...textures, labels: glass, wayfinding: signs }
+  return mat
+}
+function district(parent, textures, economy) {
+  const root = new T.Group()
+  parent.add(root)
+  const rnd = randomSource(2110)
+  const rain = precipitation(root, economy, [
+    { x: 0, z: -62, d: 12, w: 141 },
+    { x: 0, z: -8, d: 12, w: 141 },
+    { x: 0, z: 13, w: 220, d: 8 },
+  ])
+  const mat = stationSigns(textures, rnd)
   const b = batch(root, mat),
     { box, wall, pipe, beam } = b
   const metal = 0x465564,
@@ -596,12 +601,22 @@ export function tokyoDistrict(scene, textures, economy) {
   const root = new T.Group()
   root.visible = false
   scene.add(root)
-  let run
+  const areas = new Map()
   const show = (g) => {
     root.visible = g?.mode === 'tokyo'
     if (!root.visible) return null
-    run ??= district(root, textures, economy)
-    run(g)
+    const key = g.tokyo?.ward?.route ?? 'station'
+    if (!areas.has(key)) {
+      const group = new T.Group()
+      root.add(group)
+      const update =
+        key === 'station'
+          ? district(group, textures, economy)
+          : wardDistrict(group, stationSigns(textures), economy, key)
+      areas.set(key, { group, update })
+    }
+    for (const [id, area] of areas) area.group.visible = id === key
+    areas.get(key).update(g)
     return root
   }
   show.release = (parent) => parent.add(root)

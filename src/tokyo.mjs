@@ -1,3 +1,4 @@
+import { wardGoal, wardTarget, stepWard } from './tokyo-ward.mjs'
 import { board, journeyGoal, journeyTarget, travel } from './tokyo-journey.mjs'
 import { focusedCase } from './search.mjs'
 import { createSpace, navigator, distance, clear, street, clamp } from './sim-space.mjs'
@@ -142,6 +143,7 @@ function wave(g, points, loud) {
 }
 export function tokyoTarget(g) {
   const q = g.tokyo
+  if (q.ward) return wardTarget(g)
   if (q.journey) return journeyTarget(g)
   if (!q.radio) return panels.I
   if (!q.power)
@@ -167,6 +169,7 @@ export function trainState(g) {
 export function tokyoGoal(g) {
   const q = g.tokyo,
     to = tokyoTarget(g)
+  if (q.ward) return wardGoal(g)
   if (q.journey) return journeyGoal(g)
   if (q.work)
     return (
@@ -275,6 +278,7 @@ export function stepTokyo(g, input, dt, pickup, distraction) {
   g.prompt = null
   if (g.decoy && g.time >= g.decoy.until) g.decoy = null
   if (input.decoy) distraction(g)
+  if (q.ward) return stepWard(g, input, dt, pickup)
   if (q.journey) return travel(g, input, dt, pickup)
   if (q.called != null && g.time - q.called >= 8.25 && !q.braking) {
     q.braking = true

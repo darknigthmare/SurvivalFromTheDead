@@ -1,3 +1,56 @@
+# Massilia 0.14 · De la soute au Dépôt Sud
+
+Le [site solo](https://survival-from-the-dead.vercel.app) est publié en production. La CLI de Vercel a rattaché le domaine à la version 0.14 en état READY. Les 65 fichiers de la distribution correspondent aux empreintes du manifeste Vercel. Le contrôle HTTP direct depuis le cloud a échoué à l’ouverture du tunnel proxy. Le test WebGL porte sur la distribution locale.
+
+## État des dix chantiers
+
+| Chantier | Résultat dans le jeu | Essai et limite |
+| --- | --- | --- |
+| 1 · [École d’esquive](ESQUIVE.md) | Borne au refuge, huit familles, séances de cinq, épreuve des huit, libre et records | Lancement, retour au stand et relecture des records après rechargement. Aucune dépense de raid. |
+| 2 · Couloirs | Attente en file ou contournement du premier corps si l’épaule et sa sortie sont libres | 1,01, 1,56 et 2,94 m. Fermeture d’un rideau en cours d’approche. |
+| 3 · [Rampement](INFECTES.md) | Diminution de la hauteur de tir, propulsion à un bras et recherche d’un appui latéral | Deux côtés vérifiés sur un obstacle bas. Les marches et rampes mobiles demandent encore une validation de contact fine. |
+| 4 · Impacts | Premier panneau, sommet et plafonds pris en compte. Les gerbes réagissent aux réglages de gore | 256 gouttes et 128 traces. Volumes de collision simplifiés. Le relief des marches, la déformation des tissus et certains plafonds restent approximatifs. |
+| 5 · [Cockpit](AC130.md) | Deux passages et choix entre soins et guidage, blessés présents dès l’ouverture des trois cabines | Tests du manifeste de vol, des déclencheurs et des interruptions. Une variation de tenue est possible lors d’une transformation civile. |
+| 6 · [Échelle](ROCADE.md) | Voitures, barrières, palettes, portes, brancard et [24 armes](ARMES.md) mesurés | Dimensions de modèles originaux. Contrôles sur maillages proches, accessoires compris. Simplification graphique à distance. |
+| 7 · [Soins](SOINS.md) | Compression d’un partenaire. **N** pour intervenir, **R** pour changer de bras | Arrêt, changement de soignant, déconnexion, reconnexion et consommation unique de la trousse. |
+| 8 · [Tokyo](TOKYO.md) | R mène à Kiri, S à Shio. Deux quartiers fictifs de 1,2544 km² chacun, un par partie | Les deux trajets de contrôle avec combat font 2 620 et 2 058 m après la rame. Mode solo. |
+| 9 · Gestes et foule | Import de prises locales, contrôle des poignets à trois cadences, profilage de 112 infectés | Les courbes utilisées viennent des prises FAIR 1 sous licence MIT et des animations procédurales. Il reste à enregistrer une séance humaine dédiée et à mesurer trois GPU physiques. |
+| 10 · [Réseau et relève](HEBERGEMENT-PAIRE.md) | 16, 32, 64 et 100 places en WSS local. Deux processus, 212 reçus relus et 212 règlements uniques | Les mesures de charge durent une minute par palier. Les quatre séquences de 45 minutes sur deux machines distantes restent à exécuter. |
+
+## Rendu, simulation et parcours
+
+L’éclairage utilise une balance plus neutre dans la soute, des lampes de secours localisées et des matières moins brillantes au sol par temps sec. Le reflet du ciel sur sol mouillé évolue avec la pluie. Les ombres extérieures se recentrent par paliers sur la position du joueur. Les personnages restent des modèles de jeu. Les conditions de tournage des captures et de la courte vidéo sont contrôlées dans le moteur, avec caméra, horloge et impacts choisis pour montrer les poses. La vidéo est muette.
+
+Le diagnostic de niveau s’appuie sur Level Design Master, révision `027a64122f07f68fec7fc7a672990c8b4e0202de`. L’essai du parcours de secours part de la même zone que la sortie rapide. La progression distingue un répit pour se rééquiper, une alerte audible à la remise en service et la décision de repartir par l’autre allée. Les rencontres inspirées de la gestion des temps de repos de Left 4 Dead n’imposent aucun délai universel aux vagues. Les trajets de la rocade et de Tokyo proviennent de commandes simulées.
+
+Le test de foule place 112 infectés sur quatre files au port. Pour trois séries de 600 mises à jour après chauffe, le 95ᵉ percentile de la simulation seule vaut 2,29, 3,23 et 1,97 ms. L’essai de parcours de plusieurs cellules par rayon donnait 2,93, 2,09 et 2,82 ms. Le parcours de rayons initial est conservé. Budget indicatif de la simulation à 60 images/s sur cette machine, 5 ms.
+
+En rendu léger, à 528 × 297 sur SwiftShader, trois panoramiques de 15 images passent d’environ 818 000 à 615 000 triangles et de 426 à 370 appels en moyenne. Au-dessus de 38 personnages, la géométrie lointaine commence à 9,5 m pour les infectés, avec une ombre de contact réservée aux 17 premiers mètres. Les personnages proches gardent leur squelette complet. Après ce changement, les p95 de fin de rendu logiciel valent 1 238, 1 003 et 869 ms. Le temps par image est très supérieur au budget de 33 ms. La charge partagée varie au fil des essais. Ces résultats ne permettent pas de prédire une cadence sur carte graphique.
+
+En WSS local, pour deux séries comparables de 60 s au calme à 100 joueurs, le ping p95 passe de 58 à 11 ms, le trafic baisse de 68,2 % et le pic mémoire augmente de 6,9 %. La relève après coupure à 100 est vérifiée en 317 ms. Une rafale de reconnexions sous charge peut porter le p95 à 162,6 ms. Ces mesures n’incluent aucune traversée d’Internet. Le serveur local distribue le site et répond sur le port 3000. Le site Vercel reste solo sans domaine WSS persistant.
+
+## Reproduire les essais
+
+```sh
+npm ci
+npm test
+npm run build
+npm run build:coop
+npm run routes
+node scripts/profile-crowd.mjs
+node scripts/profile-crowd.mjs --render --software
+COOP_PACKAGE=dist-coop npm run smoke:relay
+COOP_PACKAGE=dist-coop npm run smoke:standby
+COOP_PACKAGE=dist-coop npm run smoke:operations
+COOP_PACKAGE=dist-coop npm run smoke:pair
+```
+
+Sous Node 22.24.0, les 601 tests ont réussi. Pour la mesure sur matériel, utiliser `--render` ou `--render --high`, régler `CHROMIUM_PATH` au besoin et relever le nom du moteur affiché. La présence de SwiftShader signale un rendu logiciel.
+
+### Préparer une séance de capture dédiée
+
+Le traitement local `node scripts/motion-session.mjs session.json /tmp/gesture.json` lit trois prises BVH portant les articulations Left et Right Arm, ForeArm et Hand, Spine2 et Spine3. La fiche de session JSON contient les entrées `mag` pour le chargeur, `reach` pour le geste de la main et `weight` pour le portage. Chaque entrée donne le chemin relatif `file`, l’empreinte `sha256`, les images `first` et `last` incluses à partir de zéro, et la référence `authorization` de la licence ou de l’autorisation. Le script contrôle ces champs et la cohérence des gestes. La vérification des droits relève de la production. Le fichier de sortie doit être neuf. Conserver les originaux et justificatifs hors du dépôt. Après essai, le fichier dérivé peut remplacer `src/art/gesture.json`. Le traitement des deux sources historiques a reproduit les courbes existantes à l’octet près.
+
 # Massilia 0.13 — du cargo au contact
 
 Le jeu reste un prototype. Il comprend 16 modes solo, trois formats d’équipe, 54 contrats, 24 armes et 42 accessoires. Le travail de cette version porte sur la taille des objets, la perception des attaques et les gestes qui maintiennent l’attention dans la scène.

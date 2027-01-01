@@ -162,8 +162,12 @@ export function skinResponse(material, human, passenger = false, serial = 0, kin
         .replace(
           '#include <opaque_fragment>',
           `
+        // Thin, backlit skin at the rims of the nose, ears and jaw.
+        float pinna=smoothstep(.072,.095,abs(tissue.x))*smoothstep(1.528,1.561,tissue.y)*(1.-smoothstep(1.63,1.678,tissue.y));
         float skinEdge=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),2.);
         outgoingLight+=faceZone*diffuseColor.rgb*vec3(.163,.088,.054)*skinEdge;
+        outgoingLight+=pinna*skinEdge*diffuseColor.rgb*vec3(.31,.091,.055);
+        outgoingLight+=faceZone*vec3(.011,.009,.009)*smoothstep(.13,.93,normal.z);
         ${reflections}
         #include <opaque_fragment>`,
         )

@@ -8,7 +8,7 @@ export function car(b, { x, z, w, d, style }, random) {
   const { box, beam } = b
   const burnt = style === 2
   const estate = style === 1
-  const yaw = (w > d ? Math.PI / 2 : 0) + (random() - 0.5) * 0.24 + (random() < 0.4 ? Math.PI : 0)
+  const yaw = (w > d ? Math.PI / 2 : 0) + (random() - 0.5) * 0.018 + (random() < 0.4 ? Math.PI : 0)
   const dx = Math.sin(yaw),
     dz = Math.cos(yaw)
   const point = (u, y, v) => [x + dz * u + dx * v, y, z + dz * v - dx * u]

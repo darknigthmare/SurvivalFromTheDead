@@ -55,12 +55,13 @@ export function presentation() {
           gun.userData.dispose()
         }
         gun = createWeapon(spec.id, spec, true)
-        const box = new T.Box3().setFromObject(gun)
+        const box = new T.Box3().setFromObject(gun, true)
         gun.position.copy(box.getCenter(new T.Vector3())).negate()
         size = box.getSize(new T.Vector3())
         scene.add(gun)
       }
       parent.replaceChildren(canvas)
+      return Math.round(size.z * 1000)
     },
     draw(a, b, k) {
       angle = a

@@ -189,7 +189,7 @@ export function animateView({
         0.016 * jump -
         0.009 * settle -
         parallax * leanY * 0.013,
-      -0.354 -
+      (pistol ? -0.502 : -0.354) -
         aim * 0.048 +
         kick * 0.037 -
         swing * 0.098 -
@@ -292,7 +292,7 @@ export function animateView({
         (pistol ? -0.081 : 0.045) * feed.away,
       )
       target
-        .set(machine ? -0.092 : -0.043, pistol ? -0.15 : -0.119, pistol ? 0.106 : -0.012)
+        .set(machine ? -0.092 : -0.043, pistol ? -0.128 : -0.119, pistol ? 0.106 : -0.012)
         .applyQuaternion(magazine.quaternion)
         .add(magazine.position)
       contact.copy(anchor).lerp(target, grip)

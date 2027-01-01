@@ -1,9 +1,14 @@
 // Essai d'un salon privé de qualification administré par l’opérateur.
 // Les clés ne passent ni sur la ligne de commande ni dans les rapports.
 import { readFile } from 'node:fs/promises'
+import { checkFerryPair, recoverFerry } from './ferry-recovery.mjs'
 import { watchFerry } from './ferry-watch.mjs'
 
 const file = process.argv[2]
+const opt = process.argv[4]
+if ((opt && !opt.startsWith('--releve=')) || process.argv[5])
+  throw Error('Indiquez éventuellement --releve=https://origine-du-secours')
+const backup = opt?.slice('--releve='.length)
 const seconds = Number(process.argv[3] ?? 2700)
 if (!file || !Number.isInteger(seconds) || seconds < 15 || seconds > 2700)
   throw Error('Indiquez le fichier d’invitation puis une durée de 15 à 2700 secondes.')
@@ -37,9 +42,19 @@ const service = async (path, auth) => {
   return res.json()
 }
 const status = await service('/sante')
-if (status.version !== '0.13' || !status.ready || (status.role && status.role !== 'primary'))
-  throw Error('Le service de qualification doit être principal et en version 0.13.')
+if (!['0.13', '0.14'].includes(status.version) || !status.ready || (status.role && status.role !== 'primary'))
+  throw Error('Le service de qualification doit être principal et en version 0.13 ou 0.14.')
 const room = await service('/poste', true)
 if (room.resume !== false || room.base?.version !== 1)
   throw Error('Un salon vierge sans reprise en attente est nécessaire.')
-await watchFerry({ n: Number(match[2]), origin, key, code: match[1], seconds })
+if (opt) await checkFerryPair(origin, backup, status)
+await watchFerry({
+  finishRound: !!opt,
+  n: Number(match[2]),
+  origin,
+  key,
+  code: match[1],
+  seconds,
+  protocol: status.version === '0.13' ? 1 : 2,
+})
+if (opt) await recoverFerry({ n: Number(match[2]), origin, backup, code: match[1], key })

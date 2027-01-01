@@ -1,3 +1,4 @@
+import { startAssists, advanceAssists } from './team-aid.mjs'
 import { pactClock, underPact } from './team-pact.mjs'
 import { boardingAction, finishFerry, ferryResult } from './team-ferry.mjs'
 export { startFerry } from './team-ferry.mjs'
@@ -178,11 +179,13 @@ export function versusStep(g, inputs, select) {
   const leader = all.find((p) => p.hp) ?? all[0]
   select(g, leader)
   missionStep(g, dt)
+  startAssists(g, inputs)
   // Alterner la priorité de résolution en cas de tirs simultanés.
   if (Math.round(g.time / dt) % 2) all.reverse()
   for (const p of all) if (p.hp) playerTurn(g, p, inputs[p.slot], select)
   select(g, leader)
   if (all.some((p) => p.hp)) updateActors(g, dt)
+  advanceAssists(g, dt)
   for (const p of all)
     if (p.hp <= 0 && !p.eliminated) {
       if (!p.down) {

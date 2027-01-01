@@ -1,7 +1,19 @@
 import { $, icon } from './brand.mjs'
 import { clamp } from './sim-space.mjs'
 
-const taps = ['use', 'jump', 'heal', 'reload', 'melee', 'ration', 'decoy', 'build', 'antidote', 'carry']
+const taps = [
+  'use',
+  'jump',
+  'heal',
+  'reload',
+  'melee',
+  'ration',
+  'decoy',
+  'build',
+  'antidote',
+  'aid',
+  'carry',
+]
 export class Controls {
   constructor(canvas, settings, pause) {
     this.settings = settings
@@ -20,6 +32,7 @@ export class Controls {
           ['use', 'Hand', 'Interagir'],
           ['melee', 'Swords', 'Frapper'],
           ['heal', 'Cross', 'Soin'],
+          ['aid', 'Cross', 'Comprimer la plaie du coéquipier'],
           ['reload', 'RotateCw', 'Recharger'],
           ['map', 'Map', 'Carte'],
           ['view', 'Eye', 'Changer de vue'],
@@ -33,6 +46,8 @@ export class Controls {
         ]
           .map(([k, i, l]) => `<button data-control="${k}" aria-label="${l}">${icon(i)}</button>`)
           .join('')
+    this.aid = touch.querySelector("[data-control='aid']")
+    if (this.aid) this.aid.hidden = true
     const handle = (a, flag) => {
       if (flag) {
         if (a === 'crouch') this.crouch = !this.crouch
@@ -43,7 +58,7 @@ export class Controls {
           this.cycle = true
           return
         }
-        if (['aim', 'fire', 'reload', 'heal', 'melee'].includes(a)) this.inspect = false
+        if (['aim', 'fire', 'reload', 'heal', 'aid', 'melee'].includes(a)) this.inspect = false
         if (a === 'view') settings.third = !settings.third
         if (a === 'torch') this.torch = !this.torch
         if (taps.includes(a)) this.press[a] = true

@@ -1,3 +1,4 @@
+import { connected } from './outer-port.mjs'
 import { tokyoDistrict } from './tokyo-art.mjs'
 import { createManhattan } from './manhattan-art.mjs'
 import { createSeine } from './seine-art.mjs'
@@ -32,17 +33,17 @@ export function createWorld(scene, { night = false, economy = false } = {}) {
   const root = new T.Group()
   const city = new T.Group()
   const plane = new T.Group()
-  const sun = new T.DirectionalLight(night ? 0x95bdff : 0xffd69f, night ? 1.15 : 2.45)
+  const sun = new T.DirectionalLight(night ? 0x95bdff : 0xffe6c6, night ? 1.15 : 2.45)
   sun.castShadow = true
   sun.shadow.mapSize.setScalar(economy ? 1024 : 2048)
   sun.shadow.autoUpdate = !economy
   const ambient = new T.HemisphereLight(0xd9eaff, 0x927c71, 1.58)
-  const emergency = new T.PointLight(0xff2911, 22, 10, 1.5)
-  const alert = new T.PointLight(0xff3011, 18, 8, 1.5)
+  const emergency = new T.PointLight(0xff6042, 22, 10, 1.5)
+  const alert = new T.PointLight(0xff7048, 18, 8, 1.5)
   emergency.position.set(-1.06, 2.19, -1.88)
   alert.position.set(1.06, 2.19, 3.13)
   plane.add(emergency, alert)
-  root.add(plane, city, sun, ambient)
+  root.add(plane, city, sun, sun.target, ambient)
   const uplands = new T.Group()
   root.add(uplands)
   let heights
@@ -78,8 +79,8 @@ export function createWorld(scene, { night = false, economy = false } = {}) {
   scene.add(root, lower)
   const oldFog = scene.fog,
     oldBackground = scene.background
-  const haze = new T.Fog(night ? 0x3e5774 : 0xdcbfa3, night ? 5 : 6, night ? 148 : 243)
-  const cabinHaze = new T.Fog(night ? 0x394467 : 0xffddbc, 12, 585)
+  const haze = new T.Fog(night ? 0x3e5774 : 0xc0c0bc, night ? 5 : 6, night ? 148 : 243)
+  const cabinHaze = new T.Fog(night ? 0x394467 : 0xd4d7cf, 12, 585)
   scene.background = haze.color
   const sky = atmosphere(root, night, random)
   const updateHold = cabin(plane, textures)
@@ -241,6 +242,11 @@ export function createWorld(scene, { night = false, economy = false } = {}) {
       airliner.visible = passengerFlight && !exterior
       lastPlane = undefined
     }
+    if (phase !== 'ground' && sun.target.position.lengthSq()) {
+      sun.target.position.set(0, 0, 0)
+      sun.position.set(-32, 51, -167)
+      sun.shadow.needsUpdate = true
+    }
     if (inCabin !== lastPlane) {
       scene.background = haze.color
       lastPlane = inCabin
@@ -248,7 +254,7 @@ export function createWorld(scene, { night = false, economy = false } = {}) {
       city.visible = !inCabin && !inHeights
       scene.fog = inCabin ? cabinHaze : haze
       // Fit the shadow map tightly to the two play spaces.
-      const radius = passengerFlight ? 14 : inCabin ? 11 : 131
+      const radius = passengerFlight ? 14 : inCabin ? 14 : 86
       const shadow = sun.shadow
       Object.assign(shadow.camera, {
         left: -radius,
@@ -262,21 +268,32 @@ export function createWorld(scene, { night = false, economy = false } = {}) {
       shadow.bias = inCabin ? -0.000015 : -0.00012
       shadow.normalBias = inCabin ? 0.009 : 0.067
       shadow.needsUpdate = true
-      ambient.intensity = passengerFlight ? (night ? 1.13 : 1.94) : inCabin ? 1.24 : night ? 0.83 : 1.49
-      ambient.color.set(inCabin ? 0xb7d4ee : night ? 0x9abbee : 0xc5ddfb)
-      ambient.groundColor.set(inCabin ? 0x705457 : night ? 0x5c5770 : 0xb29b86)
+      ambient.intensity = passengerFlight ? (night ? 1.13 : 1.94) : inCabin ? 1.59 : night ? 0.83 : 1.49
+      ambient.color.set(inCabin ? 0xe7f0f3 : night ? 0x9abbee : 0xc5ddfb)
+      ambient.groundColor.set(inCabin ? 0x836f65 : night ? 0x5c5770 : 0xb29b86)
       sun.position.set(inCabin ? 0 : -32, inCabin ? 14 : 51, -167)
       sun.intensity = inCabin ? 3.2 : night ? 1.25 : 4.55
-      scene.environmentIntensity = inCabin ? 0.21 : night ? 0.14 : 0.54
+      scene.environmentIntensity = inCabin ? 0.37 : night ? 0.14 : 0.54
       if (passengerFlight) {
         sun.position.set(99, 29, -33)
         sun.intensity = night ? 1.03 : 3.74
         scene.environmentIntensity = night ? 0.11 : 0.28
       }
     }
+    // Quantise the shadow volume to keep detail around the player on
+    // the enlarged map. Static shadows on economy only redraw on a crossing.
+    if (phase === 'ground' && game?.player) {
+      const x = Math.round(game.player.x / 12) * 12,
+        z = Math.round(game.player.z / 12) * 12
+      if (sun.target.position.x !== x || sun.target.position.z !== z) {
+        sun.target.position.set(x, 0, z)
+        sun.position.set(x - 32, 51, z - 167)
+        sun.shadow.needsUpdate = true
+      }
+    }
     if (inCabin) {
-      emergency.intensity = 2.82 + (settings?.flashes ? 1.66 * Math.sin(time * 5) : 0)
-      alert.intensity = 3.49 + (settings?.flashes ? 1.64 * Math.sin(time * 5 + 1.6) : 0)
+      emergency.intensity = 1.84 + (settings?.flashes ? 1.24 * Math.sin(time * 5) : 0)
+      alert.intensity = 2.12 + (settings?.flashes ? 1.24 * Math.sin(time * 5 + 1.6) : 0)
     }
     const rain = game?.weather?.rain || 0
     const flash = settings?.flashes && !inCabin ? game?.weather?.flash || 0 : 0
@@ -307,7 +324,7 @@ export function createWorld(scene, { night = false, economy = false } = {}) {
         sun.intensity = night ? 1.6 : 4.7
       } else if (!passengerFlight) {
         sun.position.set(0, 14, -167)
-        ambient.intensity = 1.24
+        ambient.intensity = 1.59
         sun.intensity = 3.2
       } else {
         sun.position.set(99, 29, -33)
@@ -318,8 +335,8 @@ export function createWorld(scene, { night = false, economy = false } = {}) {
     if (suburbs.visible && !suburbs.children.length) outskirts(suburbs, textures)
     sun.color.copy(drySun).lerp(wetSun, rain)
     if (!inCabin) {
-      sun.intensity = (night ? 1.25 : 4.55) * (1 - 0.64 * rain) + 2.8 * flash
-      ambient.intensity = (night ? 0.83 : 1.49) + flash * 0.91
+      sun.intensity = (night ? 1.25 : 3.46) * (1 - 0.64 * rain) + 2.8 * flash
+      ambient.intensity = (night ? 0.83 : 1.81) + flash * 0.91
       scene.environmentIntensity = (night ? 0.14 : 0.54) * (1 - 0.58 * rain)
     }
     if (inHeights) {
@@ -338,7 +355,7 @@ export function createWorld(scene, { night = false, economy = false } = {}) {
       if (plane.visible) updateHold(game, time)
       supplies(time)
     } else {
-      helicopter(time, extraction?.exit.kind ? null : extraction)
+      helicopter(time, extraction?.exit.kind && extraction.exit.kind !== 'yard' ? null : extraction)
       wreck(time, game?.mission?.recovered)
       if (game) mission(game)
       shoring.visible = !!game?.slabs?.[0]?.outdoor
@@ -352,7 +369,7 @@ export function createWorld(scene, { night = false, economy = false } = {}) {
       if (game) evacuation(game, settings)
     }
     sky(time, inCabin, rain, flash, path, phase === 'drop' ? game.player.y : 0)
-    particles(time, inCabin)
+    particles(time, inCabin, connected(game))
   }
   update(0, 'plane')
   function dispose() {

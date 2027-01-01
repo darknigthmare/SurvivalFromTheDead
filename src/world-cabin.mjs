@@ -1,3 +1,4 @@
+import { cargoCockpit } from './cockpit-art.mjs'
 import * as T from 'three'
 import { batch } from './world-batch.mjs'
 import { randomSource } from './world-art.mjs'
@@ -454,29 +455,6 @@ function communications(b) {
   for (let i = 0; i < 160; i++) b.beam(...wire(i / 160), ...wire((i + 1) / 160), 0.008, dark)
 }
 
-function forward(b) {
-  b.box(0, 1.36, 8.243, 2.95, 2.81, 0.092, 0x858980, 0, 0, 0, 'panel')
-  b.box(0, 1.027, 8.184, 1.016, 2.054, 0.067, rim)
-  b.box(0, 1.016, 8.134, 0.902, 2.018, 0.066, 0x9ca49a, 0, 0, 0, 'panel')
-  b.box(0, 1.549, 8.096, 0.461, 0.396, 0.061, dark)
-  b.box(0, 1.552, 8.059, 0.398, 0.333, 0.026, 0x27373e)
-  b.box(0.296, 0.995, 8.074, 0.095, 0.34, 0.067, metal)
-  b.box(0.22, 1.027, 8.029, 0.197, 0.041, 0.042, dark)
-  for (let n = 0; n < 6; n++) b.box(0, 0.271 + n * 0.043, 8.082, 0.555, 0.025, 0.056, rim)
-  b.wall(0, 2.237, 8.177, 1.16, 0.22, pi, 0xffffff, 'exitSigns', 1, 0.5)
-  b.box(0, 2.478, 8.101, 0.65, 0.078, 0.152, ivory, 0, 0, 0, 'lit')
-  for (const s of sides) {
-    const x = s * 0.834
-    b.box(x, 1.299, 8.112, 0.276, 1.146, 0.146, rim)
-    b.pipe(x, 1.283, 7.994, 0.203, 0.74, red)
-    for (const k of sides) b.pipe(x, 1.286 + k * 0.292, 7.994, 0.213, 0.043, dark)
-    b.pipe(x, 1.689, 7.994, 0.104, 0.104, steel)
-    b.box(x, 1.753, 7.994, 0.223, 0.037, 0.053, dark)
-    b.wall(x, 1.264, 7.884, 0.123, 0.212, pi, ivory, 'placard')
-    b.beam(x + 0.11 * s, 1.671, 7.976, x + 0.118 * s, 1.169, 7.976, 0.021, dark, 0.021, '', true)
-  }
-}
-
 export function cargoInterior(group, maps, rand, radio) {
   const b = batch(group, maps)
   const fabric = lofts(group, maps.fabric, 0x151411)
@@ -489,7 +467,7 @@ export function cargoInterior(group, maps, rand, radio) {
     ramp(b, s)
   }
   communications(b)
-  forward(b)
+  const avionics = cargoCockpit(b, radio ? group : null)
   b.box(0, 2.573, -4.357, 2.06, 0.318, 0.142, rim)
   b.wall(0, 2.57, -4.277, 1.513, 0.245, 0, 0xffffff, 'exitSigns', 1, 0.5, 0, 0.5)
   b.box(0, 2.361, -4.366, 1.825, 0.043, 0.082, 0x84ffbf, 0, 0, 0, 'lit')
@@ -501,6 +479,7 @@ export function cargoInterior(group, maps, rand, radio) {
   finishMetal(group, maps)
   for (const surface of [hull, fabric, frame]) surface.flush()
   if (radio) group.add(radio)
+  return avionics
 }
 
 export function cabin(group, textures) {
@@ -520,9 +499,12 @@ export function cabin(group, textures) {
   const interior = new T.Group()
   group.add(interior)
   const radio = radioPanel()
-  cargoInterior(interior, maps, rand, radio.mesh)
+  const gauges = cargoInterior(interior, maps, rand, radio.mesh)
   const wash = new T.PointLight(0xffdfbf, 5, 9, 1.6)
   wash.position.set(0, 2.34, -3.561)
   interior.add(wash)
-  return (g, t) => radio.refresh(g, t)
+  return (g, t) => {
+    radio.refresh(g, t)
+    gauges(g, t)
+  }
 }

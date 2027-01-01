@@ -62,6 +62,23 @@ teamStep(g, [{ heal: true }])
 tick(66)
 const bandage = frame()
 assert.equal(bandage.player.treatment.side, -1)
+// Interrompre son propre pansement puis traiter le partenaire face à soi.
+teamStep(g, [{ heal: true }])
+const q = g.squad[1]
+Object.assign(p, { x: 0, z: 10.8, yaw: 0, pitch: -0.28 })
+Object.assign(q, { x: 0, z: 9.33, yaw: Math.PI, pitch: -0.2, armor: 0 })
+for (const side of [-1, 1])
+  wound(g, { kind: 'rival', x: q.x + side * 2, z: q.z }, q, 15, false, {
+    x: q.x + side * 0.37,
+    z: q.z,
+    y: 1.04,
+  })
+teamStep(g, [{ aid: true }])
+tick(66)
+const assistant = frame()
+assert.equal(assistant.player.assist.patient, 1)
+assert.ok(assistant.player.assist.alternate)
+assert.equal(assistant.mates[0].assist.progress, assistant.player.assist.progress)
 for (const person of g.squad) Object.assign(person, { x: 0, z: 14.6 })
 teamStep(g, [{ use: true }])
 tick(85)
@@ -114,6 +131,7 @@ try {
   for (const [label, state] of [
     ['dispensaire', clinic],
     ['soin', bandage],
+    ['partenaire', assistant],
     ['immeuble', tower],
   ]) {
     const traces = await page.evaluate(
@@ -128,6 +146,7 @@ try {
           return original.call(this, text, ...args)
         }
         applyFrame(game, state)
+        if (label === 'partenaire') Object.assign(game.player, { yaw: 0, pitch: -0.28 })
         if (label === 'dispensaire') {
           engine.controls.lock = () => {}
           engine.start(game, false)
@@ -138,7 +157,12 @@ try {
         engine.renderer.getContext().finish()
         CanvasRenderingContext2D.prototype.fillText = original
         const f = readField(game, engine.settings)
-        return { tags, action: f.action, health: f.alert }
+        return {
+          tags,
+          action: f.action,
+          health: f.alert,
+          mobile: readField(game, engine.settings, 'auto', true).action,
+        }
       },
       { label, state },
     )
@@ -147,10 +171,15 @@ try {
     if (label === 'soin') {
       assert.match(traces.action, /Bras droit/)
       assert.match(traces.health, /Bras gauche/)
+    } else if (label === 'partenaire') {
+      assert.match(traces.action, /\[N\] Arrêter/)
+      assert.match(traces.action, /\[R\] Bras/)
+      assert.match(traces.mobile, /AIDE · Arrêter/)
+      assert.match(traces.health, /J2.*Bras.*46 %/)
     } else assert.ok(traces.tags.some((t) => t.includes('PASSAGE')))
   }
   assert.deepEqual(errors, [])
-  console.log('OK · journal tactique, passages de secours 3 et 4, choix du bras')
+  console.log('OK · journal tactique, passages de secours 3 et 4, choix du bras et compression en équipe')
 } finally {
   await browser?.close()
   await vite.close()

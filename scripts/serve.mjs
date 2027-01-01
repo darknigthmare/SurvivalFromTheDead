@@ -100,7 +100,7 @@ const serve = async (req, res) => {
     res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' })
     return res.end(
       JSON.stringify({
-        version: '0.13',
+        version: '0.14',
         ready: true,
         ...(peerOrigin
           ? {
@@ -208,14 +208,18 @@ if (listen) {
   }
   process.once('SIGINT', stop)
   process.once('SIGTERM', stop)
+  function transfer() {
+    if (spare.transfer()) setTimeout(() => process.exit(0), 300)
+    else console.log('Attendez la synchronisation du secours et une partie active.')
+  }
+  // Les déploiements Compose n'exposent pas de terminal interactif.
+  // Seul le principal explicitement jumelé accepte cet ordre local.
+  if (peerOrigin && spare && process.platform !== 'win32') process.on('SIGQUIT', transfer)
   process.stdin.on('data', (data) => {
     const command = String(data).trim().toLowerCase()
     if (command === 's') stop()
     if (command === 'r' && spare) issue()
-    if (command === 'b' && spare) {
-      if (spare.transfer()) setTimeout(() => process.exit(0), 300)
-      else console.log('Attendez la synchronisation du secours et une partie active.')
-    }
+    if (command === 'b' && spare) transfer()
   })
 }
 server.on('error', (err) => {

@@ -53,6 +53,12 @@ export function compression(gun, hand, sleeve, gauze, z) {
     const pressure = 0.014 * tighten
     limb.position.set(0.085, 0, -0.045)
     limb.rotation.set(0.06, -0.44, -0.16)
+    if (act.giving) {
+      // The other survivor's forearm extends from the far side of the pad.
+      rig.position.z -= 0.105 * weight
+      limb.rotation.y += Math.PI
+      limb.position.set(-0.084, -0.014, 0.102)
+    }
     press.scale.x = -1
     press.position.set(-0.008, 0.044 - pressure, 0.055)
     press.rotation.set(0.04, 0.27, -0.28 - 0.22 * tighten)

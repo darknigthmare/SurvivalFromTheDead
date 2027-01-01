@@ -1,5 +1,6 @@
 import * as T from 'three'
-import { clear } from './sim-space.mjs'
+import { nearbySurfaces } from './sim-space.mjs'
+import { bloodContact, ceiling, present, wet } from './blood-contact.mjs'
 import { strikes } from './infected-attack.mjs'
 
 // Two bounded batches for the whole horde. Only the presentation samples
@@ -47,8 +48,8 @@ export class Blood {
     this.stains = []
     this.drops.count = this.marks.count = 0
   }
-  stain(x, y, z, t, r, spread, color) {
-    this.stains.push({ x, y, z, t, r, spread, color, angle: Math.random() * 6.28 })
+  stain(x, y, z, t, r, spread, color, contact) {
+    this.stains.push({ x, y, z, t, r, spread, color, contact, angle: Math.random() * 6.28 })
     if (this.stains.length > 128) this.stains.shift()
   }
   burst(g, e) {
@@ -56,6 +57,9 @@ export class Blood {
     if (this.phase !== g.phase) this.reset()
     this.phase = g.phase
     const { x, y, z } = e
+    if (wet(g, x, z)) return
+    const surfaces = nearbySurfaces(g, x, z, 6)
+    const roof = ceiling(g, x, z)
     const angle = Math.atan2(x - g.player.x, z - g.player.z)
     const floor = e.floor ?? grade(g, x, z, 0)
     const heavy = e.type === 'sever' || e.headshot
@@ -67,10 +71,11 @@ export class Blood {
       const speed = (0.45 + Math.random() * 2.13) * (heavy ? 1.24 : 0.84)
       const dx = Math.sin(a) * speed,
         dz = Math.cos(a) * speed
-      const dy = Math.random() * (heavy ? 3.77 : 2.41) - 0.56
+      const dy =
+        heavy && i % 5 === 1 ? 4.95 + Math.random() * 2.75 : Math.random() * (heavy ? 3.77 : 2.41) - 0.56
       const flight = (dy + Math.sqrt(dy * dy + 19.62 * Math.max(0.001, y - floor))) / 9.81
       const r = (0.005 + 0.014 * Math.random()) * (heavy ? 1.37 : 1)
-      this.spray.push({
+      const drop = {
         x,
         y,
         z,
@@ -82,7 +87,9 @@ export class Blood {
         flight,
         t: g.time,
         color: i % 3 === 0 ? 0x9b160b : 0x5d0c0a,
-      })
+      }
+      bloodContact(drop, surfaces, roof)
+      this.spray.push(drop)
     }
     if (this.spray.length > 256) this.spray.splice(0, this.spray.length - 256)
   }
@@ -101,7 +108,10 @@ export class Blood {
         z = a.z + a.dz * dt,
         y = a.y + a.dy * dt - 4.905 * dt * dt
       if (seconds >= a.flight) {
-        if (a.r > 0.011 && clear(a, { x, z }, a.y, a.floor + 0.03, 0, g)) {
+        if (wet(g, x, z)) continue
+        if (a.contact) {
+          if (present(g, a.contact.panel)) this.stain(x, y, z, a.t + dt, a.r * 3, 0.74, a.color, a.contact)
+        } else if (a.r > 0.011) {
           const base = grade(g, x, z, a.floor)
           if (Math.abs(base - a.floor) < 0.3) this.stain(x, base, z, a.t + dt, a.r * 2.7, 0.51, a.color)
         }
@@ -120,10 +130,12 @@ export class Blood {
     write = 0
     for (const a of this.stains) {
       const t = g.time - a.t
-      if (t >= 18) continue
+      if (t >= 18 || !present(g, a.contact?.panel)) continue
       const size = a.r * Math.min(1, 18 - t) * (1 - Math.exp(-t * (a.r > 0.16 ? 1.24 : 18)))
-      o.position.set(a.x, a.y + 0.014, a.z)
-      o.rotation.set(0, a.angle, 0)
+      const normal = a.contact ? this.direction.set(a.contact.nx, a.contact.ny, a.contact.nz) : down
+      o.position.set(a.x, a.y, a.z).addScaledVector(normal, a.contact ? 0.006 : 0.014)
+      o.quaternion.setFromUnitVectors(down, normal)
+      o.rotateY(a.angle)
       o.scale.set(size, 1, size * a.spread)
       o.updateMatrix()
       this.marks.setMatrixAt(write, o.matrix)
