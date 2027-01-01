@@ -1,3 +1,4 @@
+import { reportShot, shotEnd } from './shot-path.mjs'
 import { lowContact } from './combat-prone.mjs'
 import { shoreline } from './crossing-shore.mjs'
 import { pierAction, stepCrossing } from './crossing.mjs'
@@ -75,7 +76,10 @@ const crateLabels = {
 export function createGame({
   mode = 'classic',
   sector = 'nyc',
+  earthNight = true,
+  dispatches,
   halo = false,
+  autoDeploy,
   cinema = halo,
   flight,
   weapon = 'rifle',
@@ -96,6 +100,8 @@ export function createGame({
   const g = {
     mode,
     sector,
+    earthNight: mode === 'earth' && earthNight === true,
+    dispatches: mode === 'earth' ? dispatches : undefined,
     halo,
     intro: cinema ? INTRO : 0,
     siege: mode === 'siege' ? createSiege() : null,
@@ -137,6 +143,7 @@ export function createGame({
     wave: 0,
     quota: 12,
     player: {
+      autoDeploy,
       x: 0,
       y: 0,
       z: 6,
@@ -612,8 +619,11 @@ function combat(g, input, dt) {
   discharge(p, gun, held, g.time, credit)
   shotWear(g, p, gun)
   g.noise = { x: p.x, z: p.z, until: g.time + gun.noise, radius: gun.radius }
-  emit(g, 'shot')
-  pattern(g, gun, input.aim, (yaw, pitch) => projectile(g, traceShot, gun, yaw, pitch, input.aim))
+  const event = reportShot(g, gun)
+  pattern(g, gun, input.aim, (yaw, pitch) => {
+    const contact = projectile(g, traceShot, gun, yaw, pitch, input.aim)
+    shotEnd(g, event, yaw, pitch, gun.range, contact)
+  })
 }
 
 function interact(g, input) {

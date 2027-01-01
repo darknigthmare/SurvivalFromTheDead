@@ -1,3 +1,4 @@
+import { parkStreets, rejoinRoad } from './earth-parking.mjs'
 // The archive is bundled for offline play. Each SDK column keeps its own
 // encoded geometry and 50 cm collision raster, unpacked as the player moves.
 const water = 255
@@ -203,7 +204,9 @@ export function corridorSpace(city, archive) {
   const bits = atob(archive.mask)
   const road = new Uint8Array(n)
   for (let i = 0; i < n; i++) road[i] = (bits.charCodeAt(i >> 3) >> (i & 7)) & 1
-  return { ...metricSpace(archive, road, stream.solid), city, stream }
+  const parking = parkStreets(city, road, grid(archive).index, null, archive.path)
+  const solid = (x, z, pad = 0, h = 0) => !!parking.carAt(x, z, pad, h) || stream.solid(x, z, pad, h)
+  return { ...metricSpace(archive, road, solid), city, stream, parking }
 }
 
 export function metricSpace({ r, west }, road, solid) {
@@ -263,7 +266,7 @@ export function metricSpace({ r, west }, road, solid) {
         }
         refresh = t + 0.3
       }
-      let dest = street(a.x, a.z),
+      let dest = rejoinRoad(a, street, visible),
         i = index(dest.x, dest.z)
       while (!next[i] && expanded < used) {
         const u = queue[expanded++]

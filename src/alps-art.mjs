@@ -560,5 +560,6 @@ export function createAlps(parent, textures, economy, fog) {
     beacon.visible = !settings?.flashes || g.time % 2 < 0.77
   }
   update.dispose = weather.dispose
+  update.footfall = weather.footfall
   return update
 }

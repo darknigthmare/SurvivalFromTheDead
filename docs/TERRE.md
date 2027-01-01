@@ -2,6 +2,25 @@
 
 Dans **Mode de jeu**, choisissez **Terre 1:1**. Tournez le globe à la souris, au doigt ou avec les flèches. Sélectionnez un point ou un secteur dans la liste puis confirmez. Le bouton de déploiement reprend le vol choisi. Le registre local mémorise chaque liaison lors de l’extraction. Quitter une zone ou mourir ne valide aucun secteur. Le bouton **Données de la carte** sous le globe permet de récupérer le fichier JSON avec la base locale, les emprises et les attributions, même dans le fichier autonome.
 
+## Un premier trajet de nuit
+
+Le réglage **Départ au crépuscule** se mémorise avec le profil solo. Décochez-le pour comparer un même carrefour de jour. [Implantation de l’éclairage et plans des réserves](LUMIERES18.md)
+
+| Quartier | Coursiers de A, B et C | Véhicules stationnés |
+| --- | --- | ---: |
+| New York | June, Dev, Carmen | 108 |
+| Monaco | Lou, Karim, Chiara | 52 |
+| Berlin | Anja, Emil, Yusuf | 29 |
+| Utrecht | Lotte, Sem, Sanne | 31 |
+
+En solo, cherchez **R** sur **M** et approchez-vous à moins de 2,55 m, sans mur entre vous. **E** accepte le pli. Passez au poste A, B ou C demandé. Si le poste est déjà rétabli, le pli part aussitôt. Les 35 crédits et la confiance du contact s’acquièrent à l’extraction. Au retour, le repère devient vert. Les relais connus offrent respectivement un soin, douze cartouches ou quinze points de protection dans la limite de 100.
+
+Un coffre s’ouvre par l’arrière avec **E**. Les breaks contiennent six cartouches et 14 crédits, les fourgons un soin et 26 crédits. Un véhicule sur quatre a une alarme. Le voyant rouge et le texte **Alarme active** préviennent avant la fouille. Coupez la sirène au poste B ou profitez des six secondes de bruit pour détourner les infectés. La carcasse sert de couvert. Les voitures stationnées ne sont pas pilotables.
+
+Les groupes de pigeons décollent quand vous courez vers eux, quand une menace passe ou quand ils entendent du bruit. Les marcheurs empruntent des tronçons de rue et contournent les véhicules. En découvrant un nouvel îlot, d’autres infectés peuvent arriver loin derrière vous ou à couvert. Leur nombre reste plafonné. Les coursiers et les plis sont réservés aux secteurs solo. Les pigeons de Manhattan en escouade suivent une animation locale. Une ancienne sauvegarde d’Utrecht récupère les contacts à la reprise sans recréer les infectés existants.
+
+## Repères et dimensions
+
 Le globe utilise les positions cartésiennes des centres de déploiement sur l’ellipsoïde WGS84. La silhouette mondiale de Natural Earth est une carte de repérage simplifiée au 1:110 millions. Le personnage se déplace à l’échelle horizontale d’un mètre par unité dans les quatre emprises ci-dessous. Le nombre de tuiles indique le découpage XYZ à la résolution 16. Les données sont préchargées localement. Un changement de tuile conserve le même repère continu. Aucun service de positionnement, compte cartographique ou téléchargement de tuiles n’est nécessaire.
 
 | Secteur | Emprise | Anneaux de bâtiments | Voirie | Tuiles | A → B → X | B → C → X | A → C → B → X |
@@ -98,7 +117,7 @@ Les dix points ci-dessous contrôlent l’orientation du raster et la conversion
 
 ## Raccord avec Earth Centralisations
 
-Pour la 0.17, les données ont été recalculées sur la branche principale d’[Earth Centralisations, SDK 0.1.0](https://github.com/darknigthmare/earth-centralisations/tree/97ed975d917e9463d4d70cadc5ea8e3deafb58bf/sdk), révision `97ed975d917e9463d4d70cadc5ea8e3deafb58bf`. Les 223 tests du SDK passent. Le générateur exige cette révision et un répertoire SDK propre. L’ancienne référence `dc3b0cd` provenait de la [proposition nº 6](https://github.com/darknigthmare/earth-centralisations/pull/6). L’adaptateur `scripts/earth-sdk.mjs` résout maintenant l’inverse par itérations sur la projection du SDK, hauteur ellipsoïdale comprise. Le code privé reste dans son dépôt. Le jeu fonctionne hors connexion avec les résultats calculés à la compilation. Les lots géographiques du dépôt central ne sont pas tous incorporés à Massilia.
+Pour la 0.18, les données ont été contrôlées sur la branche principale d’[Earth Centralisations, SDK 0.1.0](https://github.com/darknigthmare/earth-centralisations/tree/53651bb6ad7a5ea70e412458ddf376cabe88b800/sdk), révision `53651bb6ad7a5ea70e412458ddf376cabe88b800`. Les 223 tests du SDK passent. Le générateur exige cette révision et un répertoire SDK propre. L’ancienne référence `dc3b0cd` provenait de la [proposition nº 6](https://github.com/darknigthmare/earth-centralisations/pull/6). L’adaptateur `scripts/earth-sdk.mjs` résout maintenant l’inverse par itérations sur la projection du SDK, hauteur ellipsoïdale comprise. Le code privé reste dans son dépôt. Le jeu fonctionne hors connexion avec les résultats calculés à la compilation. Les lots géographiques du dépôt central ne sont pas tous incorporés à Massilia.
 
 **Repère personnel.** Dans une rue du mode Terre solo, ouvrez **M**, cliquez sur la carte ou entrez la latitude puis la longitude en degrés décimaux et choisissez **Viser**. Le jeu place le repère sur une cellule de rue accessible et affiche ses coordonnées, le cap et la distance directe. **I** déplie le récepteur, **G** désigne la fréquence GPS dans sa liste. Les obstacles peuvent imposer un détour. La saisie hors secteur conserve le repère. **Effacer** rend la main au suivi automatique. Le jeu n’interroge pas la position réelle du navigateur.
 

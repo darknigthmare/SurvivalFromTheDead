@@ -14,7 +14,7 @@ export function hillside(b) {
     }
 }
 
-export function hillsideRoad(b, x, z, u, v, width) {
+export function hillsideRoad(b, x, z, u, v, width, asphalt = b, measured = false) {
   if (isStair(x, z, u, v)) return
   const length = Math.hypot(u - x, v - z)
   const dx = (u - x) / length,
@@ -22,7 +22,7 @@ export function hillsideRoad(b, x, z, u, v, width) {
   const point = (d, s, up) => top(x + d * dx - s * dz, z + d * dz + s * dx, up)
   const n = Math.max(1, Math.ceil(length / 3))
   const strip = (a, c, l, r, h, color, tex = '') =>
-    b.quad(
+    (width > 2 && tex === 'rough' ? asphalt : b).quad(
       [point(a, r, h), point(c, r, h), point(c, l, h), point(a, l, h)],
       color,
       tex,
@@ -39,7 +39,7 @@ export function hillsideRoad(b, x, z, u, v, width) {
       -l,
       l,
       width === 2 ? 0.061 : 0.082,
-      width === 2 ? 0xa89889 : 0x585756,
+      width === 2 ? 0xa89889 : measured ? 0xe6e1d7 : 0x585756,
       'rough',
     )
     if (width <= 2) continue
@@ -47,14 +47,6 @@ export function hillsideRoad(b, x, z, u, v, width) {
   }
   if (width > 2) {
     for (let d = 1; d < length - 2; d += 6) strip(d, d + 1.79, -0.062, 0.062, 0.105, 0xe1d7bc)
-    if (length > 13) {
-      const [X, y, Z] = point(3, 0.5 * width + 0.48, 0.01)
-      b.pipe(X, y + 2.32, Z, 0.118, 4.8, iron)
-      b.pipe(X, y + 0.44, Z, 0.21, 0.9, iron)
-      b.pipe(X, y + 4.74, Z, 0.47, 0.16, iron)
-      b.pipe(X, y + 5.05, Z, 0.36, 0.48, 0xffd69f, 'lit')
-      b.pipe(X, y + 5.34, Z, 0.54, 0.11, iron)
-    }
   }
 }
 

@@ -38,6 +38,29 @@ export class Effects {
     this.beacon.visible = false
     this.sparks.count = 0
   }
+  strike(e, t, flashes) {
+    // Surface chips, independent from hits on actors or a paper target.
+    const path = e.path
+    for (let i = 3; i + 3 < path.length; i += 4) {
+      const kind = path[i + 3]
+      if (kind !== 1 && kind !== 2) continue
+      const x = path[i], y = path[i + 1], z = path[i + 2]
+      const v = new T.Vector3(path[0] - x, path[1] - y, path[2] - z).normalize()
+      const steel = kind === 2 && flashes !== false
+      for (let j = 0; j < (path.length > 7 ? 2 : 6); j++) {
+        const speed = 0.6 + Math.random() * (steel ? 3 : 1.4)
+        this.particles.push({
+          x: x + v.x * 0.025, y: y + v.y * 0.025, z: z + v.z * 0.025,
+          start: t, radius: 0.008 + Math.random() * 0.022,
+          color: new T.Color(steel ? 0xffb452 : j % 2 ? 0xbfb8a3 : 0x746e64),
+          dx: v.x * speed + Math.random() - 0.5,
+          dy: v.y * speed + 1.1 + Math.random() * 1.4,
+          dz: v.z * speed + Math.random() - 0.5,
+        })
+      }
+    }
+    if (this.particles.length > 128) this.particles.splice(0, this.particles.length - 128)
+  }
   hit(e, t, g, gore = true) {
     if (g && gore) this.blood.burst(g, e)
     if (e.type === 'sever' || (!e.plated && e.kind !== 'rival')) return

@@ -1,5 +1,5 @@
 import { readBeacon, rendezvous } from './earth-beacon.mjs'
-import { stepCrossing, readyToLaunch } from './crossing.mjs'
+import { stepCrossing, readyToLaunch, pierAction } from './crossing.mjs'
 import { shipOrders } from './crossing-team.mjs'
 import { shoreline } from './crossing-shore.mjs'
 import { flyTokyoTeam, lineLanded, lineUse, embark, teamTokyoStep, tokyoFrame } from './tokyo-team.mjs'
@@ -197,6 +197,7 @@ function onFoot(g, p, input, previousYaw) {
   if (phase === 'heights' && p.carryPose !== 'rear') followStairs(g, carried ? {} : input, dt)
   if (phase === 'metro') electricity(g)
   if (phase === 'alps') altitudeStep(g, carried ? {} : input, dt)
+  if (p.hp && phase === 'ground' && carried && p.carrySlot === -1 && pierAction(g, input)) return
   if (!p.hp || p.carryPose === 'rear') return
   if (!carried && revive(g, p, input, dt)) return
   if (!g.prompt || carried) {

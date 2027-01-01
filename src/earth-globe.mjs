@@ -17,6 +17,8 @@ export function globeMenu(profile) {
         `<button data-geo="${id}" aria-pressed="false"><span>0${i + 1}</span><b>${c.city}<small>${c.place}</small></b><em>${id === 'utrecht' ? '5,2 km' : profile.uplinks.includes(id) ? 'RELIÉ' : c.extent * 2 + ' m'}</em></button>`,
     )
     .join('')}</div>
+  <label class="row earth-time"><span>Départ au crépuscule</span><input type="checkbox" data-setting="earthNight" ${profile.settings?.earthNight !== false ? 'checked' : ''}></label>
+  <small>R · Coursiers à pied   /   ${profile.dispatches?.length ?? 0} PLIS SUR 12</small>
   <p id="geo-desc">Activez deux postes sur trois puis rejoignez X.</p>
   ${prior !== undefined ? ' <button class="geo-resume" data-action="resumetrail">Reprendre Utrecht · ' + prior + ' m parcourus</button>' : ''}
   <button class="primary" data-action="sector-${profile.sector}"></button>

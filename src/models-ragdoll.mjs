@@ -2,7 +2,7 @@ import { Vector3, Quaternion, Matrix4 } from 'three'
 import { obstacles } from './world-layout.mjs'
 import { objects as uplandSolids } from './heights-layout.mjs'
 import { metroSolids, coachSolids } from './metro-layout.mjs'
-import { contactHeight, ramp } from './models-motion.mjs'
+import { contactHeight, ramp, kneeRest, thighRest, maxBend, limitAnkle } from './models-motion.mjs'
 
 // A position-based articulated body, local to the render instance. The
 // authoritative actor, navigation grid and combat hitboxes remain untouched.
@@ -24,6 +24,7 @@ const rotation = new Quaternion(),
   parent = new Quaternion()
 const matrix = new Matrix4()
 const hipTilt = new Quaternion().setFromAxisAngle(right, Math.atan2(0.051, 0.529))
+const thighTilt = new Quaternion().setFromAxisAngle(right, -thighRest)
 const temp = new Vector3()
 
 function frame(out, left, right, from, to) {
@@ -38,6 +39,29 @@ function orient(bone, rest, start, end, basis) {
   axis.subVectors(end, start).normalize().applyQuaternion(rotation.copy(basis).invert())
   bone.quaternion.setFromUnitVectors(temp.copy(rest).normalize(), axis)
   basis.multiply(bone.quaternion)
+}
+
+// Build one knee plane from the three simulated points. Solving each
+// segment with its shortest arc allowed a collapsing knee to bend sideways
+// or backwards and left the ankle to absorb the residual twist.
+function hinge(b, nodes, l, k, f) {
+  yAxis.subVectors(nodes[l].at, nodes[k].at).normalize()
+  axis.subVectors(nodes[f].at, nodes[k].at).normalize()
+  const bend = Math.min(maxBend, Math.acos(Math.max(-1, Math.min(1, -axis.dot(yAxis)))))
+  xAxis.crossVectors(yAxis, axis).normalize()
+  if (bend < 0.31) {
+    // At full extension the plane is underdetermined. Keep the pelvis
+    // as reference instead of depending on the order of rendered frames.
+    temp.copy(right).applyQuaternion(b.hips.quaternion)
+    if (Math.abs(temp.dot(yAxis)) > 0.98) temp.copy(up).applyQuaternion(b.hips.quaternion)
+    temp.addScaledVector(yAxis, -temp.dot(yAxis)).normalize()
+    xAxis.lerp(temp, 1 - ramp(bend, 0.055, 0.31)).normalize()
+  }
+  zAxis.crossVectors(xAxis, yAxis).normalize()
+  parent.setFromRotationMatrix(matrix.makeBasis(xAxis, yAxis, zAxis)).multiply(thighTilt)
+  b[l].quaternion.copy(b.hips.quaternion).invert().multiply(parent)
+  b[k].rotation.set(kneeRest - bend, 0, 0)
+  parent.multiply(b[k].quaternion)
 }
 
 function startPoint(bone, offset) {
@@ -284,10 +308,9 @@ export function createRagdoll(
       const l = 'leg' + s,
         k = 'knee' + s,
         f = 'ankle' + s
-      parent.copy(b.hips.quaternion)
-      orient(b[l], b[k].position, n[l].at, n[k].at, parent)
-      orient(b[k], b[f].position, n[k].at, n[f].at, parent)
+      hinge(b, n, l, k, f)
       orient(b[f], boot, n[f].at, n['toe' + s].at, parent)
+      limitAnkle(b[f])
       const a = 'arm' + s,
         e = 'elbow' + s,
         h = 'hand' + s

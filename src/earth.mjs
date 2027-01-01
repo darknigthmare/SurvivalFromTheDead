@@ -1,3 +1,5 @@
+import { bootUse } from './earth-parking.mjs'
+import { localLife, updateStreets, deliver, relayUse } from './earth-locals.mjs'
 import { clear, distance, navigator } from './sim-space.mjs'
 import { spawn, safeSpawn } from './sim-actors.mjs'
 import { placeCrate } from './sim-supplies.mjs'
@@ -19,7 +21,7 @@ export function earthPosts(map) {
 export function flyEarth(g) {
   const id = site(g.sector)
   const map = (g.baseSpace = earthSpace(id))
-  g.earth = { id, posts: earthPosts(map), recovered: [], activated: false }
+  g.earth = { id, night: g.earthNight, posts: earthPosts(map), recovered: [], activated: false }
   g.vehicles = []
   g.destructibles = []
   Object.assign(g.player, map.street(0, 69))
@@ -75,8 +77,12 @@ export function landEarth(g) {
     if (safeSpawn(g, p, 14)) spawn(g, 'walker', p)
     placeCrate(g, 'supply', g.baseSpace.street(x + 6, z + 8))
   }
-  for (const shop of g.baseSpace.shops ?? []) placeCrate(g, shop.kind, shop.cache)
-  if (g.earth.trail) say(g, 'Utrecht · T0 lance la traversée. A, B ou C pour évacuer.')
+  for (const shop of g.baseSpace.shops ?? []) {
+    placeCrate(g, shop.kind, shop.cache)
+    if (shop.rear?.cache) placeCrate(g, 'supply', shop.rear.cache)
+  }
+  localLife(g, g.dispatches)
+  if (g.earth.trail) say(g, 'Utrecht · T0 lance la traversée. Activez deux postes sur trois pour ouvrir X.')
   else if (g.operation !== 'nyc')
     say(g, 'Relais Terre · Deux postes sur trois. A soigne, B coupe la sirène, C rapporte plus.')
 }
@@ -146,6 +152,7 @@ export function stepEarth(g, input, dt, pickup, distraction) {
   g.prompt = null
   if (g.decoy && g.decoy.until <= g.time) g.decoy = null
   if (q.bike) updateLocks(g, dt)
+  updateStreets(g, dt)
   if (input.decoy && !q.bike?.mounted) distraction(g)
   const reach = (v, d = 3) => distance(p, v) <= d && clear(p, v, 0, 0, 0, g)
   if (g.extraction) {
@@ -187,6 +194,10 @@ export function stepEarth(g, input, dt, pickup, distraction) {
       p.loot += reward
       loot(g.match, 'local', reward)
       if (code === 'A') p.medkits += 2
+      if (code === 'B' && q.alarm?.until > g.time) {
+        if (g.noise?.until === q.alarm.until) g.noise = null
+        q.alarm = null
+      }
       if (code === 'C') {
         g.noise = { ...station, until: g.time + 9 }
         intercept(g, station, 4)
@@ -197,6 +208,7 @@ export function stepEarth(g, input, dt, pickup, distraction) {
         { A: 'Deux soins récupérés', B: 'Sirène coupée', C: 'Archives · Signal intercepté' }[code] +
           (q.recovered.length >= 2 ? ' · X disponible' : ' · Un poste restant'),
       )
+      deliver(g, code)
     }
     return
   }
@@ -208,5 +220,5 @@ export function stepEarth(g, input, dt, pickup, distraction) {
   if (crate) {
     if (input.use) pickup(g, crate)
     else g.prompt = { action: 'use', text: 'Récupérer le lot' }
-  }
+  } else if (!bootUse(g, input)) relayUse(g, input)
 }

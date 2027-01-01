@@ -205,6 +205,12 @@ export class Sound {
       case 'sever':
         thud(0.49)
         break
+      case 'wings':
+        for (let i = 0; i < 7; i++) {
+          play('bandpass', 1290 * jitter(), 485, .35 / (1 + i * .24), .095, .117 * i)
+          play('highpass', 4600, 2110, .08 / (1 + i * .16), .07, .117 * i + .042)
+        }
+        break
       case 'steps':
         play('lowpass', 690 * jitter(), 130, 0.52, 0.18)
         play('bandpass', 2480 * jitter(), 590, 0.24, 0.12, 0.022)
@@ -251,10 +257,10 @@ export class Sound {
         )
         const heavy = !far && ['scatter', 'precision', 'support'].includes(gun.family)
         const compact = !far && ['pistol', 'pdw'].includes(gun.family)
-        const quiet = !far && [1, 4].includes(gun.muzzle)
+        const quiet = far ? !!event.quiet : [1, 4].includes(gun.muzzle)
         const tail = (heavy ? 0.54 : compact ? 0.16 : 0.29) * (quiet ? 0.42 : 1)
         const punch = (heavy ? 1.45 : compact ? 0.7 : 1) * (quiet ? 0.45 : 1)
-        play('lowpass', far ? 2600 : quiet ? 1650 : 7800, 280, punch, tail * 0.55)
+        play('lowpass', quiet ? 1650 : far ? 2600 : 7800, 280, punch, tail * 0.55)
         play(
           'triangle',
           (compact ? 210 : 146) * jitter() * (far ? 1 : gun.tone * (1 + gun.variant * 0.055)),

@@ -40,16 +40,16 @@ export function projectile(g, trace, gun, yaw, pitch, aim) {
     const damage = Math.max(1, Math.round(power * gun.damage))
     if (vehicle) {
       g.hooks.impact(g, vehicle, impact, damage, 'shot')
-      return
+      return contact
     }
     if (!cover) {
       wound(g, p, hit, damage * (headshot ? 2 : 1), headshot, impact)
-      return
+      return contact
     }
     damageCover(g, cover, damage, p)
-    if (!aim || n === 2 || !p.hp) return
+    if (!aim || n === 2 || !p.hp) return contact
     power -= 1 - pierce(gun, cover, yaw, pitch, distance(p, impact))
-    if (power < 0.115) return
+    if (power < 0.115) return contact
     g.events.push({ type: 'penetrate', material: materials[cover.kind][1], slot: p.slot, ...impact })
     excluded ??= []
     excluded.push(cover)

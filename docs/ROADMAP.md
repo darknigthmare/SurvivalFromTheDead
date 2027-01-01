@@ -1,6 +1,23 @@
 # Feuille de route et critères de validation
 
-## Dix priorités après Massilia 0.17
+## Dix priorités après Massilia 0.18
+
+[État de la livraison](MASSILIA18.md) · [Bible](GAME_BIBLE.md) · [Rues](TERRE.md) · [Appuis](APPUIS18.md)
+
+| N° | Étape | Critère de vérification |
+| --- | --- | --- |
+| 1 | Proposer le temps de vol en simulation | Au stand à 10, 50 et 150 m, distinguer la balle de la traînée, chronométrer l’impact et valider la même interception de cible mobile sur le serveur et les deux clients. Garder la règle actuelle en mode classique. |
+| 2 | Raccorder le regard au pas | Filmer avec autorisation trois quarts de tour, un recul et un freinage. Rejouer les gestes sur le squelette du joueur et d’un infecté blessé, semelles et mains comprises. Mesurer aussi la dérive au bord d’une marche et au changement de niveau de détail. |
+| 3 | Ajouter des replis sous voile | Choisir le champ de secours visible depuis la soute. Faire dépendre la trajectoire finale des rafales entre les bâtiments. Vérifier les 3 seuils, en piqué et en virage, sur les 8 toits. |
+| 4 | Donner un circuit aux lampadaires | Rétablir un tronçon depuis un tableau, laisser les autres éteints et attirer une patrouille par le bruit. Sauvegarder les états et vérifier leur transmission à quatre après reprise. |
+| 5 | Faire circuler les habitants en équipe | Confier les plis à des binômes qui se relaient en traversant une réserve. Un seul retrait et une seule remise par pli après la déconnexion du porteur. |
+| 6 | Relier la tour de contrôle à l’infirmerie | Évacuer deux patients différents entre Aster, ambulances et vedette. Retrouver la bonne identité, la même blessure et le bon inventaire au refuge après inversion des places. |
+| 7 | Prolonger Monaco jusqu’au port | Importer des secteurs contigus sous licence avec altitudes contrôlées. Faire franchir la jonction par une foule et quatre équipiers sans déplacement brutal. |
+| 8 | Rendre la pluie lisible au ras du sol | Faire ruisseler l’eau sous les gouttières, varier le bruit des pas et suivre les traces de boue d’un rôdeur dans la boutique. Contrôler les plafonds, les escaliers et les reflets sous trois éclairages. |
+| 9 | Comparer les matériaux et les coûts GPU | Qualifier les cartes sources de peau, textile et acier sous éclairage neutre. Rejouer un trajet de 112 acteurs sur trois cartes physiques avec WebGL 2, puis comparer une première passe WebGPU, mémoire vidéo et 95e centile. |
+| 10 | Éprouver le service public | Sur deux hôtes WSS autorisés, tenir 45 minutes aux paliers 16, 32, 64 et 100. Interrompre un hôte pendant un secours, vérifier le retour de chaque place et le registre partagé. |
+
+## Objectifs précédents de la 0.17
 
 [Bilan des quarante chantiers](MASSILIA17.md) · [Bible](GAME_BIBLE.md) · [Terre](TERRE.md) · [Rendu](RENDU.md)
 

@@ -8,8 +8,10 @@ import assert from 'node:assert/strict'
 import { createTeam, teamStep, snapshot } from '../src/team.mjs'
 import { provision, newBase } from '../src/outpost.mjs'
 
-import { pilot, crewOrder } from '../src/crossing.mjs'
+import { pilot, crewOrder, berths } from '../src/crossing.mjs'
+import { hospitalTransfer } from '../src/channels.mjs'
 import { spawn } from '../src/sim-actors.mjs'
+const medic = process.argv.includes('--medic')
 const g = createTeam(['rifle', 'smg', 'rifle', 'pistol'], 42, 'cargo', false, 'port')
 provision(g, newBase(), [])
 const frame = (i = 0) => JSON.parse(JSON.stringify(snapshot(g, i)))
@@ -28,6 +30,14 @@ tick(1, [{ jump: true }])
 tick(390)
 
 for (const p of g.squad) at(p.slot, pilot, p.slot * 0.66)
+if (medic) {
+  g.flightReport = { ...g.flightReport, transfer: { id: 164, litter: 2 } }
+  hospitalTransfer(g)
+  Object.assign(g.sos.ally, pilot)
+  at(1, pilot, 0, 2.3)
+  tick(1, [{ carry: true }, { carry: true }])
+  assert.equal(g.sos.ally.carryPose, 'stretcher')
+}
 tick(1, [use, use, use, {}])
 const station = frame()
 assert.deepEqual(station.muster, [0, 1, 2])
@@ -47,6 +57,20 @@ for (let i = 0; i < 57; i++) teamStep(g, [{ forward: 1 }])
 const vigie = frame(2)
 assert.equal(vigie.crossing.flare.slot, 2)
 const retour = frame()
+const frames = { station, aller, moteur, vigie, retour }
+if (medic) {
+  assert.equal(g.crossing.patient.id, 164)
+  Object.assign(g.crossing, { x: berths[0].x, z: berths[0].z, speed: 0, turn: 0 })
+  tick(1, [use])
+  assert.equal(g.crossing, null)
+  assert.equal(g.sos.ally.carryPose, 'stretcher')
+  g.time = g.mission.landing.time + 1.45
+  frames.passerelle = frame()
+  g.time += 2.5
+  frames.quai = frame(2)
+  frames.quai.player.yaw = Math.PI / 2
+  frames.quai.player.pitch = -0.5
+}
 const errors = []
 let browser
 const vite = await createServer({ configFile: false, server: { host: '127.0.0.1', port: 3182, hmr: false } })
@@ -86,7 +110,7 @@ try {
     document.querySelector('#mission').hidden = false
     document.querySelector('#lobby').hidden = true
   })
-  for (const [name, state] of Object.entries({ station, aller, moteur, vigie, retour })) {
+  for (const [name, state] of Object.entries(frames)) {
     const result = await page.evaluate(
       async ({ name, state }) => {
         const { applyFrame } = await import('/src/online.mjs')
@@ -101,6 +125,20 @@ try {
         engine.scale = 1
         engine.render()
         engine.renderer.getContext().finish()
+        if (game.sos?.transfer) {
+          const a = game.sos.ally
+          const model = engine.models.get(a)
+          let cots = 0
+          engine.scene.traverseVisible((m) => {
+            if (m.name === 'brancard') ++cots
+          })
+          if (a.aboard && model?.visible) throw Error(name + ' · patient à terre et à bord')
+          if (name === 'passerelle' || name === 'quai') {
+            if (!model?.visible || !model.getObjectByName('brancard')?.visible)
+              throw Error(name + ' · patient ou civière absent')
+          }
+          if (name !== 'station' && cots !== 1) throw Error(name + ' · ' + cots + ' civières visibles')
+        }
         const canvas = document.createElement('canvas')
         canvas.width = canvas.height = 720
         drawMap(canvas.getContext('2d'), game, 'coop')
@@ -119,7 +157,7 @@ try {
         timeout: 60000,
       })
     }
-    if (name !== 'station')
+    if (state.crossing)
       assert.ok(result.status.includes(crewOrder(state.crossing, state.player.slot)), result.status)
 
     console.log(name, result.status)

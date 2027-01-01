@@ -294,7 +294,8 @@ export function rescueBoat(city, textures, exit, bank = 1) {
   return (time, extraction, game) => {
     const landing = bank > 0 && landingHull(game)
     if (bank > 0 && (landing || game?.crossing || canSail(game))) crossing ??= crossingObjects(city, boat, textures)
-    crossing?.(game, time)
+    // V et l'évacuation B partagent l'emplacement de la passerelle.
+    pier.visible = !crossing?.(game, time)
     if (bank > 0 && game?.crossing) return crossingPose(game.crossing, time, waterline, boat, trail, beacon)
     if (landing) return crossingPose(landing, time, waterline, boat, trail, beacon)
     if (bank > 0 && canSail(game) && game.player.z < -17 && Math.abs(game.player.x) < 70) {

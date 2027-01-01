@@ -16,7 +16,8 @@ export function clearCarry(p) {
 }
 
 const patient = (p) => p.carryPose === 'stretcher' || p.carryPose === 'shouldered'
-export const readyForTransit = (p) => !p.haul && !p.disconnected && p.vehicleId == null && (p.hp > 0 || patient(p))
+export const readyForTransit = (p) =>
+  !p.haul && !p.disconnected && p.vehicleId == null && (p.hp > 0 || patient(p))
 
 function resting(p, g) {
   return (
@@ -125,6 +126,43 @@ function attach(q, front, rear) {
   q.y = front.y
   q.vy = 0
   align(q, front)
+}
+
+// À quai, reprendre uniquement une prise consentie, avec les mêmes
+// contraintes de passage que pendant la marche en binôme.
+export function carryFromDeck(g, q, porters) {
+  const [front, rear] = porters.map((slot) => g.squad[slot])
+  const available = (p) =>
+    p?.hp &&
+    !p.left &&
+    !p.disconnected &&
+    !p.carryPose &&
+    !p.haul &&
+    p.vehicleId == null &&
+    !p.treatment &&
+    !p.assist &&
+    !p.parkour?.busy
+  if (!q?.down || q.left || q.carryPose || !available(front) || (porters.length === 2 && !available(rear)))
+    return false
+  const map = carrySpace(g, front)
+  const point = { x: q.x, z: q.z + (rear ? span / 2 : 0), yaw: Math.PI }
+  if (
+    !clear(front, point, 0, 0, 0.36, map) ||
+    (rear &&
+      (!clear(point, backPoint(point), 0, 0, 0.36, map) || !clear(rear, backPoint(point), 0, 0, 0.36, map)))
+  )
+    return false
+  Object.assign(front, point)
+  start(front, rear ? 'front' : 'shoulder', q.slot)
+  if (rear) start(rear, 'rear', q.slot)
+  Object.assign(q, {
+    carriedBy: front.slot,
+    rearSlot: rear?.slot ?? null,
+    carryPose: rear ? 'stretcher' : 'shouldered',
+    seated: 0,
+  })
+  attach(q, front, rear)
+  return true
 }
 
 export function checkCarriers(g) {

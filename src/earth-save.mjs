@@ -1,3 +1,5 @@
+import { localLife } from './earth-locals.mjs'
+import { rosters, codes } from './earth-records.mjs'
 import { attachCycle, validCycle } from './earth-cycle.mjs'
 import { earthSpace } from './earth-space.mjs'
 import { navigator } from './sim-space.mjs'
@@ -58,6 +60,38 @@ function read(storage) {
   if (data?.version !== 1 || typeof data?.id !== 'string' || !Number.isSafeInteger(data?.revision)) return
   const point = (o) =>
     o && Number.isFinite(o.x) && o.x >= -5380 && o.x <= 246 && Number.isFinite(o.z) && Math.abs(o.z) <= 246
+  const q = s?.earth
+  if (
+    q?.locals !== undefined &&
+    (!Array.isArray(q.locals) ||
+      q.locals.length > 3 ||
+      new Set(q.locals.map((a) => a?.code)).size !== q.locals.length ||
+      !q.locals.every(
+        (a) =>
+          point(a) &&
+          point(a.start) &&
+          point(a.finish) &&
+          codes.includes(a.code) &&
+          a.name === rosters.utrecht[codes.indexOf(a.code)] &&
+          a.kind === 'passenger' &&
+          Number.isFinite(a.y) &&
+          Number.isFinite(a.yaw) &&
+          Number.isFinite(a.pause),
+      ) ||
+      !q.blocks ||
+      !Array.isArray(q.blocks.visited) ||
+      q.blocks.visited.length > 2048 ||
+      !point(q.blocks) ||
+      !Number.isFinite(q.blocks.at))
+  )
+    return
+  if (
+    q?.boots !== undefined &&
+    (!Array.isArray(q.boots) ||
+      q.boots.length > 128 ||
+      !q.boots.every((n) => Number.isSafeInteger(n) && n >= 0 && n < 128))
+  )
+    return
   if (
     !point(p) ||
     !Number.isFinite(p.y) ||
@@ -133,6 +167,15 @@ export function resumeTrails(g, storage) {
     const { id, revision, state } = data
     const map = earthSpace('utrecht')
     const p = state.player
+    // Older checkpoints predate parked vehicles. Rejoin the nearest
+    // accessible pavement only when the added shell caused the conflict.
+    const rehome = (a, r) => {
+      if (map.parking?.carAt(a.x, a.z, r)) Object.assign(a, map.street(a.x, a.z))
+    }
+    rehome(p, 0.32)
+    for (const a of state.actors) rehome(a, a.radius ?? 0.32)
+    for (const c of state.crates) rehome(c, 0.4)
+    if (state.earth.bike) rehome(state.earth.bike, 0.42)
     if (map.solid(p.x, p.z, 0.32)) return false
     p.mods = readMods(p.mods)
     p.trigger = false
@@ -151,6 +194,7 @@ export function resumeTrails(g, storage) {
     })
     attachCycle(g)
     g.navigate = navigator(g)
+    if (!g.earth.locals) localLife(g, g.dispatches, true)
     for (const a of g.actors) if (a.rally) a.rally.navigate = g.navigate
     return true
   } catch {

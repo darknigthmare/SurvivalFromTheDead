@@ -5,6 +5,7 @@ import { flightGrip } from './models-gloves.mjs'
 import { lofts, paint } from './cabin-finish.mjs'
 import { batch } from './world-batch.mjs'
 import { randomSource } from './world-art.mjs'
+import { rigging } from './skydive-lines.mjs'
 
 const sat = (x) => Math.max(0, Math.min(x, 1))
 const sin = Math.sin
@@ -12,6 +13,7 @@ const angleDelta = (a, b) => Math.atan2(sin(a - b), Math.cos(a - b))
 const open = (d, pose) => d.open * (pose ? smooth((pose.age - 0.28) / 0.83) : 1)
 const chase = (pose) => (pose ? smooth((pose.age - 0.31) / 0.8) : 1)
 function silk() {
+  if (typeof document === 'undefined') return null
   const rand = randomSource(678)
   return paint(256, 256, (c, w, h) => {
     c.fillStyle = '#eeeae5'
@@ -29,11 +31,10 @@ function silk() {
   })
 }
 const span = 4.5
-function chute(id) {
-  const wing = new T.Group(),
-    suspension = new T.Group()
-  const a = lofts(wing, silk(), 0x242423)
-  const lines = batch(suspension, {})
+function chute(id, cloth) {
+  const wing = new T.Group()
+  wing.name = 'Voile à dix caissons'
+  const a = lofts(wing, cloth, 0x242423)
   const sail = [0x30414d, 0x444f31, 0xb38a5d, 0x42404c][id % 4]
   function position(i, u, v, upper) {
     const f = (i + u - 5) / 5
@@ -72,25 +73,16 @@ function chute(id) {
       0x172327,
     )
   }
-  for (let i = 0; i <= 10; i++)
-    for (const v of [0.09, 0.77]) {
-      const [x, y, z] = position(i, 0, v, false)
-      const s = i < 5 ? -1 : 1
-      lines.beam(s * 0.29, 0.52, -0.13, x, 5.4 + y, z, 0.014, 0xa5aaa0, 0.014)
-    }
-  for (const s of [-1, 1]) {
-    lines.beam(s * 0.19, 0, 0, s * 0.29, 0.54, -0.13, 0.052, 0x31332b, 0.021)
-    lines.beam(s * 0.245, 0.3, -0.08, s * 0.29, 0.45, -0.13, 0.064, 0xd97526, 0.022)
-  }
   a.flush()
-  lines.flush()
-  return { wing, suspension }
+  return { wing, position }
 }
-function jumper(id) {
+function jumper(id, cloth) {
   const root = new T.Group(),
     pivot = new T.Group(),
-    { wing, suspension } = chute(id)
+    { wing, position } = chute(id, cloth)
   const body = createActor('player', id, undefined, true)
+  // Le porteur n'a pas d'arme sortie en vol.
+  for (const child of body.children) if (child.isSprite) child.visible = false
   pivot.add(body)
   body.position.y = -1
   const kit = batch(pivot, {})
@@ -102,13 +94,15 @@ function jumper(id) {
   }
   kit.box(0, 0.21, 0.309, 0.412, 0.068, 0.017, 0x292925)
   kit.flush()
-  root.add(pivot, wing, suspension)
+  root.add(pivot, wing)
+  const updateLines = rigging(root, body, wing, position)
+  let k = 0
   function update(p, t, local, s, pose) {
     const d = p.descent,
       anchor = pose ?? p,
       spread = pose?.reach ?? 1,
-      k = open(d, pose),
       steady = !!s.motion
+    k = open(d, pose)
     const tug = sin(k * Math.PI)
     const angle = steady ? -0.145 * d.bank + 0.04 * sin(t * 3) : 0
     root.position.set(anchor.x, anchor.y + 1, anchor.z)
@@ -116,17 +110,20 @@ function jumper(id) {
     root.rotation.set(0, heading, angle * spread, 'YXZ')
     pivot.visible = !local || (s.third && chase(pose) > 0.39)
     pivot.rotation.set(-1.36 * (1 - k) * spread + 0.25 * tug, 0, angle * 0.38)
+    pivot.updateMatrix()
     body.userData.freefall(t, k, d.bank, d.brake, spread)
-    wing.visible = suspension.visible = k > 0.015 && !d.landed
+    wing.visible = k > 0.015 && !d.landed
     const stretch = sat(k * 2.08)
     const inflate = 0.06 + 0.94 * sat((k - 0.22) * 1.44)
     wing.scale.set(inflate, 0.17 + 0.83 * inflate, inflate)
     wing.position.set(0, 0.41 + 5.4 * stretch, 0)
     wing.rotation.x = steady ? 0.066 * sin(t * 3) + 0.19 * d.brake : 0
-    suspension.position.set(0, 0.41, 0)
-    suspension.scale.set(inflate, stretch, inflate)
+    wing.rotation.z = -0.057 * d.bank * k
   }
-  return { root, update }
+  function lines(camera, pixels, toggles, rise) {
+    updateLines(camera, pixels, k, toggles, rise)
+  }
+  return { root, update, lines }
 }
 
 export function skydive(scene) {
@@ -134,11 +131,13 @@ export function skydive(scene) {
     hands = new T.Group(),
     crew = []
   const arms = [flightGrip(-1), flightGrip(1)]
+  const toggles = arms.map((arm) => arm.getObjectByName('Commande de frein'))
+  let cloth
   hands.add(...arms)
   group.add(hands)
   scene.add(group)
   group.visible = false
-  return function (g, camera, s) {
+  return function (g, camera, s, pixels = 720) {
     group.visible = g.phase === 'drop' && !!g.player.descent
     if (!group.visible) return
     const p = g.player,
@@ -147,7 +146,7 @@ export function skydive(scene) {
     const bodies = [p, ...(g.mates ?? []).filter((a) => a.descent && !a.down)]
     for (let i = 0; i < Math.max(bodies.length, crew.length); i++) {
       if (!crew[i]) {
-        crew[i] = jumper(i)
+        crew[i] = jumper(i, (cloth ??= silk()))
         group.add(crew[i].root)
       }
       crew[i].root.visible = !!bodies[i]
@@ -170,21 +169,29 @@ export function skydive(scene) {
         release * (0.088 * d.bank + 0.044 * sin(t * 4) * Math.exp(-t * 1.4) + 0.005 * sin(21 * t) * (1 - k))
       // Le mouvement ajouté par la chute est retiré à l'arrondi. La souris
       // reste libre et le mode confort n'ajoute aucune rotation au regard.
-      const dip = g.insert?.exit ? smooth((d.altitude - (d.ground ?? 0)) / 12) * release * 1.23 : 0
-      camera.rotation.x = Math.max(-1.52, camera.rotation.x - dip + 0.253 * tug + 0.2 * k)
+      const dip = g.insert?.exit ? smooth((d.altitude - (d.ground ?? 0)) / 12) * release : 0
+      // Libérer les deux extrémités de la course du regard. Avant, même
+      // souris tout en haut, la caméra restait sous le bord de la voile.
+      const pitch = camera.rotation.x
+      const neutral = 1 - sat(Math.abs(pitch) / 1.47)
+      camera.rotation.x += neutral * (0.25 * tug - dip * (1.23 - 0.63 * k))
       camera.fov += release * (Math.min(16, d.speed * 0.221) - 6 * tug)
       camera.updateProjectionMatrix()
     }
     hands.visible = !s.third && !d.landed
+    const lookingUp = smooth((camera.rotation.x - 0.18) / 0.91)
     if (s.third) {
-      const dist = (3.32 + 4.32 * k) * follow
+      const wide = Math.tan((camera.fov * Math.PI) / 360) * camera.aspect
+      const dist = (3.32 + (Math.max(8.35, Math.min(13, 5.1 / wide)) - 3.32) * k) * follow
       if (s.motion)
         camera.rotation.x +=
           (Math.max(-1.33, Math.min(0.32, camera.rotation.x * 0.9 + 0.03)) - camera.rotation.x) * follow
       const eye = camera.position.y
       camera.position.y += k * 1.84
       camera.translateZ(dist)
-      camera.translateX(0.49 * follow)
+      // En plongée verticale, sortir du plan de la voile pour éviter de
+      // masquer le porteur derrière ses caissons.
+      camera.translateX((0.49 + 4.7 * k * smooth((-camera.rotation.x - 0.87) / 0.5)) * follow)
       camera.position.y = Math.max(eye, camera.position.y)
     } else {
       hands.position.copy(camera.position)
@@ -193,13 +200,14 @@ export function skydive(scene) {
       for (const [index, glove] of arms.entries()) {
         const side = index ? 1 : -1,
           wave = s.motion ? 0.015 * sin(t * 11 + index) : 0
+        const pull = k * Math.min(1, d.brake + Math.max(0, side * d.bank) * 0.72)
         glove.position.set(
-          side * (edge * (0.86 - 0.26 * k) + wave),
+          side * (edge * (0.86 - 0.16 * k) + wave),
           -0.163 +
-            0.216 * k +
+            (0.145 - 0.167 * lookingUp) * k +
             wave -
             tug * 0.086 -
-            0.09 * d.brake -
+            0.09 * pull -
             0.13 * (1 - release) +
             (pose && s.motion ? 0.086 * pose.lean * (side * sin(19 * t) + 1) : 0),
           -0.374,
@@ -207,6 +215,12 @@ export function skydive(scene) {
         glove.userData.hold(k)
         glove.rotation.set(-0.22 + k * 1.41, 0.331 * side, -side * (0.23 + 0.46 * k))
       }
+    }
+    // Raccorder après le mouvement du regard et la fermeture des mains.
+    // Les équipiers gardent toujours leurs points d'attache sur le corps.
+    camera.updateMatrixWorld()
+    for (let i = 0; i < bodies.length; i++) {
+      crew[i].lines(camera, pixels, !i && hands.visible ? toggles : null, 0.43 - 0.88 * lookingUp)
     }
   }
 }

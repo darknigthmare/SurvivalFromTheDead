@@ -1,3 +1,4 @@
+import { reportShot, shotEnd } from './shot-path.mjs'
 import { eyeLine } from './stance.mjs'
 import { selectGun, readMods, tuned } from './armory.mjs'
 import { triggerStep, wantsShot, discharge, pattern } from './weapon-action.mjs'
@@ -68,6 +69,12 @@ export function paperRay(g, yaw, pitch, reach = Infinity) {
   }
 }
 
+export function paperPath(g, shot, pt, yaw, pitch, reach) {
+  const card = pt && target(pt.lane, g.time, !!g.range)
+  const contact = card && { paper: true, impact: { x: card.x + pt.x, y: card.y + pt.y, z: card.z } }
+  shotEnd(g, shot, yaw, pitch, reach, contact)
+}
+
 export function scoreTrial(g, points) {
   if (!points) return
   g.score += points
@@ -112,11 +119,12 @@ export function train(g, input, dt, gun) {
   if (!p.ammo || !wantsShot(p, gun, held)) return
   discharge(p, gun, held, g.time, credit)
   g.shots++
-  g.events.push({ type: 'shot' })
+  const shot = reportShot(g)
   const impacts = []
   let score = 0
   pattern(g, gun, input.aim, (yaw, pitch) => {
     const pt = paperRay(g, yaw, pitch, gun.range)
+    paperPath(g, shot, pt, yaw, pitch, gun.range)
     if (!pt) return
     impacts.push(pt)
     score = Math.max(score, pt.points)

@@ -60,6 +60,7 @@ export function createWorld(scene, { night = false, economy = false } = {}) {
   const manhattan = createManhattan(scene, textures, economy)
   const tokyo = tokyoDistrict(scene, textures, economy)
   const nightFog = new T.Fog(0x10223b, 15, 155)
+  const streetFog = new T.Fog(0x334458, 18, 245)
   const regions = earthDistricts(scene, textures, economy)
   const capital = new T.Group()
   const sewers = new T.Group()
@@ -175,10 +176,12 @@ export function createWorld(scene, { night = false, economy = false } = {}) {
     if (game?.earth) {
       root.visible = lower.visible = false
       lastPlane = undefined
-      parisFog.far = phase === 'drop' ? 750 : 310
-      scene.fog = game.manhattan?.room && game.manhattan.room !== 'street' ? tunnelFog : parisFog
+      const evening = game.earth.night ?? game.earthNight
+      const surfaceFog = evening ? streetFog : parisFog
+      surfaceFog.far = phase === 'drop' ? 750 : evening ? 245 : 310
+      scene.fog = game.manhattan?.room && game.manhattan.room !== 'street' ? tunnelFog : surfaceFog
       scene.background = scene.fog.color
-      scene.environmentIntensity = 0.48
+      scene.environmentIntensity = evening ? 0.19 : 0.48
       return
     }
     if (capital.visible || sewers.visible || seine.visible) {
@@ -400,8 +403,12 @@ export function createWorld(scene, { night = false, economy = false } = {}) {
     root.add(capital, sewers, seine)
     bridges?.dispose()
     paris?.dispose()
-    if (scene.fog === parisFog || scene.fog === tunnelFog) scene.fog = oldFog
-    if (scene.background === parisFog.color || scene.background === tunnelFog.color)
+    if (scene.fog === streetFog || scene.fog === parisFog || scene.fog === tunnelFog) scene.fog = oldFog
+    if (
+      scene.background === streetFog.color ||
+      scene.background === parisFog.color ||
+      scene.background === tunnelFog.color
+    )
       scene.background = oldBackground
     scene.remove(summits)
     root.add(summits)
@@ -445,5 +452,5 @@ export function createWorld(scene, { night = false, economy = false } = {}) {
     })
     for (const object of resources) object.dispose()
   }
-  return { update, dispose, city }
+  return { update, dispose, city, get footfall() { return alpine?.footfall } }
 }

@@ -14,10 +14,12 @@ import { startDrill, leaveDrill, isExercise } from './dodge.mjs'
 import { drillInfo, drillResult } from './dodge-ui.mjs'
 import { selectGun } from './armory.mjs'
 import { flights } from './flight-layout.mjs'
+import { altitudes, rescueHeight } from './deployment.mjs'
 import { flightResult } from './flight-panel.mjs'
 import { recordFlight } from './flight.mjs'
 import { $, icon, credit, modeIcon, initArt } from './brand.mjs'
 import { roster, startWatch, earnHire, requests } from './watch.mjs'
+import { returnBoard, returnDialogue, reserveParcel } from './refuge-return.mjs'
 import { buildBase, assign, basePanel, staff } from './base.mjs'
 import { fieldHooks } from './vehicles.mjs'
 import { marketPanel } from './market-panel.mjs'
@@ -171,6 +173,10 @@ function show(title, body, close = 'close', caption = 'Opération Massilia') {
 }
 const setting = (key, name) =>
   `<label class="row">${name}<input type="checkbox" data-setting="${key}" ${settings[key] ? 'checked' : ''}></label>`
+const altitudeChoice = () =>
+  `<label class="row">Mon secours HALO<select data-setting="autoDeploy">${altitudes
+    .map((m) => `<option value="${m}" ${settings.autoDeploy === m ? 'selected' : ''}>${m} m</option>`)
+    .join('')}</select></label>`
 const slider = (key, name, min = 0) =>
   `<label class="row">${name}<input type="range" min="${min}" max="100" value="${settings[key]}" data-setting="${key}"><output>${settings[key]}</output></label>`
 const visiting = () => game?.phase === 'refuge'
@@ -185,6 +191,7 @@ const pages = {
   drillInfo: () => drillInfo(p, button),
   drillResult: () => drillResult(game, button),
   dialogue: () =>
+    game.speaker.returned13 ? returnDialogue(game, button) :
     `<h3>${staff[game.speaker.person][0]}</h3><blockquote>« ${game.speaker.line} »</blockquote>${button('guard-' + game.speaker.person, 'Confier la garde', 'primary', p.base.duty === game.speaker.person)}${button('resume', 'Continuer la visite')}`,
   watchInfo: () =>
     `<p>Des infectés entrent par la galerie du stand de tir. Repoussez les 15 intrus avant qu’ils ne brisent la grille. Visez la tête et rechargez entre deux assauts. Le premier succès débloque la prime du Dernier verrou.</p>${button('defend', 'Prendre la garde', 'primary')}${button('base', 'Retour au refuge')}`,
@@ -211,6 +218,7 @@ const pages = {
       .join('')}</select></label>
     <label class="row" id="voteOperation">Vote pour la destination<select id="teamOperation"><option value="port">Port de Massilia</option><option value="bunker">Douanes · Bunker</option><option value="alps">Alpes · White Death</option><option value="paris">Paris · Last Republic</option><option value="nyc">New York · Manhattan</option><option value="tokyo">Tokyo · Ligne de nuit</option></select></label>
     <label class="row">Saut du groupe · choix du premier arrivé<select id="teamJump"><option value="halo">HALO</option><option value="express" ${p.halo ? '' : 'selected'}>Express · 6 s</option></select></label>
+    ${altitudeChoice()}
     <small id="formatHelp"></small>
     <label class="row">Code privé<input id="teamCode" type="text" maxlength="10" inputmode="text" placeholder="Facultatif" autocomplete="off" ${locked ? 'readonly' : ''}></label>
     ${locked ? '<section class="post-info" id="postPanel" aria-live="polite">Liaison avec le Poste Nord…</section>' : '<p>Laissez le code vide pour la recherche automatique. Entre amis, ouvrez le lien du lanceur pour accéder au poste partagé ou utilisez un code commun de 4 à 10 caractères.</p>'}
@@ -236,7 +244,7 @@ const pages = {
   bag: () => `<div class="row"><b>${weight(game.raid.bag).toFixed(1)} / 15 kg</b>${balance(game.player.loot)}</div>
     ${packHeader(game)}
     ${game.post ? '<small>' + postText(game.post) + '</small>' : ''}
-    ${game.net ? button('carry', game.player.carryPose ? 'Déposer le blessé' : 'Porter un blessé ou aider un porteur', 'secondary', !!game.vehicle || !game.player.hp) : ''}
+    ${game.net || (game.sos?.transfer && game.sos.phase === 'escort') ? button('carry', !game.net ? 'Transférer le blessé · Ambulance' : game.player.carryPose ? 'Déposer le blessé' : 'Porter un blessé ou aider un porteur', 'secondary', !!game.vehicle || !game.player.hp) : ''}
     ${inventory(game.raid.bag)}
     ${button('antidote', 'Antidote · ' + (game.player.trauma?.doses ? game.player.trauma.doses + ' dose(s)' : '1 soin + 2 pièces'), 'secondary', !!game.player.trauma?.immune)}
     <p>Les objets de ce sac et les crédits rejoindront la réserve si vous survivez. Les munitions et protections sont utilisées automatiquement.</p>
@@ -268,10 +276,11 @@ const pages = {
         )
         .join('')}
     </div><p>${flights[p.flight][1]}</p>
-    <div class="boarding-choice" role="group" aria-label="Insertion">
+    <div class="boarding-choice insertion" role="group" aria-label="Insertion">
     <button data-action="jumpstyle-halo" aria-pressed="${p.halo}">${selected(p.halo)} HALO</button>
     <button data-action="jumpstyle-express" aria-pressed="${!p.halo}">${selected(!p.halo)} Express · 6 s</button></div>
-    <p>${p.halo ? 'Survol puis chute libre. Appuyez sur ' + keyName(settings.keys.jump) + ' pour ouvrir la voile. Secours automatique à 135 m.' : 'Voile automatique à la sortie, sans cinématique.'}</p>` +
+    ${p.halo ? altitudeChoice() : ''}
+    <p>${p.halo ? 'Survol puis chute libre. Appuyez sur ' + keyName(settings.keys.jump) + ' pour ouvrir la voile avant le secours.' : 'Voile automatique à la sortie. Choisissez HALO pour ouvrir vous-même.'}</p>` +
     Object.entries(modes)
       .map(([id, [name, tag, desc]]) =>
         button(
@@ -287,6 +296,7 @@ const pages = {
   journal: () => journal(p, button),
   base: () => `<div class="row"><h3>Réserve</h3>${balance(p.credits)}</div>
     ${battleJournal(p.battle)}
+    ${returnBoard(p.witness)}
     ${p.admissions || p.abandoned ? `<article class="recording"><small>SAINT-ROCH  /  ASTER 07</small><p>${p.admissions} admissions · ${p.abandoned} transferts interrompus</p>${p.carePack ? '<p>La garde vous offre un soin pour la prochaine sortie solo standard.</p>' : ''}</article>` : ''}
     ${visiting() ? button('resume', 'Continuer la visite', 'primary') : button('visit', 'Explorer le refuge  ' + icon('ChevronsRight'), 'primary')}
     <div class="stats">${stat('Sorties', p.games)}${stat('Extractions', p.evacs)}${stat('Victoires', p.wins)}${stat('Éliminations', p.infected + p.rivals)}</div>
@@ -353,6 +363,7 @@ const pages = {
     setting('gore', 'Démembrements et projections de sang') +
     setting('largeText', 'Grands caractères sur le terminal') +
     setting('flashes', 'Éclairs et flash lumineux au tir') +
+    setting('tracers', 'Projectiles visibles en vol') +
     setting('radar', 'Minicarte en mission') +
     setting('help', 'Aide des commandes en jeu') +
     setting('contrast', 'Viseur contrasté') +
@@ -382,7 +393,7 @@ const pages = {
       [
         'Plane',
         'Saut HALO',
-        'Déplacez-vous pour passer le survol. En chute libre, sprintez pour piquer ou ouvrez le parachute avec la touche de saut. Visez pour freiner sous voile. La vue à la troisième personne permet de suivre le déploiement.',
+        'Choisissez HALO dans Mode de jeu puis réglez votre secours. Déplacez-vous pour passer le survol. En chute libre, sprintez pour piquer ou ouvrez le parachute avec la touche de saut. Levez les yeux pour vérifier les suspentes. Visez pour freiner sous voile.',
       ],
       [
         'Plane',
@@ -515,7 +526,7 @@ const pages = {
       ${game.sos?.transfer ? `<article class="recording"><small>Saint-Roch  /  Lit ${game.sos.transfer.litter}</small><h3>${game.sos.transfer.name}</h3><p>${game.sos.phase === 'saved' ? 'Admission confirmée. Un soin vous attend au refuge.' : 'Transfert interrompu. Le patient reste sans nouvelles.'}</p></article>` : ''}
       ${!game.sos?.transfer && game.sos?.phase === 'saved' && game.outcome === 'extracted' ? `<article class="recording"><small>${channels[game.sos.index].faction}</small><h3>${channels[game.sos.index].title}</h3><p>${channels[game.sos.index].report}</p></article>` : ''}
       ${result.progress?.map((text) => `<p>${text}</p>`).join('') ?? ''}
-      ${game.earth ? `<p>${earthCities[game.earth.id].city} · ${game.earth.recovered.join(' / ') || 'Aucun poste'} · Réseau ${p.network}/4</p>` : ''}
+      ${game.earth ? `<p>${earthCities[game.earth.id].city} · ${game.earth.recovered.join(' / ') || 'Aucun poste'} · Réseau ${p.network}/4 · Plis remis ${p.dispatches.length}/12</p>` : ''}
       ${game.mode === 'endless' ? `<p>Record au port · Vague ${p.bestWave}</p>` : ''}
       ${result.recovered ? `<p>Assurance · ${result.recovered} de retour au refuge</p>` : ''}
       ${result.hire ? '<p>' + result.hire + ' a rejoint le refuge.</p>' : ''}
@@ -807,6 +818,7 @@ async function deploy(visit = false, matchmaking = null, watch = false, resuming
       : createGame({
           ...loadout(p),
           halo: p.halo,
+          autoDeploy: settings.autoDeploy,
           cinema: p.halo && settings.motion,
           hooks: fieldHooks(p.base,p.battle),
           raid: withdrawal?.raid,
@@ -819,6 +831,7 @@ async function deploy(visit = false, matchmaking = null, watch = false, resuming
     }
     if (visit) {
       game.base = p.base
+      if (watch) game.returnLog = p.witness
       if (watch) startWatch(game)
       else roster(game)
       if (exercise) startDrill(game, exercise, p.dodges, save)
@@ -899,6 +912,13 @@ function action(value) {
       }
       open('recruit')
       break
+    case 'parcel':
+      if (page === 'dialogue' && reserveParcel(game, Number(v))) {
+        const saved = save()
+        resume()
+        if (saved) toast('SEC-13 · Réserve prête pour le prochain départ classique')
+      }
+      break
     case 'guard':
       assign(p, v)
       save()
@@ -925,6 +945,7 @@ function action(value) {
         flight: $('#teamFlight').value,
         operation: $('#teamOperation').value,
         halo: $('#teamJump').value === 'halo',
+        autoDeploy: settings.autoDeploy,
         cinema: settings.motion,
         mods: p.mods,
         code,
@@ -1115,7 +1136,9 @@ panel.addEventListener('input', (e) => {
   const el = e.target,
     k = el.dataset.setting
   if (!k) return
-  settings[k] = el.type === 'range' ? Number(el.value) : el.type === 'checkbox' ? el.checked : el.value
+  settings[k] = k === 'autoDeploy'
+    ? rescueHeight(Number(el.value))
+    : el.type === 'range' ? Number(el.value) : el.type === 'checkbox' ? el.checked : el.value
   if (el.type === 'range') el.nextElementSibling.value = el.value
   if (k === 'volume' && settings.muted) {
     settings.muted = false

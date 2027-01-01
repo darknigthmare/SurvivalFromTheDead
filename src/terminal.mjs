@@ -1,4 +1,5 @@
 import { hearingText } from './cabin-acoustics.mjs'
+import { rescueHeight } from './deployment.mjs'
 import { listenTo } from './direction-finder.mjs'
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
@@ -326,7 +327,7 @@ function print(c, g, s, hud, f, large) {
     (extra && g.phase !== 'drop' && message?.label) ||
     (g.phase === 'drop'
       ? g.player.descent?.stage === 'fall'
-        ? 'CHUTE LIBRE   /   SECOURS 135 M'
+        ? 'CHUTE LIBRE   /   SECOURS ' + rescueHeight(g.player.descent.autoDeploy) + ' M'
         : 'Parachute   /   ' + f.heading + '°'
       : !p.ammo && !p.reserve
         ? 'Arme vide  /  Corps à corps'

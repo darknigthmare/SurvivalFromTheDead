@@ -223,6 +223,10 @@ export function drawEarth(c, g, size, mini, colors, sector) {
     (!mini || Math.abs(q.bike.z - p.z) < d)
   )
     dot(q.bike, '#b3ff96', mini ? 8 : 14, 'V')
+  for (const a of q?.locals ?? []) {
+    if (a.taken || Math.abs(a.x - centre) > d || (mini && (!p || Math.hypot(p.x-a.x,p.z-a.z)>45))) continue
+    dot(a, a.known ? colors.mint : '#ffd182', mini ? 7 : 12, 'R')
+  }
   if (!mini) for (const shop of map.shops ?? []) dot(shop.cache, '#b3ff96', 9, '+')
   const mark = ownMark(g)
   if (mark && p) {

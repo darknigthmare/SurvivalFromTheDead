@@ -75,7 +75,7 @@ test('Choix de la destination indépendant du vol, égalité au premier vote et 
     assert.ok(!seat.state.alps)
   }
 })
-async function connect(t, operations, saved, syncScenes = false) {
+async function connect(t, operations, saved, syncScenes = false, autoDeploy = []) {
   const server = createServer()
   const host = saved
     ? {
@@ -123,6 +123,7 @@ async function connect(t, operations, saved, syncScenes = false) {
         flight: i === 1 ? 'cargo' : 'aid',
         syncScenes,
         halo: syncScenes,
+        autoDeploy: autoDeploy[i],
         key: 'local',
         operation,
       }),
@@ -574,6 +575,11 @@ for (const op of ['alps', 'bunker'])
         ' s',
     )
   })
+
+test('Chaque siège conserve son secours HALO validé par le serveur', async (t) => {
+  const { seats } = await connect(t, ['port', 'port', 'port'], null, true, [135, -24, 100])
+  assert.deepEqual(seats.map((s) => s.state.player.autoDeploy), [135, 75, 100])
+})
 
 test('Le survol attend les deux confirmations WebSocket. Un doublon ou la mauvaise scène ne suffisent pas', async (t) => {
   const { seats } = await connect(t, ['port', 'port'], null, true)

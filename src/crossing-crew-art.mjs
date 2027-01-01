@@ -37,8 +37,24 @@ export function crewDeck(boat, marks, textures) {
       sprite.scale.setScalar(index ? 3.5 - index * 0.18 + drift * 4 : 4.7 + Math.sin(age * 43) * 0.74)
     }
   }
+  let patient
   return (q, time) => {
     signal(q)
+    const casualty = q?.patient?.id ?? q?.wounded?.[0]
+    if (casualty != null) {
+      if (!patient || patient.userData.bracelet !== casualty) {
+        if (patient) {
+          patient.removeFromParent()
+          patient.userData.dispose()
+        }
+        patient = createActor(q.patient ? 'passenger' : 'player', casualty)
+        patient.userData.bracelet = casualty
+        boat.add(patient)
+      }
+      patient.visible = true
+      patient.position.set(0, 0.26, 3.05)
+      patient.userData.animate({ time, speed: 0, carryPose: 'stretcher' })
+    } else if (patient) patient.visible = false
     for (let index = 1; index <= 3; index++) {
       const slot = q?.stations?.[index]
       let model = seats[index]

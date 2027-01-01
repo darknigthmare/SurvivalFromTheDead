@@ -1,3 +1,4 @@
+import { parkStreets, rejoinRoad } from './earth-parking.mjs'
 import { fitShops } from './earth-shops.mjs'
 import data from './art/earth.json' with { type: 'json' }
 import west from './art/earth-west.json' with { type: 'json' }
@@ -71,10 +72,12 @@ export function earthSpace(key) {
     }
   const shops = [],
     ceiling = new Map()
+  let parking
   const blocked = (id, h) => mask[id] > h || (h >= 3.2 && ceiling.get(id) > h)
   const solid = (x, z, pad = 0, h = 0) => {
     if (Math.max(Math.abs(x), Math.abs(z)) + pad >= r) return true
     if (monaco && stairBlock(x, z, pad, h)) return true
+    if (parking?.carAt(x, z, pad, h)) return true
     if (!pad) return blocked(cell(x, z), h)
     for (const dx of [-pad, 0, pad])
       for (const dz of [-pad, 0, pad]) if (blocked(cell(x + dx, z + dz), h)) return true
@@ -122,6 +125,7 @@ export function earthSpace(key) {
     for (const shop of shops) for (const [k, h] of shop.ceilings) ceiling.set(k, h)
     reachable()
   }
+  parking = parkStreets(city, road, index, monaco ? ground : null, [], shops)
   const street = (x, z) => {
     const bounded = (v) => Math.max(1 - r, Math.min(r - 1, Math.round(v)))
     const X = bounded(x),
@@ -187,7 +191,7 @@ export function earthSpace(key) {
         }
         refresh = t + 0.3
       }
-      let dest = street(a.x, a.z),
+      let dest = rejoinRoad(a, street, visible),
         i = index(dest.x, dest.z)
       for (let j = 0; j < 7 && i !== goal; j++) {
         const candidate = point(next[i])
@@ -198,7 +202,7 @@ export function earthSpace(key) {
       return dest
     }
   }
-  const map = { city, shops, street, visible, navigate, solid, road, r, boxes: [], cells: [] }
+  const map = { city, parking, shops, street, visible, navigate, solid, road, r, boxes: [], cells: [] }
   if (monaco) map.ground = ground
   cache.set(key, map)
   return map

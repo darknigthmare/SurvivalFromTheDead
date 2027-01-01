@@ -1,3 +1,4 @@
+import { renderParking } from './earth-motorpool.mjs'
 import { prepareEvac } from './evac-art.mjs'
 import { ambulanceShell, ambulanceEquipment } from './ambulance-art.mjs'
 import * as T from 'three'
@@ -143,6 +144,7 @@ export function instantiateVehicle(v, economy, source = cache) {
 }
 
 export function renderFleet(client, g, active) {
+  if (cache && g.phase === 'earth') return renderParking(client, g, active, cache)
   if (!cache || (g.phase !== 'ground' && g.phase !== 'heights')) return
   for (const v of g.vehicles || []) {
     if (v !== g.vehicle && distance(g.player, v) > (client.economy ? 52 : 85)) continue

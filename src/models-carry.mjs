@@ -110,7 +110,7 @@ export function transport(b, pose, time, breath, lift) {
     b.head.rotation.set(-0.375, 0.412, 0)
     for (const s of sides) {
       b['leg' + s].rotation.set(0.571 + s * 0.056, 0, 0.11 * s)
-      b['knee' + s].rotation.set(0.78 + 0.083 * s, 0, 0)
+      b['knee' + s].rotation.set(-0.78 + 0.083 * s, 0, 0)
       b['ankle' + s].rotation.set(-0.265, 0.13 * s, 0)
       liftWrist(b, s, 0.558 + s * 0.139, 0.963 + lift, 0.228 + 0.159 * s)
     }

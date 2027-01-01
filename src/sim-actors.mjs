@@ -1,3 +1,5 @@
+import { wander } from './earth-roam.mjs'
+import { rivalShot } from './shot-path.mjs'
 import { gripLoss, recoverFooting, crossPane } from './infected-injury.mjs'
 import { cargoFloor } from './air-contact.mjs'
 import { watchYards } from './outer-port-action.mjs'
@@ -265,6 +267,7 @@ function decide(g, a) {
     const side = { x: p.x + (p.z - a.z) * offset, z: p.z - (p.x - a.x) * offset }
     if (clear(a, side, 0, 0, a.radius, walkingSpace(g))) a.waypoint = side
   }
+  if (a.walk) wander(g, a)
   if (g.war) order(g, a)
   a.think = 0.16 + random(g) * 0.14
 }
@@ -283,22 +286,15 @@ function attack(g, a, target, cabin, contact = false) {
     const damage = fire(gun, g.time)
     if (!damage) return
     a.cooldown = 0.9 + random(g) * 0.8
-    g.events.push({ type: 'enemyShot', x: a.x, z: a.z })
     if (!g.noise || g.noise.until < g.time) g.noise = { x: a.x, z: a.z, until: g.time + 2.5 }
     const survivor = target === g.player || g.squad?.includes(target)
     const chance = survivor ? 0.46 : 0.78
-    if (random(g) < chance - range * 0.005) {
-      wound(
-        g,
-        a,
-        target,
-        survivor ? 9 : damage,
-        false,
-        target.plates
-          ? { x: target.x, y: target.y + target.height * (random(g) < 0.64 ? 0.69 : 0.35), z: target.z }
-          : undefined,
-      )
-    }
+    const hit = random(g) < chance - range * 0.005
+    const impact = hit && target.plates
+      ? { x: target.x, y: target.y + target.height * (random(g) < 0.64 ? 0.69 : 0.35), z: target.z }
+      : undefined
+    g.events.push(rivalShot(a, target, hit, impact))
+    if (hit) wound(g, a, target, survivor ? 9 : damage, false, impact)
   } else {
     if (
       range > a.radius + (strikes[a.kind]?.reach ?? 1.34) ||
@@ -428,10 +424,11 @@ export function updateActors(g, dt) {
     a.vx = 0
     a.vz = 0
     if (!locked && !a.windup && a.waypoint && distance(a, a.waypoint) > 0.15) {
-      const base = cabin ? 1 : a.pace * (a.rally ? 1.16 : 1) + a.dash * 4.5
+      const roaming = a.walk && (a.waypoint === a.walk.finish || a.waypoint === a.walk.start)
+      const base = cabin ? 1 : a.pace * (roaming ? 0.41 : a.rally ? 1.16 : 1) + a.dash * 4.5
       const pace = a.kind === 'rival' ? base : base * approachSpeed(a, g.time)
       const direction = aimAt(a, a.waypoint)
-      const aligned = a.inquiry && !a.target ? Math.max(0, Math.cos(direction - a.yaw)) : 1
+      const aligned = (roaming || a.inquiry) && !a.target ? Math.max(0, Math.cos(direction - a.yaw)) : 1
       a.vx = -Math.sin(direction) * pace * aligned
       a.vz = -Math.cos(direction) * pace * aligned
     }

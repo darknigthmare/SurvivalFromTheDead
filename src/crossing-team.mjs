@@ -1,3 +1,4 @@
+import { carryingAster, dutyVolunteers, validPassenger } from './crossing-medic.mjs'
 import { clear, distance, street } from './sim-space.mjs'
 import { divideReward } from './operations.mjs'
 
@@ -10,7 +11,8 @@ const ready = (g, p, pilot) =>
   !p.left &&
   !p.disconnected &&
   p.vehicleId == null &&
-  !p.carryPose &&
+  (!p.carryPose || carryingAster(g, p)) &&
+  !p.haul &&
   !p.treatment &&
   !p.assist &&
   !p.reviving &&
@@ -31,9 +33,11 @@ export function bookSeat(g, pilot, input) {
   if (input.use) {
     if (i < 0) {
       list.push(p.slot)
+      if (carryingAster(g, p)) (g.musterCarry ??= []).push(p.slot)
       say(g, 'V · J' + (p.slot + 1) + ' · ' + postName(list.length - 1) + ' · ' + list.length + '/' + count)
     } else {
       list.splice(i, 1)
+      if (g.musterCarry) g.musterCarry = g.musterCarry.filter((slot) => slot !== p.slot)
       say(g, 'V · J' + (p.slot + 1) + ' quitte la file')
     }
     g.muster = list.length ? list : null
@@ -42,7 +46,14 @@ export function bookSeat(g, pilot, input) {
   const role = index < 0 ? postName(list.length) : postName(index)
   g.prompt = {
     action: 'use',
-    text: 'V · ' + role + ' · ' + list.length + '/' + count + (index < 0 ? ' · Embarquer' : ' · Se retirer'),
+    text:
+      (carryingAster(g, p) ? 'Brancard V · ' : 'V · ') +
+      role +
+      ' · ' +
+      list.length +
+      '/' +
+      count +
+      (index < 0 ? ' · Embarquer' : ' · Se retirer'),
   }
 }
 
@@ -52,9 +63,15 @@ export function assemble(g, pilot, eligible, start) {
   if (!g.muster) return
   if (!eligible) {
     g.muster = null
+    delete g.musterCarry
     return
   }
-  const list = g.muster.filter((slot) => ready(g, g.squad[slot], pilot))
+  // Une perte de prise invalide la confirmation donnée avec le brancard.
+  const list = g.muster.filter((slot) => {
+    const p = g.squad[slot]
+    return ready(g, p, pilot) && !!g.musterCarry?.includes(slot) === !!carryingAster(g, p)
+  })
+  if (g.musterCarry) g.musterCarry = g.musterCarry.filter((slot) => list.includes(slot))
   const team = crew(g)
   if (list.length !== g.muster.length) say(g, 'V · File modifiée, vérifiez votre poste')
   g.muster = list.length ? list : null
@@ -69,6 +86,7 @@ export function assemble(g, pilot, eligible, start) {
         }
     return
   }
+  delete g.musterCarry
   start(g)
   const q = g.crossing
   Object.assign(q, {
@@ -125,6 +143,7 @@ export function assignCrews(g, q) {
 export function shipOrders(g, inputs) {
   const q = g.crossing
   assignCrews(g, q)
+  dutyVolunteers(g, q, inputs)
   const slots = q.stations
   const [pilot, chief = pilot] = slots
   const helmsman = q.online[0] ? inputs[pilot] : {}
@@ -191,7 +210,7 @@ export function landCrew(g, dock, reward, amount) {
 
 export function validCrossing(g) {
   const q = g.crossing
-  if (!g.muster && !q) return true
+  if (!g.muster && !q) return validPassenger(g)
   if (
     g.operation !== 'port' ||
     g.phase !== 'ground' ||
@@ -207,10 +226,13 @@ export function validCrossing(g) {
     Array.isArray(list) &&
     new Set(list).size === list.length &&
     list.every((slot) => Number.isInteger(slot) && g.squad[slot])
-  if (g.muster) return !q && valid(g.muster)
+  if (g.musterCarry && (!valid(g.musterCarry) || g.musterCarry.some((n) => !g.muster?.includes(n))))
+    return false
+  if (g.muster) return !q && valid(g.muster) && validPassenger(g)
   if (
     !valid(q.manifest) ||
     !q.manifest.length ||
+    !validPassenger(g) ||
     !valid(q.stations) ||
     q.stations.some(
       (slot, i) =>

@@ -27,3 +27,24 @@ export function eventBatch(room, plan, events) {
     },
   }
 }
+
+// Preserve the two aircraft and the 112 m interest radius of opposing squads.
+// A suppressed shot can be heard close by without sharing the full ray.
+export function sharedShot(g, slot, e) {
+  const listener = g.squad[slot]
+  const source = g.squad[e.slot]
+  if (!source || (e.wing && e.wing !== listener.side)) return
+  const enemy = g.duel && source.side !== listener.side
+  const [x, y, z] = e.path ?? [source.x, source.y + 1.4, source.z]
+  if (enemy && (source.airborne || listener.airborne)) return
+  const range = e.quiet ? 52 * e.quiet : 112
+  if (Math.hypot(x - listener.x, z - listener.z) > range) return
+  return {
+    type: enemy ? 'enemyShot' : 'allyShot',
+    x,
+    y,
+    z,
+    quiet: e.quiet,
+    path: enemy && e.quiet ? undefined : e.path,
+  }
+}

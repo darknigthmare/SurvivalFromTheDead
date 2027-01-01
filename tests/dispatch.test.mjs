@@ -17,6 +17,8 @@ import { floodAt } from '../src/hazards.mjs'
 import { benches, stationsByTrade } from '../src/work-orders.mjs'
 import { workshops } from '../src/outer-port.mjs'
 import { profile, record, loadout } from '../src/profile.mjs'
+import { createVisit } from '../src/refuge.mjs'
+import { roster } from '../src/watch.mjs'
 const dt = 1 / 60,
   use = { use: true }
 const tick = (g, n = 1, commands = []) => {
@@ -239,4 +241,39 @@ test('SEC-13 · dernière place manquée, aucune prime ni deuxième activation',
   press(g, callBox)
   assert.equal(site13(g), s)
   assert.equal(g.player.loot, 0)
+})
+test('Relève SEC-13 · seuls les sièges sauvés réapparaissent dans les deux refuges personnels', () => {
+  for (const mask of [1, 2, 3]) {
+    let g = start(2)
+    const s = site13(g)
+    for (const [i, a] of s.people.entries()) {
+      if (!(mask & (1 << i))) {
+        Object.assign(a, { lost: true, hp: 0 })
+        continue
+      }
+      press(g, a, i)
+      tick(g, i ? 110 : 185)
+    }
+    tick(g, 440)
+    assert.ok(s.people.every((a) => a.boarded || a.lost))
+    press(g, cabinet)
+    tick(g, 380)
+    assert.equal(s.stage, 'run')
+    g = copy(g)
+    run(g)
+    g = copy(g)
+    tick(g, 390)
+    assert.equal(g.outcome, 'extracted')
+    for (const slot of [0, 1]) {
+      const state = frame(g, slot)
+      const p = profile()
+      record(p, state)
+      record(p, state)
+      assert.equal(p.witness.rescued, mask)
+      assert.equal(p.escorts13, mask === 3 ? 2 : 1)
+      const hub = createVisit(profile(p))
+      roster(hub)
+      assert.deepEqual(hub.actors.map((a) => a.id), s.people.filter((a) => a.boarded).map((a) => a.id))
+    }
+  }
 })

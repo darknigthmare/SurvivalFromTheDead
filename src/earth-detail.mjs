@@ -210,12 +210,36 @@ export function earthMaterials(textures, key) {
     },
     29,
   )
-  return { ...textures, facade, store, paving }
+  if (key !== 'nyc') return { ...textures, facade, store, paving }
+  const tile = surface(
+    512,
+    512,
+    (c, rect) => {
+      rect('#615e58', 0, 0, 512, 512)
+      for (let i = 0; i < 8; i++)
+        for (let j = 0; j < 8; j++) {
+          const n = Math.floor(184 + random() * 24)
+          rect(`rgb(${n},${n},${n - 7})`, i * 64, j * 64, 62.4, 62.4)
+          rect('#fffefa5e', i * 64, j * 64, 61, 1)
+          if (random() < 0.22) rect('#26272311', i * 64, j * 64, 61, 62)
+        }
+      for (let i = 0; i < 120; i++) {
+        const x = random() * 512,
+          y = random() * 512
+        c.beginPath()
+        c.ellipse(x, y, random() * 7 + 0.6, random() * 19 + 2, random() * 3.14, 0, Math.PI * 2)
+        c.fillStyle = '#36322512'
+        c.fill()
+      }
+    },
+    26,
+  )
+  return { ...textures, facade, store, paving, tile }
 }
 
 // Preserve each projected wall exactly. Recesses, window frames, cornices
 // and other small details are grouped in 64 m cells around the player.
-export function streetFronts(parent, b, map, key, economy) {
+export function streetFronts(parent, b, map, key, economy, bay) {
   const cells = new Map()
   const cellAt = (x, z) => {
     const X = Math.floor(x / 64) * 64 + 32,
@@ -316,6 +340,17 @@ export function streetFronts(parent, b, map, key, economy) {
         (shop % 4) * 0.25 + 0.0015,
         (1 - Math.floor(shop / 4)) * 0.5 + 0.0025,
       )
+      if (span > 2.42 && height >= 3.25) {
+        const d = [0, 3, 6].includes(shop) && height >= 3.45 && w > 3.1 ? 0.77 : 0.413
+        bay?.(
+          x + nz * dx + nx * d,
+          base + height * (d > 0.5 ? 0.685 : 0.753),
+          z - nx * dx + nz * d,
+          yaw,
+          Math.min(span * 0.61, 1.93),
+          seed + 11 * k,
+        )
+      }
       part(dx, 0.075, 0.062, span - 0.035, 0.13, 0.16, 0x59544f)
       part(dx, height * 0.12, 0.028, span * 0.19, 0.92, 0.076, 0x303435)
       part(dx, 0.09, 0.1, span * 0.23, 0.17, 0.22, 0x958974)

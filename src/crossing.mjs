@@ -1,3 +1,4 @@
+import { boardPatient, escorted, ashore } from './crossing-medic.mjs'
 import { bookSeat, assemble, landCrew, postName } from './crossing-team.mjs'
 import { clamp, distance, clear, street } from './sim-space.mjs'
 import { loot } from './match.mjs'
@@ -44,7 +45,14 @@ export function pierAction(g, input) {
     bookSeat(g, pilot, input)
     return true
   }
-  g.prompt = { action: 'use', text: 'Piloter la vedette · Rapportez la balise · +' + cargoValue + ' au sac' }
+  if (g.sos?.transfer && input.carry) return false
+  const rider = escorted(g)
+  g.prompt = {
+    action: 'use',
+    text: rider
+      ? 'Embarquer avec ' + g.sos.transfer.name + ' · Balise +' + cargoValue
+      : 'Piloter la vedette · Rapportez la balise · +' + cargoValue + ' au sac',
+  }
   if (input.use) start(g)
   return true
 }
@@ -69,6 +77,7 @@ function start(g) {
     towing: 0,
     wall: 0,
   }
+  boardPatient(g)
   Object.assign(p, { x: 0, y: 0, z: -98, yaw: 0, pitch: 0, sprint: 0, speed: 0, aim: 0, lean: 0 })
   g.prompt = null
   g.events.push({ type: 'radio', text: 'Canal 16 · Balise à récupérer au large' })
@@ -148,8 +157,10 @@ function disembark(g, dock, complete) {
     }
   }
   if (g.squad) landCrew(g, dock, reward, cargoValue)
+  const patient = ashore(g, dock)
   // Trace d’arrivée répliquée, jamais utilisée pour décider des interactions.
   const crew = g.squad ? q.manifest.map((n) => g.squad[n]).filter((a) => !a.left) : [p]
+  if (q.patient) crew.push(patient)
   m.landing = {
     time: g.time,
     berth: berths.indexOf(dock),
@@ -161,7 +172,13 @@ function disembark(g, dock, complete) {
     stations: q.stations?.slice(),
     towing: !complete,
     engine: q.engine,
-    crew: crew.map((a) => ({ slot: a.slot ?? 0, x: a.x, z: a.z, down: !!a.down })),
+    crew: crew.map((a) => ({
+      slot: a === g.sos?.ally ? -1 : (a.slot ?? 0),
+      x: a.x,
+      z: a.z,
+      down: !!a.down,
+      ...(a.carryPose ? { carry: a.carryPose } : {}),
+    })),
   }
   // Les poursuivants conservent leur position réelle et reprennent
   // l'acquisition normale après l'accostage.
@@ -182,6 +199,7 @@ function disembark(g, dock, complete) {
 }
 
 function aboard(g, q) {
+  if (q.patient) Object.assign(g.sos.ally, { x: q.x, z: q.z, yaw: q.yaw })
   for (const p of g.squad ?? [g.player]) {
     if (p.left) continue
     Object.assign(p, { x: q.x, z: q.z, yaw: q.yaw, pitch: 0, y: 0, speed: 0 })

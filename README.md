@@ -2,9 +2,19 @@
 
 Jeu de survie et d’extraction en 3D, en français. Préparez votre équipement au refuge, traversez la soute d’un cargo contaminé par le NEX-13 et sautez sur le port de Massilia. Les tirs attirent des hordes qui circulent entre les obstacles. Vous pouvez les détourner, les combattre ou prendre une autre rue. Aucun cercle de dégâts ne vous force à avancer.
 
-Massilia 0.17 propose **16 modes solo et 54 contrats**. Les expéditions se jouent à deux, trois ou quatre. Deux camps peuvent aussi se disputer le carrefour ou les places de la dernière vedette. Pour les ombres dynamiques et les reflets du ciel, choisissez **Paramètres → Qualité graphique → Haute**. Le photoréalisme et les parties longues à 100 restent des objectifs de la [bible du jeu](docs/GAME_BIBLE.md).
+Massilia 0.18 propose **16 modes solo et 54 contrats**. Les expéditions se jouent à deux, trois ou quatre. Deux camps peuvent aussi se disputer le carrefour ou les places de la dernière vedette. Pour les ombres dynamiques et les reflets du ciel, choisissez **Paramètres → Qualité graphique → Haute**. Le photoréalisme et les parties longues à 100 restent des objectifs de la [bible du jeu](docs/GAME_BIBLE.md).
 
-## Nouveautés de la 0.17
+## Nouveautés de la 0.18
+
+**Dans la soute**, choisissez HALO. Sautez puis ouvrez avec **Espace**. Le secours intervient à 75 m par défaut. Regardez vers le haut pour voir les suspentes qui rejoignent la voile ou passez en vue extérieure avec **V**. [Saut et réglages](docs/HALO18.md)
+
+**Au stand**, suivez le projectile en sortie de canon. En regardant vers vos pieds, faites un demi-tour sur place. Les chaussures se lèvent l’une après l’autre. [Mesures des appuis](docs/APPUIS18.md)
+
+**Sur Terre 1:1**, cochez **Départ au crépuscule**. Cherchez **R** sur la carte, prenez le pli avec **E** et remettez-le au poste indiqué. Le poste B coupe les alarmes des voitures. Dans le West Village, six boutiques offrent une deuxième sortie. [Rues et éclairage](docs/LUMIERES18.md)
+
+**Au retour**, les rescapés du convoi attendent au refuge. Pour le transport sanitaire du vol Aster 07, rejoignez le ponton avec le patient. [Le refuge](docs/REFUGE18.md) · [La traversée](docs/TRAVERSEE.md) · [Contrôles et limites](docs/MASSILIA18.md) · [Dix prochaines priorités](docs/ROADMAP.md)
+
+## Autres parcours de la 0.17
 
 **En vol**, prenez ML 218 ou Aster 07. Retournez-vous vers la poignée rouge de ventilation. Le voyant et le plan de cabine annoncent la prochaine poussée. Maintenez votre position après l’action **E**. La [fiche des infectés](docs/INFECTION17.md) explique la contagion, les blessures et les prises d’appui.
 
@@ -28,7 +38,7 @@ Massilia 0.17 propose **16 modes solo et 54 contrats**. Les expéditions se joue
 
 **Au nord du port**, rejoignez le repère **V** au ponton. En solo ou à deux, trois ou quatre, confirmez avec **E** pour embarquer. Éloignez la horde du point d’accostage. [Rôles, panne et retour à quai](docs/TRAVERSEE.md).
 
-**Dans Terre 1:1**, posez un repère sur la carte **M** ou saisissez des coordonnées WGS84. Le canal **G** du récepteur guide vers la rue retenue. La [liaison avec Earth Centralisations](docs/TERRE.md) est calée sur la révision `97ed975`.
+**Dans Terre 1:1**, posez un repère sur la carte **M** ou saisissez des coordonnées WGS84. Le canal **G** du récepteur guide vers la rue retenue. La [liaison avec Earth Centralisations](docs/TERRE.md) est calée sur la révision `53651bb`.
 
 **En Factions solo**, tenez deux secondes au relais à pied. La décision prise au Fort débloque un appel à [Samia ou Lina](docs/PILOTE.md).
 
@@ -44,7 +54,7 @@ Pour voir la houle, le brouillard volumétrique et les reflets de pluie à Tokyo
 
 **Au contact**, un tintement et des étincelles indiquent un tir absorbé. Changez d’angle pour viser le visage découvert, le flanc ou une jambe. La [borne d’esquive](docs/ESQUIVE.md) permet de travailler chaque famille au refuge.
 
-**En escouade**, approchez-vous d’un bras blessé. **N** commence ou annule la compression, **R** change de côté. La trousse est dépensée à la fin du geste. Le serveur et les clients doivent partager la version 0.17.
+**En escouade**, approchez-vous d’un bras blessé. **N** commence ou annule la compression, **R** change de côté. La trousse est dépensée à la fin du geste. Le serveur et les clients doivent partager la version 0.18.
 
 Les quartiers de Kiri et Shio font chacun 1 120 m de côté. Le choix en rame détermine lequel des deux s’ouvre après Y.
 
@@ -59,7 +69,7 @@ Les quartiers de Kiri et Shio font chacun 1 120 m de côté. Le choix en rame d�
 
 ## Jouer
 
-Pour essayer la 0.17, ouvrez le [site solo sur Vercel](https://survival-from-the-dead.vercel.app), le fichier HTML autonome ou la version locale ci-dessous. Le déploiement de production de la 0.17 contient les 67 fichiers de la compilation web. Pour jouer en équipe, utilisez [le serveur local](#jouer-à-plusieurs-sur-le-réseau-local).
+Pour essayer la 0.18, ouvrez le [site solo sur Vercel](https://survival-from-the-dead.vercel.app), le fichier HTML autonome ou la version locale ci-dessous. Pour jouer en équipe, utilisez [le serveur local](#jouer-à-plusieurs-sur-le-réseau-local).
 
 Utilisez un navigateur récent compatible **WebGL 2**, avec l’accélération graphique activée. Si vous avez téléchargé la distribution, décompressez l’archive et ouvrez `index.html`. Si le navigateur limite les fichiers locaux ou la sauvegarde, lancez la commande suivante dans le dossier décompressé, puis ouvrez [le jeu local](http://127.0.0.1:4173).
 
@@ -67,7 +77,7 @@ Utilisez un navigateur récent compatible **WebGL 2**, avec l’accélération g
 python3 -m http.server 4173 --bind 127.0.0.1
 ```
 
-Pour une première partie, choisissez **Survie classique** puis **Se déployer**. Avancez jusqu’à la rampe et sautez avec **Espace**. Le largage automatique intervient au bout de 24 secondes. En chute libre, appuyez de nouveau sur **Espace** pour déployer la voile. Le parachute de secours intervient à 135 m. **V** change la vue, **Maj** permet de piquer et le clic droit freine sous voile. Pour une descente de 6 s, sélectionnez **Express** dans **Mode de jeu**. Si vous atterrissez au centre sans tourner, la balise du **Quai Nord** se trouve droit devant vous, à 34 m. Fouillez en chemin avec **E**, appelez l’hélicoptère avec **E** dans le cercle vert et tenez 8 secondes sans en sortir. **H** soigne aussi l’infection.
+Pour une première partie, choisissez **Survie classique** puis **Se déployer**. Avancez jusqu’à la rampe et sautez avec **Espace**. Le largage automatique intervient au bout de 24 secondes. En chute libre, appuyez de nouveau sur **Espace** pour déployer la voile. Le [secours HALO](docs/HALO18.md) intervient à 75 m par défaut (100 ou 135 m au choix). Levez les yeux pour voir les suspentes. **V** change la vue, **Maj** permet de piquer et le clic droit freine sous voile. Pour une descente de 6 s, sélectionnez **Express** dans **Mode de jeu**. Si vous atterrissez au centre sans tourner, la balise du **Quai Nord** se trouve droit devant vous, à 34 m. Fouillez en chemin avec **E**, appelez l’hélicoptère avec **E** dans le cercle vert et tenez 8 secondes sans en sortir. **H** soigne aussi l’infection.
 
 Pour appeler le bateau, dépassez le Quai Nord et poursuivez jusqu’à la balise bleue **B**, à 76 m du centre. Le trajet est plus long, mais l’appel attire moins d’infectés. Appuyez sur **E** et restez 8 secondes dans la zone. La première traversée réussie débloque la prime de **220 crédits** du contrat *Le dernier passeur*.
 
@@ -93,7 +103,7 @@ Pour appeler le bateau, dépassez le Quai Nord et poursuivez jusqu’à la balis
 | Escouade · PvP | Contrôler le carrefour ou neutraliser des adversaires. Viser 35 points. |
 | Escouade · Expédition | Sauter ensemble et défendre la même sortie pendant 8 secondes. |
 
-### Explorer la 0.17
+### Autres essais
 
 - **I** déplie le [récepteur de terrain](docs/DIEGESE.md). **E** change la balise tant que le récepteur est déplié. Rabattez-le avec **I** pour utiliser les objets. **L** permet d’avancer accroupi. Retrouvez le HUD classique en décochant **Instruments embarqués** dans les paramètres.
 - Dans **[Neon Graveyard](docs/TOKYO.md)**, rejoignez l’interphone du parvis. Amorcez le générateur et réparez la panne ou allez chercher le fusible de la clinique. Les sirènes, les fils de couleur et les feux du quai permettent de jouer sans radar.
@@ -198,7 +208,7 @@ Le mode **Héberger et jouer** permet de jouer sur l’ordinateur qui fait tourn
 
 **Marché et compte** donne accès aux annonces, aux achats et à la liaison d’un deuxième appareil. Pour vendre, rapportez des ressources dans le casier de l’hôte. Un service Node.js avec reprise automatique et une [configuration Docker](docs/HEBERGEMENT.md) permettent de conserver le salon sur une machine allumée.
 
-Le lien est destiné au réseau de confiance. Le serveur HTTP n’ouvre aucun port sur le routeur. Les bilans d’équipe sont enregistrés dans `.massilia` sur l’hôte. L’identifiant privé nécessaire pour les retrouver est conservé dans le navigateur, par adresse de serveur. Une perte de connexion en jeu réserve le siège pendant 12 s. Une sortie sur invitation peut être reprise. Pendant le jeu, tapez **S** puis Entrée dans le terminal de l’hôte. Copiez le fichier `Relais.massilia` à côté des lanceurs dans une distribution 0.17 vierge sur le nouveau PC. Lancez `Reprendre.cmd` ou `sh Reprendre.command` puis partagez le nouveau lien et rejoignez dans le même ordre. Les bilans individuels restent sur le premier hôte. Le serveur doit encore compter au moins deux participants pour sauvegarder le groupe.
+Le lien est destiné au réseau de confiance. Le serveur HTTP n’ouvre aucun port sur le routeur. Les bilans d’équipe sont enregistrés dans `.massilia` sur l’hôte. L’identifiant privé nécessaire pour les retrouver est conservé dans le navigateur, par adresse de serveur. Une perte de connexion en jeu réserve le siège pendant 12 s. Une sortie sur invitation peut être reprise. Pendant le jeu, tapez **S** puis Entrée dans le terminal de l’hôte. Copiez le fichier `Relais.massilia` à côté des lanceurs dans une distribution 0.18 vierge sur le nouveau PC. Lancez `Reprendre.cmd` ou `sh Reprendre.command` puis partagez le nouveau lien et rejoignez dans le même ordre. Les bilans individuels restent sur le premier hôte. Le serveur doit encore compter au moins deux participants pour sauvegarder le groupe.
 
 Sur invitation, votez pour un projet du **Poste Nord** avant le départ. Rejoignez à pied le repère **R** et défendez la radio 22 secondes pour obtenir des matériaux et des munitions. Le poste évolue d’une partie à l’autre chez l’hôte. Le [guide d’équipe](docs/ESCOUADE.md) explique le portage des blessés, les attaques et le métro.
 
@@ -254,7 +264,7 @@ npm run serve:coop
 
 ## Publier sur Vercel
 
-Pour un déploiement depuis Git, importez le dépôt dans Vercel à sa racine. Sélectionnez une révision contenant Massilia. Tant que la PR n’est pas fusionnée, la version 0.17 se trouve sur la branche `feature/massilia-09`. Le fichier `vercel.json` configure `npm ci`, la compilation Vite et le dossier public `dist-web`. Le solo fonctionne en hébergement statique. Pour jouer en Escouade depuis Vercel, hébergez le serveur Node.js sur un service capable de maintenir les connexions WebSocket. Définissez `VITE_COOP_URL` avec son adresse complète `wss://…/escouade` avant de compiler le client et `COOP_ORIGIN` avec l’origine HTTPS exacte du site sur le serveur. Une nouvelle adresse de déploiement possède son propre stockage local.
+Pour un déploiement depuis Git, importez le dépôt dans Vercel à sa racine. Sélectionnez une révision contenant Massilia. Tant que la PR n’est pas fusionnée, la version 0.18 se trouve sur la branche `feature/massilia-09`. Le fichier `vercel.json` configure `npm ci`, la compilation Vite et le dossier public `dist-web`. Le solo fonctionne en hébergement statique. Pour jouer en Escouade depuis Vercel, hébergez le serveur Node.js sur un service capable de maintenir les connexions WebSocket. Définissez `VITE_COOP_URL` avec son adresse complète `wss://…/escouade` avant de compiler le client et `COOP_ORIGIN` avec l’origine HTTPS exacte du site sur le serveur. Une nouvelle adresse de déploiement possède son propre stockage local.
 
 Pour vérifier la version web avant publication, exécutez les deux commandes suivantes.
 

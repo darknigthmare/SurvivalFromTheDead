@@ -1,7 +1,8 @@
 import { cities, site } from './earth-space.mjs'
 import { terraces, portLanding } from './terraces.mjs'
 import { drawMap } from './map.mjs'
-import { INTRO, AUTO } from './halo.mjs'
+import { INTRO } from './halo.mjs'
+import { rescueHeight } from './deployment.mjs'
 const ink = '#091013dc',
   amber = '#ffb04e',
   paper = '#fbf6e8'
@@ -124,7 +125,7 @@ export function flightHud(g, { c, w, h, x, edge, small, label, rect, key, mobile
   label(action, x, center, small ? 18 : 22, color, 'center', true)
   if (settings.help && !d.landed) {
     const hint = falling
-      ? 'Secours à ' + AUTO + ' m' + (mobile ? '' : '    /    ' + key('sprint') + '   Piquer')
+      ? 'Secours à ' + rescueHeight(d.autoDeploy) + ' m' + (mobile ? '' : '    /    ' + key('sprint') + '   Piquer')
       : mobile
         ? 'Joystick pour diriger'
         : 'Déplacements   Diriger    /    Clic droit   Freiner'

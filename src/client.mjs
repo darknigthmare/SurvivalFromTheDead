@@ -1,3 +1,4 @@
+import { cityBirds } from './earth-flight-art.mjs'
 import {armPose, displaySlots} from './grasp.mjs'
 import {wear,selfView,burdenRig} from './operator.mjs'
 import { RenderBudget } from './render-budget.mjs'
@@ -35,10 +36,12 @@ import { createActor, createWeapon, createCrate } from './models.mjs'
 import { laserEnabled, laserRig } from './laser.mjs'
 import { tuned, zoomFov } from './armory.mjs'
 import { Controls } from './input.mjs'
+import { Tracers } from './tracers.mjs'
 import { Effects } from './effects.mjs'
 import { handAction } from './models-reach.mjs'
 import { Receiver } from './terminal.mjs'
 import { HUD } from './hud.mjs'
+import { equipCourier } from './earth-signals.mjs'
 import { markMedic } from './dispatch-signs.mjs'
 import { interior, eyes, driverCompartment } from './vehicle-interior.mjs'
 import { renderFleet, chaseCamera } from './fleet-art.mjs'
@@ -110,7 +113,7 @@ export class GameClient {
   }
   start(g, torch = g.mode === 'horde') {
     this.stop()
-    const night = g.mode === 'horde' || g.mode === 'tokyo' || g.operation === 'tokyo'
+    const night = !!(g.earth?.night ?? g.earthNight) || g.mode === 'horde' || g.mode === 'tokyo' || g.operation === 'tokyo'
     const visit = g.phase === 'refuge'
     const economy = this.economyMode()
     this.controls.torch = torch
@@ -127,6 +130,7 @@ export class GameClient {
       this.night = night
     }
     this.effects.reset()
+    this.tracers?.reset()
     this.gesture = null
     this.looting = null
     this.nextScent = 0
@@ -266,6 +270,11 @@ export class GameClient {
           }
         }
         if(e.shutter && e.shutter.slot===g.player.slot)this.gesture={...e,start:g.time,phase:g.phase,duration:.713}
+        if (e.path && (e.type === 'shot' || e.type === 'allyShot' || e.type === 'enemyShot')) {
+          this.tracers ??= new Tracers(this.scene)
+          this.tracers.enqueue(e, g.phase, g.time)
+          this.effects.strike(e, g.time, this.settings.flashes)
+        }
         if (e.type === 'hit' || e.type === 'sever')
           this.effects.hit(e, g.time, g, this.settings.gore !== false)
         this.sound.fx(e.type, e, g)
@@ -356,7 +365,7 @@ export class GameClient {
     }
     const film = g.phase === 'plane' && g.intro > 0
     if (film && s.motion) cameraFlight(g, camera)
-    this.skydive(g, camera, s)
+    this.skydive(g, camera, s, h)
     const driving = interior(g,s)
     if (driving) eyes(g,camera)
     else if (g.vehicle) chaseCamera(g, camera)
@@ -429,13 +438,14 @@ export class GameClient {
     }
     const active = new Set()
     renderFleet(this, g, active)
+    cityBirds(this, g, active)
     const renderNow = g.net ? performance.now() : 0
     const packed = this.economy && g.actors.length > 38
     const update = (body, model, playable = false) => {
       active.add(body)
       model.visible = true
       const sample = renderNow && strikes[body.kind] ? displayPose(body, renderNow) : null
-      const shore = onPier && (playable || g.mates?.includes(body)) ? landingWalker(g, body) : null
+      const shore = onPier && (playable || g.mates?.includes(body) || body === g.sos?.ally) ? landingWalker(g, body) : null
       const pos = shore ?? sample ?? body
       const poseTime = sample?.time ?? g.time
       if (
@@ -483,7 +493,7 @@ export class GameClient {
       model.rotation.set(0, yaw, 0)
       model.userData.animate({
         time: poseTime,
-        ...(playable ? hand : null),
+        ...(playable ? hand : body.gesture13),
         focused: body === focus,
         manifest: body.bag||body.rev||body===focus ? displaySlots(g,this.gesture,body,(nearbyLoot && nearbyLoot.id === body.id) ? nearbyLoot : (body.bag && body.rev && Math.hypot(body.x-p.x, body.z-p.z)<7 ? caseManifest(body):null)) : null,
         opened:
@@ -529,6 +539,7 @@ export class GameClient {
         flashes: s.flashes,
         riding: body.ridingBike || (playable && g.vehicle?.kind === 'bike'),
         world: g,
+        footfall: g.phase === 'alps' ? this.world.footfall : undefined,
         trauma: body.trauma,
         parkour: body.parkour,
         impact: body.impact,
@@ -573,15 +584,15 @@ export class GameClient {
     }
     const extras =
       (g.alps?.noor ? [...(g.mates ?? []), g.alps.noor] : null) ||
-      (g.flight?.passengers ? [...(g.mates ?? []), ...g.flight.passengers] : g.mates) ||
-      (g.phase === 'ground' && g.sos && g.sos.phase !== 'saved' && g.sos.ally.car == null
+      (g.flight?.passengers ? [...(g.mates ?? []), ...g.flight.passengers] : null) ||
+      (g.phase === 'ground' && g.sos && g.sos.phase !== 'saved' && g.sos.ally.car == null && !g.sos.ally.aboard
         ? [...(g.mates ?? []), g.sos.ally]
-        : null)
-    const support = g.phase === 'ground' ? g.transport?.dispatch?.people : null
+        : g.mates)
+    const support = g.phase === 'ground' ? g.transport?.dispatch?.people : g.phase === 'earth' ? g.earth?.locals : null
     const others = support ? [...(extras ?? []), ...support.filter(a=>!a.boarded&&!a.lost)] : extras
     for (const actor of others ? [...g.actors, ...others] : g.actors) {
       if (
-        !showSelf &&
+        !showSelf && !onPier &&
         ((actor.carriedBy === p.slot && actor.carriedBy != null) ||
           (actor.slot === p.carriedBy && p.carriedBy != null))
       )
@@ -605,11 +616,13 @@ export class GameClient {
           actor.gun && !this.visit ? tuned(actor.gun, actor.mods) : undefined,
         )
         if (noor) kitNoor(mesh)
-        if (support?.includes(actor)) markMedic(mesh)
+        if (actor.courier) equipCourier(mesh, actor)
+        else if (actor.returned13 || support?.includes(actor)) markMedic(mesh)
         this.addModel(mesh)
         this.models.set(actor, mesh)
       }
       this.models.get(actor).userData.markMedic?.(actor)
+      this.models.get(actor).userData.courierSignal?.(actor, g.time)
       update(actor, this.models.get(actor))
       if (actor.gun && actor.slot != null && !this.visit && actor.kind==='player' && Math.hypot(p.x-actor.x,p.z-actor.z)<15) {
         const mesh=this.models.get(actor)
@@ -705,11 +718,12 @@ export class GameClient {
       })
     const laserOn =
       !handsBusy && !g.railFilm && !departingFerry && laserEnabled(g, gunSpec, this.controls.active)
+    const locateGun = laserOn || this.tracers?.queue.length > 0
+    const mount = !locateGun ? null : showSelf ? this.models.get(p)?.getObjectByName('field-weapon') : this.gun
+    if (locateGun && !showSelf) animateWeapon()
+    this.tracers?.draw(g, camera, mount, showSelf ? null : this.gunCamera, w, h, s)
     if (laserOn) {
       this.laser ??= laserRig(scene)
-      // The beam must see this frame’s weapon transform before the world pass.
-      if (!showSelf) animateWeapon()
-      const mount = showSelf ? this.models.get(p)?.getObjectByName('field-weapon') : this.gun
       laserPoint = this.laser.update(g, mount, camera, showSelf ? null : this.gunCamera, scale, s)
     } else this.laser?.hide()
     if (enhanced) this.photo.expose(renderer, scene, camera, w, h, g, this.lamp, s.motion, scale >= 0.78, s.volumetric !== false)
@@ -743,7 +757,7 @@ export class GameClient {
       this.gunScene.environmentIntensity = this.scene.environmentIntensity
       if(p.haul||this.burden)(this.burden??=burdenRig(this.gunScene))(p,g.time,s.motion)
       this.gun.visible=!p.haul
-      if (!laserOn) animateWeapon()
+      if (!locateGun) animateWeapon()
       renderer.clearDepth()
       renderer.render(this.gunScene, this.gunCamera)
     }

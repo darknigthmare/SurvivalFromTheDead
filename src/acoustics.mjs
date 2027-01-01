@@ -16,6 +16,7 @@ const names = {
   motor: 'Moteur',
   decoy: 'Leurre',
   steps: 'Pas rapides',
+  wings: 'Envol de pigeons',
   trainBrake: 'Freins de la rame',
   thunder: 'Tonnerre',
   siren: 'Sirène',

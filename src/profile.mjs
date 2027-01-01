@@ -1,4 +1,6 @@
+import { knownDispatches, recordDispatches } from './earth-records.mjs'
 import { readBattle, debrief } from './relay-aftermath.mjs'
+import { AUTO, rescueHeight } from './deployment.mjs'
 import { saveEntrances } from './yard-memory.mjs'
 import { readDodges } from './dodge-record.mjs'
 import { promote, recount } from './careers.mjs'
@@ -8,6 +10,7 @@ import { channels } from './channels.mjs'
 import { lastBag, readIdentity, tracksIdentity } from './identity.mjs'
 import { readBase } from './base.mjs'
 import { readWitness, recordWitness } from './dispatch-layout.mjs'
+import { commitParcels } from './refuge-return.mjs'
 import { reports } from './mission.mjs'
 export const modes = {
   classic: [
@@ -276,6 +279,7 @@ export function profile(data = {}) {
     mode: 'classic',
     sector: 'nyc',
     uplinks: [],
+    dispatches: [],
     network: 0,
     alpineFile: 0,
     veterans: 0,
@@ -300,9 +304,12 @@ export function profile(data = {}) {
       sensitivity: 50,
       fov: 72,
       quality: 'auto',
+      autoDeploy: AUTO,
       volumetric: true,
       motion: true,
       flashes: true,
+      tracers: true,
+      earthNight: true,
       gore: true,
       largeText: false,
       diegetic: true,
@@ -333,6 +340,7 @@ export function profile(data = {}) {
   if (ids.includes(data.sector)) p.sector = data.sector
   p.uplinks = ids.filter((k) => Array.isArray(data.uplinks) && data.uplinks.includes(k))
   p.network = p.uplinks.length
+  p.dispatches = knownDispatches(data.dispatches)
   if (Object.hasOwn(modes, data.mode)) p.mode = data.mode
   if (['civil', 'aid'].includes(data.flight)) p.flight = data.flight
   p.weapon = selectGun(data.weapon)
@@ -344,6 +352,7 @@ export function profile(data = {}) {
   }
   if (['protan', 'deutan', 'tritan'].includes(s.palette)) p.settings.palette = s.palette
   if (['auto', 'low', 'high'].includes(s.quality)) p.settings.quality = s.quality
+  p.settings.autoDeploy = rescueHeight(s.autoDeploy)
   p.settings.fov = Math.max(55, p.settings.fov)
   const keys = Object.keys(initialBindings).map((k) => s.keys?.[k] ?? initialBindings[k])
   // Réserver d’abord les affectations existantes, puis choisir une touche libre pour chaque nouvelle action.
@@ -394,6 +403,7 @@ export function loadout(p) {
     weapon: p.weapon,
     mode: p.mode,
     sector: p.sector,
+    ...(p.mode === 'earth' ? { dispatches: p.dispatches, earthNight: p.settings.earthNight } : {}),
     mods: p.mods,
     flight: coop ? 'cargo' : p.flight,
     archive: p.archives,
@@ -406,6 +416,7 @@ export function loadout(p) {
   }
 }
 export function commitEquipment(p, g) {
+  commitParcels(p, g)
   if (g.memory) p.memory = null
   if (!['hardcore', 'infected', 'zero', 'coop'].includes(g.mode)) {
     p.carePack = false
@@ -418,6 +429,7 @@ export function record(p, g) {
   if (!g.outcome || g.recorded) return
   g.recorded = true
   recordWitness(p, g)
+  recordDispatches(p, g)
   debrief(p, g)
   const won = g.outcome === 'victory',
     evac = g.outcome === 'extracted'

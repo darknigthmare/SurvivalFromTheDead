@@ -1,4 +1,5 @@
 import { staff } from './base.mjs'
+import { inviteCrew } from './refuge-return.mjs'
 const people = [
   [
     'medic',
@@ -56,6 +57,7 @@ export function roster(g) {
       line,
     }))
     .filter((a) => g.base?.hires.includes(a.person))
+  inviteCrew(g)
 }
 export function talk(g, input) {
   for (const a of g.actors) {
@@ -111,6 +113,11 @@ export function watchShot(g) {
     best.dead = 0.01
     g.watch.kills++
   }
+  return { hit: best, impact: {
+    x: p.x - nearest * Math.sin(p.yaw),
+    y: p.y + 1.6 + Math.tan(p.pitch) * nearest,
+    z: p.z - nearest * Math.cos(p.yaw),
+  } }
 }
 export function defend(g, dt) {
   const w = g.watch

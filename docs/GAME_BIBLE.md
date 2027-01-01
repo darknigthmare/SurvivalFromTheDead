@@ -1,4 +1,4 @@
-# Survival From The Dead — Bible de jeu 0.17
+# Survival From The Dead — Bible de jeu 0.18
 
 ## La promesse
 
@@ -6,14 +6,16 @@ Un cargo se dépressurise au-dessus de Massilia. La caisse de secours est encore
 
 Le projet vise un FPS/TPS photoréaliste mêlant survie, extraction et battle royale. Les trois décisions qui portent le jeu sont le moment du saut, la manière d’orienter la horde et le moment de partir. Chaque option doit avoir une conséquence visible dans le monde.
 
-**À jouer en 0.17** — [L’incident à bord et les infectés](INFECTION17.md) · [Corps et poches](CORPS17.md) · [Convoi SEC-13](SECOURS17.md) · [Quarante chantiers et limites](MASSILIA17.md)
+**À jouer en 0.18** — [Première sortie et tirs](MASSILIA18.md) · [Saut HALO](HALO18.md) · [Appuis et neige](APPUIS18.md) · [Éclairage](LUMIERES18.md) · [Retour au refuge](REFUGE18.md) · [Traversée sanitaire](TRAVERSEE.md)
 
-**Version jouable** — Massilia 0.17 propose 16 modes solo et trois opérations d’équipe. Le port, les Hautes-Terres, le métro, les douanes, l’Aiguille Blanche, Tokyo et les deux rives de Paris et Manhattan accueillent des expéditions de deux à quatre. Le Carrefour et Dernière vedette opposent deux camps. Terre 1:1 ajoute quatre secteurs solo sur le globe. Le fichier autonome permet de jouer en solo. Les parties réseau utilisent le serveur Node.js. Les essais locaux de 45 minutes accélérées ont couvert 16, 32, 64 et 100 connexions WSS. La cible de 25 à 45 minutes sur Internet avec des joueurs en solo, duo ou escouade reste à éprouver.
+**Autres parcours** — [L’incident à bord et les infectés](INFECTION17.md) · [Corps et poches](CORPS17.md) · [Convoi SEC-13](SECOURS17.md) · [Quarante chantiers et limites](MASSILIA17.md)
+
+**Version jouable** — Massilia 0.18 propose 16 modes solo et trois opérations d’équipe. Le port, les Hautes-Terres, le métro, les douanes, l’Aiguille Blanche, Tokyo et les deux rives de Paris et Manhattan accueillent des expéditions de deux à quatre. Le Carrefour et Dernière vedette opposent deux camps. Terre 1:1 ajoute quatre secteurs solo sur le globe. Le fichier autonome permet de jouer en solo. Les parties réseau utilisent le serveur Node.js. Les essais locaux de 45 minutes accélérées ont couvert 16, 32, 64 et 100 connexions WSS. La cible de 25 à 45 minutes sur Internet avec des joueurs en solo, duo ou escouade reste à éprouver.
 
 ## Un départ, deux formes de réussite
 
 1. **Préparer.** On peut repartir gratuitement, prendre un lot dans l’entrepôt, acheter une protection ou lire au refuge une bande sauvée à la sortie précédente.
-2. **Dead Flight.** Le cargo est jouable dès le départ. Le malade assis et celui de la rampe sont présents avant le début du jeu. Le siège et l’emplacement au sol varient entre les parties. Se rapprocher, marcher au mauvais moment, tirer ou renverser un bagage peut les réveiller. Le moteur couvre une partie du bruit des pas. Dans les deux appareils civils, les passagers infectés gardent leur tenue et leurs blessures pendant la transformation. On peut fouiller à gauche et remonter au cockpit pour demander des soins au sol ou le guidage en vol. La rampe permet un saut volontaire. À 24 s, le largage intervient automatiquement. Le départ HALO montre le secteur depuis l’avion, laisse le choix de l’ouverture après le saut et déclenche la sécurité à 135 m. La descente Express dure 6 s. Une correction de trajectoire à basse altitude évite les toits impraticables.
+2. **Dead Flight.** Le cargo est jouable dès le départ. Le malade assis et celui de la rampe sont présents avant le début du jeu. Le siège et l’emplacement au sol varient entre les parties. Se rapprocher, marcher au mauvais moment, tirer ou renverser un bagage peut les réveiller. Le moteur couvre une partie du bruit des pas. Dans les deux appareils civils, les passagers infectés gardent leur tenue et leurs blessures pendant la transformation. On peut fouiller à gauche et remonter au cockpit pour demander des soins au sol ou le guidage en vol. La rampe permet un saut volontaire. À 24 s, le largage intervient automatiquement. Le départ HALO montre le secteur depuis l’avion, laisse le choix de l’ouverture après le saut et déclenche [la sécurité](HALO18.md) à 75 m par défaut (100 ou 135 m au choix de chaque équipier). La descente Express dure 6 s. Une correction de trajectoire à basse altitude évite les toits impraticables.
 3. **Choisir un quartier.** L’axe central dessert vite le Quai Nord. Les entrepôts à l’est offrent des couloirs entre les conteneurs. À l’ouest, le couvert des rues étroites facilite aussi les embuscades. Au nord-ouest, l’épave M-217 attire les chasseurs d’archives. Au-delà des quatre premiers quartiers, [la rocade](ROCADE.md) donne accès à trois postes. Deux postes alimentés ouvrent une extraction au sud si le mode permet déjà le départ.
 4. **Décider de sortir.** Un joueur qui évacue conserve le butin et gagne 50 crédits. Dans un mode compétitif, la disparition du dernier rival provoque la victoire et rapporte 200 crédits. Une seule issue règle la partie. Les crédits et les objets déjà déposés au refuge survivent à la mort.
 5. **Revenir.** Le bilan présente pertes, gains, assurance et bande récupérée. Les 54 primes de contrat se retirent une fois chacune. Un objet engagé ne peut pas servir en même temps au refuge.
@@ -76,6 +78,10 @@ Dès la soute, le [récepteur](DIEGESE.md) porte le cap, les soins, les munition
 À [Tokyo](TOKYO.md), le raccourci attire la horde et provoque une panne. Le détour par la clinique demande plus de marche, ouvre un second accès et évite la surcharge. La pluie, la pénombre et le dégagement du quai mettent à l’épreuve les deux approches. Le joueur peut s’orienter avec les lettres des appareils, le câble bleu, les feux ambre et le voyant vert.
 
 ## Terre 1:1
+
+De jour, repérez les parcours et cherchez les coffres. Au crépuscule, observez les vitrines et les reflets des lampadaires pour repérer les rues praticables. Les pâles silhouettes dans les étages suggèrent une présence. Seuls les occupants au niveau de la rue peuvent confier un pli. Dans le West Village, les six réserves traversantes offrent un second passage aux joueurs et aux infectés.
+
+En solo, **M** montre les trois contacts marqués **R**. Ils se déplacent, se retournent pour parler et se baissent à proximité d’une menace. **E** permet de prendre un pli. Une remise au poste associé rapporte 35 crédits à extraire. La prochaine rencontre après une extraction donne un soin, des cartouches ou de la protection. Les pigeons peuvent annoncer l’arrivée d’un infecté hors du champ de vision. Un coup de feu ou vos propres pas peuvent aussi les faire fuir.
 
 À Utrecht, la tournée de T0 à T5 et le retour représentent plus de onze kilomètres de marche. Les colonnes de terrain se chargent localement à mesure que le joueur avance. Le globe propose de reprendre la tournée. À Monaco, les chemins en escalier s’appuient sur le relief radar. La galerie et le viaduc sont fictifs. L’[expédition à Manhattan](MANHATTAN.md) introduit trois intérieurs collectifs et deux sorties. Le mode solo du globe reste indépendant de cette opération.
 
@@ -297,18 +303,18 @@ La montre, la radio, la carte, le sac et les postes du refuge ancrent l’interf
 
 ## Périmètre actuel et suite de la conception
 
-| Chantier | Jouable ou vérifié dans Massilia 0.17 | Travail restant |
+| Chantier | Jouable ou vérifié dans Massilia 0.18 | Travail restant |
 | --- | --- | --- |
-| Vol contaminé | Cargo métrique, trois cabines jouables, ventilation et contagion par compartiment sur deux vols, appuis au réveil, turbulences et bagages, écoute directionnelle, parachute à commandes articulées, huit toits. | Affiner l’évitement aux portes, les visages et la turbulence en conditions extrêmes. |
+| Vol contaminé | Cargo métrique, trois cabines jouables, ventilation et contagion par compartiment sur deux vols, appuis au réveil, turbulences et bagages, écoute directionnelle, suspentes attachées et seuil de secours individuel, huit toits. | Affiner l’évitement aux portes, les visages et la turbulence en conditions extrêmes. |
 | Pression régionale | Six axes, odeurs, météo, escaliers, débris, étages et galeries. [Patrouilles](PATROUILLES.md) d’une heure, deux reprises, crue et échanges hors champ. | Étendre les objectifs aux autres décors. Les conflits hors champ préservent les blessures sans dégâts à distance. |
-| Évacuations | Trois voitures puis Kiri ou Shio à pied à Tokyo, vedette de un à quatre et sept issues au port, deux déviations du convoi SEC-13, Dernière vedette à deux camps et Paris à deux rives. | Débarquer par la passerelle avec un blessé et coordonner le convoi à terre. |
+| Évacuations | Trois voitures puis Kiri ou Shio à pied à Tokyo, vedette de un à quatre et sept issues au port, deux déviations du convoi SEC-13, patient d’Aster de l’ambulance au quai, Dernière vedette à deux camps et Paris à deux rives. | Étendre le portage à plusieurs patients et coordonner le convoi à terre. |
 | Survie et coopération | Corps en vue subjective, prise de caisse, chargeurs partiels, attelle, don en équipe, pansement latéralisé, compression en binôme, ambulance, civière, écoute seule et filtres individuels ou par camp. | Élargir les trêves du ponton et tester la modération en environnement distant. |
-| Refuge | Neuf insignes, trois carrières et quatre dépôts, marché privé, stand et école d’esquive. | Partager les effets de quartier entre postes. |
+| Refuge | Neuf insignes, trois carrières et quatre dépôts, marché privé, stand, école d’esquive et services d’Inès et Malik après extraction. | Partager les effets de quartier entre postes. |
 | Persistance | Rideaux des ateliers, derniers pas du porteur, accès de Manhattan, sauvegarde du vélo et des ponts, réserve locale, casier sur l’hôte, reçus de partie et assurance solo. | Tester le [registre POSIX](REGISTRE.md) sur hôtes distants et restaurer après perte du volume. |
 | Réseau | [Relève WSS](HEBERGEMENT-PAIRE.md) et reprise du journal après coupure, mesures jusqu’à 100 connexions dans un salon. | Domaine public, certificat et partie Internet de 45 minutes sous charge. |
 | Identité et histoire | Samia ou Lina au vol suivant et à la bataille du relais, ancien sac, sept témoins, trois bandes et trois chapitres sur Noor et Jules. | R7 relie les pertes au refuge et à une mission. Étendre ces réactions aux autres factions. |
-| Géographie | Quatre secteurs métriques reliés à [Earth Centralisations](TERRE.md), Monaco sur 800 m de côté, douze commerces fictifs à New York et rendez-vous WGS84 en équipe. | Étendre le relief de Monaco, la traversée d’Utrecht et les intérieurs de Manhattan à d’autres secteurs. |
-| Réalisme | Attaques articulées, latence, rampement, protection localisée, appui latéral, gants articulés, [brouillard volumétrique et surfaces humides](RENDU.md). | Capture dédiée du rechargement et du portage, détails de très près, éclairage et mesures sur trois GPU physiques. |
+| Géographie | Quatre secteurs métriques reliés à [Earth Centralisations](TERRE.md), Monaco sur 800 m de côté, douze commerces dont six traversants à New York, éclairage, coursiers, 220 véhicules stationnés et rendez-vous WGS84 en équipe. | Étendre le relief de Monaco, la traversée d’Utrecht et les intérieurs de Manhattan à d’autres secteurs. |
+| Réalisme | Attaques articulées, latence, rampement, protection localisée, appuis alternés en pivot, empreintes dans la neige, gants articulés, projectiles visibles, [brouillard volumétrique et surfaces humides](RENDU.md). | Capture dédiée du rechargement et du portage, détails de très près, éclairage et mesures sur trois GPU physiques. |
 
 **Retour au Poste central.** Le refuge enregistre la victoire ou la défaite et le nombre de compagnons de patrouille encore debout, sur trois. En Survie classique, suivez le carré **R7**. Après une victoire, rouvrez le canal au Poste central et défendez huit secondes l’antenne du Fret ouest. La sirène attire les infectés. Après une défaite, cherchez le registre à la Traverse du Fort, puis recopiez les noms au Poste central. Un bruit proche interrompt les cinq secondes de silence. Appuyez sur **E** à chaque appareil. Quitter le périmètre annule le geste. Après une mort on peut retenter la mission. L’extraction remet le rapport et verse 75 crédits une seule fois. La prochaine bataille remplace ce bilan.
 

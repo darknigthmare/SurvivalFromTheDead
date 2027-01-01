@@ -1,5 +1,5 @@
 import { plantPalm } from './models-brace.mjs'
-import { contactFloor, contactTarget, newContacts, solveContacts } from './models-contacts.mjs'
+import { contactFloor, contactTarget, newContacts, solveContacts, stairLoad } from './models-contacts.mjs'
 import { ramp, pulse } from './models-motion.mjs'
 
 export function newSupport() {
@@ -9,7 +9,7 @@ export function newSupport() {
 
 // Keep the only functional boot loaded for most of a short hop. Release it
 // before the hip would have to hyperextend to follow a lateral push.
-export function singleBoot(actor, b, g, q, lost, pace, advance, reset, turn) {
+export function singleBoot(actor, b, g, q, lost, pace, advance, reset, elapsed) {
   const sign = lost & 4 ? 1 : -1
   const contacts = q.boots[sign < 0 ? 0 : 1],
     leg = contacts[0]
@@ -19,7 +19,19 @@ export function singleBoot(actor, b, g, q, lost, pace, advance, reset, turn) {
   const shift = q.phase < 0.72 ? 0.49 * q.phase - 0.17 : 0.183 - 0.353 * ramp(swing)
   const forward = shift * pace
   b.hips.position.y += pace * (lift * 0.04 - 0.062 * Math.sin(q.phase * Math.PI) ** 2)
-  contactTarget(actor, leg, g, sign * 0.093, forward, -0.149 * lift, -sign * 0.05, swing, pace, reset || turn)
+  contactTarget(
+    actor,
+    leg,
+    g,
+    sign * 0.093,
+    forward,
+    -0.149 * lift,
+    -sign * 0.05,
+    swing,
+    pace,
+    reset,
+    elapsed,
+  )
   leg.lift = 0.117 + pace * 0.061 * lift
   solveContacts(actor, b, contacts)
 }
@@ -27,12 +39,13 @@ export function singleBoot(actor, b, g, q, lost, pace, advance, reset, turn) {
 // A horizontal anchor is stored in metres, not relative to the moving body.
 // Use the true tread top on slopes and stairs. A brace on a wall or a hand
 // raised for a bite releases the corresponding anchor.
-export function crawlSupport(actor, b, g, q, crawl, brace, lost, windup, attack, advance, reset) {
+export function crawlSupport(actor, b, g, q, crawl, brace, lost, windup, attack, advance, reset, da = 0) {
   const yaw = actor.rotation.y,
     c = Math.cos(yaw),
     s = Math.sin(yaw)
   const cycle = 0.568 * actor.scale.z
-  q.phase = (q.phase + advance / cycle) % 1
+  const turn = reset ? 0 : Math.abs(Math.atan2(Math.sin(da), Math.cos(da)))
+  q.phase = (q.phase + Math.max(advance, 0.33 * turn) / cycle) % 1
   for (const sign of [-1, 1]) {
     const p = q.palms[sign < 0 ? 0 : 1]
     const t = (q.phase + (lost & 3 || sign === 1 ? 0 : 0.5)) % 1
@@ -46,14 +59,23 @@ export function crawlSupport(actor, b, g, q, crawl, brace, lost, windup, attack,
     const v = (-0.425 + Math.min(t, 0.63) * 0.568) * actor.scale.z
     const wx = actor.position.x + c * u + s * v,
       wz = actor.position.z - s * u + c * v
-    if (reset || !p.locked || Math.hypot(p.x - wx, p.z - wz) > 0.18) {
+    if (reset || !p.locked) {
       p.x = wx
       p.z = wz
       p.yaw = yaw
-      p.y = contactFloor(g, wx, wz, actor.position.y) + 0.004
     }
     p.locked = down
-    if (down) plantPalm(actor, b, sign, p, p.yaw, weight * ramp(t, 0, 0.088) * (1 - ramp(t, 0.486, 0.63)))
+    if (down) {
+      p.y = contactFloor(g, p.x, p.z, actor.position.y) + 0.004
+      // Fade a twisting or overstretched brace before recapturing it.
+      // Moving the anchor mid-load made the hand skip sideways on impact.
+      const release = ramp(Math.hypot(p.x - wx, p.z - wz), 0.13, 0.245)
+      const press = weight * (1 - release) * ramp(t, 0, 0.088) * (1 - ramp(t, 0.486, 0.63))
+      // The wrist rotates round the heel of the palm. Clear the deck
+      // before swinging forward, even if a shove interrupts the pull.
+      p.y += (0.2 + 0.38 * stairLoad(g, p)) * (1 - press)
+      plantPalm(actor, b, sign, p, p.yaw, press)
+    }
   }
 }
 

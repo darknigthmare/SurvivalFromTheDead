@@ -1,6 +1,7 @@
 import { callPatrol } from './relay-aftermath.mjs'
 import { restoreEntrances } from './yard-memory.mjs'
 import { pump, site13 } from './dispatch-layout.mjs'
+import { issueParcels } from './refuge-return.mjs'
 import { repairStock, restoreMotor } from './work-orders.mjs'
 import { perks } from './careers.mjs'
 import { bounds, districts } from './world-layout.mjs'
@@ -96,15 +97,19 @@ function service(g, v, repair) {
     return notify(g, 'Pompe P · +' + Math.round(dose) + ' · Réserve ' + Math.floor(s.fuel), 'build')
   }
   if (repair && restoreMotor(g, v)) return
-  if (!g[item] && !consume(g.raid.bag, 'parts', 2)) return notify(g, 'Il faut 2 pièces')
-  g[item] = g[item] === 2 ? true : false
+  const spare = !repair && g.spare13
+  if (spare) g.spare13 = false
+  else {
+    if (!g[item] && !consume(g.raid.bag, 'parts', 2)) return notify(g, 'Il faut 2 pièces')
+    g[item] = g[item] === 2 ? true : false
+  }
   if (repair) {
     for (const key of ['hp', 'engine', 'tank']) v[key] = Math.min(100, v[key] + 60)
     v.wheels.fill(100)
     v.tires = 100
     v.contact = null
   } else v.fuel = Math.min(100, v.fuel + 60)
-  notify(g, repair ? 'Véhicule réparé' : 'Pompe de secours activée', 'build')
+  notify(g, repair ? 'Véhicule réparé' : spare ? 'Bidon d’Inès utilisé' : 'Pompe de secours activée', 'build')
 }
 
 // L'adhérence agit sur l'accélération, le freinage et le lacet. La vitesse
@@ -307,6 +312,7 @@ export function fieldHooks(base = {}, battle) {
       if (base.arsenal) g.player.reserve += g.player.ammo
       if (g.duty === 'quartermaster') add(g.raid.bag, 'parts', 4)
       perks(g, base)
+      issueParcels(g)
     },
     land(g) {
       callPatrol(g, battle)

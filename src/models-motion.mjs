@@ -18,8 +18,26 @@ export const pulse = (x, start, peak, finish) => ramp(x, start, peak) * (1 - ram
 
 const thighLength = Math.hypot(0.404, 0.041),
   shinLength = Math.hypot(0.348, 0.047)
-const thighRest = Math.atan2(0.041, 0.404),
-  shinRest = Math.atan2(-0.047, 0.348)
+export const thighRest = Math.atan2(0.041, 0.404),
+  shinRest = Math.atan2(-0.047, 0.348),
+  kneeRest = thighRest - shinRest,
+  maxBend = 2.48
+const clamp = (x, bound) => Math.min(bound, Math.max(-bound, x))
+const steer = new Quaternion()
+
+// The rig's tibia already leans backwards in its bind pose. Limit the
+// joint relative to that axis, not the camera or the horizontal plane.
+// Inversion and axial rotation share one envelope, tighter at end flexion.
+export function limitAnkle(ankle) {
+  const { x, y, z } = ankle.rotation // local XYZ, flexion first
+  const pitch = Math.max(-0.78, Math.min(0.56, x - shinRest))
+  const limit = 1 - 0.26 * ramp(Math.abs(pitch), 0.33, 0.76)
+  const ratio = (y / 0.34) ** 2 + (z / 0.269) ** 2
+  if (pitch === x - shinRest && ratio <= limit * limit) return false
+  const k = ratio <= limit * limit ? 1 : limit / Math.sqrt(ratio)
+  ankle.rotation.set(pitch + shinRest, y * k, z * k, 'XYZ')
+  return true
+}
 
 // A two-link knee solved in its sagittal plane, then rolled to the desired
 // lateral foot placement. The shin never hyperextends when crossing a step.
@@ -28,13 +46,24 @@ export function foot(b, s, dx, dy, dz, roll, yaw, twist) {
   const leg = b['leg' + s],
     knee = b['knee' + s],
     ankle = b['ankle' + s]
-  const down = Math.hypot(dx, dy)
-  const cosine = (down * down + dz * dz - thighLength ** 2 - shinLength ** 2) / (2 * thighLength * shinLength)
-  const bend = Math.acos(Math.min(1, Math.max(-1, cosine)))
+  // Turn the knee with the shoe. Solve in the resulting sagittal frame,
+  // then rotate the whole chain back so the ankle still hits the anchor.
+  yaw = clamp(Math.atan2(Math.sin(yaw), Math.cos(yaw)), 0.85)
+  const heading = clamp(yaw + twist, 0.72)
+  const c = Math.cos(heading),
+    sn = Math.sin(heading)
+  const lateral = dx * c - dz * sn,
+    depth = dx * sn + dz * c
+  const down = Math.hypot(lateral, dy)
+  const cosine =
+    (down * down + depth * depth - thighLength ** 2 - shinLength ** 2) / (2 * thighLength * shinLength)
+  const bend = Math.min(maxBend, Math.acos(clamp(cosine, 1)))
   const hip =
-    Math.atan2(-dz, down) + Math.atan2(shinLength * Math.sin(bend), thighLength + shinLength * Math.cos(bend))
-  leg.rotation.set(hip - thighRest, 0, Math.atan2(dx, dy), 'ZXY')
-  knee.rotation.set(-bend + thighRest - shinRest, 0, 0)
+    Math.atan2(-depth, down) +
+    Math.atan2(shinLength * Math.sin(bend), thighLength + shinLength * Math.cos(bend))
+  leg.rotation.set(hip - thighRest, 0, Math.atan2(lateral, dy), 'ZXY')
+  leg.quaternion.premultiply(steer.setFromAxisAngle(up, heading))
+  knee.rotation.set(kneeRest - bend, 0, 0)
   if (twist) {
     // Rotate the knee plane around the hip-to-ankle line, keeping both ends fixed.
     target.set(dx, -dy, dz).normalize()

@@ -81,8 +81,12 @@ export const drainage = (g) => powered13(g) && g.phase === 'ground'
 export function readWitness(v) {
   if (!v || typeof v !== 'object') return null
   const mask = (n) => (Number.isSafeInteger(n) && n >= 0 && n <= 3 ? n : 0)
+  const rescued = mask(v.rescued) & ~mask(v.lost)
+  const spent = mask(v.spent) & rescued
   return {
-    rescued: mask(v.rescued),
+    rescued,
+    spent,
+    prepared: mask(v.prepared) & rescued & ~spent,
     lost: mask(v.lost),
     injured: mask(v.injured),
     route: v.route === 'N' ? 'N' : v.route === 'S' ? 'S' : null,
@@ -94,10 +98,10 @@ export function recordWitness(profile, g) {
   const mask = (fn) => s.people.reduce((sum, p, i) => sum + (fn(p) ? 1 << i : 0), 0)
   const delivered = s.stage === 'saved' && g.outcome === 'extracted'
   profile.witness = readWitness({
-    rescued: delivered ? mask((p) => p.boarded) : 0,
-    lost: mask((p) => p.lost || !delivered),
+    rescued: delivered ? mask((p) => p.boarded && !p.lost) : 0,
+    lost: mask((p) => p.lost || !p.boarded || !delivered),
     injured: mask((p) => p.scars > 0),
     route: s.route,
   })
-  if (delivered) profile.escorts13 = (profile.escorts13 ?? 0) + s.people.filter((p) => p.boarded).length
+  if (delivered) profile.escorts13 = (profile.escorts13 ?? 0) + s.people.filter((p) => p.boarded && !p.lost).length
 }

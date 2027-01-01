@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { paint, randomSource } from './world-art.mjs'
-import { grade, bridges, shelters, pines, boulders, obstacles } from './alps-layout.mjs'
+import { grade, bridges, pines, boulders, obstacles } from './alps-layout.mjs'
+import { nearbyRoofs, snowfallFloor, snowTracks } from './alps-tracks.mjs'
 
 const sat = (x) => Math.max(0, Math.min(1, x))
 const smooth = (x) => x * x * (3 - 2 * x)
@@ -198,13 +199,6 @@ function powder(parent, random) {
           c.fillStyle = '#17273e0b'
           c.fillRect(x - w * 0.5 - e, z - d * 0.5 - e, w + 2 * e, d + 2 * e)
         }
-    for (const { x, z } of shelters)
-      for (const side of [-1, 1]) {
-        for (let i = 0; i < 21; i++) {
-          c.fillStyle = '#4b4f6860'
-          c.fillRect(x + Math.cos(i * 0.34) + (i % 2 ? 0.15 : -0.15), z + side * (8 + i * 0.56), 0.17, 0.29)
-        }
-      }
     const data = c.getImageData(0, 0, width, width)
     for (let i = 0; i < data.data.length; i += 4) {
       const d = (random() - 0.5) * 24
@@ -229,6 +223,20 @@ function powder(parent, random) {
     color: 0xdfecf3,
     roughness: 0.88,
   })
+  // Fresh powder progressively fills the dark ruts. Keep the terrain
+  // normals, shadowing and lighting as the storm passes.
+  const layer = { value: 0 }
+  mat.onBeforeCompile = (shader) => {
+    shader.uniforms.freshPowder = layer
+    shader.fragmentShader =
+      'uniform float freshPowder;\n' +
+      shader.fragmentShader.replace(
+        '#include <map_fragment>',
+        `#include <map_fragment>
+      vec3 drifts = max(vec3(0.0), vec3(.46, .615, .73) - diffuseColor.rgb);
+      diffuseColor.rgb += drifts * freshPowder;`,
+      )
+  }
   for (const south of [false, true]) {
     const g = new T.PlaneGeometry(208, 88)
     const uv = g.attributes.uv
@@ -238,6 +246,12 @@ function powder(parent, random) {
     mesh.position.set(0, south ? 0 : 8, south ? 60 : -60)
     mesh.receiveShadow = true
     parent.add(mesh)
+  }
+  let then
+  return (g) => {
+    if (g.phase !== 'alps' || then == null || g.time < then) layer.value = 0
+    else layer.value += (0.76 - layer.value) * -Math.expm1((-(g.time - then) * g.alps.storm) / 13)
+    then = g.phase === 'alps' ? g.time : undefined
   }
 }
 
@@ -354,7 +368,7 @@ function stones(parent) {
   triangles(parent, pos, colors, null, true)
 }
 
-function squall(parent, random, economy) {
+export function squall(parent, random, economy) {
   const count = economy ? 720 : 2350
   const g = new T.BufferGeometry(),
     positions = new T.BufferAttribute(new Float32Array(count * 3), 3)
@@ -388,22 +402,23 @@ function squall(parent, random, economy) {
   let then = 0,
     wind = 0
   const wrap = (v, m) => v - m * Math.floor(v / m + 0.5)
-  return (p, s, time, sheltered) => {
-    wind += Math.min(0.2, time - then) * (1 + 7 * s)
+  const roofs = []
+  return (p, s, time) => {
+    if (time < then) wind = 0
+    else wind += Math.min(0.2, time - then) * (1 + 7 * s)
     then = time
-    snow.visible = !sheltered
-    if (sheltered) return
     const n = Math.floor(count * (0.145 + 0.855 * s))
-    g.setDrawRange(0, n)
+    nearbyRoofs(p.x, p.z, roofs)
+    let visible = 0
     for (let i = 0; i < n; i++) {
       const [x, y, z, k] = seeds[i]
-      positions.setXYZ(
-        i,
-        wrap(x - p.x + wind * k, 28),
-        wrap(y - p.y - time * 1.77 * k, 14),
-        wrap(z - p.z + 0.6 * Math.sin(x + time * k), 28),
-      )
+      const dx = wrap(x - p.x + wind * k, 28)
+      const dy = wrap(y - p.y - time * 1.77 * k, 14)
+      const dz = wrap(z - p.z + 0.6 * Math.sin(x + time * k), 28)
+      if (p.y + 2 + dy <= snowfallFloor(p.x + dx, p.z + dz, roofs) + 0.032) continue
+      positions.setXYZ(visible++, dx, dy, dz)
     }
+    g.setDrawRange(0, visible)
     snow.position.set(p.x, p.y + 2, p.z)
     positions.needsUpdate = true
   }
@@ -415,7 +430,8 @@ export function createSnowfield(parent, b, fog, economy) {
   peaks(parent, economy)
   forest(parent, b, random, economy)
   stones(parent)
-  powder(parent, random)
+  const accumulation = powder(parent, random)
+  const tracks = snowTracks(parent, economy)
   const snow = squall(parent, random, economy)
   const fill = new T.HemisphereLight(0xd0e5ff, 0xb7c5d5, 2.12)
   const sun = new T.DirectionalLight(0xffe6c6, 3.32)
@@ -436,12 +452,15 @@ export function createSnowfield(parent, b, fog, economy) {
     const { player: p, alps: a } = g,
       s = a.storm
     horizon(p, s)
-    snow(p, s, g.time, a.sheltered)
+    snow(p, s, g.time)
+    accumulation(g)
+    tracks(g)
     fog.color.copy(mist).lerp(blizzard, s)
     fog.near = 7 + 6 * (1 - s)
     fog.far = 54 + 302 * (1 - s) ** 3 + (g.phase === 'drop' ? Math.max(0, p.y) * 2 : 0)
     sun.intensity = 3.28 - 2.7 * s
   }
   update.dispose = () => sun.shadow.dispose()
+  update.footfall = tracks.footfall
   return update
 }

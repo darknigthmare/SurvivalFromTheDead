@@ -112,7 +112,7 @@ export function followTrail(g, input, intercept) {
         } else t.index++
       }
       const text = t.done
-        ? 'Carnet livré · Terminez la mission A, B ou C et rejoignez X'
+        ? 'Carnet livré · Deux postes sur trois pour ouvrir X'
         : t.leg === 'retour'
           ? 'Journal reçu · Chevrons verts jusqu’à T0'
           : start

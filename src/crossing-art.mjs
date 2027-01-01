@@ -132,7 +132,7 @@ export function crossingObjects(city, boat, textures) {
   return (g, time) => {
     const q = g?.crossing
     refresh(g)
-    if (q?.manifest) deck ??= crewDeck(boat, marks, textures)
+    if (q?.manifest || q?.patient) deck ??= crewDeck(boat, marks, textures)
     deck?.(q, time)
     const landing = landingHull(g)
     marks.visible = !!q || !!landing || canSail(g)
@@ -160,6 +160,7 @@ export function crossingObjects(city, boat, textures) {
         p.material.opacity = (1 - t) * 0.92
         p.scale.setScalar(1.34 + t * 3.93)
       }
+    return marks.visible
   }
 }
 
@@ -227,7 +228,7 @@ export function landingCamera(g, camera, s) {
     p.recoil > 0.01 ||
     p.aim > 0.01 ||
     p.speed > 0.12 ||
-    p.carryPose ||
+    (p.carryPose ?? null) !== (end.carry ?? null) ||
     p.hit > 0 ||
     p.y > 0.08 ||
     Math.hypot(p.x - end.x, p.z - end.z) > 0.15 ||
@@ -261,14 +262,25 @@ export function landingWalker(g, body) {
   const a = g.mission.landing,
     dock = berths[a.berth],
     dt = g.time - a.time
-  const n = a.crew.findIndex((c) => c.slot === (body.slot ?? 0))
+  const n = a.crew.findIndex((c) => c.slot === (body === g.sos?.ally ? -1 : (body.slot ?? 0)))
   const end = a.crew[n]
-  if (!end || body.carryPose || body.speed > 0.12 || Math.hypot(body.x - end.x, body.z - end.z) > 0.15)
+  if (
+    !end ||
+    (body.carryPose ?? null) !== (end.carry ?? null) ||
+    body.speed > 0.12 ||
+    Math.hypot(body.x - end.x, body.z - end.z) > 0.15
+  )
     return null
-  const casualty = a.crew.find((c) => c.down)
-  const pair = casualty && a.crew.filter((c) => !c.down).slice(0, 2)
-  const role =
-    pair?.length === 2
+  // Garder les vraies places du brancard lorsque les deux porteurs ont
+  // confirmé leur prise. Une simple évacuation reste un raccord visuel.
+  const carrying = a.crew.some((c) => c.carry)
+  const casualty = a.crew.find((c) =>
+    carrying ? ['stretcher', 'shouldered'].includes(c.carry) : c.down && c.slot !== -1,
+  )
+  const pair = !carrying && casualty && a.crew.filter((c) => !c.down).slice(0, 2)
+  const role = carrying
+    ? end.carry
+    : pair?.length === 2
       ? end === casualty
         ? 'stretcher'
         : pair[0] === end
@@ -278,17 +290,22 @@ export function landingWalker(g, body) {
             : null
       : null
   const lane = role || a.crew.length === 1 ? 0 : n % 2 ? 0.72 : -0.72
-  const gap = role === 'front' ? 1.15 : role === 'rear' ? -1.15 : role ? 0 : -Math.floor(n / 2) * 1.24
   const t = Math.max(0, Math.min(1, (dt - 0.55) / (duration - 0.72)))
   const hull = landingHull(g)
-  const bend = ease((t - 0.45) / 0.55)
+  // Sur V, attendre que le brancard ait franchi la dernière section de
+  // main courante avant de bifurquer vers le coffret décalé de dix mètres.
+  const home = dock === berths[0]
+  const bend = home ? ease((t - 0.52) / 0.48) : ease((t - 0.45) / 0.55)
+  const progress = home ? t + 0.32 * Math.min(t / 0.52, (1 - t) / 0.48) : t
+  const gap =
+    role === 'front' ? 1.15 : role === 'rear' ? -1.15 : role ? 0 : -Math.floor(n / 2) * 1.24 * (1 - t)
   const sourceX = hull.x + lane - Math.sin(hull.yaw) * 4.3
   const sourceZ = hull.z - Math.cos(hull.yaw) * 4.3
   const target = role ? casualty : end
   const yaw = Math.PI + Math.atan2((target.x - dock.x - lane) * 4 * bend * (1 - bend), 6)
-  const release = role ? ease((t - 0.75) / 0.25) : 0
+  const release = role && !carrying ? ease((t - 0.75) / 0.25) : 0
   const x = mix(mix(sourceX, target.x, bend) - gap * Math.sin(yaw), end.x, release)
-  const z = mix(mix(sourceZ, target.z, t) - gap * Math.cos(yaw), end.z, release)
+  const z = mix(mix(sourceZ, target.z, progress) - gap * Math.cos(yaw), end.z, release)
   const y = Math.min(0, -1.08 + Math.max(0, z + 91.7) * 0.105)
-  return { x, y, z, yaw, speed: t > 0 && t < 1 ? 5.4 : 0, carry: t < 0.81 ? role : null }
+  return { x, y, z, yaw, speed: t > 0 && t < 1 ? 5.4 : 0, carry: carrying || t < 0.81 ? role : null }
 }

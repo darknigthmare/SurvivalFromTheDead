@@ -662,6 +662,42 @@ function workshop(root, maps, b) {
   }
 }
 
+// The two small crates in front of the lockers have a free outer ledge.
+// The canister and bottles leave the ledge once the visitor reserves them.
+export function shelterSupplies(root, maps) {
+  const can = new T.Group(), bottles = new T.Group()
+  can.name = 'SEC-13 · Bidon'
+  bottles.name = 'SEC-13 · Eau'
+  root.add(can, bottles)
+  const b = batch(can, maps)
+  const x = -3.88, z = 3.32, green = 0x555c36
+  b.box(x, 1.17, z, 0.164, 0.36, 0.31, green, 0, 0, 0, 'steel')
+  for (const y of [1.01, 1.336]) b.box(x, y, z, 0.17, 0.02, 0.317, 0x3b4028)
+  for (const side of [-1, 1]) {
+    b.beam(x+0.082, 1.24, z - side*0.106, x+0.082, 1.086, z + side*0.106, 0.018, green)
+    b.box(x, 1.375, z + 0.022 + side * 0.086, 0.114, 0.074, 0.028, green)
+    b.box(x + side * 0.044, 1.416, z + 0.022, 0.023, 0.024, 0.2, green)
+  }
+  b.pipe(x, 1.376, z - 0.121, 0.066, 0.057, rust)
+  b.box(x + 0.086, 1.286, z, 0.01, 0.033, 0.195, sand)
+  b.flush()
+  const w = batch(bottles, maps)
+  for (const pz of [2.99, 2.85]) {
+    w.pipe(3.88, 1.093, pz, 0.104, 0.213, 0x327985)
+    w.pipe(3.88, 1.122, pz, 0.106, 0.044, cream)
+    w.pipe(3.88, 1.214, pz, 0.077, 0.034, 0x74acaf)
+    w.pipe(3.88, 1.246, pz, 0.046, 0.037, ink)
+    w.pipe(3.88, 1.269, pz, 0.05, 0.017, 0xcc7138)
+  }
+  w.flush()
+  return (g) => {
+    const r = g?.returnLog
+    const ready = r && !g.watch && !g.drill && !g.prep ? r.rescued & ~r.spent & ~r.prepared : 0
+    can.visible = !!(ready & 1)
+    bottles.visible = !!(ready & 2)
+  }
+}
+
 export function createShelter(scene, fixtures, target) {
   const random = randomSource(5317)
   const maps = textures(random, fixtures)
@@ -680,6 +716,7 @@ export function createShelter(scene, fixtures, target) {
   range(b)
   const refreshBay = annex(root, maps, random)
   const refreshBoard = workshop(root, maps, b)
+  const supplies = shelterSupplies(root, maps)
   const archive = pilotArchive(root, maps)
   const exercise = drillFloor(root, maps)
   b.flush()
@@ -759,6 +796,7 @@ export function createShelter(scene, fixtures, target) {
   function update(time, phase, extraction, game) {
     refreshBay(game)
     refreshBoard(game?.base)
+    supplies(game)
     archive(game)
     exercise(game)
     const series = game?.range?.series

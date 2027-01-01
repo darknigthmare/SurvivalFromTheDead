@@ -1,6 +1,7 @@
-import { planBroadcast, eventBatch } from './broadcast-plan.mjs'
+import { planBroadcast, eventBatch, sharedShot } from './broadcast-plan.mjs'
 import { boardingWait, readyForScene } from './boarding.mjs'
 import { INTRO } from '../src/halo.mjs'
+import { rescueHeight } from '../src/deployment.mjs'
 import { WebSocketServer, WebSocket } from 'ws'
 import { randomUUID } from 'node:crypto'
 import { fitMods, readMods } from '../src/armory.mjs'
@@ -150,6 +151,7 @@ export function attachSquads(server, accounts = null, host = null) {
       operation: operationName(msg.operation),
       syncScenes: msg.syncScenes === true,
       halo: msg.halo === true,
+      autoDeploy: rescueHeight(msg.autoDeploy),
       cinema: msg.cinema !== false,
       vote: typeof msg.vote === 'string' ? msg.vote : '',
       id: randomUUID(),
@@ -177,7 +179,10 @@ export function attachSquads(server, accounts = null, host = null) {
         )
         room.g.halo = room.seats[0].halo
         room.g.intro = room.g.halo && room.seats.every((s) => s.cinema) ? INTRO : 0
-        for (const [i, s] of room.seats.entries()) fitMods(room.g.squad[i], s.weapon, s.mods)
+        for (const [i, s] of room.seats.entries()) {
+          if (room.g.halo) room.g.squad[i].autoDeploy = s.autoDeploy
+          fitMods(room.g.squad[i], s.weapon, s.mods)
+        }
         if (ferry) dispatchFerry(room.g)
       }
       if (room.invited) {
@@ -418,16 +423,11 @@ export function attachSquads(server, accounts = null, host = null) {
             state.warming = warming ? room.scene.pending.size : 0
             state.leader = room.leader
             if (g.post && !g.assault) state.post = g.post
-            for (const e of events)
-              if (
-                e.type === 'shot' &&
-                e.slot != null &&
-                e.slot !== s.slot &&
-                (!e.wing || e.wing === state.player.side)
-              ) {
-                const { x, y, z } = g.squad[e.slot]
-                state.events.push({ type: 'allyShot', x, y: y + 1.4, z })
-              }
+            for (const e of events) {
+              if (e.type !== 'shot' || e.slot == null || e.slot === s.slot) continue
+              const shot = sharedShot(g, s.slot, e)
+              if (shot) state.events.push(shot)
+            }
             if (individualReceipt) state.receipt = room.id + '/' + (s.slot + 1)
             const frame = { type: 'frame', state }
             if (state.receipt) {

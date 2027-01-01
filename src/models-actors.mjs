@@ -3,7 +3,7 @@ import { readVitals, portrait, proportions } from './models-vital.mjs'
 import { plateFinish } from './plate-finish.mjs'
 import { balanceCabin, wakeBrace } from './models-brace.mjs'
 import { transferPose, standUp } from './models-transfer.mjs'
-import { contactTarget, gripSurface, newContacts, solveContacts } from './models-contacts.mjs'
+import { contactTarget, gripSurface, newContacts, solveContacts, stairLoad } from './models-contacts.mjs'
 import { idlePose, assistPose } from './models-rest.mjs'
 import { attackPose, attackDrop } from './models-infected.mjs'
 import { patientSupport, transport } from './models-carry.mjs'
@@ -12,7 +12,17 @@ import { skinResponse } from './models-face.mjs'
 import { createRagdoll } from './models-ragdoll.mjs'
 import { walkCapture, jumpCapture } from './models-capture.mjs'
 import { equipModel } from './models-weapons.mjs'
-import { reachObject, feedCurve, foot, pulse, ramp, mantle, ride, supportHand } from './models-motion.mjs'
+import {
+  reachObject,
+  feedCurve,
+  foot,
+  limitAnkle,
+  pulse,
+  ramp,
+  mantle,
+  ride,
+  supportHand,
+} from './models-motion.mjs'
 import { finishes, fibreNormals } from './models-finish.mjs'
 import * as THREE from 'three'
 import { articulate, falloff, shadow } from './models-geometry.mjs'
@@ -118,7 +128,8 @@ export function createActor(kind, variant = 0, weapon, airborne = false) {
         0,
         s * (0.51 - 0.32 * k + wave) * release,
       )
-      b['knee' + s].rotation.x = -0.64 + 0.16 * k + wave - drive * 0.48
+      b['knee' + s].rotation.set(-0.64 + 0.16 * k + wave - drive * 0.48, 0, 0)
+      b['ankle' + s].rotation.set(-0.52 + 0.23 * k - 0.075 * wave, -s * 0.08, 0)
     }
   }
   actor.userData.dispose = () => {
@@ -194,6 +205,7 @@ export function createActor(kind, variant = 0, weapon, airborne = false) {
     severAt,
     sever,
     world,
+    footfall,
     hp,
     pitch = 0,
     reload = 0,
@@ -308,8 +320,15 @@ export function createActor(kind, variant = 0, weapon, airborne = false) {
     speed = travel = mix(travel, Math.max(0, speed), response)
     const pace = Math.min(1, speed * 0.73) * (1 - curled)
     const run = ramp((speed - 1.6) / 2)
-    const stance = 0.53 - 0.232 * run
-    const reach = pace * (0.22 + 0.086 * run + 0.031 * ramp(speed, 5.5, 7.4))
+    const stairs = stairLoad(world, actor.position)
+    const stance = 0.53 + 0.08 * stairs - 0.232 * run
+    const bent = human && !carried && !riding && !dead && !parkour?.busy ? crouch : 0
+    const sidestep = Math.min(1, Math.abs(lateral))
+    const reach =
+      pace *
+      (0.22 - 0.054 * stairs + 0.086 * run + 0.031 * ramp(speed, 5.5, 7.4)) *
+      (1 - 0.26 * sidestep) *
+      (1 - 0.42 * bent)
     const grounded =
       !carried &&
       !riding &&
@@ -323,7 +342,8 @@ export function createActor(kind, variant = 0, weapon, airborne = false) {
       !(human && jumpHeight > 0.015) &&
       !distant
     const progress = grounded ? advance / size : elapsed * speed
-    strides = (strides + ((progress * stance) / Math.max(0.31, 2 * reach)) * (1 - vault * 0.45)) % 4
+    strides =
+      (strides + ((progress * stance) / Math.max(0.31 - 0.12 * bent, 2 * reach)) * (1 - vault * 0.45)) % 4
     anchorsValid = grounded
     const cycle = (strides + 4) % 1
     const walk = Math.cos(cycle * 2 * Math.PI) * pace
@@ -334,14 +354,15 @@ export function createActor(kind, variant = 0, weapon, airborne = false) {
     const airborne = human && !parkour && !carried && !riding ? ramp(jumpHeight, 0.015, 0.47) : 0
     const punch = Math.max(ramp(attack), ramp(windup, 0.62, 1))
     const strain = shambler ? 0.16 : stalker ? 0.35 : fast ? 0.255 : human ? 0.043 : brute ? 0.14 : 0.112
-    const bent = human && !carried && !riding && !dead && !parkour?.busy ? crouch : 0
-    const slouch = 0.27 * bent + mix(strain + pace * 0.055 + charge * 0.19 + vault * 0.44, 0.73, curled)
+    const slouch = 0.412 * bent + mix(strain + pace * 0.055 + charge * 0.19 + vault * 0.44, 0.73, curled)
+    // Sit back over the heels rather than forcing the shins through the boots.
+    const sitBack = (0.27 + 0.058 * pace) * bent
     const pelvis =
-      -0.39 * bent + mix(0.867 - pace * (0.052 + 0.047 * run) + lift * (0.035 + 0.034 * run), 0.344, curled)
+      -0.368 * bent + mix(0.867 - pace * (0.052 + 0.047 * run) + lift * (0.035 + 0.034 * run), 0.344, curled)
     b.root.rotation.set(0, 0, 0)
     b.root.position.set(0, 0, 0)
     b.hips.position.set(-walk * 0.013, pelvis + breath * 0.003, curled * 0.173)
-    b.hips.position.z += 0.122 * bent
+    b.hips.position.z += sitBack
     b.hips.position.y -= attackDrop(infected, windup, recover, stagger)
     if (human && lean) {
       b.hips.position.x += 0.107 * lean
@@ -464,7 +485,7 @@ export function createActor(kind, variant = 0, weapon, airborne = false) {
         0.132 * heelStrike - 0.346 * toeOff - (0.208 + 0.737 * run) * rising * pace - 0.254 * airborne
       const liftToContact = 0.078 * heelStrike * 0.13 + 0.194 * toeOff * 0.273
       const footZ =
-        mix(leading * forward + 0.006 - 0.122 * bent + 0.14 * s * bent, -0.321 + s * 0.053, curled) -
+        mix(leading * forward + 0.006 - sitBack + 0.015 * s * bent, -0.321 + s * 0.053, curled) -
         vault * (s === 1 ? 0.35 : 0.18) -
         s * 0.125 * airborne
       const footY =
@@ -476,9 +497,12 @@ export function createActor(kind, variant = 0, weapon, airborne = false) {
       // Account for hip roll and yaw before locking each foot to the ground.
       const dy = b.hips.position.y - 0.001 - footY + s * 0.091 * Math.sin(b.hips.rotation.z)
       const footX =
-        s * (0.023 + 0.072 * bent + 0.085 * curled + 0.035 * vault) - leading * lateral - b.hips.position.x
+        s * (0.023 + 0.06 * bent + 0.085 * curled + 0.035 * vault + 0.17 * pace * sidestep) -
+        leading * lateral -
+        b.hips.position.x
       if (grounded) {
         const point = contacts[s === 1 ? 1 : 0]
+        const planted = point.down && !point.pivot
         contactTarget(
           actor,
           point,
@@ -490,9 +514,12 @@ export function createActor(kind, variant = 0, weapon, airborne = false) {
           swing,
           pace,
           resetFeet,
+          elapsed,
         )
-        point.lift =
-          0.117 + rising * pace * (0.126 + 0.173 * run) + (swing ? liftToContact * ramp(swing, 0, 0.22) : 0)
+        point.strike = !resetFeet && !planted && point.down && !point.pivot
+        point.lift = point.down
+          ? 0.117
+          : 0.117 + rising * pace * (0.126 + 0.173 * run) + liftToContact * ramp(swing, 0, 0.22)
       } else
         foot(
           b,
@@ -576,7 +603,7 @@ export function createActor(kind, variant = 0, weapon, airborne = false) {
         const free = !human && !passenger && !hit && !windup && !attack && !recover && !lost && !stagger
         balanceCabin(actor, b, world, bent, time, free)
       }
-      solveContacts(actor, b, contacts)
+      solveContacts(actor, b, contacts, stairs)
     }
     if (!human && !passenger) {
       const bias = (injuries?.armL || 0) - (injuries?.armR || 0)
@@ -670,9 +697,10 @@ export function createActor(kind, variant = 0, weapon, airborne = false) {
       }
       portrait(b, vitals, time, seed, punch, charge, pace, calling)
       if (!distant && !rest && !passenger) {
-        if (crawl) crawlSupport(actor, b, world, strainPose, crawl, brace, lost, windup, attack, raw, reset)
+        if (crawl)
+          crawlSupport(actor, b, world, strainPose, crawl, brace, lost, windup, attack, raw, reset, da)
         else if ((lost & 12) === 4 || (lost & 12) === 8)
-          singleBoot(actor, b, world, strainPose, lost, pace, raw, reset, Math.abs(da) > 0.6)
+          singleBoot(actor, b, world, strainPose, lost, pace, raw, reset, elapsed)
       }
     }
     updateSkin(
@@ -705,6 +733,12 @@ export function createActor(kind, variant = 0, weapon, airborne = false) {
     }
     if (human && assist) assistPose(b, assist, slot, time)
     if (passenger && carried) transport(b, carried, time, breath, liftOffset)
+    else if (passenger && handhold && grabbing) reachObject(b, actor, handhold, grabbing)
+    // Include all overrides (seats, cranks, climbing, prone and transition poses).
+    for (const s of sides) limitAnkle(b['ankle' + s])
+    if (footfall && grounded && !dead && hp !== 0 && !sleep && !latent)
+      for (const point of contacts)
+        if (point.strike) footfall(b['ankle' + point.s], point.s, human || passenger)
     if (spark?.visible) {
       if (kit) {
         spark.position

@@ -1,10 +1,12 @@
+import { reportShot, shotEnd } from './shot-path.mjs'
 import { drillStep } from './dodge.mjs'
 import { pilotDesk } from './pilot.mjs'
 import { defend, talk, watchShot } from './watch.mjs'
 import { weapons, tuned } from './armory.mjs'
-import { equipRange, paperRay, scoreTrial, target, train } from './range-trial.mjs'
+import { equipRange, paperRay, paperPath, scoreTrial, target, train } from './range-trial.mjs'
 import { clamp } from './sim-space.mjs'
 import { inAnnex, walkAnnex, hubStation } from './hangar.mjs'
+import { meetCrew } from './refuge-return.mjs'
 
 const stations = [
   [-5.8, -4.5, 'arsenal', 'Choisir une arme'],
@@ -69,6 +71,7 @@ export function createVisit(profile) {
     hits: 0,
   }
   if (profile?.base) g.base = profile.base
+  if (profile?.witness) g.returnLog = profile.witness
   if (profile !== null) equipRange(g, profile)
   return g
 }
@@ -88,11 +91,14 @@ function walk(p, dx, dz) {
   }
 }
 
-function fire(g) {
-  if (inAnnex(g.player)) return
-  if (g.watch) return watchShot(g)
+function fire(g, gun) {
+  const event = reportShot(g)
   const { yaw, pitch } = g.player
-  scoreTrial(g, paperRay(g, yaw, pitch)?.points)
+  if (g.watch && !inAnnex(g.player))
+    return shotEnd(g, event, yaw, pitch, gun.range, watchShot(g))
+  const pt = paperRay(g, yaw, pitch)
+  paperPath(g, event, pt, yaw, pitch, gun.range)
+  scoreTrial(g, pt?.points)
 }
 
 export function visitStep(g, input, dt) {
@@ -109,6 +115,15 @@ export function visitStep(g, input, dt) {
     c = Math.cos(p.yaw),
     s = Math.sin(p.yaw)
   walk(p, (right * c - forward * s) * delta, (-right * s - forward * c) * delta)
+  if (g.returnLog?.rescued && !g.watch && !g.drill)
+    for (const a of g.actors) {
+      if (!a.returned13) continue
+      const d = Math.hypot(p.x - a.x, p.z - a.z)
+      if (d < 0.53 && d < Math.hypot(x - a.x, z - a.z)) {
+        p.x = x
+        p.z = z
+      }
+    }
   p.speed = Math.hypot(p.x - x, p.z - z) / dt
   p.sprint += (Number(Boolean(sprint)) - p.sprint) * Math.min(1, dt * 12)
   p.aim += (Number(Boolean(input.aim && !p.reload)) - p.aim) * Math.min(1, dt * (gun.ads || 15))
@@ -127,7 +142,7 @@ export function visitStep(g, input, dt) {
   else if (g.base?.pilotLog?.length && Math.hypot(p.x - pilotDesk.x, p.z - pilotDesk.z) < 1.77) {
     g.prompt = { action: 'use', text: 'Vol 07 · Consulter le témoignage' }
     if (input.use) g.events.push({ type: 'station', page: 'journal' })
-  } else talk(g, input)
+  } else if (!meetCrew(g, input, dt)) talk(g, input)
   if (!g.prep && !g.watch && !g.prompt)
     for (const [sx, sz, page, text] of stations) {
       if (Math.hypot(sx - p.x, sz - p.z) > 2.35) continue
@@ -152,7 +167,6 @@ export function visitStep(g, input, dt) {
     p.cooldown = 1 / gun.rate
     p.recoil = 1
     g.shots++
-    g.events.push({ type: 'shot' })
-    fire(g)
+    fire(g, gun)
   }
 }

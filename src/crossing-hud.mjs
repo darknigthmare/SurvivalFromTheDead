@@ -159,7 +159,15 @@ export function crossingHud(g, { c, w, h, key, mobile, orange, mint, danger }) {
     width - 24,
   )
   draw(
-    (ask ? ask + '    ' : '') + crewOrder(q, slot),
+    q.towing && q.wounded?.length && !q.patient && i >= 0
+      ? (mobile ? 'Sac' : key('carry')) +
+          (q.porters?.includes(slot) ? ' · Annuler le portage' : ' · Porter à quai') +
+          ' · ' +
+          (q.porters?.length ?? 0) +
+          '/2 · ' +
+          Math.ceil(q.towing) +
+          ' s'
+      : (ask ? ask + '    ' : '') + crewOrder(q, slot),
     ox,
     margin + 42,
     narrow ? 19 : 23,

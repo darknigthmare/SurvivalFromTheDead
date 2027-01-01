@@ -4,8 +4,9 @@ import { approachPort } from './glide.mjs'
 import { glideWind, portLanding } from './terraces.mjs'
 import { onTerrace } from './parkour.mjs'
 import { grade } from './alps-layout.mjs'
+import { rescueHeight } from './deployment.mjs'
+export { AUTO } from './deployment.mjs'
 export const INTRO = 5.4
-export const AUTO = 135
 export function rollFilm(g, inputs, dt) {
   if (g.phase !== 'plane' || !g.intro) return false
   const skip = inputs.some(
@@ -50,6 +51,7 @@ export function prepareJump(g, p, offset = 0) {
     stage: g.halo ? 'fall' : 'opening',
     openedAt: g.halo ? 0 : 60,
     automatic: !g.halo,
+    autoDeploy: g.halo ? rescueHeight(p.autoDeploy) : 60,
     elapsed: 0,
     open: 0,
     bank: 0,
@@ -80,9 +82,10 @@ export function fly(g, p, input, dt) {
   const previousAltitude = d.altitude
   const dive = !!input.sprint
   const clearance = d.altitude - (d.ground ?? 0)
-  if (!d.openedAt && (d.pending || input.jump || d.altitude <= AUTO)) {
+  const rescue = d.altitude <= rescueHeight(d.autoDeploy)
+  if (!d.openedAt && (d.pending || input.jump || rescue)) {
     if (d.pending) delete d.pending
-    d.automatic = d.altitude <= AUTO
+    d.automatic = rescue
     d.openedAt = d.altitude
     d.stage = 'opening'
     d.entry = d.speed
@@ -90,7 +93,10 @@ export function fly(g, p, input, dt) {
   let rate
   if (!d.openedAt) {
     const limit = dive ? 84 : 57
-    rate = Math.min(4.7, 1 + d.elapsed * 3.1)
+    // Rendre les dernières secondes au joueur. À 155 m, l'horloge de
+    // chute passe progressivement de l'avance rapide au temps réel.
+    const approach = clamp((d.altitude - 155) / 170, 0, 1)
+    rate = 1 + Math.min(3.7, d.elapsed * 3.1) * approach ** 2 * (3 - 2 * approach)
     d.speed += 9.81 * (1 - (d.speed / limit) ** 2) * dt * rate
   } else {
     d.open = Math.min(1, d.open + dt / 1.12)

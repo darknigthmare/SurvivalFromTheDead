@@ -8,7 +8,7 @@ Les profils commencent en **HALO**. La séquence de 5,4 s passe du fuselage à l
 
 1. En soute, gagnez le bord de la rampe et regardez vers le bas. À partir du signal, **Espace** donne le départ. En cabine, rejoignez une issue ouverte.
 2. En chute libre, utilisez les commandes de déplacement et orientez le regard. **Maj** augmente la vitesse limite. **V** bascule entre gants en vue subjective et personnage suspendu.
-3. **Espace** déclenche une ouverture manuelle. À 135 m la sécurité ouvre la voile. Le clic droit permet de freiner. Les suspentes se tendent avant le gonflage complet. Le jeu effectue l’arrondi à 6 m.
+3. **Espace** déclenche une ouverture manuelle. Depuis la 0.18, [le secours HALO](HALO18.md) intervient à **75 m** par défaut. Réglez-le sur 100 ou 135 m pour vous donner plus de temps sous voile. Le clic droit permet de freiner. Levez les yeux pour suivre les suspentes jusqu’à la voile. Le jeu effectue l’arrondi à 6 m.
 4. Le bilan conserve l’altitude d’ouverture et la durée de descente. Ouvrir à la main et réussir la sortie valide le contrat *Sous voile*. Le choix **Express** conserve l’insertion automatique de six secondes sans survol.
 
 Le jeu compresse la distance verticale au-dessus de 75 m et le temps de chute. L’altimètre exprime une hauteur simulée de 2 350 à 2 040 m au moment du saut. Les vitesses affichées précèdent l’accélération de l’horloge. Le modèle sert au jeu. Les trajectoires ne reproduisent pas une procédure aéronautique.

@@ -1,6 +1,6 @@
 {
   "name": "survival-from-the-dead",
-  "version": "0.17.0",
+  "version": "0.18.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -13,6 +13,9 @@
     "smoke:crossing": "node scripts/crossing-smoke.mjs",
     "smoke:tokyo": "node scripts/tokyo-team-smoke.mjs",
     "smoke:studio": "node scripts/studio-smoke.mjs",
+    "smoke:neighborhood": "node scripts/neighborhood-smoke.mjs",
+    "smoke:projectiles": "node scripts/projectiles-smoke.mjs",
+    "smoke:halo": "node scripts/halo-smoke.mjs",
     "smoke:streets": "node scripts/streets-smoke.mjs",
     "smoke:bench": "node scripts/bench-smoke.mjs",
     "smoke:render": "node scripts/material-smoke.mjs",

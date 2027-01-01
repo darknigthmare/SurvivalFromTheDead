@@ -1,6 +1,7 @@
 import { clear, distance, move, navigator, street, walkingSpace } from './sim-space.mjs'
 import { exits } from './world-layout.mjs'
 import { spawnPack } from './sim-actors.mjs'
+import { soloClinic, rideWithPatient } from './aster-ambulance.mjs'
 
 // Les régions distantes sont jointes par radio. Toutes les escortes ont lieu à Massilia.
 export const channels = [
@@ -145,7 +146,7 @@ export function rescueGoal(g) {
   if (!dest) return ''
   const name = subject(s)
   const meters = Math.ceil(distance(g.player, dest)) + ' m'
-  if (s.team) {
+  if (s.team || s.ally.car != null) {
     if (s.time > 0) return 'Saint-Roch · ' + name + ' · ' + Math.ceil(5 - s.time) + ' s'
     const a = s.ally
     if (a.car != null)
@@ -167,6 +168,7 @@ const note = (g, text) => g.events.push({ type: 'radio', text })
 export function helpContact(g, input) {
   const s = g.sos
   if (s?.team) return false
+  if (s?.transfer && !g.vehicle && soloClinic(g, input)) return true
   if (
     !s ||
     s.phase === 'saved' ||
@@ -207,6 +209,7 @@ export function followContact(g, dt) {
     p = g.player
   const range = distance(a, p)
   a.speed = 0
+  if (a.aboard || rideWithPatient(g, a)) return
   if (s.phase === 'search') {
     a.yaw = Math.atan2(a.x - p.x, a.z - p.z)
     return

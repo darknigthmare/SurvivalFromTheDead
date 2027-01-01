@@ -34,6 +34,8 @@ Le premier choix validé fixe le trajet pour tout le groupe. Vous avez **185 sec
 
 Chaque civil évacué rapporte **65 CR** partagés. À deux joueurs et deux civils, chaque joueur reçoit 65 CR auxquels s’ajoute la prime ordinaire de sortie de 50 CR. Le profil local conserve le bilan du dernier appel. Les personnes précédemment sauvées reconnaissent le joueur lors d’une prochaine sortie solo. Les abandons rendent l’approche suivante plus difficile. La bande au bras, son usure et son état reflètent les soins et les blessures.
 
+Pour rencontrer Inès et Malik après l’extraction et réserver leur matériel, consultez [les deux places du convoi au refuge](REFUGE18.md).
+
 ## Conduire et transporter des pièces
 
 Dans un break, un blindé ou une ambulance, **V** alterne la vue de conduite et la caméra extérieure. Le tableau de bord suit le sens de marche, la vitesse, le carburant, le moteur et les sièges occupés. Le rétroviseur central utilise une seconde caméra tournée vers la route arrière. La fréquence de rafraîchissement baisse en rendu logiciel. Le volant et les poignets suivent le braquage. À l’arrêt, **R** demande une réparation et **F** un ravitaillement. Le frein reste au clic droit.
