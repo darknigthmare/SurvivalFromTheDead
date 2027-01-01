@@ -1,0 +1,49 @@
+import { clamp, clear, street, walkingSpace } from './sim-space.mjs'
+import { terraceAt } from './terraces.mjs'
+
+// Les terrasses comprennent une rive métallique de 36 cm. La même largeur
+// permet aux pieds de survoler une corniche avant de toucher la plate-forme.
+export const edge = 0.36
+function surface(q, altitude) {
+  const spot = terraceAt(q, -edge)
+  if (spot && altitude >= spot.box.h) return spot
+}
+
+export function approachPort(g, p, d, dx, dz, previousAltitude) {
+  const altitude = d.altitude
+  const map = walkingSpace(g)
+  const r = p.radius ?? 0.34
+  const open = (point) => clear(point, point, 0, 0, r, map)
+  // Au-dessus des toits en pente, dévier progressivement la voile vers
+  // la première rue libre entre 56 et 24 m. Garder la main tant que la
+  // destination choisie reste praticable (rue ou dalle de réception).
+  if (altitude > 24) {
+    p.x = clamp(p.x + dx, -99, 99)
+    p.z = clamp(p.z + dz, -78, 99)
+    if (altitude <= 56) {
+      if (surface(p, altitude) || open(p)) d.guide = null
+      else {
+        d.guide ??= street(p.x, p.z, map)
+        const f = clamp((previousAltitude - altitude) / (previousAltitude - 24), 0, 1)
+        p.x += (d.guide.x - p.x) * f
+        p.z += (d.guide.z - p.z) * f
+      }
+    }
+  } else {
+    if (!g.flared) {
+      if (!surface(p, previousAltitude) && !open(p)) Object.assign(p, d.guide ?? street(p.x, p.z, map))
+      g.flared = true
+      d.guide = null
+    }
+    // Ne jamais pénétrer dans un immeuble par le côté après avoir raté son toit.
+    const valid = (q) => surface(q, previousAltitude) || open(q)
+    const x = clamp(p.x + dx, -99, 99)
+    const z = clamp(p.z + dz, -78, 99)
+    if (valid({ x, z: p.z })) p.x = x
+    if (valid({ x: p.x, z })) p.z = z
+  }
+  const b = surface(p, previousAltitude)
+  d.ground = b?.box.h ?? 0
+  d.terrace = b?.id ?? 0
+  d.altitude = Math.max(d.ground, d.altitude)
+}

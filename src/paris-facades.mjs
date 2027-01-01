@@ -345,8 +345,8 @@ function elevation(b, block, side, random, economy) {
     )
   }
 }
-export function architecture(parent, b, random, economy) {
-  for (const building of buildings) {
+export function architecture(parent, b, random, economy, blocks = buildings) {
+  for (const building of blocks) {
     const { x, z, w, d, h } = building
     b.box(x, h * 0.5, z, w, h, d, stone)
     b.box(x, h + 1.34, z, w - 3.1, 2.73, d - 3.1, slate)
@@ -368,7 +368,8 @@ export function architecture(parent, b, random, economy) {
         0,
         'rough',
       )
-      elevation(b, building, side, random, economy)
+      // Continuous river blocks only need detail on street-facing elevations.
+      if (!building.faces || building.faces.includes(side)) elevation(b, building, side, random, economy)
     }
     for (const s of [-1, 1]) {
       const X = x + s * (w * 0.5 - 2),
@@ -378,7 +379,7 @@ export function architecture(parent, b, random, economy) {
         b.pipe(X, h + 4.14, Z + j * 0.48 - 0.72, 0.32, 0.54, j % 2 ? 0xa46247 : 0x915a45)
     }
   }
-  palatial(parent, b)
+  if (blocks === buildings) palatial(parent, b)
 }
 
 function surface(random) {

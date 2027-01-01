@@ -1,3 +1,4 @@
+import { exitPose, smooth } from './exit-path.mjs'
 import * as T from 'three'
 import { createActor } from './models-actors.mjs'
 import { Assembly } from './models-geometry.mjs'
@@ -7,6 +8,9 @@ import { randomSource } from './world-art.mjs'
 
 const sat = (x) => Math.max(0, Math.min(x, 1))
 const sin = Math.sin
+const angleDelta = (a, b) => Math.atan2(sin(a - b), Math.cos(a - b))
+const open = (d, pose) => d.open * (pose ? smooth((pose.age - 0.28) / 0.83) : 1)
+const chase = (pose) => (pose ? smooth((pose.age - 0.31) / 0.8) : 1)
 function silk() {
   const rand = randomSource(678)
   return paint(256, 256, (c, w, h) => {
@@ -129,17 +133,20 @@ function jumper(id) {
   kit.box(0, 0.21, 0.309, 0.412, 0.068, 0.017, 0x292925)
   kit.flush()
   root.add(pivot, wing, suspension)
-  function update(p, t, local, s) {
+  function update(p, t, local, s, pose) {
     const d = p.descent,
-      k = d.open,
+      anchor = pose ?? p,
+      spread = pose?.reach ?? 1,
+      k = open(d, pose),
       steady = !!s.motion
     const tug = sin(k * Math.PI)
     const angle = steady ? -0.145 * d.bank + 0.04 * sin(t * 3) : 0
-    root.position.set(p.x, p.y + 1, p.z)
-    root.rotation.set(0, p.yaw, angle, 'YXZ')
-    pivot.visible = !local || s.third
-    pivot.rotation.set(-1.36 * (1 - k) + 0.25 * tug, 0, angle * 0.38)
-    body.userData.freefall(t, k, d.bank, d.brake)
+    root.position.set(anchor.x, anchor.y + 1, anchor.z)
+    const heading = pose ? p.yaw + angleDelta(pose.yaw, p.yaw) * (1 - pose.depart) : p.yaw
+    root.rotation.set(0, heading, angle * spread, 'YXZ')
+    pivot.visible = !local || (s.third && chase(pose) > 0.39)
+    pivot.rotation.set(-1.36 * (1 - k) * spread + 0.25 * tug, 0, angle * 0.38)
+    body.userData.freefall(t, k, d.bank, d.brake, spread)
     wing.visible = suspension.visible = k > 0.015 && !d.landed
     const stretch = sat(k * 2.08)
     const inflate = 0.06 + 0.94 * sat((k - 0.22) * 1.44)
@@ -166,7 +173,7 @@ export function skydive(scene) {
     if (!group.visible) return
     const p = g.player,
       d = p.descent,
-      t = d.elapsed
+      t = g.insert?.exit ? g.phaseTime : d.elapsed
     const bodies = [p, ...(g.mates ?? []).filter((a) => a.descent && !a.down)]
     for (let i = 0; i < Math.max(bodies.length, crew.length); i++) {
       if (!crew[i]) {
@@ -174,25 +181,41 @@ export function skydive(scene) {
         group.add(crew[i].root)
       }
       crew[i].root.visible = !!bodies[i]
-      if (bodies[i]) crew[i].update(bodies[i], t, i === 0, s)
+      if (bodies[i]) crew[i].update(bodies[i], t, i === 0, s, exitPose(g, bodies[i]))
     }
-    const k = d.open,
-      tug = sin(Math.PI * k)
+    const pose = exitPose(g, p)
+    const k = open(d, pose),
+      tug = sin(Math.PI * k),
+      release = pose?.reach ?? 1,
+      follow = chase(pose)
+    if (pose) camera.position.set(pose.x, pose.y + 1.6, pose.z)
     if (s.motion) {
+      if (pose) {
+        camera.position.y += pose.step - 0.22 * pose.lean
+        const reach = smooth(pose.u * 1.32) * (1 - pose.depart)
+        camera.rotation.y += angleDelta(pose.yaw, p.yaw) * reach
+        camera.rotation.x -= 0.18 * pose.lean
+      }
       camera.rotation.z +=
-        0.088 * d.bank + 0.044 * sin(t * 4) * Math.exp(-t * 1.4) + 0.005 * sin(21 * t) * (1 - k)
-      camera.rotation.x += 0.253 * tug + 0.2 * k
-      camera.fov += Math.min(16, d.speed * 0.221) - 6 * tug
+        release * (0.088 * d.bank + 0.044 * sin(t * 4) * Math.exp(-t * 1.4) + 0.005 * sin(21 * t) * (1 - k))
+      // Le mouvement ajouté par la chute est retiré à l'arrondi. La souris
+      // reste libre et le mode confort n'ajoute aucune rotation au regard.
+      const dip = g.insert?.exit ? smooth((d.altitude - (d.ground ?? 0)) / 12) * release * 1.23 : 0
+      camera.rotation.x = Math.max(-1.52, camera.rotation.x - dip + 0.253 * tug + 0.2 * k)
+      camera.fov += release * (Math.min(16, d.speed * 0.221) - 6 * tug)
       camera.updateProjectionMatrix()
     }
     hands.visible = !s.third && !d.landed
     if (s.third) {
-      const dist = 3.32 + 4.32 * k
-      camera.rotation.x = Math.max(-1.33, Math.min(0.32, camera.rotation.x * 0.9 + 0.03))
+      const dist = (3.32 + 4.32 * k) * follow
+      if (s.motion)
+        camera.rotation.x +=
+          (Math.max(-1.33, Math.min(0.32, camera.rotation.x * 0.9 + 0.03)) - camera.rotation.x) * follow
+      const eye = camera.position.y
       camera.position.y += k * 1.84
       camera.translateZ(dist)
-      camera.translateX(0.49)
-      camera.position.y = Math.max(p.y + 1.6, camera.position.y)
+      camera.translateX(0.49 * follow)
+      camera.position.y = Math.max(eye, camera.position.y)
     } else {
       hands.position.copy(camera.position)
       hands.quaternion.copy(camera.quaternion)
@@ -202,7 +225,13 @@ export function skydive(scene) {
           wave = s.motion ? 0.015 * sin(t * 11 + index) : 0
         glove.position.set(
           side * (edge * (0.86 - 0.26 * k) + wave),
-          -0.163 + 0.216 * k + wave - tug * 0.086 - 0.09 * d.brake,
+          -0.163 +
+            0.216 * k +
+            wave -
+            tug * 0.086 -
+            0.09 * d.brake -
+            0.13 * (1 - release) +
+            (pose && s.motion ? 0.086 * pose.lean * (side * sin(19 * t) + 1) : 0),
           -0.374,
         )
         glove.rotation.set(-0.22 + k * 1.41, 0.331 * side, -side * (0.23 + 0.46 * k))

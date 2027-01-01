@@ -287,7 +287,7 @@ export function ambulanceEquipment(shell, v) {
   let last
   return {
     update(g, settings) {
-      const loaded = v.clinic.patient != null
+      const loaded = v.clinic.patient != null || !!v.clinic.evacuee
       const boarding = (p) =>
         p?.carrySlot != null && Math.hypot(p.x - v.x, p.z - v.z) < 5.3 && local(v, p).z > -0.9
       const open =

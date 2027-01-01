@@ -1,3 +1,5 @@
+import { cities, site } from './earth-space.mjs'
+import { terraces, portLanding } from './terraces.mjs'
 import { drawMap } from './map.mjs'
 import { INTRO, AUTO } from './halo.mjs'
 const ink = '#091013dc',
@@ -9,7 +11,13 @@ export function flightHud(g, { c, w, h, x, edge, small, label, rect, key, mobile
   if (g.phase === 'plane' && g.intro) {
     const op = g.operation ?? g.mode
     const dest =
-      op === 'alps' ? 'HAUTES-ALPES' : op === 'paris' ? 'PARIS  /  RIVE GAUCHE' : 'PORT DE MASSILIA'
+      op === 'earth'
+        ? 'TERRE  /  ' + cities[site(g.sector)].city.toUpperCase()
+        : op === 'alps'
+          ? 'HAUTES-ALPES'
+          : op === 'paris'
+            ? 'PARIS  /  RIVE GAUCHE'
+            : 'PORT DE MASSILIA'
     const code = g.flight?.aid ? 'ASTER 07' : g.flight ? 'ML 218' : 'CARGO 07'
     const bar = Math.min(64, 0.091 * h),
       low = h - bar
@@ -33,23 +41,53 @@ export function flightHud(g, { c, w, h, x, edge, small, label, rect, key, mobile
   const falling = d.stage === 'fall',
     braking = d.stage === 'flare'
   const color = falling || d.automatic ? amber : '#87e6d5'
-  const action = falling
-    ? (mobile ? 'Saut' : key('jump')) + '   Ouvrir le parachute'
-    : d.landed
-      ? 'Au sol  ·  Attendez votre équipe'
-      : d.stage === 'opening'
-        ? 'Déploiement  /  ' + Math.round(d.open * 100) + ' %'
-        : braking
-          ? 'Arrondi  ·  Contact imminent'
-          : d.automatic
-            ? 'Parachute de secours'
-            : 'Parachute  ·  Ouverture manuelle'
+  const action = d.pending
+    ? 'Ouverture armée  ·  Sortie de cabine'
+    : falling
+      ? (mobile ? 'Saut' : key('jump')) + '   Ouvrir le parachute'
+      : d.landed
+        ? 'Au sol  ·  Attendez votre équipe'
+        : d.stage === 'opening'
+          ? 'Déploiement  /  ' + Math.round(d.open * 100) + ' %'
+          : braking
+            ? 'Arrondi  ·  Contact imminent'
+            : d.automatic
+              ? 'Parachute de secours'
+              : 'Parachute  ·  Ouverture manuelle'
   const width = small ? 125 : 162
   rect(left, edge, width, 98, ink)
   rect(left, edge, 3, 98, color)
   label(falling ? 'HALO    /    CHUTE' : 'HALO    /    VOILE', left + 12, edge + 17, 13, color)
   label(Math.ceil(d.altitude) + ' m', left + 12, edge + 47, small ? 28 : 34, paper)
   label(Math.round(d.speed * 3.6) + ' km/h  ↓', left + 12, edge + 79, 16, paper)
+  if (d.wind && g.mode !== 'hardcore' && h >= 338) {
+    const { x: east, z: south } = d.wind
+    const direction = ['E', 'SE', 'S', 'SO', 'O', 'NO', 'N', 'NE'][
+      (Math.round((Math.atan2(south, east) * 4) / Math.PI) + 8) % 8
+    ]
+    const drift = Math.round(Math.hypot(east, south) * 3.6)
+    rect(left, edge + 100, width, 25, ink)
+    label(
+      'Vent  ' + (drift ? 'vers ' + direction + '  ' : '') + drift + ' km/h',
+      left + 10,
+      edge + 112,
+      13,
+      paper,
+    )
+  }
+  if (settings.help && portLanding(g) && !d.landed && g.mode !== 'hardcore') {
+    const spot = terraces[d.terrace - 1]
+    const note = spot
+      ? 'T' + spot.id + '   ' + spot.name + '   /   ' + Math.ceil(d.altitude - spot.box.h) + ' m'
+      : d.guide
+        ? 'Déviation vers la rue'
+        : 'Toits marqués  ×'
+    if (w >= 570 || h > 490) {
+      const y = w >= 570 ? edge + 16 : edge + 150
+      rect(x - 106, y - 14, 212, 28, ink)
+      label(note, x, y, 15, spot ? '#87e6d5' : amber, 'center')
+    }
+  }
   if (settings.radar && g.mode !== 'hardcore') {
     const size = Math.round(Math.min(w * 0.31, small ? 107 : 158))
     c.save()

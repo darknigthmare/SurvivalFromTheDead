@@ -7,7 +7,7 @@ const sill = 0x92877a,
   iron = 0x323d46
 const tau = 2 * Math.PI
 
-function daylight(parent) {
+export function daylight(parent) {
   const dome = new T.Mesh(
     new T.SphereGeometry(1, 32, 14),
     new T.ShaderMaterial({
@@ -48,7 +48,7 @@ function daylight(parent) {
   parent.add(dome)
 }
 
-function lattice(b) {
+export function lattice(b) {
   // Silhouette diurne originale en treillis. Quatre piles cintrées, deux
   // plateformes et un mât radio, visibles depuis le boulevard et le fleuve.
   const { box, beam, pipe } = b
@@ -219,7 +219,7 @@ function bridges(b) {
   }
 }
 
-function river(parent) {
+export function river(parent, z = -127) {
   const mat = new T.ShaderMaterial({
     uniforms: { uTime: { value: 0 } },
     side: T.DoubleSide,
@@ -254,7 +254,7 @@ function river(parent) {
   })
   const canal = new T.Mesh(new T.PlaneGeometry(1270, 100), mat)
   canal.rotation.x = -Math.PI * 0.5
-  canal.position.set(0, -2, -127)
+  canal.position.set(0, -2, z)
   parent.add(canal)
   return (time) => {
     mat.uniforms.uTime.value = time

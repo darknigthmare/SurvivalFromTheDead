@@ -1,8 +1,13 @@
+import { journal } from './careers.mjs'
+import { cities as earthCities, site } from './earth-space.mjs'
+import { globeMenu, attachGlobe } from './earth-globe.mjs'
 import { channels, channelPanel } from './channels.mjs'
 import './style.css'
 import './panel.css'
 import './flight.css'
-import { arsenal, browseFamily, workshop, modAction, inspectWeapon } from './workshop.mjs'
+import { arsenal, browseFamily, workshop, modAction, inspectWeapon, planPanel } from './workshop.mjs'
+import { changePlan } from './weapon-plans.mjs'
+import { equipRange } from './range-trial.mjs'
 import { selectGun } from './armory.mjs'
 import { flights } from './flight-layout.mjs'
 import { flightResult } from './flight-panel.mjs'
@@ -86,7 +91,7 @@ const keyName = (c) =>
   ({ KeyW: 'Z / W', KeyA: 'Q / A', Space: 'Espace', ShiftLeft: 'Maj', ShiftRight: 'Maj D.' })[c] ||
   c.replace('Key', '').replace('Digit', '')
 const invite = new URLSearchParams(location.search).get('salon')
-const invited = /^[A-F0-9]{6}[2-8]$/.test(invite)
+const invited = /^[A-F0-9]{6}(?:[2-9]|[1-9][0-9]|100)$/.test(invite)
 const locked = invited && accessKey
 const names = {
   watchInfo: 'Veille de nuit',
@@ -102,10 +107,13 @@ const names = {
   channels: 'Réseau d’urgence',
   licenses: 'Licences',
   bag: 'Sac à dos',
+  atlas: 'Choisir le secteur',
   modes: 'Mode de jeu',
   arsenal: 'Armurerie',
   workshop: 'Atelier d’armes',
+  plans: 'Mes configurations',
   base: 'Refuge',
+  journal: 'Journal de service',
   contracts: 'Contrats',
   settings: 'Paramètres',
   controls: 'Commandes',
@@ -121,8 +129,10 @@ function toast(text) {
   toastTimer = setTimeout(() => ($('#toast').textContent = ''), 3500)
 }
 function save() {
-  if (!store.save()) toast(store.warning || 'Profil enregistré pour la session uniquement.')
+  const saved = store.save()
+  if (!saved) toast(store.warning || 'Profil enregistré pour la session uniquement.')
   refresh()
+  return saved
 }
 function refresh() {
   $('#money').innerHTML = credit + fmt(p.credits)
@@ -130,7 +140,7 @@ function refresh() {
   $('#sound').title = settings.muted || !settings.volume ? 'Activer le son' : 'Couper le son'
   $('#sound').setAttribute('aria-label', $('#sound').title)
   $('#select-mode').innerHTML =
-    `${modeIcon(p.mode)}<span class="mode-name">${modes[p.mode][0]}<small>${p.mode === 'coop' ? modes[p.mode][1] : (p.mode === 'signal' ? 'Opération' : 'Solo') + '  ·  ' + flights[p.flight][0]}</small></span>${icon('ChevronDown')}`
+    `${modeIcon(p.mode)}<span class="mode-name">${modes[p.mode][0]}<small>${p.mode === 'earth' ? earthCities[p.sector].city + ' · ' + flights[p.flight][0] : p.mode === 'coop' ? modes[p.mode][1] : (p.mode === 'signal' ? 'Opération' : 'Solo') + '  ·  ' + flights[p.flight][0]}</small></span>${icon('ChevronDown')}`
   $('nav i').hidden = !contracts.some((c, i) => !p.claimed.includes(i) && p[c[2]] >= c[3])
   $('.fullscreen').hidden = !document.fullscreenEnabled
   $('.fullscreen').innerHTML = document.fullscreenElement
@@ -178,12 +188,12 @@ const pages = {
   construction: () => basePanel(p, button, balance),
   market: () => '<section id="market"></section>' + button('squad', 'Retour au salon'),
   squad: () => `${invited ? '<h3>Invitation · Salon ' + invite.slice(0, 6) + '</h3>' : ''}
-    <label class="row">Taille de l’équipe<select id="teamSize" ${locked ? 'disabled' : ''}><option value="2">Duo</option><option value="3">Trio</option><option value="4">Quatuor</option><option value="6">6 · PvP 3 contre 3</option><option value="8">8 · PvP 4 contre 4</option></select></label>
-    <label class="row">Opération<select id="teamFormat"><option value="coop">Expédition</option><option value="duel">PvP · Carrefour</option></select></label>
+    <label class="row">Taille de l’équipe<select id="teamSize" ${locked ? 'disabled' : ''}><option value="2">Duo</option><option value="3">Trio</option><option value="4">Quatuor</option><option value="6">6 · PvP 3 contre 3</option><option value="8">8 · PvP 4 contre 4</option><option value="16">16 · Vedette 8 contre 8</option><option value="32">32 · Vedette 16 contre 16</option><option value="64">64 · Vedette 32 contre 32</option><option value="100">100 · Vedette 50 contre 50</option></select></label>
+    <label class="row">Opération<select id="teamFormat"><option value="coop">Expédition</option><option value="duel">PvP · Carrefour</option><option value="ferry">PvP · Dernière vedette</option></select></label>
     <label class="row" id="voteFlight">Vote pour le vol<select id="teamFlight">${Object.entries(flights)
       .map(([id, f]) => `<option value="${id}" ${p.flight === id ? 'selected' : ''}>${f[0]}</option>`)
       .join('')}</select></label>
-    <label class="row" id="voteOperation">Vote pour la destination<select id="teamOperation"><option value="port">Port de Massilia</option><option value="bunker">Douanes · Bunker</option><option value="alps">Alpes · White Death</option></select></label>
+    <label class="row" id="voteOperation">Vote pour la destination<select id="teamOperation"><option value="port">Port de Massilia</option><option value="bunker">Douanes · Bunker</option><option value="alps">Alpes · White Death</option><option value="paris">Paris · Last Republic</option></select></label>
     <label class="row">Saut du groupe · choix du premier arrivé<select id="teamJump"><option value="halo">HALO</option><option value="express" ${p.halo ? '' : 'selected'}>Express · 6 s</option></select></label>
     <small id="formatHelp"></small>
     <label class="row">Code privé<input id="teamCode" type="text" maxlength="10" inputmode="text" placeholder="Facultatif" autocomplete="off" ${locked ? 'readonly' : ''}></label>
@@ -192,7 +202,11 @@ const pages = {
       locked
         ? `<label class="row">Se préparer au refuge ensemble<input type="checkbox" id="teamVisit"></label>
     <label class="row">Voix de l’escouade<input type="checkbox" id="teamVoice"></label>
-    <small>${window.isSecureContext ? 'Maintenez ' + keyName(settings.keys.speak) + ' pour parler à 26 m ou ' + keyName(settings.keys.radio) + ' pour la radio.' : 'Écoute seule sur HTTP distant. Le micro nécessite HTTPS ou localhost.'} L’hôte relaie la voix sans l’enregistrer.</small>`
+    <label class="row" id="voiceModeRow" hidden>Accès audio<select id="teamVoiceMode">
+      <option value="listen">Écouter uniquement</option>
+      <option value="talk" ${window.isSecureContext ? '' : 'disabled'}>Parler et écouter</option>
+    </select></label>
+    <small>${window.isSecureContext ? 'En mode Parler, maintenez ' + keyName(settings.keys.speak) + ' pour parler à 26 m ou ' + keyName(settings.keys.radio) + ' pour la radio.' : 'Écoute seule sur HTTP distant. Le micro nécessite HTTPS ou localhost.'} L’hôte relaie la voix sans l’enregistrer.</small>`
         : ''
     }
     ${locked ? button('market', 'Marché et compte') : ''}
@@ -210,7 +224,7 @@ const pages = {
     ${button('antidote', 'Antidote · ' + (game.player.trauma?.doses ? game.player.trauma.doses + ' dose(s)' : '1 soin + 2 pièces'), 'secondary', !!game.player.trauma?.immune)}
     <p>Les objets de ce sac et les crédits rejoindront la réserve si vous survivez. Les munitions et protections sont utilisées automatiquement.</p>
     ${game.phase === 'ground' ? button('build', 'Fabriquer une barricade · 3 pièces', 'secondary', !!game.vehicle || !(game.raid.bag.items.parts >= 3)) : ''}
-    ${button('decoy', 'Lancer un leurre · 2 pièces', 'secondary', !['ground', 'metro', 'heights', 'alps', 'bunker', 'paris'].includes(game.phase) || !(game.raid.bag.items.parts >= 2) || !!game.decoy)}
+    ${button('decoy', 'Lancer un leurre · 2 pièces', 'secondary', !['ground', 'metro', 'heights', 'alps', 'bunker', 'paris', 'earth'].includes(game.phase) || !(game.raid.bag.items.parts >= 2) || !!game.decoy)}
     <small>Antidote · Protège du NEX-13 pendant 45 s. Les soins traitent aussi les fractures et les hémorragies.</small>
     ${button('ration', 'Se ravitailler', 'secondary', !(game.raid.bag.items.food || game.raid.bag.items.water))}
     ${button('resume', 'Reprendre', 'primary')}`,
@@ -227,6 +241,7 @@ const pages = {
       )
       .join('') +
     button('base', 'Retour au refuge'),
+  atlas: () => globeMenu(p),
   modes: () =>
     `<small>Départ solo</small><div class="boarding-choice" role="group" aria-label="Départ solo">
       ${Object.entries(flights)
@@ -250,11 +265,14 @@ const pages = {
       )
       .join(''),
   workshop: () => workshop(p),
+  plans: () => planPanel(p),
   arsenal: () => arsenal(p),
+  journal: () => journal(p, button),
   base: () => `<div class="row"><h3>Réserve</h3>${balance(p.credits)}</div>
     ${p.admissions || p.abandoned ? `<article class="recording"><small>SAINT-ROCH  /  ASTER 07</small><p>${p.admissions} admissions · ${p.abandoned} transferts interrompus</p>${p.carePack ? '<p>La garde vous offre un soin pour la prochaine sortie solo standard.</p>' : ''}</article>` : ''}
     ${visiting() ? button('resume', 'Continuer la visite', 'primary') : button('visit', 'Explorer le refuge  ' + icon('ChevronsRight'), 'primary')}
     <div class="stats">${stat('Sorties', p.games)}${stat('Extractions', p.evacs)}${stat('Victoires', p.wins)}${stat('Éliminations', p.infected + p.rivals)}</div>
+    ${button('journal', icon('NotebookText') + ' Carrières, quartiers et insignes')}
     ${button('watchInfo', icon('ShieldHalf') + ' Veille de nuit')}
     ${button('recruit', icon('Users') + ' Missions de recrutement')}
     ${button('construction', icon('Hammer') + ' Développer le refuge · ' + p.base.power + ' / 3')}
@@ -429,16 +447,23 @@ const pages = {
       )
       .join('') + button('controls', 'Commandes'),
   map: () =>
-    `<canvas id="tactical" width="720" height="720"></canvas><p>${game?.paris || (!game && p.mode === 'paris') ? 'J signale le récepteur de Jules. Recalez O ou alimentez E avec D. U indique les souterrains et L le standard d’écoute. B indique la vedette.' : game?.alps || (!game && p.mode === 'alps') ? 'N indique Noor, R le registre. F alimente la télécabine T. H reste accessible. Les braseros + vous réchauffent.' : game?.phase === 'bunker' ? 'G alimente le laboratoire L. Fouillez les archives P en chemin. Avec le dossier, rejoignez X avant la fermeture ou empruntez le déversoir Y. Évitez les zones rayées sous les dalles fissurées.' : game?.duel ? 'POSTE indique le carrefour. Il faut 35 points pour gagner.' : game?.flight ? (game.flight.aid ? 'Approchez des lits et des colis. Lancez l’action et restez à côté jusqu’à la fin du décompte. Les triangles signalent les sorties ouvertes.' : 'Repérez les sorties 1 et 2, libérez les passagers et évitez les foyers NEX-13. Les triangles indiquent les issues utilisables.') : game?.phase === 'heights' ? 'Fouillez le hameau, la ferme et le poste militaire. Les triangles signalent les escaliers et H les points d’évacuation. À Bellevue, ! signale la façade à ouvrir. Le treuil T remplace les marches détruites. Le port reste accessible aux portes de l’A7.' : game?.phase === 'metro' ? 'Rétablissez le courant au poste central et rejoignez Saint-Roch. F indique le frein d’urgence. Tenez la visée pendant le freinage pour éviter le choc.' : p.mode === 'factions' ? 'Prenez le poste central avec les Remnants ou éliminez Black Meridian.' : p.mode === 'infected' ? 'Rejoignez la horde et traquez les sept survivants.' : p.mode === 'royale' ? 'Évacuation verrouillée. Restez le dernier en vie.' : 'H en vert indique une piste pour l’hélicoptère. B en bleu indique le bateau. Le losange ambre indique l’épave ou le relais. Le S marque le sas des douanes quand il est accessible. V signale un véhicule et M une entrée du métro. R indique la radio du poste partagé. D signale votre ancien personnage infecté ou son sac. F signale le fourgon abandonné à fouiller, C désigne le convoi, A l’hydravion et K son kit de réparation. SOS indique le contact ou sa destination. Sur l’A7, rassemblez l’équipe sur la même porte. Freinez puis interagissez pour traverser en véhicule.'}</p>`,
+    `<canvas id="tactical" width="720" height="720"></canvas><p>${game?.earth || (!game && p.mode === 'earth') ? 'Deux postes requis. A donne deux soins, B réduit les renforts, C attire les infectés. Maintenez X pendant huit secondes. © OpenStreetMap contributors · ODbL 1.0 · openstreetmap.org/copyright' : game?.paris || (!game && p.mode === 'paris') ? 'P et S conduisent à la Seine. Au nord, activez R puis rejoignez N ou revenez vers B. J signale le récepteur de Jules. Recalez O ou alimentez E avec D. U indique les souterrains et L le standard d’écoute. B indique la vedette.' : game?.alps || (!game && p.mode === 'alps') ? 'N indique Noor, R le registre. F alimente la télécabine T. H reste accessible. Les braseros + vous réchauffent.' : game?.phase === 'bunker' ? 'G alimente le laboratoire L. Fouillez les archives P en chemin. Avec le dossier, rejoignez X avant la fermeture ou empruntez le déversoir Y. Évitez les zones rayées sous les dalles fissurées.' : game?.duel?.ferry ? 'VEDETTE signale le ponton au nord. Interagissez pour réserver une place. Une sortie du quai, une coupure ou une mise à terre libère la place. Seuls les occupants confirmés au départ gardent leur sac.' : game?.sos?.team && game.sos.phase !== 'saved' && game.phase === 'ground' ? 'SOS signale le patient d’Aster puis le hall de Saint-Roch. La commande de portage permet de soulever le blessé, de déployer le brancard à deux et de charger ou décharger à l’arrière d’une ambulance arrêtée. Un accompagnant reste au hall pendant cinq secondes.' : game?.duel ? 'POSTE indique le carrefour. Il faut 35 points pour gagner.' : game?.flight ? (game.flight.aid ? 'Approchez des lits et des colis. Lancez l’action et restez à côté jusqu’à la fin du décompte. Les triangles signalent les sorties ouvertes.' : 'Repérez les sorties 1 et 2, libérez les passagers et évitez les foyers NEX-13. Les triangles indiquent les issues utilisables.') : game?.phase === 'heights' ? 'Fouillez le hameau, la ferme et le poste militaire. Les triangles signalent les escaliers et H les points d’évacuation. À Bellevue, ! signale la façade à ouvrir. Le treuil T remplace les marches détruites. Le port reste accessible aux portes de l’A7.' : game?.phase === 'metro' ? 'Rétablissez le courant au poste central et rejoignez Saint-Roch. F indique le frein d’urgence. Tenez la visée pendant le freinage pour éviter le choc.' : p.mode === 'factions' ? 'Prenez le poste central avec les Remnants ou éliminez Black Meridian.' : p.mode === 'infected' ? 'Rejoignez la horde et traquez les sept survivants.' : p.mode === 'royale' ? 'Évacuation verrouillée. Restez le dernier en vie.' : 'H en vert indique une piste pour l’hélicoptère. B en bleu indique le bateau. Le losange ambre indique l’épave ou le relais. Le S marque le sas des douanes quand il est accessible. V signale un véhicule et M une entrée du métro. R indique la radio du poste partagé. D signale votre ancien personnage infecté ou son sac. F signale le fourgon abandonné à fouiller, C désigne le convoi, A l’hydravion et K son kit de réparation. SOS indique le contact ou sa destination. Sur l’A7, rassemblez l’équipe sur la même porte. Freinez puis interagissez pour traverser en véhicule.'}</p>`,
   pause: () =>
     (game.net ? '<p>La partie continue en ligne.</p>' : '') +
     button('resume', 'Reprendre', 'primary') +
+    (game.net?.voiceControls
+      ? '<details id="voicePanel"><summary>Voix et coéquipiers</summary><div id="voiceMembers"></div></details>'
+      : '') +
     (game.turned
       ? ''
       : visiting()
         ? game.net
           ? ''
-          : button('deploy', 'Se déployer') + button('base', 'Entrepôt')
+          : (game.watch
+              ? ''
+              : button('workshop', 'Atelier d’armes') + button('range', 'Nouvelle série au stand')) +
+            button('deploy', 'Se déployer') +
+            button('base', 'Entrepôt')
         : button('map', 'Carte tactique') + button('bag', 'Sac à dos')) +
     button('settings', 'Paramètres') +
     button('controls', 'Commandes') +
@@ -455,12 +480,14 @@ const pages = {
     return `<div class="stats">${stat('Durée', Math.floor(game.time / 60) + 'm ' + Math.floor(game.time % 60) + 's')}${stat('Infectés', a.infectedKills)}${stat('Rivaux', a.rivalKills)}${stat('Vagues', game.wave)}</div>
       <div class="row">${result.secured ? 'Butin sécurisé' : game.outcome === 'dead' ? 'Butin perdu' : 'Butin'} ${balance(a.loot)}</div>
       <p>${game.outcome === 'dead' ? 'Sac perdu' : 'Objets rapportés'} · ${result.items}</p><small>${result.notice}</small>
-      ${game.duel ? `<h3>${game.duel.team} · ${Math.floor(game.duel.blue)} / ${Math.floor(game.duel.red)} points</h3>` : ''}
+      ${game.duel?.ferry ? `<h3>Dernière vedette · ${game.duel.team}</h3><p>${game.duel.departed.length} à bord sur ${game.duel.capacity} places. ${game.outcome === 'extracted' ? 'Votre place est confirmée.' : 'Vous restez à quai.'}</p>` : game.duel ? `<h3>${game.duel.team} · ${Math.floor(game.duel.blue)} / ${Math.floor(game.duel.red)} points</h3>` : ''}
       ${flightResult(game.flightReport, game.halo && game.player.descent)}
       ${game.post ? '<p>' + postText(game.post) + (game.post.status === 'safe' ? ' · Radio sécurisée' : '') + '</p>' : ''}
       ${p.memory ? '<p>Dead Identity · Repérez D sur la carte à votre prochaine sortie classique. Éliminez votre double infecté et rapportez son sac.</p>' : ''}
       ${game.sos?.transfer ? `<article class="recording"><small>Saint-Roch  /  Lit ${game.sos.transfer.litter}</small><h3>${game.sos.transfer.name}</h3><p>${game.sos.phase === 'saved' ? 'Admission confirmée. Un soin vous attend au refuge.' : 'Transfert interrompu. Le patient reste sans nouvelles.'}</p></article>` : ''}
       ${!game.sos?.transfer && game.sos?.phase === 'saved' && game.outcome === 'extracted' ? `<article class="recording"><small>${channels[game.sos.index].faction}</small><h3>${channels[game.sos.index].title}</h3><p>${channels[game.sos.index].report}</p></article>` : ''}
+      ${result.progress?.map((text) => `<p>${text}</p>`).join('') ?? ''}
+      ${game.earth ? `<p>${earthCities[game.earth.id].city} · ${game.earth.recovered.join(' / ') || 'Aucun poste'} · Réseau ${p.network}/4</p>` : ''}
       ${game.mode === 'endless' ? `<p>Record au port · Vague ${p.bestWave}</p>` : ''}
       ${result.recovered ? `<p>Assurance · ${result.recovered} de retour au refuge</p>` : ''}
       ${result.hire ? '<p>' + result.hire + ' a rejoint le refuge.</p>' : ''}
@@ -475,48 +502,70 @@ function open(name) {
   const titles = { victory: 'Dernier survivant', dead: 'Mort en mission', extracted: 'Extraction réussie' }
   show(
     page === 'result'
-      ? game.duel
-        ? game.outcome === 'victory'
-          ? 'Poste sécurisé'
-          : game.duel.winner === 0
-            ? 'Égalité'
-            : 'Poste perdu'
-        : game.turned
+      ? game.duel?.ferry
+        ? game.outcome === 'extracted'
+          ? 'À bord de la vedette'
+          : 'Resté à quai'
+        : game.duel
           ? game.outcome === 'victory'
-            ? 'Le port est tombé'
-            : 'Chasse terminée'
-          : titles[game.outcome]
+            ? 'Poste sécurisé'
+            : game.duel.winner === 0
+              ? 'Égalité'
+              : 'Poste perdu'
+          : game.turned
+            ? game.outcome === 'victory'
+              ? 'Le port est tombé'
+              : 'Chasse terminée'
+            : titles[game.outcome]
       : names[page],
     pages[name](),
     page === 'pause' ? 'resume' : 'close',
     page === 'result' ? modes[p.mode][0] : 'Opération Massilia',
   )
+  if (name === 'atlas') attachGlobe(p)
   if (name === 'market') marketPanel($('#market'), accessKey)
   if (name === 'workshop') inspectWeapon(p)
   if (name === 'squad' && invited) {
     $('#teamCode').value = invite.slice(0, 6)
-    if ('57'.includes(invite.at(-1)))
-      $('#teamSize').add(new Option('Reprise PvP · ' + invite.at(-1), invite.at(-1)))
-    $('#teamSize').value = invite.at(-1)
+    const n = invite.slice(6)
+    if (![...$('#teamSize').options].some((option) => option.value === n))
+      $('#teamSize').add(new Option('Reprise PvP · ' + n, n))
+    $('#teamSize').value = n
     if (locked) showPost($('#postPanel'))
   }
+  if (name === 'pause' && $('#voiceMembers')) game.net.voiceControls($('#voiceMembers'))
   if (name === 'squad') {
+    if ($('#teamVoice'))
+      $('#teamVoice').onchange = () => {
+        $('#voiceModeRow').hidden = !$('#teamVoice').checked
+      }
     const size = $('#teamSize'),
       format = $('#teamFormat')
     const update = () => {
       if (size.value === '3') format.value = 'coop'
-      if (Number(size.value) > 4) format.value = 'duel'
-      format.disabled = size.value === '3' || Number(size.value) > 4
-      const duel = format.value === 'duel'
+      const large = Number(size.value) > 8
+      if (large) format.value = 'ferry'
+      else if (Number(size.value) > 4 && format.value === 'coop') format.value = 'duel'
+      format.options[0].disabled = Number(size.value) > 4
+      format.disabled = size.value === '3' || large
+      const duel = format.value !== 'coop'
       $('#voteFlight').hidden = $('#voteOperation').hidden = duel
       if ($('#teamVisit')) $('#teamVisit').parentElement.hidden = duel
       if ($('#postPanel')) $('#postPanel').hidden = duel
-      $('#formatHelp').textContent = duel
-        ? 'Même format sur tous les postes. Camps alternés par ordre d’arrivée. Cargo puis combat à pied. Tenez le carrefour 35 points, +3 par adversaire à terre. Vos objets restent au refuge.'
-        : 'Le vol et la destination sont élus séparément. En cas d’égalité, le premier vote concerné l’emporte.'
+      $('#formatHelp').textContent =
+        format.value === 'ferry'
+          ? 'Deux cargos, deux camps. Rejoignez l’embarcadère au nord. Interagissez pour réserver votre place et tenez 16 s. Quitter la zone ou tomber libère la place. Au-delà de huit joueurs, le format reste expérimental.'
+          : duel
+            ? 'Même format sur tous les postes. Camps alternés par ordre d’arrivée. Cargo puis combat à pied. Tenez le carrefour 35 points, +3 par adversaire à terre. Vos objets restent au refuge.'
+            : 'Le vol et la destination sont élus séparément. En cas d’égalité, le premier vote concerné l’emporte. Avec Aster 07 et le port, transportez le premier patient évacué jusqu’à Saint-Roch.'
     }
     size.onchange = format.onchange = update
     update()
+  }
+  if (name === 'result' && game.receipt) {
+    const el = document.createElement('small')
+    el.textContent = 'Reçu de sortie · ' + game.receipt
+    panel.querySelector('.panel-body').append(el)
   }
   if (name === 'result' && game.serviceRecord) {
     const el = document.createElement('p')
@@ -524,7 +573,8 @@ function open(name) {
     panel.querySelector('.panel-body').append(el)
   }
   if (name === 'licenses') $('#licenses').textContent = __LICENSES__
-  if (name === 'map') drawMap($('#tactical').getContext('2d'), game, p.mode, 720, false, settings.palette)
+  if (name === 'map')
+    drawMap($('#tactical').getContext('2d'), game, p.mode, 720, false, settings.palette, p.sector)
 }
 function close() {
   waitingKey = null
@@ -535,7 +585,9 @@ function close() {
   if (page === 'watchResult') {
     return action('endwatch')
   }
-  if (['archives', 'channels', 'construction', 'watchInfo', 'recruit'].includes(page)) return open('base')
+  if (['journal', 'archives', 'channels', 'construction', 'watchInfo', 'recruit'].includes(page))
+    return open('base')
+  if (page === 'plans') return open('workshop')
   if (page === 'licenses') return open('settings')
   if (game && !game.outcome) {
     if (visiting() || page === 'pause' || engine.quick === page) resume()
@@ -569,7 +621,9 @@ function resume() {
   panel.close()
   page = null
   sound.unlock()
-  engine.resume()
+  if (visiting() && !game.net && !game.watch && equipRange(game, p)) {
+    engine.start(game, engine.controls.torch)
+  } else engine.resume()
 }
 function finish() {
   if (!game || game.recorded) return
@@ -614,7 +668,7 @@ async function deploy(visit = false, matchmaking = null, watch = false) {
   $('#loading').hidden = false
   sound.unlock()
   try {
-    if (!visit && p.mode === 'paris') await (await import('./paris-art.mjs')).prepareParis()
+    if (!visit && (matchmaking || p.mode === 'paris')) await (await import('./paris-art.mjs')).prepareParis()
     if (!visit && (matchmaking || p.mode === 'bunker'))
       await (await import('./bunker-decor.mjs')).prepareVault()
     if (!visit && (matchmaking || p.mode === 'alps')) await (await import('./alps-art.mjs')).prepareAlps()
@@ -685,7 +739,7 @@ async function deploy(visit = false, matchmaking = null, watch = false) {
         ? store.prepareWithdrawal()
         : null
     game = visit
-      ? (await import('./refuge.mjs')).createVisit()
+      ? (await import('./refuge.mjs')).createVisit(watch ? null : p)
       : createGame({
           ...loadout(p),
           halo: p.halo,
@@ -737,6 +791,7 @@ function action(value) {
     case 'deploy':
       deploy()
       break
+    case 'range':
     case 'visit':
       deploy(true)
       break
@@ -776,7 +831,8 @@ function action(value) {
       if (!/^([A-Z0-9]{4,10})?$/.test(code)) return toast('Utilisez 4 à 10 lettres ou chiffres')
       deploy(false, {
         size: Number($('#teamSize').value),
-        assault: $('#teamFormat').value === 'duel',
+        assault: $('#teamFormat').value !== 'coop',
+        ferry: $('#teamFormat').value === 'ferry',
         flight: $('#teamFlight').value,
         operation: $('#teamOperation').value,
         halo: $('#teamJump').value === 'halo',
@@ -787,6 +843,7 @@ function action(value) {
         key: locked || undefined,
         vote: $('#postVote')?.value,
         voice: !!$('#teamVoice')?.checked,
+        listenOnly: $('#teamVoiceMode')?.value !== 'talk',
         visit: !!$('#teamVisit')?.checked,
         locker: $('#locker')?.value,
       })
@@ -845,12 +902,42 @@ function action(value) {
       home()
       toast(channels[p.channel].name + ' · Opération prête')
       break
+    case 'sector':
+      p.sector = site(v)
+      p.mode = 'earth'
+      save()
+      close()
+      break
     case 'mode':
+      if (v === 'earth') return open('atlas')
       if (v === 'rescue') return open('channels')
       p.mode = v
       save()
       close()
       break
+    case 'plan': {
+      if (page !== 'plans' || !/^(load|save|rename|remove)[012]$/.test(v)) break
+      const slot = Number(v.at(-1)),
+        task = v.slice(0, -1)
+      const input = $('#plan-' + slot)
+      if (!changePlan(p, slot, task, input.value)) {
+        $('#plan-result').textContent = 'Saisissez un nom différent pour chaque configuration.'
+        input.focus()
+        break
+      }
+      const saved = save()
+      open('plans')
+      $('#plan-result').textContent = saved
+        ? {
+            load: 'Configuration équipée. Essayez-la au stand ou retournez à l’atelier.',
+            save: 'Configuration enregistrée.',
+            rename: 'Nom modifié. Les pièces enregistrées sont conservées.',
+            remove: 'Configuration supprimée. L’arme équipée reste inchangée.',
+          }[task]
+        : store.warning || 'Stockage indisponible. Modification valable pour cette session.'
+      if (['rename', 'save'].includes(task)) $('#plan-' + slot).focus({ preventScroll: true })
+      break
+    }
     case 'mod':
       modAction(p, v)
       save()
@@ -889,6 +976,14 @@ function action(value) {
   }
 }
 document.addEventListener('keydown', (e) => {
+  if (page === 'plans' && e.target.matches?.('input')) {
+    if (e.key === 'Enter' && !e.isComposing) {
+      e.preventDefault()
+      const i = Number(e.target.id.at(-1))
+      action('plan-' + (p.plans?.[p.weapon]?.[i] ? 'rename' : 'save') + i)
+    }
+    return
+  }
   if (waitingKey) {
     e.preventDefault()
     if (e.code === 'Escape') waitingKey = null

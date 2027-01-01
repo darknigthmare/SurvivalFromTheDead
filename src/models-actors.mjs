@@ -69,7 +69,7 @@ export function createActor(kind, variant = 0, weapon, airborne = false) {
   lod.addLevel(mesh, 0)
   lod.addLevel(far, 16, 0.14)
   actor.add(lod, shade)
-  const support = human ? patientSupport(actor) : null
+  const support = human || passenger ? patientSupport(actor) : null
   const updatePieces = human || passenger ? null : fragments(actor, mesh, far, b, lod)
   const spark = human ? new THREE.Sprite(flash) : null
   if (spark) {
@@ -78,17 +78,27 @@ export function createActor(kind, variant = 0, weapon, airborne = false) {
     actor.add(spark)
   }
   const kit = equipped ? equipModel(b, weapon) : null
-  actor.userData.freefall = (t, k, bank, brake) => {
+  actor.userData.freefall = (t, k, bank, brake, release = 1) => {
     shade.visible = false
     b.root.rotation.set(0, 0, 0)
-    b.chest.rotation.set(-0.15 * (1 - k), 0, 0)
-    b.head.rotation.x = 0.52 * (1 - k)
+    const run = 1 - release
+    b.chest.rotation.set(-0.15 * (1 - k) - 0.18 * run, 0, 0)
+    b.head.rotation.x = 0.52 * (1 - k) * release
     for (const s of [-1, 1]) {
       const wave = Math.sin(t * 5 + s) * 0.08
-      b['arm' + s].rotation.set(0.4 + 0.26 * k, 0, s * (1.3 + 0.82 * k + wave) - bank * 0.23)
+      const drive = run * Math.sin(t * 19) * s
+      b['arm' + s].rotation.set(
+        0.4 + 0.26 * k - 0.65 * drive,
+        0,
+        s * (1.3 + 0.82 * k + wave) * release - bank * 0.23,
+      )
       b['elbow' + s].rotation.set(0.49 + 0.17 * brake, 0, s * (0.42 + 0.41 * k - 0.77 * brake))
-      b['leg' + s].rotation.set(0.09 + 0.45 * k + wave, 0, s * (0.51 - 0.32 * k + wave))
-      b['knee' + s].rotation.x = -0.64 + 0.16 * k + wave
+      b['leg' + s].rotation.set(
+        0.09 + 0.45 * k + wave + 0.75 * drive,
+        0,
+        s * (0.51 - 0.32 * k + wave) * release,
+      )
+      b['knee' + s].rotation.x = -0.64 + 0.16 * k + wave - drive * 0.48
     }
   }
   actor.userData.dispose = () => {
@@ -129,6 +139,8 @@ export function createActor(kind, variant = 0, weapon, airborne = false) {
     carryPose,
     seated = 0,
     litter,
+    flow,
+    wait = 0,
     hit = 0,
     trauma,
     parkour,
@@ -140,6 +152,7 @@ export function createActor(kind, variant = 0, weapon, airborne = false) {
     hp,
     pitch = 0,
     reload = 0,
+    ammo,
     melee = 0,
     dead = 0,
     sleep = 0,
@@ -151,7 +164,7 @@ export function createActor(kind, variant = 0, weapon, airborne = false) {
     vy,
     jumpHeight = y,
   } = {}) => {
-    const carried = human && !dead && carryPose
+    const carried = (human || passenger) && !dead && carryPose
     const liftOffset = carried ? 0.016 * Math.sin(time * 8.46) : 0
     support?.(carried, liftOffset)
     updatePieces?.(time, lost, sever, severAt, impact, world)
@@ -215,7 +228,7 @@ export function createActor(kind, variant = 0, weapon, airborne = false) {
     const armInjury = Math.max(ramp(trauma?.arm || 0), part === 'arm' ? pain : 0)
     const bleeding = ramp(trauma?.bleed || 0)
     const kick = Math.max(hit, pulse(time - impactAt, -0.011, 0.036, 0.276))
-    const reloading = feedCurve(Math.max(0, Math.min(1, reload)), feed).ready
+    const reloading = feedCurve(Math.max(0, Math.min(1, reload)), feed, weapon, ammo).ready
     const shove = Math.sin(Math.PI * melee)
     speed = travel = mix(travel, Math.max(0, speed), response)
     const pace = Math.min(1, speed * 0.73) * (1 - curled)
@@ -295,10 +308,13 @@ export function createActor(kind, variant = 0, weapon, airborne = false) {
         ? pace * (shambler ? 0.81 : brute ? 0.48 : 0.35) * (1 - Math.max(punch, calling, curled, kick))
         : 0
     const jump = airborne && Number.isFinite(vy) ? airborne : 0
-    if (sway || jump) {
+    // Keep the original FAIR walk's alternating weight shift under the
+    // procedural carry pose. The two wrist constraints are applied last.
+    const bearing = ['front', 'rear', 'shoulder'].includes(carried) ? 0.48 * pace : 0
+    if (sway || jump || bearing) {
       if (jump) jumpCapture(vy, trace)
       else walkCapture(strides, trace)
-      const weight = sway || 0.24 * jump
+      const weight = sway || bearing || 0.24 * jump
       b.chest.rotation.x += weight * trace[0]
       b.chest.rotation.y += weight * trace[1]
       b.chest.rotation.z += weight * trace[2]
@@ -425,6 +441,13 @@ export function createActor(kind, variant = 0, weapon, airborne = false) {
       b.chest.rotation.set(-0.174 - 0.136 * tuck + 0.023 * breath, 0.08 * walk, 0.022 * breath)
       b.head.rotation.set(0.13 + 0.101 * breath, 0.774 * tuck * Math.sign(actor.position.x), 0.089 * breath)
       b.jaw.rotation.x = -0.032 - breath * 0.022
+      const guard = ramp(wait, 0, 0.28)
+      if (guard || flow === 'queue') {
+        b.head.rotation.y += Math.sin(seed + time * 3) * (guard ? 0.22 : 0.45)
+        b.chest.rotation.x -= guard * 0.2
+        b.head.rotation.x += guard * 0.13
+        b.jaw.rotation.x -= guard * 0.13
+      }
       if (litter) {
         // Curl at the spine first, lower the feet beside the stretcher,
         // then stand. Stabilise the hips on the cushion during the turn.
@@ -440,6 +463,11 @@ export function createActor(kind, variant = 0, weapon, airborne = false) {
         arm.rotation.set(0.173 + 0.74 * walk * s + 0.514 * tuck, 0, s * 0.147)
         b['elbow' + s].rotation.set(0.837 + 0.895 * tuck, -s * 0.12, -s * 0.274)
         b['hand' + s].rotation.set(0.047, s * 0.203, 0)
+        if (guard) {
+          arm.rotation.x += guard * (0.79 + 0.15 * s)
+          b['elbow' + s].rotation.x += guard * 0.44
+          b['hand' + s].rotation.x -= guard * 0.45
+        }
         if (tuck && litter) {
           const flex = pulse(seated, 0.01, 0.448, 0.966)
           b['leg' + s].rotation.set(0.106 * tuck + 0.409 * flex, 0, s * 0.029 * tuck)
@@ -463,6 +491,7 @@ export function createActor(kind, variant = 0, weapon, airborne = false) {
       else if (parkour?.busy) mantle(b, actor, parkour)
       else supportHand(b, feed, weapon)
     }
+    if (passenger && carried) transport(b, carried, time, breath, liftOffset)
     if (spark?.visible) {
       // Barrel tip relative to the chest bone in bind pose.
       spark.position.set(0.132, 0.351, kit?.tip ?? -0.892)

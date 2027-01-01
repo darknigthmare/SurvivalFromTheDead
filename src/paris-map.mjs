@@ -1,3 +1,4 @@
+import { relay, pier, access, entries, barriers } from './seine-layout.mjs'
 import { distance } from './sim-space.mjs'
 import {
   landing,
@@ -45,7 +46,15 @@ export function drawParis(ctx, g, size, mini, colors) {
     ctx.fillStyle = color
     ctx.fillText(label, x, z, max)
   }
-  if (underground) {
+  if (q?.river) {
+    fill('#315668', -100, -100, 200, 200)
+    fill('#515356', -100, 47, 200, 53)
+    fill('#515356', -100, -100, 200, 53)
+    fill('#989588', -49, -47, 16, 94)
+    fill('#989588', 42, -47, 10, 94)
+    if (q.closed) fill(danger, -49, 36, 16, 6)
+    if (!mini) text('LA SEINE', 2, 3)
+  } else if (underground) {
     for (const r of passages) fill('#555246', r.left, r.back, r.right - r.left, r.front - r.back)
     if (!mini) {
       text('RÉSEAU   /   SERVICE', 8, -107, 6.51, ivory, 91)
@@ -63,11 +72,11 @@ export function drawParis(ctx, g, size, mini, colors) {
     fill('#a9faf34f', 59, -56, 24, 80)
     if (!mini) text('LA   SEINE', 0, -93, 6.11, '#ccedff')
   }
-  for (const o of underground ? stacks : parisObstacles) {
+  for (const o of q?.river ? barriers : underground ? stacks : parisObstacles) {
     if (Math.abs(o.x) >= 100 || o.z <= -79 || o.z >= 100) continue
     fill(o.h > 4 ? '#142636' : '#283a43', o.x - o.w / 2, o.z - o.d / 2, o.w, o.d)
   }
-  if (!underground && !mini) {
+  if (!underground && !q?.river && !mini) {
     text('Palais des Horlogers', 0, -15, 5.72)
     text('Parvis des Deux-Heures', 0, 94, 5.13)
     text('Quai des Cendres', -48, -84, 4.8)
@@ -99,18 +108,24 @@ export function drawParis(ctx, g, size, mini, colors) {
     for (const a of g.actors)
       if (a.hp && !a.sleep && distance(p, a) < 22) fill(danger, a.x - 2, a.z - 2, 4, 4)
   }
-  for (const hatch of hatches) marker(hatch, ally, '', true)
-  if (underground) {
+  if (!q?.river) for (const hatch of hatches) marker(hatch, ally, '', true)
+  if (q?.river) {
+    marker(relay, q.relayed ? mint : orange, 'Coordination')
+    marker(pier, q.relayed ? mint : ally, 'Vedette')
+    for (const a of entries) marker(a, ally, 'Retour')
+  } else if (underground) {
     marker(bypass, q?.powered ? mint : orange, 'Secours')
     marker(line, q?.secure ? mint : orange, '')
     if (!mini) text(q?.secure ? 'Ligne sécurisée' : 'Ligne directe', line.x, line.z - 7, 4.2)
   } else {
+    for (const a of access) marker(a, ally, '', true)
     marker(clock, q?.receiver ? mint : orange, 'Horloge')
     marker(west, q?.west ? mint : orange, 'Boulevard')
     marker(east, q?.east ? mint : q?.powered ? orange : '#c2bfbb', 'Verrière')
     marker(switchboard, q?.powered ? mint : orange, 'Courant')
     marker(slip, q?.west || q?.east ? mint : '#c2bfbb', 'Vedette')
   }
+  for (const a of g?.mates ?? []) marker({ ...a, code: String(a.slot + 1) }, ally, '', true)
   if (p) {
     ctx.save()
     ctx.translate(p.x, p.z)

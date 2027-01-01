@@ -1,3 +1,5 @@
+import { boardingAction, finishFerry, ferryResult } from './team-ferry.mjs'
+export { startFerry } from './team-ferry.mjs'
 import { clear, distance, street, walkingSpace } from './sim-space.mjs'
 import { traumaState, advanceTrauma, antidote } from './medical.mjs'
 import { infect, treatPlayer, ration, placeCrate } from './sim-supplies.mjs'
@@ -121,12 +123,13 @@ function playerTurn(g, p, input, select) {
   movement(g, input, dt)
   if (input.build && !p.parkour?.busy) buildCover(g)
   if (!p.parkour?.busy && !revive(g, p, input, dt)) {
-    interact(g, input)
+    if (!g.ferry || !boardingAction(g, p, input)) interact(g, input)
     if (input.fire || input.melee) p.protection = 0
     const actors = g.actors
     // Les volumes des autres joueurs n'existent que pour le rayon du tir.
     // Le serveur est seul à calculer la portée, la cadence et la pénétration.
-    g.actors = [...actors, ...g.squad.filter((q) => q.side !== p.side && q.hp && !q.left)]
+    if (input.fire || input.melee || p.burstLeft)
+      g.actors = [...actors, ...g.squad.filter((q) => q.side !== p.side && q.hp && !q.left)]
     try {
       combat(g, input, dt)
     } finally {
@@ -165,6 +168,7 @@ export function scorePost(g, seconds) {
 export function versusStep(g, inputs, select) {
   const all = g.squad.filter((p) => !p.left)
   if (!all.length) {
+    if (g.wings) return
     g.outcome = 'dead'
     return
   }
@@ -177,7 +181,7 @@ export function versusStep(g, inputs, select) {
   select(g, leader)
   if (all.some((p) => p.hp)) updateActors(g, dt)
   for (const p of all)
-    if (p.hp <= 0) {
+    if (p.hp <= 0 && !p.eliminated) {
       if (!p.down) {
         p.down = 8
         p.speed = 0
@@ -187,7 +191,12 @@ export function versusStep(g, inputs, select) {
         p.y = 0
       }
       p.down -= dt
-      if (p.down <= 1e-7) insertion(g, p, true)
+      if (p.down <= 1e-7) {
+        if (g.ferry && g.extraction) {
+          p.down = 0
+          p.eliminated = true
+        } else insertion(g, p, true)
+      }
     }
   if (g.phaseTime >= g.nextPack) {
     g.wave++
@@ -195,7 +204,8 @@ export function versusStep(g, inputs, select) {
     if (!callFront(g, 5)) spawnPack(g, 5, center, 20)
   }
   advanceFront(g)
-  scorePost(g, dt)
+  if (g.ferry) finishFerry(g, dt)
+  else scorePost(g, dt)
 }
 export function duelView(g, p) {
   if (!g.duel) return {}
@@ -210,9 +220,11 @@ export function duelView(g, p) {
     blueCount: count(p.side),
     redCount: count(3 - p.side),
   }
+  if (d.ferry) return { duel: state, war: state, outcome: ferryResult(g, p) }
   return { duel: state, war: state, outcome: g.outcome ? (d.winner === p.side ? 'victory' : 'dead') : null }
 }
 export function resultFor(g, p) {
   if (!g.duel || !g.outcome) return g
+  if (g.duel.ferry) return { ...g, outcome: ferryResult(g, p) }
   return { ...g, outcome: g.duel.winner === p.side ? 'victory' : 'dead' }
 }

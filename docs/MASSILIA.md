@@ -1,3 +1,47 @@
+# Massilia 0.11 — vérifications du globe au retour au refuge
+
+La revue des trajets applique [Level Design Master, révision 79c36483025a961090635b4f1e3490c8a5014390](https://github.com/darknigthmare/Skills-LevelDesignMaster/tree/79c36483025a961090635b4f1e3490c8a5014390/.agents/skills/level-design-master). La revue des images et de la continuité reprend [GameFactory-3A, révision b185ac5bc627fb5ebd0d4588a3d39b9c056bd8c5](https://github.com/OpenDCAI/GameFactory-3A/tree/b185ac5bc627fb5ebd0d4588a3d39b9c056bd8c5). Les captures viennent du moteur WebGL dans Chromium avec SwiftShader. Les séquences ont été pilotées pour mettre les parcours en évidence. Ce sont des rendus de contrôle avec coupes, sans son. La cadence d’encodage vidéo ne mesure pas la fréquence d’affichage réelle.
+
+## Boucles de jeu
+
+| Passage | Validation | Limites |
+| --- | --- | --- |
+| [Vol](VOL.md) | Seuil de trois appareils, second appui anticipé, deux couches de nuages, huit terrasses et seize retours à la rue. Les files réagissent aux menaces. | Compression verticale. La priorité au deuxième lit d’Aster est un choix de mise en scène. |
+| [Terre 1:1](TERRE.md) | SDK Earth Centralisations testé séparément, révision dc3b0cd. Deux postes obligatoires et un troisième facultatif. Globe, téléchargement ODbL et première rue de Berlin vérifiés dans la distribution. | Quatre extraits OSM, altitude du sol simplifiée, façades et enseignes fictives, aucune continuité entre villes. |
+| [Paris](PARIS.md) | Deux rives, poste de coordination, vanne bloquante, deux replis, copie collective avec changement d’hôte, butin individuel et dernier équipier attendu. | Les portes changent de scène. La Seine ne se traverse pas à la nage. |
+| [Armurerie](ARMES.md) | Trois profils pour chacune des 24 armes, contrôle sur dix tirs au stand et gestes selon les familles. | Les recharges et le brancard sont animés par calcul. De légères intersections de gants restent possibles. |
+| [Carrières](CARRIERES.md) | Anciennes sauvegardes, trois spécialistes, quatre quartiers, neuf insignes, dossier de Noor et six nouveaux contrats. | Profil local. Les carrières ne sont pas communes à tous les hôtes. |
+| [Patrouilles](PATROUILLES.md) | Une heure simulée et deux reprises par secteur. Douze infectés à Bellevue, 45 à Paris. Pluie et odeurs extérieures distinctes des galeries. | Mouvement hors champ à 1 Hz, sans calcul de combats distants. |
+| [Équipe](ESCOUADE.md) | Patient transférable, lit, ambulance, civière et admission. Deux navigateurs Chromium avec micro artificiel. Filtre de proximité et radio à la reconnexion, contrôle mobile à 360 × 720. | Micro réel, intelligibilité à distance et appareils physiques à mesurer. |
+| [Dernière vedette](DERNIERE-VEDETTE.md) | Deux cargos, nombre fini de places et attribution individuelle. Un seul salon WSS local avec 16, 32, 64 et 100 connexions. | Essais courts sans rendu des clients. À 100, p95 de 233,2 ms. Une première reprise sous charge graphique concurrente a perdu une connexion. La reprise isolée passe. |
+
+## Temps de déplacement et choix
+
+Les douze parcours de [Terre](TERRE.md) font entre 400 et 1 175 m. L’itinéraire court à Berlin est dégagé et le retour plus long vers le sud de Monaco pousse à choisir entre deux soins et la suppression de l’alerte. À New York, passer par les trois postes peut même raccourcir de deux mètres un trajet B → C → X. Les rues réelles imposent des détours. À Paris, les deux traversées allongent le trajet d’origine, de 551,9 à 735,7 m parcourus au total selon le choix de rive et de postes. Écouter L évite la fermeture du pont ouest. Les tests à 60 Hz marchent ou courent sans combat pour isoler les distances et les temps de copie. Des parties à l’aveugle restent nécessaires.
+
+## Reproduire les essais
+
+Avec Node.js 22.24.0, les 467 tests de la version passent. Les 226 tests du SDK Earth sont comptés séparément. La compilation autonome incorpore les données. Le lot web dépasse 700 ko avant compression pour le point d’entrée. L’audit npm ne signale aucune vulnérabilité connue à la date des essais. Le serveur local a renvoyé la version 0.11 sur le port 3000. Le [proxy WSS](HEBERGEMENT.md) a été contrôlé en réseau isolé avec une autorité de test. L’adresse Internet et les mesures sur trois GPU restent ouvertes.
+
+```sh
+npm ci
+npm test
+npm run build
+npm run build:coop
+npm run smoke -- --earth
+npm run smoke -- --halo
+COOP_PACKAGE=dist-coop npm run smoke:coop -- --hub
+COOP_PACKAGE=dist-coop npm run smoke:relay
+COOP_PACKAGE=dist-coop npm run smoke:standby
+COOP_PACKAGE=dist-coop npm run smoke:operations
+npm run smoke:ferry
+npm run smoke:ferry -- 16 --retard
+npm run routes
+npm audit
+```
+
+Le reste de cette page conserve les rapports historiques, y compris les limites relevées avant l’intégration géographique.
+
 # Massilia 0.10 — revue du survol, de l’armurerie et des itinéraires
 
 Le contrôle de parcours suit [Level Design Master 10eeed0](https://github.com/darknigthmare/Skills-LevelDesignMaster/tree/10eeed02355b00aeb6ab9f89afc2367a3abc646f/.agents/skills/level-design-master). La revue des scènes et de la vidéo reprend [GameFactory-3A b185ac5](https://github.com/OpenDCAI/GameFactory-3A/tree/b185ac5bc627fb5ebd0d4588a3d39b9c056bd8c5). Les durées ci-dessous sont simulées à 60 Hz. Les parcours pilotés et les images WebGL de Chromium ne remplacent ni un essai à l’aveugle ni des mesures sur cartes graphiques physiques.

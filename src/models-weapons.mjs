@@ -2,6 +2,7 @@ import { tuned } from './armory.mjs'
 import {
   finish,
   tubeEnd,
+  gripAnchor,
   handgun,
   front,
   fittings,
@@ -419,15 +420,20 @@ function grip(g, left, z, fingers) {
         )
       }
     }
-    // Thumb on the left side, four fingers wrap around the lower rail.
+    // Keep the ranges of the five digits in the indexed glove. The
+    // motion of the knuckles is baked once after vertex compaction.
+    const digits = [g.vertices.length]
     g.tube(glove, [-0.062, -0.058, z + 0.026], [-0.053, -0.007, z + 0.062], 0.017, 7, 0.015)
     g.oval(seams, -0.053, -0.009, z + 0.061, 0.029, 0.044, 0.032, 7)
     for (let i = 0; i < 4; i++) {
+      digits.push(g.vertices.length)
       const p = z + 0.036 - i * 0.024
       g.tube(glove, [-0.046, -0.077, p], [0.032, -0.068, p], 0.014, 6, 0.012)
       g.tube(seams, [0.028, -0.071, p], [0.045, -0.035, p - 0.003], 0.014, 7, 0.011)
       g.tube(0x766c58, [-0.079, -0.048, p], [-0.062, -0.027, p], 0.011, 6)
     }
+    digits.push(g.vertices.length)
+    return digits
   } else {
     g.tile = camo
     g.sleeve(
@@ -452,6 +458,47 @@ function grip(g, left, z, fingers) {
     for (let i = 0; i < 3; i++)
       g.tube(seams, [-0.027, -0.081 - i * 0.022, 0.088], [-0.024, -0.081 - i * 0.022, 0.049], 0.013, 6)
   }
+}
+
+// One GPU morph reopens the digits without an extra draw per phalanx.
+// Twist about the knuckles, then extend the fingertips around a second
+// hinge. The cuff and palm stay attached to their independent sockets.
+function articulateGlove(hand, digits, z) {
+  const geo = hand.geometry
+  const rest = geo.attributes.position
+  const open = new THREE.BufferAttribute(new Float32Array(rest.count * 3), 3)
+  const around = new THREE.Vector3()
+  const distal = new THREE.Vector3(0.028, -0.071, 0)
+  const knuckle = new THREE.Vector3(-0.046, -0.077, 0)
+  const thumb = new THREE.Vector3(-0.062, -0.058, z + 0.026)
+  const hinge = new THREE.Vector3(0, 0, 1)
+  for (let digit = 0; digit < 5; ++digit) {
+    const strength = 1 - digit * 0.08
+    for (let k = digits[digit]; k < digits[digit + 1]; ++k) {
+      const i = geo.index.getX(k)
+      around.fromBufferAttribute(rest, i)
+      if (!digit) {
+        around.sub(thumb).applyAxisAngle(hinge, 0.56).add(thumb)
+      } else {
+        const curl = Math.min(1, Math.max(0, (around.x - 0.018) / 0.02))
+        around
+          .sub(distal)
+          .applyAxisAngle(hinge, -0.91 * curl * strength)
+          .add(distal)
+        const spread = Math.max(0, Math.min(1, (around.x + 0.053) / 0.04))
+        around
+          .sub(knuckle)
+          .applyAxisAngle(hinge, -0.48 * strength * spread)
+          .add(knuckle)
+        around.z += (2.5 - digit) * 0.005 * spread
+      }
+      open.setXYZ(i, around.x - rest.getX(i), around.y - rest.getY(i), around.z - rest.getZ(i))
+    }
+  }
+  open.name = 'release'
+  geo.morphTargetsRelative = true
+  geo.morphAttributes.position = [open]
+  hand.updateMorphTargets()
 }
 
 // Mechanical chronograph on the support arm. Its hands show time spent
@@ -614,8 +661,15 @@ export function createWeapon(id, spec = tuned(id), inspect = false) {
   const linked = spec.family === 'support' && !inspect
   const lidPanel = linked ? new Surface(metal) : undefined
   const beltLinks = linked ? new Surface(metal) : undefined
-  fittings(main, slide, action, spec, color, end, inspect, lidPanel, beltLinks)
-  gun.userData.laserSocket = accessoryRails(main, spec, end)
+  const legs = spec.bipod && !inspect ? new Surface(metal) : null
+  fittings(main, slide, action, spec, color, end, inspect, lidPanel, beltLinks, legs || main)
+  gun.userData.laserSocket = accessoryRails(main, spec, end, spec.mode === 'pump' ? slide : main)
+  const bipod = legs && mesh(legs, gun)
+  if (bipod) {
+    bipod.name = 'bipod'
+    bipod.geometry.translate(0, 0.044, -end - 0.158)
+    bipod.position.set(0, -0.044, end + 0.158)
+  }
   const optic = spec.optic || (spec.family === 'precision' ? 5 : spec.family === 'marksman' ? 1 : 0)
   let dot
   if (optic === 7) dot = irons(main, gun, axis, spec, materials, end)
@@ -650,7 +704,7 @@ export function createWeapon(id, spec = tuned(id), inspect = false) {
     lid.position.set(0, 0.021, -0.039)
   }
   const gripZ = pistol ? 0.059 : smg ? -0.131 : -0.211
-  grip(hands, true, gripZ, fingers)
+  const digits = grip(hands, true, gripZ, fingers)
   const dial = watch(hands, gripZ)
   mesh(main, gun)
   const support = mesh(hands, gun, materials.fabric)
@@ -659,6 +713,7 @@ export function createWeapon(id, spec = tuned(id), inspect = false) {
   const flash = fire(gun, tip)
   const eject = ejector(gun, pump, smg)
   const hand = mesh(fingers, gun, materials.fabric)
+  articulateGlove(hand, digits, gripZ)
   const bolt = mesh(action, gun)
   let round
   if (pump) {
@@ -686,6 +741,8 @@ export function createWeapon(id, spec = tuned(id), inspect = false) {
     support,
     hand,
     gripZ,
+    attachmentZ: gripAnchor(spec, end),
+    bipod,
     magazine,
     bolt,
     round,

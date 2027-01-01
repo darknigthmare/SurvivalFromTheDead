@@ -1,3 +1,4 @@
+import { restoreParis } from '../src/paris.mjs'
 import { restoreStructure } from '../src/bunker-team.mjs'
 import { restoreAlpine } from '../src/alps-team.mjs'
 import { operationName } from '../src/operations.mjs'
@@ -55,12 +56,15 @@ export function decode(text) {
     typeof id !== 'string' ||
     g?.mode !== 'coop' ||
     g.outcome ||
-    !['refuge', 'plane', 'ground', 'metro', 'heights', 'drop', 'bunker', 'alps'].includes(g.phase) ||
+    !['refuge', 'plane', 'ground', 'metro', 'heights', 'drop', 'bunker', 'alps', 'paris'].includes(g.phase) ||
     (g.operation != null && operationName(g.operation) !== g.operation) ||
     (g.assault && g.operation && g.operation !== 'port') ||
     (g.phase === 'heights' && !g.heights?.city) ||
     !Array.isArray(g.squad) ||
-    !(g.assault ? [2, 4, 6, 8] : [2, 3, 4]).includes(g.squad.length) ||
+    !(g.ferry ? [2, 4, 6, 8, 16, 32, 64, 100] : g.assault ? [2, 4, 6, 8] : [2, 3, 4]).includes(
+      g.squad.length,
+    ) ||
+    (g.ferry && (!g.assault || (!g.wings && !g.duel?.ferry))) ||
     !validBase(g.post?.base) ||
     !Number.isFinite(g.time) ||
     !Array.isArray(g.actors) ||
@@ -84,13 +88,22 @@ export function decode(text) {
   g.operation ??= 'port'
   restoreStructure(g)
   restoreAlpine(g)
+  restoreParis(g)
   g.navigate = navigator(g)
   const metro = g.metro ?? g.subway
   if (g.flight) restoreCabin(g.flight)
   if (metro) restoreMetroSpace(metro)
   if (g.heights) restoreHeights(g.heights, g.player)
   if (g.uplands) restoreHeights(g.uplands)
-  for (const map of [g, g.metro?.surface, g.subway, g.heights?.city, g.uplands].filter(Boolean)) {
+  for (const map of [
+    g,
+    g.metro?.surface,
+    g.subway,
+    g.heights?.city,
+    g.uplands,
+    g.paris?.hidden,
+    g.paris?.riverHidden,
+  ].filter(Boolean)) {
     if (map.decoy) map.decoy.navigate = navigator(g)
     for (const a of map.actors) {
       a.think = 0

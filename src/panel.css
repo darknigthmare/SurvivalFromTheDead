@@ -57,7 +57,7 @@ dialog::backdrop {
   margin: 0 0 8px;
 }
 h2 {
-  font: 400 clamp(29px, 4vw, 48px)/1.15 var(--display);
+  font: 400 clamp(29px, 4vw, 48px) / 1.15 var(--display);
   text-transform: uppercase;
   letter-spacing: 0.02em;
 }
@@ -538,24 +538,120 @@ kbd {
   line-height: 1.38;
 }
 
-#market .row button { width: auto; min-width: 6rem; padding: 8px 14px; }
-#market .row small { display:block; margin: 3px 0; }
-#market .row input { max-width: 48%; }
-#market [role=status]:not(:empty) { color: #eabe7b; margin-bottom: .8rem; }
-#market button:not(.primary) {
-  display:block;
-  min-height:42px;
-  padding:10px 14px;
-  border:1px solid #53605e;
-  background:#243033;
-  text-align:center;
-  width:100%;
-  margin:8px 0;
+#market .row button {
+  width: auto;
+  min-width: 6rem;
+  padding: 8px 14px;
 }
-#market .row button:not(.primary) {width:auto; color:#f4c18c}
-#market button:not(.primary):hover {border-color:#eabe7b; background:#344247;}
-#market [hidden] {display:none!important;}
-#market input {padding:6px; border:1px solid #686d6b; background:#141f23; color:#fff;}
-#market #unlink {color:#ebc0a3; background:transparent;}
-#market .counter h3 { margin-top:1.6rem; }
-#market .counter p {margin:8px 0;}
+#market .row small {
+  display: block;
+  margin: 3px 0;
+}
+#market .row input {
+  max-width: 48%;
+}
+#market [role='status']:not(:empty) {
+  color: #eabe7b;
+  margin-bottom: 0.8rem;
+}
+#market button:not(.primary) {
+  display: block;
+  min-height: 42px;
+  padding: 10px 14px;
+  border: 1px solid #53605e;
+  background: #243033;
+  text-align: center;
+  width: 100%;
+  margin: 8px 0;
+}
+#market .row button:not(.primary) {
+  width: auto;
+  color: #f4c18c;
+}
+#market button:not(.primary):hover {
+  border-color: #eabe7b;
+  background: #344247;
+}
+#market [hidden] {
+  display: none !important;
+}
+#market input {
+  padding: 6px;
+  border: 1px solid #686d6b;
+  background: #141f23;
+  color: #fff;
+}
+#market #unlink {
+  color: #ebc0a3;
+  background: transparent;
+}
+#market .counter h3 {
+  margin-top: 1.6rem;
+}
+#market .counter p {
+  margin: 8px 0;
+}
+
+#voiceModeRow[hidden] {
+  display: none;
+}
+#voicePanel {
+  border: 1px solid #ffffff36;
+  padding: 10px 12px;
+  min-width: 0;
+}
+#voicePanel summary {
+  cursor: pointer;
+  padding: 8px;
+  color: #f8d7ac;
+  font-weight: 600;
+}
+#voiceMembers fieldset {
+  border: 0;
+  border-top: 1px solid #ffffff36;
+  margin: 10px 0 0;
+  padding: 8px 0;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+#voiceMembers legend {
+  padding-right: 10px;
+}
+#voiceMembers button.secondary {
+  display: block;
+  text-align: center;
+  font-size: clamp(14px, 2.1vw, 18px);
+  padding: 7px 2px;
+  min-height: 46px;
+  min-width: 0;
+  letter-spacing: 0;
+}
+#voiceMembers button[aria-pressed='true'] {
+  background: #662f22;
+  color: #fff1df;
+  border-color: #ffa67c;
+}
+#voiceMembers button small {
+  display: block;
+  font-size: 12px;
+  line-height: 1.25;
+  color: inherit;
+}
+#voiceMembers button:focus-visible,
+#voicePanel summary:focus-visible {
+  outline: 2px solid #ffd397;
+  outline-offset: 2px;
+}
+#voiceMembers [role='status'] {
+  margin: 0;
+  color: #ffca91;
+}
+#voiceMembers fieldset[hidden] {
+  display: none;
+}
+#teamVoiceMode {
+  min-width: 0;
+  max-width: 65%;
+}

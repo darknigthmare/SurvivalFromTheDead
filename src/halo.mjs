@@ -1,4 +1,8 @@
 import { clamp, street, move } from './sim-space.mjs'
+import { releaseTime } from './exit-path.mjs'
+import { approachPort } from './glide.mjs'
+import { glideWind, portLanding } from './terraces.mjs'
+import { onTerrace } from './parkour.mjs'
 import { grade } from './alps-layout.mjs'
 export const INTRO = 5.4
 export const AUTO = 135
@@ -17,16 +21,25 @@ export function flightPath(g) {
   const op = g?.operation ?? g?.mode
   const kind = g?.flight?.kind ?? 'cargo'
   const t = clamp((g?.phaseTime ?? 0) / (g?.flight?.duration ?? 24), 0, 1)
-  const south = op === 'alps' ? 68 : op === 'paris' ? 69 : 0
+  const south = op === 'alps' ? 68 : op === 'paris' || op === 'earth' ? 69 : 0
   const dir = kind === 'cargo' ? 1 : -1
   const altitude = g?.halo ? Math.round(2350 - 310 * t) : 60
-  const x = g?.halo ? Math.sin((t - 0.35) * 2.1) * 12 : 0
+  const x = g?.halo ? Math.sin((t - 0.35) * 2.1) * 12 + (g?.airOffset ?? 0) : 0
   const z = south + (g?.halo ? (south ? dir * (t - 0.35) * 23 : 36 + dir * (t - 0.35) * 61) : 0)
   return { x, z, y: height(altitude), altitude, kind, dir, op }
 }
 export function prepareJump(g, p, offset = 0) {
   const at = g.insert
-  if (g.halo) Object.assign(p, { x: at.x + offset, z: at.z, y: at.y, pitch: -1.28 })
+  if (g.halo) {
+    const from = at.exit?.paths[p.slot ?? 0]
+    Object.assign(p, {
+      x: at.x + offset,
+      z: at.z,
+      y: at.y,
+      pitch: from?.pitch ?? -1.28,
+      yaw: from?.yaw ?? p.yaw,
+    })
+  }
   p.descent = {
     altitude: at.altitude,
     speed: g.halo ? 0 : 10,
@@ -52,9 +65,19 @@ export function expressPose(g, p) {
 export function fly(g, p, input, dt) {
   const d = p.descent
   if (d.landed) return
+  // Une pression anticipée est mémorisée : aucune partie de la voile
+  // ne peut s'ouvrir à l'intérieur d'une cabine encore pressurisée.
+  const exit = g.insert?.exit
+  if (exit && releaseTime(g) < 0) {
+    if (input.jump) d.pending = true
+    return
+  }
   d.elapsed += dt
+  const previousAltitude = d.altitude
   const dive = !!input.sprint
-  if (!d.openedAt && (input.jump || d.altitude <= AUTO)) {
+  const clearance = d.altitude - (d.ground ?? 0)
+  if (!d.openedAt && (d.pending || input.jump || d.altitude <= AUTO)) {
+    if (d.pending) delete d.pending
     d.automatic = d.altitude <= AUTO
     d.openedAt = d.altitude
     d.stage = 'opening'
@@ -67,25 +90,28 @@ export function fly(g, p, input, dt) {
     d.speed += 9.81 * (1 - (d.speed / limit) ** 2) * dt * rate
   } else {
     d.open = Math.min(1, d.open + dt / 1.12)
-    d.brake += (Number(!!input.aim || d.altitude < 6) - d.brake) * Math.min(1, dt * 4)
+    d.brake += (Number(!!input.aim || clearance < 6) - d.brake) * Math.min(1, dt * 4)
     const target = 8.2 - 3.1 * d.brake
     const stretch = d.open ** 2 * (3 - 2 * d.open)
     d.speed = d.entry + (target - d.entry) * stretch
-    d.stage = d.open < 1 ? 'opening' : d.altitude < 6 ? 'flare' : 'glide'
-    rate = d.open < 1 ? 1 : d.altitude > 300 ? 24 : d.altitude > 115 ? 6 : d.altitude > 12 ? 2.45 : 1
+    d.stage = d.open < 1 ? 'opening' : clearance < 6 ? 'flare' : 'glide'
+    rate = d.open < 1 ? 1 : d.altitude > 300 ? 24 : d.altitude > 115 ? 6 : clearance > 12 ? 2.45 : 1
   }
   d.altitude = Math.max(0, d.altitude - d.speed * dt * rate)
   const f = input.forward || 0,
     r = input.right || 0
   const scale = (d.openedAt ? 10.5 - 6 * d.brake : dive ? 5.5 : 8) / Math.max(1, Math.hypot(f, r))
+  const port = portLanding(g)
   const drift = Math.min(1, d.altitude / 22)
+  d.wind = port ? glideWind(g, p, d) : { x: 1.6 * drift, z: 0.55 * drift }
   const smooth = Math.min(1, dt * (d.openedAt ? 3.9 : 2.6))
   d.bank += (r - d.bank) * smooth
-  d.vx += ((r * Math.cos(p.yaw) - f * Math.sin(p.yaw)) * scale + drift * 1.6 - d.vx) * smooth
-  d.vz += ((-f * Math.cos(p.yaw) - r * Math.sin(p.yaw)) * scale + drift * 0.55 - d.vz) * smooth
+  d.vx += ((r * Math.cos(p.yaw) - f * Math.sin(p.yaw)) * scale + d.wind.x - d.vx) * smooth
+  d.vz += ((-f * Math.cos(p.yaw) - r * Math.sin(p.yaw)) * scale + d.wind.z - d.vz) * smooth
   const deltaX = d.vx * dt,
     deltaZ = d.vz * dt
-  if (!g.flared) {
+  if (port) approachPort(g, p, d, deltaX, deltaZ, previousAltitude)
+  else if (!g.flared) {
     p.x = clamp(p.x + deltaX, -99, 99)
     p.z = clamp(p.z + deltaZ, -78, 99)
     if (d.altitude < 32) {
@@ -94,7 +120,8 @@ export function fly(g, p, input, dt) {
     }
   } else move(p, deltaX, deltaZ, false, g)
   p.y = height(d.altitude) + (g.alps ? grade(p.z) * Math.max(0, 1 - d.altitude / 75) : 0)
-  if (d.altitude === 0) {
+  if (d.altitude <= (d.ground ?? 0)) {
+    if (d.terrace) onTerrace(p, d.terrace)
     d.landed = true
     d.stage = 'landed'
     d.speed = 0

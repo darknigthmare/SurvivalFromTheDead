@@ -1,4 +1,5 @@
 import './workshop.css'
+import { planLimit, planSlots } from './weapon-plans.mjs'
 import { weapons, compatible, standard, tuned } from './armory.mjs'
 import { families, familyGuns, fireModes } from './weapon-catalog.mjs'
 import { shelves, recipes, configure } from './workshop-items.mjs'
@@ -148,6 +149,10 @@ export function workshop(p) {
       return button(v, label, tuned(s.id, temp.mods).code === s.code)
     })
     .join('')}</div></div>
+  <div class="bench-actions">
+   <button data-action="plans">Mes configurations · ${p.plans?.[p.weapon]?.filter(Boolean).length || 0}/3</button>
+   <button data-action="range">Essayer au stand</button>
+  </div>
   <button data-action="arsenal" class="primary">Équipé · Retour à l’armurerie</button>
  </div></div></div>`
 }
@@ -219,4 +224,56 @@ export async function inspectWeapon(p) {
     host.textContent = 'Aperçu 3D indisponible'
     console.warn('Atelier', err)
   }
+}
+
+const escapeName = (s) => s.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('"', '&quot;')
+function summary(s) {
+  return [0, 1, 5, 6]
+    .map((k) => partName(s, k, s.parts[k]))
+    .filter((v) => v !== 'Standard')
+    .join(' · ')
+}
+
+// The text field belongs to its slot. Renaming never overwrites the
+// stored attachments with the ones currently on the bench.
+export function planPanel(p) {
+  const spec = tuned(p.weapon, p.mods)
+  return `<div class="bench-root plans">
+    <div><h3>${spec.name}  /  Équipé</h3>
+    <p>${summary(spec)} · ${spec.mag} coups · ${spec.range} m</p></div>
+    <div class="plan-grid">${planSlots
+      .map((i) => {
+        const row = p.plans?.[p.weapon]?.[i]
+        const saved = row && tuned(spec.id, { [spec.id]: row.code })
+        const same = row && row.code === spec.code
+        return `<section class="plan-slot" data-match="${!!same}">
+        <label for="plan-${i}">0${i + 1}  /  ${same ? 'Équipé' : row ? 'Enregistré' : 'Libre'}</label>
+        <input type="text" id="plan-${i}" maxlength="${planLimit}" autocomplete="off" value="${escapeName(row?.name || '')}" placeholder="Nom de la configuration">
+        <p>${saved ? summary(saved) + ' · ' + saved.mag + ' coups · ' + saved.range + ' m' : 'Donnez un nom aux réglages de l’arme équipée.'}</p>
+        ${
+          saved
+            ? `<details><summary>Voir les neuf réglages</summary>${saved.parts
+                .map(
+                  (j, k) =>
+                    `<div><span>${k === 3 && spec.family === 'pistol' ? 'Dosseret' : shelves[k][0]}</span><b>${partName(saved, k, j)}</b></div>`,
+                )
+                .join('')}</details>`
+            : ''
+        }
+        ${
+          saved
+            ? `<div class="bench-actions">
+          <button data-action="plan-load${i}" ${same ? 'disabled' : ''}>Équiper</button>
+          <button data-action="plan-rename${i}">Renommer</button></div>
+          <details><summary>Modifier la sauvegarde</summary>
+          <button data-action="plan-save${i}">Remplacer par l’arme équipée</button>
+          <button data-action="plan-remove${i}">Supprimer la configuration</button></details>`
+            : `<button data-action="plan-save${i}">Enregistrer l’arme équipée</button>`
+        }
+      </section>`
+      })
+      .join('')}</div>
+    <p id="plan-result" role="status">Trois emplacements par arme, conservés dans le profil de ce navigateur.</p>
+    <div class="bench-actions"><button data-action="workshop">Retour à l’atelier</button><button class="primary" data-action="range">Essayer au stand</button></div>
+  </div>`
 }

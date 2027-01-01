@@ -96,6 +96,14 @@ export function move(body, dx, dz, cabin, g) {
   }
   const map = space(g)
   const r = body.radius
+  if (map.solid) {
+    const n = Math.max(1, Math.ceil(Math.max(Math.abs(dx), Math.abs(dz)) / 0.19))
+    for (let i = 0; i < n; i++) {
+      if (!map.solid(body.x + dx / n, body.z, r)) body.x += dx / n
+      if (!map.solid(body.x, body.z + dz / n, r)) body.z += dz / n
+    }
+    return
+  }
   const limit = bounds - r
   // Blast impulses and vehicles must not tunnel through glass.
   const steps = Math.max(1, Math.ceil(Math.max(Math.abs(dx), Math.abs(dz)) / 0.24))
@@ -140,6 +148,7 @@ export function clear(a, b, startHeight, endHeight, padding = 0, g) {
   const minZ = Math.min(a.z, b.z) - padding,
     maxZ = Math.max(a.z, b.z) + padding
   const map = space(g)
+  if (map.visible) return map.visible(a, b, startHeight, endHeight, padding)
   const nearby =
     Math.max(Math.abs(dx), Math.abs(dz)) + padding < 2
       ? (map.cells[bucket(a.x) + bucket(a.z) * stride] ?? map.boxes)
@@ -210,7 +219,9 @@ export function traceCover(g, a, b, from, to, padding = 0) {
 // Search expanding square rings, retaining the nearest Euclidean cell. This
 // avoids rescanning every street when a spawn happens to lie inside a building.
 export function street(x, z, g) {
-  const road = space(g).road
+  const map = space(g)
+  if (map.street) return map.street(x, z)
+  const road = map.road
   const cx = Math.round(clamp(x, -bounds, bounds)),
     cz = Math.round(clamp(z, -bounds, bounds))
   if (road[index(cx, cz)]) return { x: cx, z: cz }
@@ -281,6 +292,7 @@ export function walkingSpace(g) {
 // One reverse flood per shared target. A broken or built barrier invalidates
 // the field immediately, even for an otherwise stationary goal.
 export function navigator(match) {
+  if (match?.baseSpace?.navigate) return match.baseSpace.navigate()
   const next = new Int32Array(size),
     queue = new Int32Array(size)
   let goal = -1,

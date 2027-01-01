@@ -116,7 +116,8 @@ const subject = (s) => (s.transfer ? s.transfer.name : channels[s.index].name)
 // reste facultative et ne change pas les conditions de victoire de la partie.
 export function hospitalTransfer(g) {
   const patient = g.flightReport?.transfer
-  if (!patient || !['classic', 'signal', 'horde'].includes(g.mode) || g.sos) return
+  const team = g.mode === 'coop' && !g.assault && g.operation === 'port'
+  if (!patient || (!team && !['classic', 'signal', 'horde'].includes(g.mode)) || g.sos) return
   const { id, litter } = patient
   const name = ['Lina', 'Marc', 'Inès', 'Samir'][litter - 1]
   const where = street(g.player.x - 4, g.player.z + 6, walkingSpace(g))
@@ -126,6 +127,10 @@ export function hospitalTransfer(g) {
     phase: 'search',
     time: 0,
     nextHit: 0,
+  }
+  if (team) {
+    g.sos.team = true
+    Object.assign(g.sos.ally, { slot: -1, vy: 0, down: 1, seated: 1, car: null })
   }
   note(g, 'Aster 07 · ' + name + ' au repère SOS · Transfert facultatif')
 }
@@ -140,6 +145,16 @@ export function rescueGoal(g) {
   if (!dest) return ''
   const name = subject(s)
   const meters = Math.ceil(distance(g.player, dest)) + ' m'
+  if (s.team) {
+    if (s.time > 0) return 'Saint-Roch · ' + name + ' · ' + Math.ceil(5 - s.time) + ' s'
+    const a = s.ally
+    if (a.car != null)
+      return distance(g.player, dest) <= 16
+        ? 'Arrêt · Décharger ' + name + ' à l’arrière de l’ambulance'
+        : name + ' à bord · Saint-Roch · ' + meters
+    if (a.carryPose) return name + ' · Saint-Roch · ' + meters
+    return 'SOS · Porter ' + name + ' · ' + Math.ceil(distance(a, g.player)) + ' m'
+  }
   if (s.phase === 'search') return 'SOS · Retrouvez ' + name + ' · ' + meters
   if (!s.ally.hp) return 'Relevez ' + name + ' · ' + meters
   if (s.transfer && s.time > 0) return 'Admission · ' + name + ' · ' + Math.ceil(5 - s.time) + ' s'
@@ -151,6 +166,7 @@ export function rescueGoal(g) {
 const note = (g, text) => g.events.push({ type: 'radio', text })
 export function helpContact(g, input) {
   const s = g.sos
+  if (s?.team) return false
   if (
     !s ||
     s.phase === 'saved' ||

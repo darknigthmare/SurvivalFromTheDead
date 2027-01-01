@@ -74,7 +74,7 @@ export function patientSupport(actor) {
 // All three networked models have the same yaw and time, with the two
 // carriers at ±1.15 m. Shared springs keep wrists and handles in phase.
 export function transport(b, pose, time, breath, lift) {
-  b.receiver.scale.setScalar(0.0001)
+  b.receiver?.scale.setScalar(0.0001)
   if (pose === 'front' || pose === 'rear') {
     const front = pose === 'front'
     b.chest.rotation.x = -0.113 + 0.014 * breath
@@ -82,7 +82,7 @@ export function transport(b, pose, time, breath, lift) {
     if (front) b.pack.scale.z = 0.53
     for (const s of sides) liftWrist(b, s, s * 0.327, 0.836 + lift, front ? 0.038 : -0.035)
   } else if (pose === 'stretcher') {
-    b.pack.scale.setScalar(0.0001)
+    b.pack?.scale.setScalar(0.0001)
     b.hips.position.set(0, 0.965 + lift, -0.006)
     b.hips.rotation.set(Math.PI / 2, 0, 0)
     b.chest.rotation.set(0.019 * breath + 0.027, 0, 0.013)
@@ -100,7 +100,7 @@ export function transport(b, pose, time, breath, lift) {
     liftWrist(b, -1, -0.38, 1.39 + lift, 0.114)
     liftWrist(b, 1, 0.412, 1.418 + lift, 0.161)
   } else if (pose === 'shouldered') {
-    b.pack.scale.setScalar(0.0001)
+    b.pack?.scale.setScalar(0.0001)
     b.hips.position.set(-0.1, 1.559 + lift, 0.203)
     b.hips.quaternion.set(-0.5, -0.5, -0.5, 0.5)
     b.chest.rotation.set(-0.244 + 0.022 * breath, 0, 0.091)

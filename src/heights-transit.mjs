@@ -222,6 +222,15 @@ export function roadGate(g, input = {}) {
     return false
   const e = portals.find((s) => distance(p, up ? s : s.entry) < (g.vehicle ? 6.28 : 3.63))
   if (!e) return false
+  if (
+    up &&
+    g.sos?.team &&
+    g.sos.ally.car != null &&
+    g.squad.some((q) => !q.left && q.vehicleId === g.sos.ally.car)
+  ) {
+    g.prompt = { action: 'use', text: 'Déchargez le patient d’Aster avant l’A7' }
+    return true
+  }
   const team = crew(g),
     origin = up ? e : e.entry
   const count = team.filter((member) => ready(g, member, origin)).length

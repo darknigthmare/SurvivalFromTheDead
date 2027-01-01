@@ -2,11 +2,11 @@
 
 Jeu de survie et d’extraction en 3D, en français. Préparez votre équipement au refuge, traversez la soute d’un cargo contaminé par le NEX-13 et sautez sur le port de Massilia. Les tirs attirent des hordes qui circulent entre les obstacles. Vous pouvez les détourner, les combattre ou prendre une autre rue. Aucun cercle de dégâts ne vous force à avancer.
 
-Massilia 0.10 propose **quatorze modes solo**, **Escouade PvE de deux à quatre**, **PvP de deux à huit** par équipes équilibrées et **46 contrats**. Le port de 220 × 190 m, les Hautes-Terres de 208 × 208 m et la ligne M2 à trois stations se jouent en solo et en équipe. Pour les ombres dynamiques et les reflets du ciel, choisissez **Paramètres → Qualité graphique → Haute**. Le jeu à 100 dans la même partie, les autres régions et le photoréalisme restent des objectifs de la [bible du jeu](docs/GAME_BIBLE.md).
+Massilia 0.11 propose **15 modes solo et 52 contrats**. Les expéditions se jouent à deux, trois ou quatre. Deux camps peuvent aussi se disputer le carrefour ou les places de la dernière vedette. Pour les ombres dynamiques et les reflets du ciel, choisissez **Paramètres → Qualité graphique → Haute**. Le photoréalisme et les parties longues à 100 restent des objectifs de la [bible du jeu](docs/GAME_BIBLE.md).
 
 ## Jouer
 
-[**Jouer à la version publiée sur Vercel**](https://survival-from-the-dead.vercel.app) · Le site statique distribue le jeu solo. Le quota quotidien a bloqué la publication précédente. Le lien public ne distribue pas encore la 0.10. Les paquets de la 0.10 contiennent le saut HALO, Paris et l’armurerie complète. Pour le jeu en équipe, voir [le serveur local](#jouer-à-plusieurs-sur-le-réseau-local).
+Le [site Vercel](https://survival-from-the-dead.vercel.app) distribue une version antérieure. Le quota quotidien a bloqué la dernière publication. Pour jouer à la 0.11, ouvrez le HTML autonome ou utilisez [le serveur local](#jouer-à-plusieurs-sur-le-réseau-local).
 
 Utilisez un navigateur récent compatible **WebGL 2**, avec l’accélération graphique activée. Si vous avez téléchargé la distribution, décompressez l’archive et ouvrez `index.html`. Si le navigateur limite les fichiers locaux ou la sauvegarde, lancez la commande suivante dans le dossier décompressé, puis ouvrez [le jeu local](http://127.0.0.1:4173).
 
@@ -31,13 +31,21 @@ Pour appeler le bateau, dépassez le Quai Nord et poursuivez jusqu’à la balis
 | Sauvetage | Choisir un contact, le rejoindre, l’escorter et défendre le rendez-vous avant de s’extraire. |
 | Ground Zero | Partir sans munitions, plaques ni soins. Frapper avec F et fouiller. |
 | Sans répit | Partir dès la quatrième vague ou prolonger la sortie pour battre son record. |
+| [Terre 1:1](docs/TERRE.md) | Choisir un secteur du globe, activer deux postes parmi trois puis défendre X. |
 | [Last Republic](docs/PARIS.md) | Récupérer le récepteur à Paris, rétablir une ou deux fréquences et quitter les quais. |
 | White Death | Sauter dans les Alpes et extraire Noor avec le registre par la télécabine ou l’héliport. |
 | Dernière consigne | Descendre sous les douanes après le relais, rétablir le courant et extraire le dossier. |
+| [Dernière vedette](docs/DERNIERE-VEDETTE.md) | Sauter de deux cargos rivaux et conserver une place au ponton. |
 | Escouade · PvP | Contrôler le carrefour ou neutraliser des adversaires. Viser 35 points. |
 | Escouade · Expédition | Sauter ensemble et défendre la même sortie pendant 8 secondes. |
 
-### Explorer la 0.10
+### Explorer la 0.11
+
+- Choisissez **Mode de jeu → Terre 1:1**. Le globe donne accès à New York, Monaco, Utrecht et Berlin. Les rues et les emprises viennent des contributeurs OpenStreetMap sous [ODbL 1.0](https://www.openstreetmap.org/copyright). Le [guide Terre](docs/TERRE.md) précise les limites et les sources. La base est téléchargeable dans le menu du globe.
+- Entrez dans le [journal du refuge](docs/CARRIERES.md) pour suivre trois carrières et recouper les indices de Noor. À Paris, rejoignez le nord par la Seine ou choisissez une extraction courte au quai B.
+- Dans [Dernière vedette](docs/DERNIERE-VEDETTE.md), les deux équipes se partagent moins de sièges que de survivants. Les formats 16, 32, 64 et 100 sont expérimentaux. La mesure locale simule les connexions, sans leur rendu.
+- En expédition, votez pour Aster 07 et le port pour retrouver le patient au SOS. La commande de portage permet de charger le brancard dans l’ambulance. Voir [Escouade](docs/ESCOUADE.md).
+- Enregistrez trois plans par arme dans l’atelier. Essayez vos modifications sur la cible au stand solo. Consultez la dispersion des dix derniers tirs.
 
 - [Vol et parachute](docs/VOL.md) décrivent la séquence en temps réel, la position du saut et la mission facultative du blessé d’Aster 07.
 - [Armurerie](docs/ARMES.md) présente les 24 armes, le choix des pièces et les commandes de l’atelier 3D.
@@ -127,7 +135,7 @@ Le mode **Héberger et jouer** permet de jouer sur l’ordinateur qui fait tourn
 
 **Marché et compte** donne accès aux annonces, aux achats et à la liaison d’un deuxième appareil. Pour vendre, rapportez des ressources dans le casier de l’hôte. Un service Node.js avec reprise automatique et une [configuration Docker](docs/HEBERGEMENT.md) permettent de conserver le salon sur une machine allumée.
 
-Le lien est destiné au réseau de confiance. Le serveur HTTP n’ouvre aucun port sur le routeur. Les bilans d’équipe sont enregistrés dans `.massilia` sur l’hôte. L’identifiant privé nécessaire pour les retrouver est conservé dans le navigateur, par adresse de serveur. Une perte de connexion en jeu réserve le siège pendant 12 s. Une sortie sur invitation peut être reprise. Pendant le jeu, tapez **S** puis Entrée dans le terminal de l’hôte. Copiez le fichier `Relais.massilia` à côté des lanceurs dans une distribution 0.10 vierge sur le nouveau PC. Lancez `Reprendre.cmd` ou `sh Reprendre.command` puis partagez le nouveau lien et rejoignez dans le même ordre. Les bilans individuels restent sur le premier hôte. Le serveur doit encore compter au moins deux participants pour sauvegarder le groupe.
+Le lien est destiné au réseau de confiance. Le serveur HTTP n’ouvre aucun port sur le routeur. Les bilans d’équipe sont enregistrés dans `.massilia` sur l’hôte. L’identifiant privé nécessaire pour les retrouver est conservé dans le navigateur, par adresse de serveur. Une perte de connexion en jeu réserve le siège pendant 12 s. Une sortie sur invitation peut être reprise. Pendant le jeu, tapez **S** puis Entrée dans le terminal de l’hôte. Copiez le fichier `Relais.massilia` à côté des lanceurs dans une distribution 0.11 vierge sur le nouveau PC. Lancez `Reprendre.cmd` ou `sh Reprendre.command` puis partagez le nouveau lien et rejoignez dans le même ordre. Les bilans individuels restent sur le premier hôte. Le serveur doit encore compter au moins deux participants pour sauvegarder le groupe.
 
 Sur invitation, votez pour un projet du **Poste Nord** avant le départ. Rejoignez à pied le repère **R** et défendez la radio 22 secondes pour obtenir des matériaux et des munitions. Le poste évolue d’une partie à l’autre chez l’hôte. Le [guide d’équipe](docs/ESCOUADE.md) explique le portage des blessés, les attaques et le métro.
 
@@ -183,13 +191,14 @@ npm run serve:coop
 
 ## Publier sur Vercel
 
-Pour un déploiement depuis Git, importez le dépôt dans Vercel à sa racine. Sélectionnez une révision contenant Massilia. Tant que la PR n’est pas fusionnée, la version 0.10 se trouve sur la branche `feature/massilia-09`. Le fichier `vercel.json` configure `npm ci`, la compilation Vite et le dossier public `dist-web`. Le solo fonctionne en hébergement statique. Pour jouer en Escouade depuis Vercel, hébergez le serveur Node.js sur un service capable de maintenir les connexions WebSocket. Définissez `VITE_COOP_URL` avec son adresse complète `wss://…/escouade` avant de compiler le client et `COOP_ORIGIN` avec l’origine HTTPS exacte du site sur le serveur. Une nouvelle adresse de déploiement possède son propre stockage local.
+Pour un déploiement depuis Git, importez le dépôt dans Vercel à sa racine. Sélectionnez une révision contenant Massilia. Tant que la PR n’est pas fusionnée, la version 0.11 se trouve sur la branche `feature/massilia-09`. Le fichier `vercel.json` configure `npm ci`, la compilation Vite et le dossier public `dist-web`. Le solo fonctionne en hébergement statique. Pour jouer en Escouade depuis Vercel, hébergez le serveur Node.js sur un service capable de maintenir les connexions WebSocket. Définissez `VITE_COOP_URL` avec son adresse complète `wss://…/escouade` avant de compiler le client et `COOP_ORIGIN` avec l’origine HTTPS exacte du site sur le serveur. Une nouvelle adresse de déploiement possède son propre stockage local.
 
 Pour vérifier la version web avant publication, exécutez les deux commandes suivantes.
 
 ```sh
 npm run build:web
 npm run smoke -- --web
+npm run smoke -- --web --earth
 ```
 
 Le test sert le HTML et les fichiers de `dist-web/assets` avec leurs types MIME. La version web met en cache les ressources dont le nom contient une empreinte et conserve le HTML actualisable. Pour publier depuis une copie locale du dépôt avec un compte Vercel autorisé, lancez `npx vercel --prod` depuis sa racine.

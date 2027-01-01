@@ -93,7 +93,7 @@ export function createParisBasement(parent, textures, economy) {
   }
 }
 
-function planeTrees(parent, b, random) {
+export function planeTrees(parent, b, random, positions = trees) {
   const leaf = paint(512, 512, (c, w, h) => {
     c.translate(w * 0.5, h * 0.5)
     for (let i = 0; i < 118; i++) {
@@ -124,11 +124,11 @@ function planeTrees(parent, b, random) {
   const crowns = new T.InstancedMesh(
     new T.PlaneGeometry(1, 1),
     new T.MeshLambertMaterial({ map: leaf, alphaTest: 0.47, side: T.DoubleSide }),
-    trees.length * 10,
+    positions.length * 10,
   )
   let k = 0
   const t = new T.Object3D()
-  for (const { x, z } of trees) {
+  for (const { x, z, scatterZ = z } of positions) {
     const h = 4.46 + random() * 1.97
     b.pipe(x, h * 0.5, z, 0.49, h, 0x645240, 'rough')
     for (let i = 0; i < 5; i++) {
@@ -152,7 +152,7 @@ function planeTrees(parent, b, random) {
       b.box(
         x + (random() - 0.5) * 5,
         0.012,
-        z + (random() - 0.5) * 5,
+        scatterZ + (random() - 0.5) * 5,
         0.12,
         0.021,
         0.21,

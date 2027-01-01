@@ -262,11 +262,13 @@ function wake() {
   return mesh
 }
 
-export function rescueBoat(city, textures, exit) {
+// The Seine dock faces south, the port dock faces north.
+export function rescueBoat(city, textures, exit, bank = 1) {
   const pier = new T.Group(),
     waterline = new T.Group(),
     boat = new T.Group()
   pier.position.set(exit.x, 0, exit.z)
+  if (bank < 0) pier.rotation.y = Math.PI
   pontoon(pier, textures)
   launch(boat, textures)
   const trail = wake()
@@ -286,12 +288,12 @@ export function rescueBoat(city, textures, exit) {
   boat.add(beacon)
   waterline.visible = false
   return (time, extraction) => {
-    waterline.visible = extraction?.exit?.kind === 'boat'
+    waterline.visible = bank < 0 ? !!extraction : extraction?.exit?.kind === 'boat'
     if (!waterline.visible) return
-    const a = (1 - T.MathUtils.clamp(extraction.progress, 0, 1)) ** 1.65
+    const a = (1 - T.MathUtils.clamp(extraction.progress ?? 0, 0, 1)) ** 1.65
     // Tangent of the curved approach, finishing parallel to the quay.
-    waterline.position.set(exit.x - 0.48 + 32 * a, -2, exit.z - 18.2 - 54 * a * a)
-    waterline.rotation.y = Math.atan2(-32, 108 * a)
+    waterline.position.set(exit.x - 0.48 * bank + 32 * a, -2, exit.z - bank * (18.2 + 54 * a * a))
+    waterline.rotation.y = Math.atan2(-32, 108 * bank * a)
     const speed = Math.min(1, 2.5 * Math.sqrt(a))
     boat.position.y = 0.069 * Math.sin(2.83 * time) + 0.115 * speed
     boat.rotation.set(

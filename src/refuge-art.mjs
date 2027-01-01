@@ -687,6 +687,12 @@ export function createShelter(scene, fixtures, target) {
       obj.material.emissiveIntensity = 0.76
     }
   }
+  // Only refresh the holes on a new shot. All three paper cards share
+  // a geometry and two materials. The cut in the paper has a light rim.
+  const holeGeo = new T.CircleGeometry(0.012, 8)
+  const holeMaterials = [0xe3d3bb, 0x11151b].map((color) => new T.MeshBasicMaterial({ color }))
+  const stamp = new T.Matrix4()
+  let previousSeries, previousShots
   const targets = []
   const paper = new T.MeshBasicMaterial({ map: maps.target })
   const card = new T.PlaneGeometry(1.17, 1.17)
@@ -699,7 +705,14 @@ export function createShelter(scene, fixtures, target) {
     rail.position.set(0, 1.28, -0.05)
     mesh.add(rail)
     root.add(mesh)
-    targets.push({ lane, mesh })
+    const marks = holeMaterials.map((material) => {
+      const holes = new T.InstancedMesh(holeGeo, material, 120)
+      holes.frustumCulled = false
+      holes.count = 0
+      mesh.add(holes)
+      return holes
+    })
+    targets.push({ lane, mesh, marks })
   }
   const ambient = new T.HemisphereLight(0xffece0, 0xb6cfdf, 1.14)
   const key = new T.DirectionalLight(0xffcb95, 1.35)
@@ -742,8 +755,26 @@ export function createShelter(scene, fixtures, target) {
   function update(time, phase, extraction, game) {
     refreshBay(game)
     refreshBoard(game?.base)
-    for (const { lane, mesh } of targets) {
-      const { x, y, z } = target(lane, time)
+    const series = game?.range?.series
+    const refresh = previousSeries !== series || previousShots !== game?.shots
+    previousSeries = series
+    previousShots = game?.shots
+    for (const { lane, mesh, marks } of targets) {
+      const { x, y, z } = target(lane, time, !!series)
+      if (refresh) {
+        const points = series?.flat().filter((pt) => pt.lane === lane) || []
+        marks.forEach((holes, i) => {
+          holes.count = Math.min(points.length, holes.instanceMatrix.count)
+          const scale = i ? 0.79 : 1
+          for (let j = 0; j < holes.count; ++j) {
+            const pt = points[j]
+            stamp.makeScale(scale, scale, 1).setPosition(pt.x, pt.y, i ? 0.007 : 0.004)
+            holes.setMatrixAt(j, stamp)
+          }
+          holes.instanceMatrix.needsUpdate = true
+          holes.visible = holes.count > 0
+        })
+      }
       mesh.position.set(x, y, z)
       mesh.visible = !game?.watch
     }

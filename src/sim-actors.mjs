@@ -302,7 +302,7 @@ function separate(a, grid) {
 
 export function updateActors(g, dt) {
   assignBreaches(g)
-  const grid = g.actors.length > 40 ? neighbors(g) : null
+  const grid = g.actors.length > 40 && !g.earth ? neighbors(g) : null
   const cabin = g.phase === 'plane'
   for (let i = g.actors.length - 1; i >= 0; --i) {
     const a = g.actors[i]

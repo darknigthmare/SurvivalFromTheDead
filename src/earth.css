@@ -1,0 +1,145 @@
+dialog:has(.atlas) {
+  width: min(980px, 95vw);
+  background: #101618;
+}
+.atlas {
+  display: grid;
+  grid-template-columns: 1.28fr 1fr;
+  gap: 25px;
+  align-items: center;
+}
+.atlas figure {
+  position: relative;
+  margin: 0;
+  background: linear-gradient(130deg, #14272d, #070e11);
+  border: 1px solid #ffffff20;
+}
+#globe {
+  display: block;
+  width: 100%;
+  margin: 36px 0;
+  cursor: grab;
+  touch-action: none;
+}
+#globe:active {
+  cursor: grabbing;
+}
+.atlas figcaption,
+#geo-fix,
+.geo-credit,
+.atlas em {
+  font:
+    500 11px/1.6 'IBM Plex Mono',
+    monospace;
+  color: #98bec6;
+}
+.atlas figcaption,
+#geo-fix {
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  letter-spacing: 1px;
+}
+.atlas figcaption {
+  top: 12px;
+  display: flex;
+  justify-content: space-between;
+}
+#geo-fix {
+  bottom: 12px;
+}
+#geo-list {
+  margin: 10px 0 16px;
+}
+#geo-list button {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 14px;
+  text-align: left;
+  background: #192125;
+  border: 1px solid #ffffff18;
+  color: #eee;
+  margin: 5px 0;
+}
+#geo-list [aria-pressed='true'] {
+  border-color: #ff7938;
+  background: #3a271f;
+}
+#geo-list button:hover {
+  border-color: #f8ccad;
+}
+#geo-list span {
+  font:
+    12px 'IBM Plex Mono',
+    monospace;
+  color: #ffa670;
+}
+#geo-list b {
+  font:
+    600 19px/1 'Barlow Condensed',
+    sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+#geo-list small {
+  display: block;
+  color: #a6acaf;
+  font-size: 12px;
+  margin-top: 5px;
+}
+#geo-list em {
+  margin-left: auto;
+}
+.atlas-list .primary {
+  width: 100%;
+  margin-top: 12px;
+}
+.geo-credit a,
+.geo-credit #database {
+  font: inherit;
+  text-decoration: underline;
+  color: #bfdbdc;
+  padding: 0;
+  background: none;
+  border: none;
+  min-height: 0;
+}
+.geo-credit {
+  margin-top: 14px;
+  color: #a9adb0;
+}
+@media (max-width: 740px) {
+  .atlas {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+  #globe {
+    width: min(74%, 260px);
+    margin: 29px auto;
+  }
+  #geo-fix {
+    font-size: 9px;
+  }
+  #geo-list {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px;
+  }
+  #geo-list button {
+    margin: 0;
+    padding: 9px;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  #geo-list b {
+    font-size: 16px;
+  }
+  #geo-list span {
+    display: none;
+  }
+  #geo-list em {
+    margin-left: 0;
+  }
+}

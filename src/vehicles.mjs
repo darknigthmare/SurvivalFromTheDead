@@ -1,3 +1,4 @@
+import { perks } from './careers.mjs'
 import { bounds, districts } from './world-layout.mjs'
 import { clamp, distance, clear, street, move } from './sim-space.mjs'
 import { coverAt, damageCover } from './sim-cover.mjs'
@@ -84,7 +85,7 @@ function service(g, v, repair) {
   if (repair ? [v.hp, v.engine, v.tank, ...v.wheels].every((n) => n === 100) : v.fuel >= 100)
     return notify(g, repair ? 'Véhicule intact' : 'Réservoir plein')
   if (!g[item] && !consume(g.raid.bag, 'parts', 2)) return notify(g, 'Il faut 2 pièces')
-  g[item] = false
+  g[item] = g[item] === 2 ? true : false
   if (repair) {
     for (const key of ['hp', 'engine', 'tank']) v[key] = Math.min(100, v[key] + 60)
     v.wheels.fill(100)
@@ -246,7 +247,12 @@ function simulate(g, input, dt) {
     for (const d of districts) {
       if (Math.abs(d.x - p.x) >= d.w / 2 || Math.abs(d.z - p.z) >= d.d / 2 || visited.includes(d.id)) continue
       visited.push(d.id)
-      notify(g, d.name + ' · Secteur reconnu', 'message', p)
+      notify(
+        g,
+        d.name + (g.depots?.includes(d.id) ? ' · Dépôt de secours' : ' · Secteur reconnu'),
+        'message',
+        p,
+      )
     }
   }
   for (const v of g.vehicles) {
@@ -271,17 +277,23 @@ export function fieldHooks(base = {}) {
       g.vehicles = []
       g.vehicle = null
       initRider(g.player)
-      if (g.mode === 'hardcore' || g.mode === 'coop') return
+      if (['hardcore', 'coop', 'infected', 'zero'].includes(g.mode)) return
+      g.depots = Object.keys(base.routes ?? {}).filter((id) => base.routes[id] === 2)
       g.repair = g.tank = base.garage
       g.duty = base.duty
       if (base.arsenal) g.player.reserve += g.player.ammo
       if (g.duty === 'quartermaster') add(g.raid.bag, 'parts', 4)
+      perks(g, base)
     },
     land(g) {
       const bodies = g.squad ?? [g.player]
       g.vehicles = parking().filter((v) => !bodies.some((p) => !p.left && overlaps(v, p, 0.6)))
       for (const d of districts) {
         const loc = street(d.x, d.z, g)
+        if (g.depots?.includes(d.id)) {
+          const second = street(d.x + 4, d.z - 4, g)
+          placeCrate(g, d.id === 'hospital' ? 'medical' : d.id === 'police' ? 'ammo' : 'supply', second)
+        }
         placeCrate(g, { hospital: 'medical', police: 'ammo', market: 'supply', metro: 'treasure' }[d.id], loc)
       }
     },

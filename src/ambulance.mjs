@@ -5,7 +5,7 @@ import { overlaps, local } from './vehicle-impact.mjs'
 // Une civière par véhicule. Le numéro de place et l'horloge de soin sont
 // dans l'état partagé, y compris si l'hôte migre en cours de réanimation.
 export function clinicReady(v) {
-  return v.hp > 0 && v.clinic?.kits > 0 && v.clinic.patient == null
+  return v.hp > 0 && v.clinic?.kits > 0 && v.clinic.patient == null && !v.clinic.evacuee
 }
 export function loadingBay(g, p) {
   return g.vehicles.find(

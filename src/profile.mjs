@@ -1,3 +1,5 @@
+import { promote, recount } from './careers.mjs'
+import { readPlans } from './weapon-plans.mjs'
 import { readMods, selectGun } from './armory.mjs'
 import { channels } from './channels.mjs'
 import { lastBag, readIdentity, tracksIdentity } from './identity.mjs'
@@ -8,6 +10,11 @@ export const modes = {
     'Survie classique',
     'Solo  ·  PvPvE',
     'Affrontez sept rivaux IA et les infectés. Partez avec le butin ou restez le dernier en vie.',
+  ],
+  earth: [
+    'Terre 1:1',
+    'Opération  ·  Monde',
+    'Quatre secteurs terrestres. Récupérez deux signaux et ralliez la zone d’évacuation sur des rues à échelle réelle.',
   ],
   paris: [
     'Last Republic',
@@ -139,6 +146,18 @@ export const contracts = [
   ['Cordée', 'Quitter la montagne en escouade', 'teamAlps', 1, 400],
   ['Cellule de crise', 'Récupérer le dossier des douanes en escouade', 'teamVault', 1, 400],
   ['Du ciel aux urgences', 'Confier un blessé d’Aster 07 à Saint-Roch', 'admissions', 1, 330],
+  ['La Terre répond', 'Relier les quatre secteurs de Terre 1:1', 'network', 4, 1250],
+  ['Rive droite', 'Activer le poste de coordination et partir au nord', 'northBank', 1, 460],
+  ['Tous à bord', 'Quitter la rive droite en équipe', 'riverTeam', 1, 650],
+  ['Retour de service', 'Former les trois spécialistes au niveau 6', 'veterans', 3, 850],
+  [
+    'Le vol fantôme',
+    'Recouper le registre de Noor, les deux fréquences et les archives C à Monaco',
+    'alpineFile',
+    3,
+    980,
+  ],
+  ['La ville reprend vie', 'Ouvrir les quatre dépôts de quartier', 'restored', 4, 680],
 ]
 export const upgrades = {
   vest: ['Plaques balistiques', '+25 d’armure au prochain départ', 80],
@@ -177,6 +196,7 @@ export function profile(data = {}) {
   const p = {
     credits: 250,
     mods: {},
+    plans: {},
     vaults: 0,
     evidence: 0,
     alpine: 0,
@@ -233,6 +253,14 @@ export function profile(data = {}) {
     insurance: false,
     flight: 'cargo',
     mode: 'classic',
+    sector: 'nyc',
+    uplinks: [],
+    network: 0,
+    alpineFile: 0,
+    veterans: 0,
+    restored: 0,
+    northBank: 0,
+    riverTeam: 0,
     weapon: 'rifle',
     vest: false,
     kit: false,
@@ -264,7 +292,9 @@ export function profile(data = {}) {
     if (typeof p[k] === 'number' && k in data) p[k] = count(data[k])
     if (typeof p[k] === 'boolean' && k in data) p[k] = data[k] === true
   }
+  recount(p)
   p.mods = readMods(data.mods)
+  p.plans = readPlans(data.plans)
   p.intel = channels.map((c) => c.index).filter((i) => Array.isArray(data.intel) && data.intel.includes(i))
   p.reports = p.intel.length
   if (!channels[p.channel]) p.channel = 0
@@ -272,6 +302,10 @@ export function profile(data = {}) {
     (id) => Array.isArray(data.districts) && data.districts.includes(id),
   )
   p.explored = p.districts.length
+  const ids = ['nyc', 'monaco', 'utrecht', 'berlin']
+  if (ids.includes(data.sector)) p.sector = data.sector
+  p.uplinks = ids.filter((k) => Array.isArray(data.uplinks) && data.uplinks.includes(k))
+  p.network = p.uplinks.length
   if (Object.hasOwn(modes, data.mode)) p.mode = data.mode
   if (['civil', 'aid'].includes(data.flight)) p.flight = data.flight
   p.weapon = selectGun(data.weapon)
@@ -319,6 +353,7 @@ export function loadout(p) {
   return {
     weapon: p.weapon,
     mode: p.mode,
+    sector: p.sector,
     mods: p.mods,
     flight: coop ? 'cargo' : p.flight,
     archive: p.archives,
@@ -357,7 +392,15 @@ export function record(p, g) {
     p.reports = p.intel.length
   }
   if ((won || evac) && g.halo && g.player?.descent?.openedAt && !g.player.descent.automatic) ++p.manualDrops
-  if (evac && g.mode === 'paris' && g.paris?.receiver) {
+  if (evac && g.earth?.recovered.length >= 2 && !p.uplinks.includes(g.earth.id)) {
+    p.uplinks.push(g.earth.id)
+    p.network = p.uplinks.length
+  }
+  if (evac && g.paris?.river && g.paris.relayed) {
+    ++p.northBank
+    if (g.mode === 'coop') ++p.riverTeam
+  }
+  if (evac && g.paris?.receiver) {
     ++p.capital
     if (g.paris.double) ++p.duplex
   }
@@ -423,5 +466,5 @@ export function record(p, g) {
   p.loot += secured
   const bonus = won ? 200 : evac ? 50 : 0
   p.credits += secured + bonus
-  return { secured, bonus, recovered, archive }
+  return { secured, bonus, recovered, archive, progress: promote(p, g) }
 }

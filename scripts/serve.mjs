@@ -38,7 +38,7 @@ if (resume || (permanent && existsSync(relayPath))) {
 }
 const size =
   (permanent ? saved?.g.squad.length : saved?.g.squad.filter((p) => !p.left).length) ??
-  Number(['2', '3', '4', '6', '8'].find((n) => process.argv.includes(n)) || 2)
+  Number(['2', '3', '4', '6', '8', '16', '32', '64', '100'].find((n) => process.argv.includes(n)) || 2)
 const { key, code } = credentials(dir, permanent)
 const invitation = listen ? '?salon=' + code + size + '#cle=' + key : ''
 const origin = process.env.MASSILIA_ORIGIN
@@ -63,7 +63,7 @@ const serve = async (req, res) => {
   const path = req.url.split('?')[0]
   if (path === '/sante' && req.method === 'GET') {
     res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' })
-    return res.end(JSON.stringify({ version: '0.10', ready: true }))
+    return res.end(JSON.stringify({ version: '0.11', ready: true }))
   }
   if (path === '/marche' && listen) return market(req, res)
   if (path === '/poste' && listen && req.method === 'GET') {

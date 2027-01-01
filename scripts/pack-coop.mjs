@@ -19,7 +19,7 @@ for (const path of ['dist-web', 'node_modules/ws']) {
 const windows = [
   '@echo off',
   'cd /d "%~dp0"',
-  'echo MASSILIA 0.10 - HEBERGER ET JOUER',
+  'echo MASSILIA 0.11 - HEBERGER ET JOUER',
   'choice /c 23468 /n /m "Nombre de joueurs [2,3,4 ou 6,8 en PvP] : "',
   'set /a N=%errorlevel%+1',
   'if "%N%"=="6" set N=8',
@@ -36,7 +36,7 @@ await writeFile(folder + '/Jouer.cmd', windows.join('\r\n'))
 const resumeWindows = [
   windows[0],
   windows[1],
-  'echo MASSILIA 0.10 - REPRISE',
+  'echo MASSILIA 0.11 - REPRISE',
   ...windows.slice(7).map((line) => line.replace('--listen %N%', '--resume')),
 ]
 await writeFile(folder + '/Reprendre.cmd', resumeWindows.join('\r\n'))
@@ -64,7 +64,7 @@ exec node scripts/serve.mjs --listen "$size"
 await writeFile(folder + '/Jouer.command', unix, { mode: 0o755 })
 await writeFile(
   folder + '/LIRE-MOI.txt',
-  `SURVIVAL FROM THE DEAD    /    MASSILIA 0.10    /    HÉBERGER ET JOUER
+  `SURVIVAL FROM THE DEAD    /    MASSILIA 0.11    /    HÉBERGER ET JOUER
 
 Un seul ordinateur héberge la partie et peut aussi jouer. Les autres rejoignent
 le salon avec un navigateur compatible WebGL 2 sur le même réseau de confiance.
@@ -96,19 +96,25 @@ le salon avec un navigateur compatible WebGL 2 sur le même réseau de confiance
 8. Sur invitation, cochez la préparation au refuge. Chaque joueur choisit son
    arme et un seul lot avec E puis valide au panneau de départ. Les objets
    extraits vont dans le navigateur ou le casier choisi sur le serveur hôte.
-9. Voix facultative. Maintenez Y pour la proximité ou U pour la radio.
+9. Voix facultative en écoute seule par défaut. En mode Parler et écouter,
+   maintenez Y pour la proximité ou U pour la radio. Dans Pause puis Voix et
+   coéquipiers, coupez une personne ou une équipe sur le canal de votre choix.
    Le micro nécessite HTTPS ou localhost. Sur un autre PC en HTTP, écoute seule.
 10. Pour passer l’A7, rejoignez la même barrière, freinez, relâchez puis appuyez
     sur E. K permet de charger un blessé à l’arrière d’une ambulance à l’arrêt.
     Le convoi s’arrête au point C. Le kit K permet de réparer l’hydravion en A.
 
-EXPÉDITION ET CARREFOUR
+EXPÉDITION, CARREFOUR ET DERNIÈRE VEDETTE
 Dans le salon, tous les membres choisissent le même format. En expédition,
 votez pour le cargo, le vol civil ou le vol humanitaire. Le premier saut
 entraîne le groupe. Au Carrefour, l’ordre d’arrivée alterne les deux camps.
 Après le cargo, marquez 35 points. Tenez le poste sans adversaire dans le
 cercle pour gagner 1 point par seconde. Chaque adversaire abattu vaut 3 points.
 La réanimation reste possible pendant les 8 secondes avant le retour automatique.
+Dans Dernière vedette, deux cargos survolent le port. E au ponton nord réserve
+une place. Tenez 16 secondes, sans quitter le quai. Les places sont individuelles.
+En expédition depuis Aster 07, K permet de porter le patient puis de le charger
+ou de le décharger derrière l’ambulance. Escortez-le jusqu’au hall Saint-Roch.
 
 MARCHÉ ET COMPTE
 Sur invitation, rapportez du butin dans le casier de cet hôte. Marché et compte
@@ -126,7 +132,7 @@ L’équipement solo reste dans le navigateur.
 CHANGER DE PC HÔTE OU REPRENDRE
 Pendant la partie sur invitation, dans la fenêtre du serveur, tapez S puis Entrée.
 Le serveur s’arrête. Conservez le fichier Relais.massilia ou copiez-le à côté du
-lanceur sur le nouveau PC, dans une nouvelle extraction du paquet 0.10. Lancez
+lanceur sur le nouveau PC, dans une nouvelle extraction du paquet 0.11. Lancez
 Reprendre.cmd ou sh Reprendre.command et partagez la nouvelle invitation.
 Rejoignez dans le même ordre pour retrouver vos places. Il faut au moins deux
 joueurs. Le dernier point automatique date normalement de moins de 5 s de jeu.

@@ -79,6 +79,8 @@ export function primary(server, squads, config) {
         slot: s.slot,
         id: (s.spare ??= randomUUID()),
         voice: !!s.voice,
+        listenOnly: !!s.listenOnly,
+        voiceRules: s.voiceRules,
       }))
     lastRoom = room
     active.send(JSON.stringify({ snapshot: encode(room), seats }))

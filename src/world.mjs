@@ -1,5 +1,9 @@
+import { createSeine } from './seine-art.mjs'
+import { clouds } from './cloud-banks.mjs'
+import { releaseTime } from './exit-path.mjs'
 import { aircraft, outskirts } from './airframe-art.mjs'
 import { flightPath, INTRO } from './halo.mjs'
+import { earthDistricts } from './earth-art.mjs'
 import { createParis, createParisBasement } from './paris-art.mjs'
 import { createAlps } from './alps-art.mjs'
 import { routeScenery } from './evac-art.mjs'
@@ -46,12 +50,15 @@ export function createWorld(scene, { night = false, economy = false } = {}) {
   scene.add(vaultRoot)
   city.add(shoring)
   let vault, streets
+  const regions = earthDistricts(scene, textures, economy)
   const capital = new T.Group()
   const sewers = new T.Group()
   scene.add(capital, sewers)
   const parisFog = new T.Fog(0xdac6b1, 21, 357)
   const tunnelFog = new T.Fog(0x132129, 3, 64)
-  let paris, basement
+  const seine = new T.Group()
+  scene.add(seine)
+  let paris, basement, bridges
   function parisSector() {
     paris ??= createParis(capital, textures, economy)
     return capital
@@ -93,6 +100,12 @@ export function createWorld(scene, { night = false, economy = false } = {}) {
   const airliner = new T.Group()
   root.add(airliner)
   const frame = aircraft(scene, textures)
+  const cloudBanks = clouds(scene, night, economy)
+  // Les trois ponts de cabine restent présents au-delà du dernier pas,
+  // même lorsque la destination possède sa propre scène et ses lumières.
+  const boarding = new T.Group()
+  boarding.add(plane, airliner)
+  scene.add(boarding)
   const suburbs = new T.Group()
   city.add(suburbs)
   let lastPlane, civil, below
@@ -107,19 +120,49 @@ export function createWorld(scene, { night = false, economy = false } = {}) {
     }
     below = null
     frame.update(game)
+    cloudBanks.update(game, settings)
+    const departing = phase === 'drop' && game.insert?.exit && releaseTime(game) <= 0.54
+    boarding.visible = !!departing || phase === 'plane'
+    if (departing) {
+      boarding.position.copy(frame.group.position)
+      const cabin = game.insert.exit.cabin
+      airliner.visible = !!cabin
+      plane.visible = !cabin
+      if (cabin) {
+        civil ??= civilCabin(airliner, textures, night, economy)
+        civil({ flight: cabin, time }, settings)
+      }
+    } else boarding.position.set(0, 0, 0)
     if (phase === 'plane' && game?.intro) time = INTRO - game.intro
     summits.visible = !!game?.alps
     vaultRoot.visible = !!game?.vault
-    capital.visible = !!game?.paris && !game.paris.below
+    seine.visible = !!game?.paris?.river
+    capital.visible = !!game?.paris && !game.paris.below && !seine.visible
     sewers.visible = !!game?.paris?.below
-    if (capital.visible || sewers.visible) {
+    const earth = regions.show(
+      game?.earth?.id ?? (phase === 'plane' && game?.mode === 'earth' ? game.sector : null),
+      game,
+    )
+    if (game?.earth) {
+      root.visible = lower.visible = false
+      lastPlane = undefined
+      parisFog.far = phase === 'drop' ? 750 : 310
+      scene.fog = parisFog
+      scene.background = parisFog.color
+      scene.environmentIntensity = 0.48
+      return
+    }
+    if (capital.visible || sewers.visible || seine.visible) {
       root.visible = lower.visible = false
       lastPlane = undefined
       parisFog.far = phase === 'drop' ? 720 : 357
       scene.fog = sewers.visible ? tunnelFog : parisFog
       scene.background = scene.fog.color
       scene.environmentIntensity = sewers.visible ? 0.12 : 0.48
-      if (sewers.visible) {
+      if (seine.visible) {
+        bridges ??= createSeine(seine, textures, economy)
+        bridges(game)
+      } else if (sewers.visible) {
         basement ??= createParisBasement(sewers, textures, economy)
         basement(game, settings)
       } else {
@@ -170,8 +213,9 @@ export function createWorld(scene, { night = false, economy = false } = {}) {
     const exterior = inCabin && game?.intro > 2.42
     const passengerFlight = !!(inCabin && game?.flight)
     if (
-      airliner.visible !== (passengerFlight && !exterior) ||
-      plane.visible !== (inCabin && !passengerFlight && !exterior)
+      !departing &&
+      (airliner.visible !== (passengerFlight && !exterior) ||
+        plane.visible !== (inCabin && !passengerFlight && !exterior))
     ) {
       airliner.visible = passengerFlight && !exterior
       lastPlane = undefined
@@ -179,7 +223,7 @@ export function createWorld(scene, { night = false, economy = false } = {}) {
     if (inCabin !== lastPlane) {
       scene.background = haze.color
       lastPlane = inCabin
-      plane.visible = inCabin && !passengerFlight && !exterior
+      if (!departing) plane.visible = inCabin && !passengerFlight && !exterior
       city.visible = !inCabin && !inHeights
       scene.fog = inCabin ? cabinHaze : haze
       // Fit the shadow map tightly to the two play spaces.
@@ -222,7 +266,8 @@ export function createWorld(scene, { night = false, economy = false } = {}) {
       if (path.op === 'alps') {
         alpine ??= createAlps(summits, textures, economy, snowFog)
         below = summits
-      } else if (path.op === 'paris') below = parisSector()
+      } else if (earth) below = earth
+      else if (path.op === 'paris') below = parisSector()
       else below = city
       below.visible = true
       if (below !== city) {
@@ -287,9 +332,11 @@ export function createWorld(scene, { night = false, economy = false } = {}) {
   }
   update(0, 'plane')
   function dispose() {
-    root.add(frame.group)
+    root.add(frame.group, boarding, cloudBanks.group)
+    regions.release(root)
     scene.remove(capital, sewers)
-    root.add(capital, sewers)
+    root.add(capital, sewers, seine)
+    bridges?.dispose()
     paris?.dispose()
     if (scene.fog === parisFog || scene.fog === tunnelFog) scene.fog = oldFog
     if (scene.background === parisFog.color || scene.background === tunnelFog.color)

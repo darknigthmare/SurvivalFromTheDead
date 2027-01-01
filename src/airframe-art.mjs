@@ -1,3 +1,4 @@
+import { aircraftMotion, releaseTime } from './exit-path.mjs'
 import * as T from 'three'
 import { lofts, paint } from './cabin-finish.mjs'
 import { batch } from './world-batch.mjs'
@@ -255,10 +256,16 @@ export function aircraft(scene, textures) {
       const kind = g.flight?.kind ?? (drop ? g.insert?.kind : null) ?? 'cargo'
       if (!planes.has(kind)) planes.set(kind, airframe(group, textures, kind))
       for (const [k, item] of planes) item.root.visible = k === kind
-      planes.get(kind).update(g.time + (g.intro ? INTRO - g.intro : INTRO), drop || g.intro > 2.42)
+      planes
+        .get(kind)
+        .update(
+          g.time + (g.intro ? INTRO - g.intro : INTRO),
+          (drop && (!g.insert?.exit || releaseTime(g) > 0.54)) || g.intro > 2.42,
+        )
       if (drop && g.insert) {
         const { x, z, y, dir } = g.insert
-        group.position.set(x, y + 3, z + dir * (10 + g.phaseTime * 33))
+        if (g.insert.exit) group.position.copy(aircraftMotion(g))
+        else group.position.set(x, y + 3, z + dir * (10 + g.phaseTime * 33))
       } else group.position.set(0, 0, 0)
     },
   }

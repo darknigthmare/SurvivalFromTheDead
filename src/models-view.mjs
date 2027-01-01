@@ -1,4 +1,6 @@
 import { Vector3 } from 'three'
+import { walkCapture } from './models-capture.mjs'
+import { braced } from './armory.mjs'
 import { feedCurve, pulse, ramp } from './models-motion.mjs'
 
 const mix = (a, b, t) => a + (b - a) * t
@@ -17,6 +19,8 @@ export function animateView({
   support,
   hand,
   gripZ,
+  attachmentZ,
+  bipod,
   magazine,
   bolt,
   round,
@@ -35,6 +39,13 @@ export function animateView({
     target = new Vector3(),
     pivot = new Vector3()
   const feed = {}
+  const gait = new Float32Array(10)
+  const gripRoll = [0, 1.39, 0.84, 0.46, 0, 0.1, 0.07][spec.grip]
+  const pad = [0, 0.034, 0.012, 0.012, 0, 0.006, 0.008][spec.grip]
+  const shift = [0, 0, 0.031, 0.012, 0, 0, 0][spec.grip]
+  const offset = spec.grip && !spec.bipod && !pistol ? attachmentZ + shift - gripZ : 0
+  const anchor = palm.clone().add(new Vector3(0, -pad, offset))
+  let legTravel = 0
   let previous,
     priorAmmo,
     priorRecoil = 0,
@@ -51,6 +62,7 @@ export function animateView({
   gun.userData.animate = ({
     time = 0,
     speed = 0,
+    bracingSpeed = speed,
     recoil = 0,
     flashes = true,
     aim = 0,
@@ -96,15 +108,24 @@ export function animateView({
     dial.children[1].rotation.z = (-time * Math.PI) / 30
 
     reload = Math.min(1, Math.max(0, reload))
-    feedCurve(reload, feed)
+    feedCurve(reload, feed, spec, ammo)
+    if (bipod) {
+      const deploy = braced(spec, { speed: bracingSpeed, aim, vy, reload }) ? 1 : 0
+      legTravel = resumed ? deploy : mix(legTravel, deploy, 1 - Math.exp(-dt * 14))
+      bipod.rotation.x = ramp(legTravel) * 1.193
+    }
     const hold = feed.ready
     const rest = 1 - aim
     running = mix(running, Math.max(0, Math.min(1, sprint)), damping)
     travel = mix(travel, Math.min(1, speed * 0.221), damping)
-    step = (step + dt * (6.4 + 3.89 * travel + 2.55 * running)) % (Math.PI * 2)
+    step = (step + dt * (6.4 + 3.89 * travel + 2.55 * running)) % (Math.PI * 8)
+    walkCapture(step / (Math.PI * 2), gait)
     const sprinting = running * rest * (1 - hold)
     const motion = travel * rest * (1 - 0.79 * hold)
     const breath = Math.sin(time * 2.52) * 0.0025 * rest
+    // The existing licensed four-stride capture contributes torso sway.
+    // Fade it to zero in ADS so it cannot move the sight off the firing ray.
+    const transfer = motion * (1 - hold)
     const swing = Math.sin(melee * Math.PI),
       thrust = Math.sin(melee * 2 * Math.PI)
     const since = time - lastShot
@@ -176,6 +197,9 @@ export function animateView({
         0.034 * settle,
     )
 
+    gun.rotation.x += transfer * gait[0] * 0.062
+    gun.rotation.y += transfer * gait[1] * 0.121
+    gun.rotation.z += transfer * gait[2] * 0.164
     // The operator releases the fore-end to brace against the obstacle.
     // Aim stays perfectly centred once a climb or a sprint has finished.
     const t = parkour?.busy ? parkour.t : 0
@@ -204,15 +228,11 @@ export function animateView({
     if (pump) {
       // A shotgun is fed from below. Insertions repeat during the reload
       // window, then the pump and support hand return together.
-      const count = Math.max(1, Math.min(3, spec.mag - (ammo ?? 4)))
-      const cycle = Math.min(count, Math.max(0, ((reload - 0.179) / 0.577) * count))
-      const phase = cycle % 1
-      const push = pulse(phase, 0.095, 0.64, 0.975)
-      const reach = ramp(reload, 0.06, 0.192) * (1 - ramp(reload, 0.765, 0.903))
+      const { phase, push, reach } = feed
       const slide = spec.mode === 'pump' ? cock * 0.093 + feed.bolt * 0.074 : 0
       magazine.position.z = slide
       target.set(-0.057, -0.183 + 0.099 * push, 0.023 - 0.04 * push)
-      contact.copy(palm).lerp(target, reach)
+      contact.copy(anchor).lerp(target, reach)
       contact.z += slide * (1 - reach)
       round.visible = reach > 0.87 && phase > 0.083 && phase < 0.674
       round.position.copy(contact)
@@ -236,7 +256,7 @@ export function animateView({
         .set(machine ? -0.092 : -0.043, pistol ? -0.15 : -0.119, pistol ? 0.106 : -0.012)
         .applyQuaternion(magazine.quaternion)
         .add(magazine.position)
-      contact.copy(palm).lerp(target, grip)
+      contact.copy(anchor).lerp(target, grip)
       contact.y -= 0.162 * grip * (1 - grip)
       contact.x -= 0.101 * grip * (1 - grip)
       contact.x -= 0.045 * feed.bolt
@@ -257,6 +277,15 @@ export function animateView({
         hand.rotation.x -= 0.55 * palmLid
       }
     }
+    // An angled handle, short stop and vertical handle place the wrist at
+    // different points. Release the fingers before detaching the palm.
+    const holdPart = pump ? feed.reach : grip
+    const detach = 4 * holdPart * (1 - holdPart)
+    const release = pump ? pulse(feed.phase, 0.06, 0.7, 1) * feed.reach * 0.39 : feed.bolt * 0.46
+    const loose = Math.max(detach, release, brace, machine ? pulse(reload, 0.64, 0.73, 0.84) : 0)
+    hand.morphTargetInfluences[0] = Math.min(1, loose)
+    hand.rotation.x += gripRoll * (1 - holdPart)
+    contact.x -= 0.018 * detach
     if (brace > 0) {
       target.set(-0.123 * narrow, -0.028 * forward - 0.18 * (1 - forward), -0.322 - 0.059 * forward)
       target.sub(gun.position).applyQuaternion(support.quaternion.copy(gun.quaternion).invert())
@@ -266,13 +295,16 @@ export function animateView({
     hand.position.copy(contact).sub(pivot.copy(palm).applyQuaternion(hand.quaternion))
     target.copy(wrist).applyQuaternion(hand.quaternion).add(hand.position)
     support.rotation.set(
-      0.144 * hold + 0.037 * feed.seat + 0.746 * brace,
+      0.144 * hold + 0.037 * feed.seat + 0.746 * brace + 0.22 * gripRoll * (1 - holdPart),
       -0.135 * hold - 0.144 * brace,
       -roll - 0.139 * feed.pull - brace * 0.635,
     )
     support.position.copy(target).sub(pivot.copy(wrist).applyQuaternion(support.quaternion))
-    const locking = spec.mode === 'bolt' ? pulse(since, 0.108, 0.342, 0.65) : 0
-    bolt.rotation.z = spec.mode === 'bolt' ? 0.92 * pulse(since, 0.058, 0.195, 0.698) : 0
+    const locking = spec.mode === 'bolt' ? Math.max(pulse(since, 0.108, 0.342, 0.65), feed.bolt) : 0
+    bolt.rotation.z =
+      spec.mode === 'bolt'
+        ? 0.92 * Math.max(pulse(since, 0.058, 0.195, 0.698), pulse(reload, 0.66, 0.732, 0.895))
+        : 0
     bolt.position.z = pump ? cock * 0.092 : Math.max(locking * 0.114, recoil * 0.049, feed.bolt * 0.084)
     if (pistol)
       bolt.position.z = Math.max(
@@ -281,7 +313,10 @@ export function animateView({
       )
     if (rightHand) {
       // Follow the moving handle throughout the lift, draw and lock cycle.
-      const cycle = ramp(since, 0.038, 0.137) * (1 - ramp(since, 0.617, 0.786)) * (1 - hold)
+      const cycle = Math.max(
+        ramp(since, 0.038, 0.137) * (1 - ramp(since, 0.617, 0.786)) * (1 - hold),
+        ramp(reload, 0.598, 0.683) * (1 - ramp(reload, 0.866, 0.994)),
+      )
       rightHand.rotation.set(-0.29 * cycle, -0.137 * cycle, 0.34 * cycle)
       fist.set(0.032, -0.09, 0.113).applyQuaternion(rightHand.quaternion)
       lever.set(0.093, -0.035, 0.119).applyQuaternion(bolt.quaternion).add(bolt.position)

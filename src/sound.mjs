@@ -221,7 +221,10 @@ export class Sound {
       case 'allyShot':
       case 'enemyShot': {
         const far = type !== 'shot'
-        const gun = tuned(game?.weapon, game?.phase === 'refuge' ? undefined : game?.player?.mods)
+        const gun = tuned(
+          game?.weapon,
+          game?.phase === 'refuge' && !game?.range ? undefined : game?.player?.mods,
+        )
         const heavy = !far && ['scatter', 'precision', 'support'].includes(gun.family)
         const compact = !far && ['pistol', 'pdw'].includes(gun.family)
         const quiet = !far && [1, 4].includes(gun.muzzle)

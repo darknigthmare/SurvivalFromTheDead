@@ -1,5 +1,6 @@
 import { defend, talk, watchShot } from './watch.mjs'
-import { weapons } from './simulation.mjs'
+import { weapons, tuned } from './armory.mjs'
+import { equipRange, paperRay, scoreTrial, target, train } from './range-trial.mjs'
 import { clamp } from './sim-space.mjs'
 import { inAnnex, walkAnnex, hubStation } from './hangar.mjs'
 
@@ -26,20 +27,11 @@ const fixtures = [
   [4.4, 2.95, 1.3, 1.24],
 ]
 
-// Le même mouvement est utilisé par le rendu et le tir, indépendamment du framerate.
-function target(lane, time) {
-  return {
-    x: lane * 2.15 + 0.61 * Math.sin(time * (1.15 + lane * 0.23) + lane * 2),
-    y: 1.6 + lane * 0.2 * Math.sin(time * 1.35),
-    z: lane ? -10 : -13,
-  }
-}
-
 export { fixtures, target }
 
-export function createVisit() {
+export function createVisit(profile) {
   const { mag } = weapons.rifle
-  return {
+  const g = {
     phase: 'refuge',
     mode: 'refuge',
     weapon: 'rifle',
@@ -73,6 +65,8 @@ export function createVisit() {
     shots: 0,
     hits: 0,
   }
+  if (profile !== null) equipRange(g, profile)
+  return g
 }
 
 function walk(p, dx, dz) {
@@ -93,36 +87,15 @@ function walk(p, dx, dz) {
 function fire(g) {
   if (inAnnex(g.player)) return
   if (g.watch) return watchShot(g)
-  const p = g.player
-  const forward = Math.cos(p.yaw)
-  const eye = 1.6 + p.y,
-    slope = Math.tan(p.pitch)
-  if (forward <= 0) return
-  const origin = (p.z + 5.25) / forward
-  if (
-    Math.abs(p.x - origin * Math.sin(p.yaw)) > 3.41 ||
-    eye + slope * origin > 3.12 ||
-    eye + slope * origin < 0.95
-  )
-    return
-  for (const lane of [-1, 1, 0]) {
-    const { x, y, z } = target(lane, g.time)
-    const dist = (p.z - z) / forward
-    const radius = Math.hypot(p.x - dist * Math.sin(p.yaw) - x, eye + dist * slope - y)
-    if (radius > 0.56) continue
-    const points = radius < 0.135 ? 10 : radius < 0.35 ? 5 : 1
-    g.score += points
-    g.hits++
-    g.events.push({ type: 'hit', headshot: points === 10 })
-    return
-  }
+  const { yaw, pitch } = g.player
+  scoreTrial(g, paperRay(g, yaw, pitch)?.points)
 }
 
 export function visitStep(g, input, dt) {
   g.time += dt
   g.phaseTime += dt
   const p = g.player,
-    gun = weapons.rifle
+    gun = g.range && !g.watch ? tuned(g.weapon, p.mods) : weapons.rifle
   const forward = input.forward || 0,
     right = input.right || 0
   const sprint = forward > 0 && input.sprint && !input.aim && !input.fire
@@ -133,7 +106,7 @@ export function visitStep(g, input, dt) {
   walk(p, (right * c - forward * s) * delta, (-right * s - forward * c) * delta)
   p.speed = Math.hypot(p.x - x, p.z - z) / dt
   p.sprint += (Number(Boolean(sprint)) - p.sprint) * Math.min(1, dt * 12)
-  p.aim += (Number(Boolean(input.aim && !p.reload)) - p.aim) * Math.min(1, dt * 15)
+  p.aim += (Number(Boolean(input.aim && !p.reload)) - p.aim) * Math.min(1, dt * (gun.ads || 15))
   if (input.jump && !p.y) {
     p.vy = 4.8
     g.events.push({ type: 'jump' })
@@ -153,6 +126,7 @@ export function visitStep(g, input, dt) {
       if (input.use) g.events.push({ type: 'station', page })
       break
     }
+  if (g.range && !g.watch) return train(g, input, dt, gun)
   p.cooldown = Math.max(0, p.cooldown - dt)
   p.recoil = Math.max(0, p.recoil - dt * 13)
   if (p.reload) {

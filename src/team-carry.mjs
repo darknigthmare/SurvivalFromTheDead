@@ -1,3 +1,4 @@
+import { approachPatient, stepPatient, transferToCar, wardPatient, who } from './team-aster.mjs'
 import { grade } from './alps-layout.mjs'
 import { atSurface, floorMap } from './heights-space.mjs'
 import { loadingBay } from './ambulance.mjs'
@@ -73,7 +74,7 @@ function start(p, pose, slot) {
   })
 }
 
-function setDown(g, q) {
+function setDown(g, q, quiet = false) {
   const front = g.squad[q.carriedBy],
     rear = g.squad[q.rearSlot]
   if (front) {
@@ -95,10 +96,14 @@ function setDown(g, q) {
   }
   if (rear) clearCarry(rear)
   clearCarry(q)
-  if (!q.left) message(g, 'J' + (q.slot + 1) + ' déposé · Réanimation possible')
+  if (!quiet && !q.left)
+    message(g, who(g, q) + (q.slot === -1 ? ' · Au sol' : ' déposé · Réanimation possible'))
 }
 
 export function releasePatients(g) {
+  const a = wardPatient(g)
+  if (a?.carryPose) setDown(g, a)
+  if (a) g.sos.time = 0
   for (const p of g.squad) if (patient(p)) setDown(g, p)
 }
 
@@ -123,7 +128,8 @@ function attach(q, front, rear) {
 }
 
 export function checkCarriers(g) {
-  for (const q of g.squad) {
+  const a = wardPatient(g)
+  for (const q of a ? [...g.squad, a] : g.squad) {
     if (!patient(q)) continue
     const front = g.squad[q.carriedBy],
       rear = g.squad[q.rearSlot]
@@ -131,7 +137,7 @@ export function checkCarriers(g) {
     if (
       q.left ||
       !q.down ||
-      q.hp ||
+      (q.hp && q !== a) ||
       unavailable(front) ||
       (rear && (unavailable(rear) || !clear(front, backPoint(front), 0, 0, 0.32, carrySpace(g, front))))
     )
@@ -147,11 +153,11 @@ export function handleCarries(g, inputs) {
   const used = new Set()
   for (const p of g.squad) {
     if (!p.hp || p.left || !p.carryPose || !inputs[p.slot].carry) continue
-    const q = g.squad[p.carrySlot]
+    const q = p.carrySlot === -1 ? wardPatient(g) : g.squad[p.carrySlot]
     used.add(q.carriedBy)
     used.add(q.rearSlot)
     const v = clinic(g, g.squad[q.carriedBy])
-    if (v && admit(g, v, q)) {
+    if (v && (q.slot === -1 ? transferToCar(g, v, q) : admit(g, v, q))) {
       clearCarry(g.squad[q.carriedBy])
       if (q.rearSlot != null) clearCarry(g.squad[q.rearSlot])
       clearCarry(q)
@@ -160,7 +166,7 @@ export function handleCarries(g, inputs) {
   for (const p of g.squad) {
     if (!p.hp || p.left || p.carryPose || !resting(p, g) || used.has(p.slot) || !inputs[p.slot].carry)
       continue
-    const q = casualty(g, p)
+    const q = casualty(g, p) ?? approachPatient(g, p, true)
     if (!q) {
       message(g, 'Approchez un équipier à terre', p.slot)
       continue
@@ -191,20 +197,23 @@ export function handleCarries(g, inputs) {
       q.carryPose = 'shouldered'
       q.carriedBy = p.slot
       attach(q, p)
-      message(g, 'J' + (q.slot + 1) + ' sur l’épaule de J' + (p.slot + 1))
+      message(g, who(g, q) + ' sur l’épaule de J' + (p.slot + 1))
     }
     for (const ally of g.squad) if (ally.rescue === q.slot) ally.reviving = 0
   }
 }
 
+export function admitPatient(g, dt) {
+  stepPatient(g, dt, setDown)
+}
 export function moveCarriers(g, p, input, dt, previousYaw) {
-  const q = g.squad[p.carrySlot]
+  const q = p.carrySlot === -1 ? wardPatient(g) : g.squad[p.carrySlot]
   g.prompt = {
     action: 'carry',
-    text: 'Déposer J' + (q.slot + 1) + (p.carryPose === 'rear' ? ' · Suivi automatique' : ''),
+    text: 'Déposer ' + who(g, q) + (p.carryPose === 'rear' ? ' · Suivi automatique' : ''),
   }
   const ambulance = clinic(g, g.squad[q.carriedBy])
-  if (ambulance) g.prompt.text = 'Charger J' + (q.slot + 1) + ' · Ambulance'
+  if (ambulance) g.prompt.text = 'Charger ' + who(g, q) + ' · Ambulance'
   if (p.carryPose === 'rear') {
     p.yaw = previousYaw
     return
@@ -280,7 +289,11 @@ export function revive(g, p, input, dt) {
   const friend = casualty(g, p, true)
   if (p.rescue !== friend?.slot) p.reviving = 0
   p.rescue = friend?.slot
-  if (!friend) return false
+  if (!friend) {
+    const hint = approachPatient(g, p)
+    if (hint && !input.use) g.prompt = { action: 'carry', text: hint }
+    return false
+  }
   if (friend.carryPose === 'shouldered') {
     p.reviving = 0
     if (!input.use) g.prompt = { action: 'carry', text: 'Aider J' + (friend.carriedBy + 1) + ' · Brancard' }

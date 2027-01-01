@@ -1,3 +1,4 @@
+import { steerPassenger } from './cabin-flow.mjs'
 import { aidInteraction, boardPatients } from './flight-aid.mjs'
 import { createFlight, advanceFlight } from './aircraft.mjs'
 import { createSpace, move, clamp, distance } from './sim-space.mjs'
@@ -109,20 +110,23 @@ function escort(g, dt) {
     const a = f.passengers[i]
     if (!a.rescued) continue
     if (a.seated > 0) {
+      // Let the moving line pass before stepping off a seat or a stretcher.
+      if (
+        a.seated > 0.53 &&
+        a.seated < 0.63 &&
+        f.passengers.some((b) => b !== a && b.rescued && !b.seated && Math.abs(b.z - a.z) < 0.66)
+      ) {
+        a.flow = 'queue'
+        continue
+      }
+      a.flow = 'rise'
       a.seated = ramp(a.seated - dt / (a.litter ? 1.12 : 0.54))
       a.x = a.startX * (a.seated * a.seated * (3 - 2 * a.seated))
       a.yaw = Math.sign(a.startX) * Math.sin(a.seated * Math.PI) * 0.74
-      if (!a.seated) a.goal = f.opened && Math.abs(a.z - stations[0]) < Math.abs(a.z - stations[1]) ? 0 : 1
       continue
     }
+    steerPassenger(g, a, dt)
     const door = doorway(f, a.goal)
-    const target = Math.abs(door.z - a.z) > 0.067 ? { x: 0, z: door.z } : door
-    const d = distance(a, target)
-    const factor = Math.min(1, (dt * 3.06) / Math.max(0.001, d))
-    a.yaw = Math.atan2(a.x - target.x, a.z - target.z)
-    a.x += (target.x - a.x) * factor
-    a.z += (target.z - a.z) * factor
-    a.speed = 3.06
     if (distance(a, door) < 0.29) {
       f.passengers.splice(i, 1)
       if (f.aid) f.transfer ??= { id: a.id, litter: a.litter }
@@ -339,6 +343,7 @@ export function recordFlight(g, failed = false) {
     time: g.phaseTime,
     exit: failed ? null : (f?.exit ?? (g.phaseTime >= cargoDuration ? 'secours' : 'rampe')),
     saved: f?.saved ?? 0,
+    ...(f?.diverted ? { diverted: f.diverted } : {}),
     ...(f?.transfer ? { transfer: { ...f.transfer } } : {}),
     supplies: f?.supplies.length ?? 0,
     manifest: [...(f?.supplies ?? [])],

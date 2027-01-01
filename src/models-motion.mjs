@@ -49,7 +49,30 @@ export function foot(b, s, dx, dy, dz, roll, yaw, twist) {
 
 // A shared extraction and insertion timeline for both viewpoints. The hand
 // first leaves the fore-end, stays on the magazine while it moves, then returns.
-export function feedCurve(time, out) {
+// Each family has a different seating point. Move the keyframes, not the
+// gameplay clock, so a quicker magazine still ends on the same frame.
+const feedBeat = {
+  assault: 0.68,
+  pdw: 0.68,
+  scatter: 0.68,
+  pistol: 0.608,
+  marksman: 0.641,
+  precision: 0.592,
+  support: 0.635,
+  burst: 0.704,
+}
+export function feedCurve(progress, out, weapon, ammo) {
+  const seat = feedBeat[weapon?.family] ?? 0.68
+  const time = progress < seat ? progress * (0.68 / seat) : 0.68 + (progress - seat) * (0.32 / (1 - seat))
+  if (weapon?.family === 'scatter') {
+    // Animate up to three complete reaches even on extended tubes. The
+    // authoritative magazine still changes only at the end of the action.
+    const count = Math.max(1, Math.min(3, weapon.mag - (ammo ?? 4)))
+    const cycle = Math.min(count, Math.max(0, ((progress - 0.179) / 0.577) * count))
+    out.phase = cycle % 1
+    out.push = pulse(out.phase, 0.095, 0.64, 0.975)
+    out.reach = ramp(progress, 0.06, 0.192) * (1 - ramp(progress, 0.765, 0.903))
+  }
   out.ready = ramp(time, 0, 0.235) * (1 - ramp(time, 0.716, 1))
   out.grasp = ramp(time, 0.044, 0.229) * (1 - ramp(time, 0.69, 0.938))
   out.pull = ramp(time, 0.226, 0.389) * (1 - ramp(time, 0.526, 0.668))
@@ -73,8 +96,10 @@ export function supportHand(b, feed, weapon) {
     -0.117 + feed.away * 0.082,
   )
   mag.rotation.set(-0.212 * feed.away, 0, -0.17 * feed.pull)
-  const grasp = feed.grasp
-  if (!grasp && !pistol && !compact) return
+  const scatter = weapon?.family === 'scatter'
+  const grasp = scatter ? feed.reach : feed.grasp
+  const vertical = weapon?.grip === 1 || weapon?.grip === 2 || weapon?.grip === 3
+  if (!grasp && !pistol && !compact && !vertical) return
   // Elbow bias taken from the bind pose, projected off the target axis.
   // This preserves the bend direction while the palm locks to the baseplate.
   target.copy(elbow.position).add(hand.position)
@@ -83,16 +108,27 @@ export function supportHand(b, feed, weapon) {
       .copy(b.receiver.position)
       .sub(arm.position)
       .add(upper.set(-0.044, pistol ? -0.017 : 0.009, pistol ? -0.039 : -0.189))
-  target.lerp(
+  if (vertical) {
+    target.y -= weapon.grip === 1 ? 0.047 : 0.026
+    target.z += weapon.grip === 2 ? 0.028 : 0.011
+  }
+  if (scatter) {
+    lower
+      .copy(b.receiver.position)
+      .sub(arm.position)
+      .add(upper.set(-0.049, -0.116 + feed.push * 0.084, -0.065 - feed.push * 0.033))
+  } else {
     lower
       .copy(mag.position)
       .add(b.receiver.position)
       .sub(arm.position)
-      .add(upper.set(machine ? -0.08 : -0.037, -0.128, pistol ? 0.094 : 0)),
-    grasp,
-  )
+      .add(upper.set(machine ? -0.08 : -0.037, -0.128, pistol ? 0.094 : 0))
+  }
+  target.lerp(lower, grasp)
   target.y -= 0.107 * grasp * (1 - grasp)
   reachWrist(arm, elbow, hand)
+  if (vertical) hand.rotateX((weapon.grip === 1 ? 1.24 : 0.62) * (1 - grasp))
+  if (grasp) hand.rotateX(-0.28 * grasp)
 }
 
 function reachWrist(arm, elbow, hand, gripping = false) {
@@ -202,7 +238,12 @@ export function mantle(b, actor, action) {
     drop = kind === 'drop'
   const gripStart = climb ? 0.071 : 0.062,
     gripEnd = climb ? 0.412 : 0.184
-  const reach = drop ? 0 : ramp(t, 0, gripStart) * (1 - ramp(t, gripEnd, gripEnd + 0.174))
+  const rope = action.line
+  const reach = rope
+    ? ramp(t, 0, 0.16) * (1 - ramp(t, 0.9, 1))
+    : drop
+      ? 0
+      : ramp(t, 0, gripStart) * (1 - ramp(t, gripEnd, gripEnd + 0.174))
   const tuck = drop
     ? pulse(t, 0, 0.49, 1)
     : climb
@@ -247,11 +288,19 @@ export function mantle(b, actor, action) {
       // the edge. A direct interpolation of the arm angles cuts the wall.
       const curl = climb ? ramp(t, 0.158, 0.217) : 1
       const depth = -0.118 + 0.153 * curl
-      target.set(
-        lip.x + s * 0.205 * Math.cos(yaw) - depth * Math.sin(yaw),
-        Math.min(top + 0.025, actor.position.y + 1.79),
-        lip.z - s * 0.205 * Math.sin(yaw) - depth * Math.cos(yaw),
-      )
+      if (rope) {
+        const { x, z, dx, dz } = rope
+        target.set(
+          x + dx * 0.79 - s * dz * 0.34,
+          Math.min(top + 1.23, actor.position.y + 1.73 + s * 0.11 * Math.sin(t * 27)),
+          z + dz * 0.79 + s * dx * 0.34,
+        )
+      } else
+        target.set(
+          lip.x + s * 0.205 * Math.cos(yaw) - depth * Math.sin(yaw),
+          Math.min(top + 0.025, actor.position.y + 1.79),
+          lip.z - s * 0.205 * Math.sin(yaw) - depth * Math.cos(yaw),
+        )
       target.sub(actor.position).applyQuaternion(rotation.copy(actor.quaternion).invert())
       target.sub(b.hips.position).applyQuaternion(rotation.copy(b.hips.quaternion).invert())
       target

@@ -1,3 +1,4 @@
+import { paperRay, target } from './range-trial.mjs'
 import * as T from 'three'
 import { traceShot } from './simulation.mjs'
 import { clear } from './sim-space.mjs'
@@ -5,13 +6,13 @@ import { grade } from './alps-layout.mjs'
 import { alpineSight } from './alps.mjs'
 import { tactical } from './tactical.mjs'
 
-const sectors = new Set(['ground', 'paris', 'alps', 'bunker', 'metro', 'heights'])
+const sectors = new Set(['ground', 'earth', 'paris', 'alps', 'bunker', 'metro', 'heights'])
 export function laserEnabled(g, spec, active) {
   const p = g.player
   return !!(
     active &&
     spec.laser &&
-    sectors.has(g.phase) &&
+    (sectors.has(g.phase) || (g.phase === 'refuge' && g.range && !g.watch)) &&
     !g.outcome &&
     g.mode !== 'hardcore' &&
     !g.turned &&
@@ -41,6 +42,7 @@ function visible(g, a, b) {
 // without raycasting meshes, including stairs, glass and dynamic openings.
 // Only bisect blocked paths. 15 steps resolve a 95 m ray to 3 mm in XZ.
 function clip(g, a, b) {
+  if (g.phase === 'refuge') return false
   if (visible(g, a, b)) return false
   let lo = 0,
     hi = 1
@@ -60,6 +62,16 @@ export function laserCast(g, spec) {
   const yaw = p.yaw + (p.survival?.yaw || 0)
   const pitch = p.pitch + (p.survival?.pitch || 0)
   const eye = new T.Vector3(p.x, p.y + 1.6, p.z)
+  if (g.phase === 'refuge') {
+    // The stand only lights up a paper card through the open firing port.
+    const pt = paperRay(g, yaw, pitch, spec.range)
+    const impact = eye.clone()
+    if (pt) {
+      const card = target(pt.lane, g.time, true)
+      impact.set(card.x + pt.x, card.y + pt.y, card.z)
+    }
+    return { eye, impact, solid: !!pt }
+  }
   const contact = traceShot(g, yaw, pitch, spec)
   const impact = contact
     ? new T.Vector3().copy(contact.impact)

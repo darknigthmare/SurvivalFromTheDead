@@ -30,7 +30,7 @@ const night = 0x1f3848,
   amber = 0xffcf81,
   light = 0xadffe8
 
-function sign(parent, x, y, z, yaw, w, title, code, panel = '#18463e', sub = '') {
+export function sign(parent, x, y, z, yaw, w, title, code, panel = '#18463e', sub = '') {
   const map = paint(768, 186, (c, W, H) => {
     c.fillStyle = panel
     c.fillRect(0, 0, W, H)
@@ -330,9 +330,9 @@ function galleries(parent, b) {
   }
 }
 
-function roadblocks(b) {
+export function roadblocks(b, walls = barricades, cars = vehicles) {
   const { box } = b
-  for (const { x, z, w, d, h } of barricades) {
+  for (const { x, z, w, d, h } of walls) {
     box(x, h * 0.5, z, w, h, d, 0x918a7f, 0, 0, 0, 'rough')
     box(x, h * 0.78, z, w + 0.055, 0.27, d + 0.062, ink)
     const n = Math.floor(Math.max(w, d) * 1.5)
@@ -342,7 +342,7 @@ function roadblocks(b) {
       else box(x, h * 0.78, z + d * t, w + 0.076, 0.27, 0.31, orange, 0, 0.32)
     }
   }
-  for (const { x, z, w, d, h, kind } of vehicles) {
+  for (const { x, z, w, d, h, kind } of cars) {
     const bus = kind === 'bus'
     const s = w > d
     const width = Math.min(w, d),

@@ -1,3 +1,7 @@
+import { parisPulse } from './distant-horde.mjs'
+import { access, entries, relay, pier, obstacles, gate } from './seine-layout.mjs'
+import { divideReward } from './operations.mjs'
+import { readyForTransit } from './team-carry.mjs'
 import { clear, createSpace, distance, navigator, street } from './sim-space.mjs'
 import { safeSpawn, spawn } from './sim-actors.mjs'
 import { placeCrate } from './sim-supplies.mjs'
@@ -20,7 +24,16 @@ import {
   parcels,
 } from './paris-layout.mjs'
 
-let surface, lower
+let surface, lower, bridges, restricted
+export function parisSpace(below = false, river = false, closed = false) {
+  if (river)
+    return closed
+      ? (restricted ??= createSpace([...obstacles, gate], 47, 83))
+      : (bridges ??= createSpace(obstacles, 47, 83))
+  return below
+    ? (lower ??= createSpace(catacombs, 0, -35))
+    : (surface ??= createSpace(parisObstacles, landing.x, landing.z))
+}
 const say = (g, text, type = 'radio') => g.events.push({ type, text })
 const reach = (g, target, range = 2.65) =>
   distance(g.player, target) <= range && clear(g.player, target, 0, 0, 0, g)
@@ -28,13 +41,17 @@ const radius = 4.55
 const waiting = 8
 
 export function flyParis(g) {
-  surface ??= createSpace(parisObstacles, landing.x, landing.z)
-  g.baseSpace = surface
+  g.baseSpace = parisSpace()
   g.vehicles = []
   g.destructibles = []
-  Object.assign(g.player, landing)
+  if (g.squad) {
+    for (const p of g.squad) p.z = landing.z
+  } else Object.assign(g.player, landing)
   g.paris = {
     below: false,
+    river: false,
+    closed: false,
+    relayed: false,
     receiver: false,
     west: false,
     east: false,
@@ -67,6 +84,17 @@ export function landParis(g) {
 }
 
 const cells = {
+  relay: [
+    [-55, -57, 'runner'],
+    [-63, -91, 'walker'],
+    [-40, -81, 'screamer'],
+  ],
+  pier: [
+    [49, -72, 'runner'],
+    [92, -77, 'armored'],
+    [66, -55, 'walker'],
+    [44, -58, 'runner'],
+  ],
   west: [
     [-80, -14, 'runner'],
     [-63, -32, 'walker'],
@@ -121,6 +149,7 @@ function storeLayer(g) {
 function changeLayer(g, hatch) {
   const q = g.paris,
     p = g.player
+  if (!together(g, hatch)) return
   const previous = storeLayer(g)
   const following = g.actors
     .filter(
@@ -135,8 +164,7 @@ function changeLayer(g, hatch) {
     .slice(0, 2)
   q.below = !q.below
   if (q.below) q.descents++
-  lower ??= createSpace(catacombs, 0, -35)
-  g.baseSpace = q.below ? lower : surface
+  g.baseSpace = parisSpace(q.below)
   g.navigate = navigator(g)
   const { waiting: pending = [], ...next } = q.hidden ?? {
     actors: [],
@@ -150,6 +178,7 @@ function changeLayer(g, hatch) {
   Object.assign(p, { x: hatch.x, z: hatch.z, y: 0, vy: 0, speed: 0 })
   p.yaw = q.below ? (hatch === hatches[0] ? 0 : hatch === hatches[1] ? Math.PI / 2 : Math.PI) : Math.PI
   p.pitch = 0
+  if (g.squad) arrive(g, hatch)
   if (!q.hidden) populate(g, sleepers, parcels)
   q.hidden = previous
   // Ne jamais dupliquer une entité lors d’un changement de scène.
@@ -187,6 +216,7 @@ function changeLayer(g, hatch) {
   )
 }
 function charge(g, amount) {
+  if (g.squad) return divideReward(g, amount)
   loot(g.match, 'local', amount)
   g.player.loot += amount
 }
@@ -220,7 +250,23 @@ function progress(g, dt) {
     }
   }
   if (!g.extraction) return
-  if (!reach(g, slip, radius)) {
+  const exit = q.river ? pier : slip
+  if (g.squad) {
+    const crew = g.squad.filter((p) => !p.left),
+      ride = g.extraction
+    const here = (p) => distance(p, exit) <= radius && clear(p, exit, 0, 0, 0, g)
+    if (!crew.some((p) => p.hp && !p.disconnected && here(p))) {
+      g.extraction = null
+      say(g, 'Départ annulé · Équipe éloignée')
+      return
+    }
+    ride.ready = crew.filter((p) => readyForTransit(p) && here(p)).length
+    ride.total = crew.length
+    if (ride.ready < ride.total) {
+      ride.progress = 0
+      return
+    }
+  } else if (!reach(g, exit, radius)) {
     g.extraction = null
     say(g, 'Vedette rappelée · Revenez dans le cercle du quai', 'message')
     return
@@ -231,7 +277,6 @@ function progress(g, dt) {
 
 function nearby(g, input, pickup) {
   const q = g.paris
-  if (q.recording || g.extraction) return
   const use = (text, action) => {
     if (input.use) action()
     else g.prompt = { action: 'use', text }
@@ -239,7 +284,37 @@ function nearby(g, input, pickup) {
   const locked = (text) => {
     g.prompt = { action: 'use', text }
   }
-  const hatch = hatches.find((s) => reach(g, s))
+  if (q.recording || g.extraction) {
+    // Une opération partagée ne doit pas geler les sacoches des équipiers.
+    if (g.squad) return supply(g, pickup, use)
+    return
+  }
+  if (q.river) {
+    const back = entries.findIndex((e) => reach(g, e))
+    if (back >= 0 && g.time >= q.gateUntil) return use('Retour sur la rive gauche', () => cross(g, back))
+    if (!q.relayed && reach(g, relay))
+      return use('Rétablir la coordination du secteur', () => {
+        q.relayed = true
+        charge(g, 320)
+        say(g, 'Rive droite · Partez au nord, ou revenez vers la rive gauche')
+        if (!q.secure) alert(g, relay, 'relay')
+      })
+    if (reach(g, pier, radius)) {
+      if (!q.relayed) return locked('Activez la coordination R')
+      return use('Départ nord · Tenez 8 s', () => {
+        g.extraction = { exit: pier, progress: 0 }
+        alert(g, pier, 'pier')
+        g.events.push({ type: 'call' })
+      })
+    }
+  } else if (!q.below) {
+    const index = access.findIndex((e) => reach(g, e))
+    if (index >= 0 && g.time >= q.gateUntil) {
+      if (!q.east && !q.west) return locked('Traversée après réception du signal O ou E')
+      return use('Traverser la Seine · ' + access[index].name, () => cross(g, index))
+    }
+  }
+  const hatch = !q.river && hatches.find((s) => reach(g, s))
   if (hatch) {
     if (g.time >= q.gateUntil)
       return use(hatch.code + ' · ' + (q.below ? 'Remonter vers ' : 'Descendre sous ') + hatch.name, () =>
@@ -254,12 +329,12 @@ function nearby(g, input, pickup) {
       g.noise = { ...line, until: g.time + 5 }
     })
   }
-  if (!q.powered && reach(g, q.below ? bypass : switchboard))
+  if (!q.river && !q.powered && reach(g, q.below ? bypass : switchboard))
     return use('Alimenter la verrière', () => {
       q.powered = true
       say(g, 'Verrière alimentée · Poste E disponible')
     })
-  if (!q.below) {
+  if (!q.below && !q.river) {
     if (!q.receiver && reach(g, clock))
       return use('Prendre le récepteur de Jules', () => {
         q.receiver = true
@@ -288,6 +363,9 @@ function nearby(g, input, pickup) {
       })
     }
   }
+  supply(g, pickup, use)
+}
+function supply(g, pickup, use) {
   let best = 2.53,
     crate
   for (const c of g.crates)
@@ -306,14 +384,32 @@ function nearby(g, input, pickup) {
     )
 }
 
-export function stepParis(g, input, dt, pickup, distraction) {
-  g.prompt = null
+function pulse(g) {
+  parisPulse(g)
+  const q = g.paris
+  if (
+    q.river &&
+    !q.closed &&
+    !q.secure &&
+    g.time >= q.failureAt &&
+    ![...(g.squad ?? [g.player]), ...g.actors].some((p) => Math.abs(p.x + 41) < 9 && Math.abs(p.z - 39) < 2)
+  ) {
+    q.closed = true
+    g.baseSpace = parisSpace(false, true, true)
+    g.navigate = navigator(g)
+    say(g, 'Pont des Cendres condamné · Passerelle ouverte à l’est')
+  }
   const pending = g.paris.pending
   while (pending.length && pending[0].arriveAt <= g.time && g.actors.length < g.actorBudget) {
     g.actors.push(pending.shift())
     ++g.horde
   }
   if (g.decoy && g.time >= g.decoy.until) g.decoy = null
+}
+
+export function stepParis(g, input, dt, pickup, distraction) {
+  g.prompt = null
+  pulse(g)
   if (input.decoy) distraction(g)
   nearby(g, input, pickup)
   return progress(g, dt)
@@ -321,6 +417,7 @@ export function stepParis(g, input, dt, pickup, distraction) {
 
 export function parisTarget(g) {
   const q = g.paris
+  if (q.river) return q.relayed ? pier : relay
   if (q.below) {
     if (q.recording === line) return line
     if (q.west || q.east) return hatches[2]
@@ -335,6 +432,24 @@ export function parisTarget(g) {
 }
 export function parisGoal(g) {
   const q = g.paris
+  if (g.extraction?.ready < g.extraction?.total)
+    return 'Évacuation · ' + g.extraction.ready + '/' + g.extraction.total
+  if (q.river && !g.extraction) {
+    const obj = parisTarget(g)
+    return (
+      obj.code +
+      ' · ' +
+      obj.name +
+      ' · ' +
+      Math.ceil(distance(g.player, obj)) +
+      ' m' +
+      (q.closed
+        ? ' · Pont est'
+        : q.secure
+          ? ''
+          : ' · Fermeture ouest ' + Math.max(0, Math.ceil(q.failureAt - g.time)) + ' s')
+    )
+  }
   if (g.extraction) return 'Vedette · Tenez ' + Math.ceil((1 - g.extraction.progress) * waiting) + ' s'
   if (q.recording) return 'Signal ' + q.recording.stamp + ' · ' + Math.floor(q.copy * 100) + ' %'
   const target = parisTarget(g)
@@ -343,9 +458,146 @@ export function parisGoal(g) {
     : !q.receiver
       ? 'J · Récepteur de Jules'
       : q.west || q.east
-        ? 'B · Vedette'
+        ? 'B · Vedette ou P/S · Seine'
         : q.powered
           ? 'O ou E · Fréquence'
           : 'O · Boulevard ou D puis E'
   return goal + ' · ' + Math.ceil(distance(g.player, target)) + ' m'
+}
+
+function together(g, gate) {
+  if (!g.squad) return true
+  const active = g.squad.filter((p) => !p.left)
+  const ready = active.filter(
+    (p) => readyForTransit(p) && distance(p, gate) < 5 && clear(p, gate, 0, 0, 0, g),
+  )
+  if (ready.length === active.length) return true
+  g.prompt = { action: 'use', text: 'Regroupement · ' + ready.length + '/' + active.length }
+  return false
+}
+function arrive(g, at) {
+  for (const p of g.squad ?? [g.player]) {
+    if (p.left) continue
+    const slot = p.slot ?? 0
+    Object.assign(p, {
+      ...street(at.x + (slot % 2 ? 1 : -1) * Number(!!g.squad), at.z + Math.floor(slot / 2) * 1.3, g),
+      y: 0,
+      vy: 0,
+      pitch: 0,
+      yaw: g.player.yaw,
+      prompt: null,
+      speed: 0,
+    })
+  }
+}
+function cross(g, index) {
+  const q = g.paris
+  const from = q.river ? entries : access,
+    to = q.river ? access : entries
+  if (!together(g, from[index])) return
+  const prev = storeLayer(g),
+    next = q.riverHidden
+  q.river = !q.river
+  q.riverHidden = prev
+  q.pending = next?.waiting ?? []
+  for (const key of ['actors', 'crates', 'scents', 'noise', 'decoy'])
+    g[key] = next?.[key] ?? (['noise', 'decoy'].includes(key) ? null : [])
+  g.baseSpace = parisSpace(false, q.river, q.closed)
+  g.navigate = navigator(g)
+  g.player.yaw = q.river ? 0 : Math.PI
+  arrive(g, to[index])
+  if (!next) {
+    q.failureAt = g.time + 21
+    populate(
+      g,
+      [
+        [-61, 68, 'walker'],
+        [-28, 53, 'walker'],
+        [-42, 20, 'runner'],
+        [-39, -13, 'walker'],
+        [70, 62, 'walker'],
+        [48, 26, 'walker'],
+        [47, -14, 'runner'],
+        [45, -45, 'sleeper'],
+        [76, -84, 'walker'],
+        [4, -74, 'screamer'],
+        [-29, -50, 'walker'],
+        [-65, -88, 'armored'],
+        [23, -97, 'walker'],
+      ],
+      [
+        [-56, 83, 'medical'],
+        [62, 64, 'ammo'],
+        [-38, -15, 'supply'],
+        [45, -35, 'treasure'],
+        [-72, -72, 'ammo'],
+        [12, -90, 'medical'],
+        [80, -59, 'supply'],
+      ],
+    )
+  }
+  g.horde = g.actors.filter((a) => a.hp).length
+  q.gateUntil = g.time + 1.3
+  g.prompt = null
+  say(
+    g,
+    q.river
+      ? q.closed
+        ? 'Pont fermé · Passerelle est ouverte'
+        : q.secure
+          ? 'Ligne protégée · Les deux ponts restent ouverts'
+          : 'Vanne ouest instable · Repli par la passerelle est'
+      : 'Rive gauche · Quai B',
+  )
+}
+
+export function parisUse(g, input, pickup, carrying) {
+  if (
+    carrying &&
+    !reach(g, g.paris.river ? pier : slip, radius) &&
+    ![...entries, ...access, ...hatches].some((a) => reach(g, a))
+  )
+    return
+  nearby(g, input, pickup)
+}
+export function teamParisStep(g, dt) {
+  pulse(g)
+  const lead = g.player
+  const point = g.paris.recording
+  if (point) {
+    const member = g.squad.find(
+      (p) =>
+        p.hp &&
+        !p.left &&
+        !p.disconnected &&
+        !p.carryPose &&
+        distance(p, point) <= 2.8 &&
+        clear(p, point, 0, 0, 0, g),
+    )
+    if (member) g.player = member
+    else {
+      g.paris.recording = null
+      g.paris.copy = 0
+      say(g, 'Fréquence perdue · Rejoignez le poste')
+    }
+  }
+  const outcome = progress(g, dt)
+  if (outcome) {
+    g.rescues += g.squad.filter((p) => !p.left && p.carriedBy != null).length
+    g.outcome = outcome
+  }
+  g.player = lead
+}
+export function parisView(q) {
+  if (!q) return null
+  const { pending, hidden, riverHidden, waves, ...display } = q
+  return display
+}
+export function restoreParis(g) {
+  const q = g.paris
+  if (!q) return
+  g.baseSpace = parisSpace(q.below, q.river, q.closed)
+  if (q.waves) q.waves = new Set(q.waves)
+  if (q.recording) q.recording = [line, east, west].find((p) => p.code === q.recording.code)
+  if (g.extraction) g.extraction.exit = q.river ? pier : slip
 }

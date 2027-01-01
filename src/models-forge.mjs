@@ -173,7 +173,7 @@ export function front(g, slide, s, c, z) {
   }
 }
 
-function bipod(g, z, extended) {
+function bipod(g, z, extended, legs = g) {
   g.rail(iron, 0, -0.038, z, 0.099, 0.037, 0.046, 0.009)
   g.rail(steel, 0, -0.018, z, 0.044, 0.036, 0.035, 0.005)
   collar(g, 0, z - 0.015, z + 0.015, 0.026, 0.014, steel, 14)
@@ -185,14 +185,14 @@ function bipod(g, z, extended) {
     ]
     const start = [side * 0.038, -0.044, z]
     const mid = start.map((x, i) => x * 0.38 + end[i] * 0.62)
-    g.tube(steel, start, end, 0.009, 10)
-    g.tube(black, start, mid, 0.014, 12)
-    g.rail(rubber, ...end, 0.038, 0.024, 0.039, 0.006)
+    legs.tube(steel, start, end, 0.009, 10)
+    legs.tube(black, start, mid, 0.014, 12)
+    legs.rail(rubber, ...end, 0.038, 0.024, 0.039, 0.006)
     screw(g, side, -0.038, z, 0.052)
   }
 }
 
-export function fittings(g, slide, action, s, c, z, inspect, lid = g, belt = g) {
+export function fittings(g, slide, action, s, c, z, inspect, lid = g, belt = g, legs = g) {
   const f = s.family,
     v = s.variant
   if (f === 'support') {
@@ -292,15 +292,17 @@ export function fittings(g, slide, action, s, c, z, inspect, lid = g, belt = g) 
         g.tube(steel, [x, h, z + 0.02], [x, h, z + 0.077], 0.0031, 6)
       }
   }
-  if (s.grip === 4) bipod(g, z + 0.158, inspect)
+  if (s.grip === 4) bipod(g, z + 0.158, inspect, legs)
 }
 
-export function accessoryRails(g, s, z) {
+export const gripAnchor = (spec, z) => (spec.family === 'pistol' ? 0.104 : Math.max(-0.203, z + 0.142))
+export function accessoryRails(g, s, z, moving = g) {
   let laserSocket
   const pistol = s.family === 'pistol'
   const grip = s.grip
-  const fore = pistol ? 0.104 : Math.max(-0.203, z + 0.142)
+  const fore = gripAnchor(s, z)
   if (grip && grip !== 4) {
+    const g = moving
     const shift = grip === 2 ? 0.058 : grip === 3 ? 0.021 : 0
     const down = grip === 1 ? 0.146 : grip === 3 ? 0.084 : 0.107
     if (grip < 4) {

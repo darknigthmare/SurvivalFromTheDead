@@ -1,3 +1,4 @@
+import { terraces } from './terraces.mjs'
 import { flights } from './flight-layout.mjs'
 export function flightResult(f, d) {
   if (!f) return ''
@@ -20,8 +21,13 @@ export function flightResult(f, d) {
         d.elapsed.toFixed(1) +
         ' s de vol',
     )
+  if (d?.landed && d.terrace) {
+    const roof = terraces[d.terrace - 1]
+    if (roof) log.push('Réception · T' + roof.id + ' ' + roof.name + ' · ' + roof.box.h + ' m')
+  }
   if (f.kind !== 'cargo') {
     log.push((f.kind === 'aid' ? 'Blessés' : 'Passagers') + ' évacués · ' + f.saved + ' / 4')
+    if (f.diverted) log.push('Changements de porte · ' + f.diverted)
     if (f.leak) log.push('Dépressurisation')
     if (f.fire) log.push(f.extinguished ? 'Incendie maîtrisé' : 'Feu à bord')
     if (f.kind === 'aid') {

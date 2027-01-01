@@ -194,9 +194,10 @@ async function sortie() {
 
 async function halo() {
   const page = await open({ viewport: { width: 800, height: 450 } })
-  const until = (prompt) => page.waitForFunction(
-    (part) => window.lines.some((line) => line.includes(part)), prompt, { timeout: 150000 }
-  )
+  const until = (prompt) =>
+    page.waitForFunction((part) => window.lines.some((line) => line.includes(part)), prompt, {
+      timeout: 150000,
+    })
   // Profil vierge, interface réelle et horloge du client. L'ouverture
   // automatique ou le choix Express ne valident pas ce parcours.
   await page.click('#deploy')
@@ -218,6 +219,41 @@ async function halo() {
   await page.close()
 }
 
+async function earth() {
+  const page = await open({ viewport: { width: 1180, height: 760 } })
+  const click = (name) => page.locator(`[data-action="${name}"]:visible`).last().click()
+  await click('base')
+  await click('journal')
+  await page.getByRole('heading', { name: 'Le vol fantôme' }).waitFor()
+  await click('base')
+  await click('close')
+  await page.click('#select-mode')
+  await click('jumpstyle-express')
+  await click('mode-earth')
+  await page.focus('#globe')
+  await page.keyboard.press('ArrowLeft')
+  assert.equal(await page.locator('[data-geo]').count(), 4)
+  const downloaded = page.waitForEvent('download')
+  await page.click('#database')
+  const data = JSON.parse(await readFile(await (await downloaded).path(), 'utf8'))
+  assert.ok(data.cities.nyc.houses.length > 1000)
+  await page.click('[data-geo=berlin]')
+  await click('sector-berlin')
+  await page.reload()
+  await page.locator('#select-mode').filter({ hasText: 'Berlin' }).waitFor()
+  await click('deploy')
+  const until = (t) => page.waitForFunction((t) => window.lines.some((l) => l.includes(t)), t)
+  await until('VOL CONTAMINÉ')
+  await page.keyboard.down('w')
+  await until('Sauter en parachute')
+  await page.keyboard.up('w')
+  await page.keyboard.press('Space')
+  await until('0/3')
+  await page.keyboard.press('m')
+  await page.waitForSelector('#tactical')
+  await page.close()
+  console.log('OK · Carrières, globe, export ODbL, sélection persistante, première rue et carte de Berlin')
+}
 async function mobile() {
   const page = await open({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
   const tap = (selector) => page.tap(selector)
@@ -245,7 +281,8 @@ try {
     executablePath: process.env.CHROMIUM_PATH || '/usr/bin/chromium',
     args: ['--enable-unsafe-swiftshader'],
   })
-  if (process.argv.includes('--halo')) await halo()
+  if (process.argv.includes('--earth')) await earth()
+  else if (process.argv.includes('--halo')) await halo()
   else {
     await workshop()
     await sortie()

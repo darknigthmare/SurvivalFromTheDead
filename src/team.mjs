@@ -1,4 +1,6 @@
+import { flyParis, parisUse, teamParisStep, parisView } from './paris.mjs'
 import { prepareJump, rollFilm } from './halo.mjs'
+import { cargoState, formationStep, splitFormation } from './team-launch.mjs'
 import { flyTeamAlps, teamLanded } from './alps-team.mjs'
 import { atCustoms, operationName } from './operations.mjs'
 import { inspect as inspectBunker } from './bunker.mjs'
@@ -19,6 +21,7 @@ import { followStairs, selectHeight, heightsSnapshot } from './heights-space.mjs
 // Simulation d'une sortie coopérative. Seul le serveur avance cette horloge.
 import {
   createGame,
+  pickup,
   movement,
   combat,
   interact,
@@ -41,6 +44,7 @@ import { teamTrain, lift, metroSnapshot, subwayUse } from './metro-team.mjs'
 import {
   clearCarry,
   handleCarries,
+  admitPatient,
   moveCarriers,
   readyForTransit,
   checkCarriers,
@@ -48,7 +52,7 @@ import {
 } from './team-carry.mjs'
 import { fieldHooks } from './vehicles.mjs'
 import { initRider, reconcileSeats, vehicleFor } from './vehicle-seats.mjs'
-import { distance, clamp } from './sim-space.mjs'
+import { distance, clamp, street, navigator } from './sim-space.mjs'
 import { equippedMods } from './armory.mjs'
 
 const dt = 1 / 60
@@ -113,6 +117,9 @@ export function createTeam(
   }
   return g
 }
+export function dispatchFerry(g) {
+  splitFormation(g, createTeam)
+}
 function select(g, p) {
   g.player = p
   g.raid = p.raid
@@ -164,6 +171,7 @@ function onFoot(g, p, input, previousYaw) {
   if (!carried && revive(g, p, input, dt)) return
   if (!g.prompt || carried) {
     if (phase === 'bunker') inspectBunker(g, input, carried)
+    else if (phase === 'paris') parisUse(g, input, pickup, carried)
     else if (phase === 'alps') alpineUse(g, input, carried)
     else if (phase === 'metro') subwayUse(g, input, carried)
     else if (phase === 'heights') heightsActions(g, input, carried)
@@ -213,6 +221,7 @@ function launch(g) {
       prompt: null,
     })
   }
+  if (g.operation === 'paris') flyParis(g)
   if (g.operation === 'alps') flyTeamAlps(g)
   for (const p of g.squad) if (!p.left) prepareJump(g, p, p.x)
 }
@@ -235,8 +244,24 @@ function descend(g, inputs, team) {
   for (const p of g.squad) {
     if (p.left) continue
     // Un blessé de la soute est évacué avec le premier parachutiste valide.
-    if (!p.hp) Object.assign(p, { x: leader.x, y: leader.y, z: leader.z, descent: leader.descent })
-    if (g.phase === 'ground') Object.assign(p, { y: 0, pitch: 0, stamina: 100 })
+    if (!p.hp)
+      Object.assign(p, {
+        x: leader.x,
+        y: leader.y,
+        z: leader.z,
+        descent: leader.descent,
+        parkour: leader.parkour?.terrace ? { ...leader.parkour } : null,
+      })
+    if (g.phase === 'ground')
+      Object.assign(p, {
+        y: p.parkour?.top ?? 0,
+        pitch: g.halo && p.descent.ground != null ? p.pitch : 0,
+        stamina: 100,
+      })
+  }
+  if (g.phase === 'paris') {
+    for (const p of g.squad) Object.assign(p, { ...street(p.x, p.z, g), y: 0, vy: 0, pitch: 0, stamina: 100 })
+    g.navigate = navigator(g)
   }
   if (g.phase === 'alps') teamLanded(g)
   select(g, leader)
@@ -306,6 +331,7 @@ function radio(g, leader) {
 
 export function teamStep(g, commands = []) {
   if (g.outcome) return
+  if (g.wings) return formationStep(g, commands, teamStep, readCommand, select)
   if (
     g.intro &&
     rollFilm(
@@ -350,7 +376,7 @@ export function teamStep(g, commands = []) {
     team.sort((a, b) => Number(b.role === 'driver') - Number(a.role === 'driver'))
   }
   if (g.phase === 'metro') g.metro.clock += dt
-  if (['metro', 'ground', 'heights', 'bunker', 'alps'].includes(g.phase)) handleCarries(g, inputs)
+  if (['metro', 'ground', 'heights', 'bunker', 'alps', 'paris'].includes(g.phase)) handleCarries(g, inputs)
   // Faire jouer les survivants du début de la frame avant les délais de
   // secours. Une explosion peut toucher un autre joueur pendant cette boucle.
   for (const p of team) {
@@ -359,7 +385,7 @@ export function teamStep(g, commands = []) {
     select(g, p)
     const previousYaw = p.yaw
     look(g, p, input)
-    if (['metro', 'ground', 'heights', 'bunker', 'alps'].includes(g.phase)) advanceTrauma(g, p, dt)
+    if (['metro', 'ground', 'heights', 'bunker', 'alps', 'paris'].includes(g.phase)) advanceTrauma(g, p, dt)
     if (p.infection) infect(g, { seconds: dt })
     if (!p.hp) continue
     const personal = g.events.length
@@ -417,6 +443,7 @@ export function teamStep(g, commands = []) {
   if (g.phase === 'ground' || g.phase === 'heights') reconcileSeats(g)
   markDown(g)
   checkCarriers(g)
+  if (g.phase === 'ground') admitPatient(g, dt)
   const survivor = chooseLeader(g.squad)
   if (!survivor) {
     g.outcome = 'dead'
@@ -424,6 +451,7 @@ export function teamStep(g, commands = []) {
   }
   select(g, survivor)
   if (g.phase === 'bunker') return teamBunkerStep(g, dt)
+  if (g.phase === 'paris') return teamParisStep(g, dt)
   if (g.phase === 'alps') return teamAlpsStep(g, dt)
   if (g.phase === 'heights') return heightsExit(g, dt)
   if (g.phase === 'metro') return teamTrain(g, dt)
@@ -447,8 +475,28 @@ const actorKeys =
     ' ',
   )
 const actorState = (a) => Object.fromEntries(actorKeys.map((k) => [k, a[k]]))
-export function snapshot(g, slot) {
+// Les objets de visibilité sont immuables pendant une seule diffusion.
+// Garder deux projections distinctes d'une même personne selon le camp.
+export function broadcastCache() {
+  return { friends: new Map(), enemies: new Map(), actors: new Map(), crates: new Map() }
+}
+function project(map, build) {
+  if (!map) return build
+  return (value) => {
+    let v = map.get(value)
+    if (!v) map.set(value, (v = build(value)))
+    return v
+  }
+}
+export function snapshot(g, slot, cache) {
   const p = g.squad[slot]
+  if (g.wings && p.airborne) {
+    const { state, slot: seat, flight } = cargoState(g, p)
+    const view = snapshot(state, seat, cache)
+    view.flightCode = flight
+    view.airOffset = state.airOffset
+    return view
+  }
   const {
     phase,
     time,
@@ -463,35 +511,37 @@ export function snapshot(g, slot) {
     coverVersion,
   } = g
   const mates = g.squad
-    .filter((a) => a !== p && !a.left && (!g.duel || p.side === a.side))
-    .map((a) => ({
-      ...actorState(a),
-      id: -1 - a.slot,
-      slot: a.slot,
-      vehicleId: a.vehicleId,
-      role: a.role,
-      seat: a.seat,
-      ridingBike: a.ridingBike,
-      vy: a.vy,
-      jumpHeight: a.jumpHeight,
-      gun: a.gun,
-      mods: equippedMods(a),
-      parkour: a.parkour ?? null,
-      trauma: a.trauma,
-      disconnected: a.disconnected,
-      kind: 'player',
-      pitch: a.pitch,
-      descent: phase === 'drop' ? a.descent : undefined,
-      down: a.down,
-      attack: a.recoil,
-      melee: a.melee,
-      reload: a.reload,
-      dead: a.down && !a.carryPose ? 0.92 : 0,
-      carryPose: a.carryPose,
-      carrySlot: a.carrySlot,
-      carriedBy: a.carriedBy,
-      rearSlot: a.rearSlot,
-    }))
+    .filter((a) => a !== p && !a.left && (!g.duel || (!a.airborne && p.side === a.side)))
+    .map(
+      project(cache?.friends, (a) => ({
+        ...actorState(a),
+        id: -1 - a.slot,
+        slot: a.slot,
+        vehicleId: a.vehicleId,
+        role: a.role,
+        seat: a.seat,
+        ridingBike: a.ridingBike,
+        vy: a.vy,
+        jumpHeight: a.jumpHeight,
+        gun: a.gun,
+        mods: equippedMods(a),
+        parkour: a.parkour ?? null,
+        trauma: a.trauma,
+        disconnected: a.disconnected,
+        kind: 'player',
+        pitch: a.pitch,
+        descent: phase === 'drop' ? a.descent : undefined,
+        down: a.down,
+        attack: a.recoil,
+        melee: a.melee,
+        reload: a.reload,
+        dead: a.down && !a.carryPose ? 0.92 : 0,
+        carryPose: a.carryPose,
+        carrySlot: a.carrySlot,
+        carriedBy: a.carriedBy,
+        rearSlot: a.rearSlot,
+      })),
+    )
   return {
     phase,
     time,
@@ -512,14 +562,16 @@ export function snapshot(g, slot) {
     vault: g.vault ?? null,
     slabs: g.phase === 'ground' || g.phase === 'bunker' ? (g.slabs ?? null) : null,
     alps: alpineView(g, p),
+    paris: parisView(g.paris),
     flight: g.phase === 'plane' && g.flight ? { ...g.flight, crank: p.handle ?? 0 } : null,
-    flightReport: g.flightReport,
+    flightReport: p.manifest ?? g.flightReport,
     transport: g.transport,
     metro: metroSnapshot(g.metro),
     front: frontSnapshot(g),
     heights: heightsSnapshot(g, p),
     rescues: g.rescues,
     pursuit: pursuitView(g),
+    sos: g.sos?.team ? g.sos : null,
     medevac: !!g.medevac,
     vehicles: g.vehicles,
     parkingVersion: g.parkingVersion,
@@ -532,37 +584,41 @@ export function snapshot(g, slot) {
     ...duelView(g, p),
     actors: g.actors
       .filter((a) => distance(a, p) <= 112)
-      .map(actorState)
+      .map(project(cache?.actors, actorState))
       .concat(
         g.duel
           ? g.squad
-              .filter((q) => q.side !== p.side && !q.left && q.hp && distance(q, p) <= 112)
-              .map((q) => ({
-                ...actorState(q),
-                gun: q.gun,
-                mods: equippedMods(q),
-                vy: q.vy,
-                jumpHeight: q.jumpHeight,
-                kind: 'rival',
-                id: 49000 + q.slot,
-                attack: q.recoil,
-                reload: q.reload,
-                pitch: q.pitch,
-                melee: q.melee,
-              }))
+              .filter((q) => q.side !== p.side && !q.left && !q.airborne && q.hp && distance(q, p) <= 112)
+              .map(
+                project(cache?.enemies, (q) => ({
+                  ...actorState(q),
+                  gun: q.gun,
+                  mods: equippedMods(q),
+                  vy: q.vy,
+                  jumpHeight: q.jumpHeight,
+                  kind: 'rival',
+                  id: 49000 + q.slot,
+                  attack: q.recoil,
+                  reload: q.reload,
+                  pitch: q.pitch,
+                  melee: q.melee,
+                })),
+              )
           : [],
       ),
     crates: g.crates
       .filter((c) => distance(c, p) <= 112)
-      .map(({ id, kind, x, y, z, floor, flight }) => ({
-        id,
-        kind,
-        x,
-        y,
-        z,
-        floor,
-        ...(flight ? { flight } : {}),
-      })),
+      .map(
+        project(cache?.crates, ({ id, kind, x, y, z, floor, flight }) => ({
+          id,
+          kind,
+          x,
+          y,
+          z,
+          floor,
+          ...(flight ? { flight } : {}),
+        })),
+      ),
     player: {
       ...p,
       mods: equippedMods(p),
@@ -575,6 +631,6 @@ export function snapshot(g, slot) {
     raid: p.raid,
     mode: 'coop',
     rivals: 0,
-    events: g.events.filter((e) => e.slot == null || e.slot === slot),
+    events: g.events.filter((e) => (!e.wing || !g.duel) && (e.slot == null || e.slot === p.slot)),
   }
 }

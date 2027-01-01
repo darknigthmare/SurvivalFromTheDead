@@ -1,9 +1,17 @@
 
-# Deux opérations en escouade
+# Les quatre destinations de l’expédition
 
 Dans le salon coopératif, choisissez un vol et une destination. Chaque membre vote. La majorité relative l’emporte pour chaque choix et une égalité favorise la première des options à égalité qui a reçu un vote. Les duels restent au port. Si le serveur reprend un raid enregistré, le groupe retrouve sa destination en cours.
 
 Chaque joueur reste propriétaire de son arme, de ses soins, de ses munitions et du contenu de son sac. La première personne à ouvrir une caisse en reçoit le contenu. Les primes d’objectif se partagent en crédits entiers entre les membres encore dans la partie. Les crédits restants vont aux premiers emplacements occupés. Une action simultanée sur le même objet ne rapporte la prime qu’une fois.
+
+## Port de Massilia
+
+Le port, la M2 et les Hautes-Terres forment un seul itinéraire avec plusieurs sorties. Votez pour [Aster 07](ESCOUADE.md) afin de transférer un patient au sol. Le brancard peut passer de deux équipiers à une ambulance puis revenir à une seule personne pour l’admission.
+
+## [Last Republic](PARIS.md)
+
+Les signaux O et E, la coordination R et la vedette sont des objectifs communs. Un équipier peut reprendre la copie d’un autre ou fouiller une caisse pendant l’opération. Le groupe rejoint la même trappe pour les souterrains ou la même entrée P ou S pour traverser la Seine. Si le pont ouest ferme, utilisez la passerelle est. Le retour au quai B reste possible. L’évacuation nord N nécessite R. Attendez l’ensemble des survivants avant de tenir huit secondes.
 
 ## [Dernière consigne](BUNKER.md)
 
@@ -37,5 +45,5 @@ Les essais de marche réunissent quatre joueurs, chacun avec son propre itinéra
 Les tests de relève restaurent une sauvegarde dans un serveur WebSocket local. Quatre clients se connectent, J2 perd le réseau et reprend sa place avec son ticket. J3 évacue J4 à l’épaule. Le dernier décompte est accéléré dans le test. Ces essais ne mesurent pas la latence d’une partie sur Internet.
 
 ```sh
-node --test tests/team-operations.test.mjs tests/heights-fracture.test.mjs
+node --test tests/team-operations.test.mjs tests/heights-fracture.test.mjs tests/seine.test.mjs tests/team-aster.test.mjs
 ```

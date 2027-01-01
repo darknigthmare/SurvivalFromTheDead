@@ -1,36 +1,93 @@
-import { clear, distance, walkingSpace } from './sim-space.mjs'
+import { clamp, clear, distance, walkingSpace } from './sim-space.mjs'
+import { districts } from './world-layout.mjs'
+import { audible, followScent } from './survival.mjs'
+import { floodAt } from './hazards.mjs'
 import { floorMap } from './heights-space.mjs'
-import { portals } from './heights-layout.mjs'
+import { portals, location, rise } from './heights-layout.mjs'
+import { hatches } from './paris-layout.mjs'
+import { entries, access } from './seine-layout.mjs'
+import { parisSpace } from './paris.mjs'
 import { metroStops } from './metro-layout.mjs'
 
 // Les niveaux déjà visités gardent leurs propres tableaux d'acteurs.
 // Hors présence humaine, un pas de dérive par seconde suffit. Les horloges
-// des objectifs, les monstres endormis et les étages supérieurs restent en attente.
+// des objectifs et les dormeurs restent en attente. Chaque étage utilise
+// ses propres collisions, même en dehors de la scène chargée par le joueur.
 const entrances = {
   ground: [...portals, ...metroStops],
   metro: metroStops.map((s) => ({ x: s.lift.x, z: 5.74 })),
   heights: portals.map((s) => s.entry),
+  galleries: hatches,
+  bank: [...hatches, ...access],
+  river: entries,
 }
 const terrain = new WeakMap()
-function roads(level, zone) {
+function roads(level, zone, closed) {
+  if (['galleries', 'bank', 'river'].includes(zone))
+    return { baseSpace: parisSpace(zone === 'galleries', zone === 'river', closed) }
   if (zone === 'metro') return { baseSpace: level.space }
   if (zone === 'ground') return walkingSpace(level)
-  let map = terrain.get(level)
-  if (!map) {
-    map = walkingSpace({
+  // Une façade ou une volée peut s'effondrer entre deux séjours. Les
+  // véhicules et leurs positions peuvent aussi avoir changé au retour.
+  const key = Number(!!level.damage?.wall) + 2 * Number(!!level.damage?.stairs)
+  const cached = terrain.get(level)
+  if (!cached || cached.key !== key || cached.vehicles !== level.vehicles) {
+    const map = walkingSpace({
       phase: 'heights',
       heights: { floor: 0, space: floorMap(0, null, true, level.damage) },
       vehicles: level.vehicles,
+      destructibles: level.destructibles ?? [],
+      coverVersion: level.coverVersion,
     })
-    terrain.set(level, map)
+    terrain.set(level, { map, key, vehicles: level.vehicles })
+    return map
   }
-  return map
+  return cached.map
 }
-function drift(g, level, zone) {
-  if (!level || level.aboard || !level.actors?.length) return
-  const map = roads(level, zone),
-    at = entrances[zone]
+
+function exposed(zone, point) {
+  if (zone === 'metro' || zone === 'galleries') return false
+  if (zone === 'ground')
+    return !districts.some((d) => Math.abs(point.x - d.x) < d.w / 2 && Math.abs(point.z - d.z) < d.d / 2)
+  if (zone !== 'heights') return true
+  const site = location(point)
+  return !site || point.floor === site.top
+}
+
+// Le climat appartient à la partie. Le niveau actuellement joué peut
+// masquer la pluie (M2). Ne pas recopier sa météo locale en surface.
+// Les galeries, la Seine et la rive partagent le nom de phase 'paris',
+// mais chacune possède une liste de traces séparée.
+function ambience(g, level, zone) {
+  const phase = zone === 'bank' || zone === 'river' ? 'paris' : zone
+  const rain = clamp(g.weather?.rain ?? level.rain ?? g.rain ?? 0, 0, 1)
+  const traces = phase === 'paris' ? level.scents : g.scents
+  const scents = traces?.filter(
+    (s) => s.phase === phase && s.at <= g.time && g.time - s.at < s.life && exposed(zone, s),
+  )
+  return { phase, rain, scents, time: g.time }
+}
+function trail(climate, actor, map) {
+  if (!climate.scents?.length) return null
+  const context = {
+    ...climate,
+    baseSpace: map.baseSpace,
+    destructibles: map.destructibles,
+    coverVersion: map.coverVersion,
+    heights: { space: map.heights?.space ?? map.baseSpace },
+  }
+  return followScent(context, actor)
+}
+
+function drift(g, level, zone, secondary = false) {
+  if (!level || level.aboard || !level.actors) return
+  if (!level.actors.length && !(zone === 'ground' && g.front?.groups?.length)) return
+  const base = !secondary && roads(level, zone, g.paris?.closed)
+  const people = secondary ? (g.squad ?? [g.player]).filter((p) => !p.left) : []
+  const damage = secondary ? g.heights.damage : level.damage
   const source = level.decoy?.until > g.time ? level.decoy : level.noise?.until > g.time ? level.noise : null
+  const climate = ambience(g, level, zone)
+  const audibleRange = source && source === level.noise ? audible(climate, 43 * (source.radius ?? 1)) : 43
   const columns = zone === 'ground' ? (g.front?.groups ?? []) : []
   for (const a of [...level.actors, ...columns]) {
     const column = a.count != null
@@ -40,28 +97,52 @@ function drift(g, level, zone) {
         : !a.hp ||
           a.dead ||
           a.sleep ||
-          a.floor ||
+          a.flight ||
           a.memory ||
           a.kind === 'rival' ||
-          a.y > 0.15 ||
+          Math.abs((a.y ?? 0) - (a.floor ?? 0) * rise) > 0.15 ||
           a.parkour?.busy
     )
       continue
+    const floor = a.floor ?? 0
+    const site = floor && zone === 'heights' ? location(a) : null
+    if (floor && !site) continue
+    // En secteur actif, ne jamais doubler le mouvement d'une poursuite,
+    // d'un transfert sur l'escalier ou d'un combat avec un autre équipier.
+    if (
+      secondary &&
+      (!floor ||
+        a.target ||
+        a.trail > g.time ||
+        people.some((p) => distance(a, p) < 47 || location(p) === site))
+    )
+      continue
+    const map = floor ? { baseSpace: floorMap(floor, site, true, damage) } : base
+    const at = floor ? [] : entrances[zone]
     const seed = typeof a.id === 'number' ? a.id : 1
-    const hear = source && distance(a, source) < 43
-    const angle = hear
-      ? Math.atan2(source.x - a.x, source.z - a.z)
+    const outside = exposed(zone, a)
+    const hear =
+      source && (source.floor ?? 0) === floor && distance(a, source) < (outside ? audibleRange : 43)
+    const focus = hear ? source : outside && !column && trail(climate, a, map)
+    const angle = focus
+      ? Math.atan2(focus.x - a.x, focus.z - a.z)
       : seed * 2.39 + Math.floor((g.time + (seed % 9)) / 9) * 1.79
-    const step = column ? 0.47 : Math.min(0.78, (a.pace ?? 1.4) * (hear ? 0.52 : 0.19))
-    if (hear && distance(a, source) < 1.9) continue
+    const step = column
+      ? 0.47 * (outside ? (1 - 0.16 * climate.rain) * (1 - 0.46 * floodAt(level, a.x, a.z)) : 1)
+      : Math.min(0.78, (a.pace ?? 1.4) * (focus ? 0.52 : 0.19))
+    if (focus && distance(a, focus) < 1.9) continue
     for (const turn of [0, 1.32, -1.32]) {
       const dx = Math.sin(angle + turn) * step,
         dz = Math.cos(angle + turn) * step
       const next = { x: a.x + dx, z: a.z + dz }
       if (Math.max(Math.abs(next.x), Math.abs(next.z)) > 107) continue
+      if (site && location(next) !== site) continue
       if (at.some((p) => distance(p, next) < 5.4 && distance(p, next) <= distance(p, a))) continue
       if (!clear(a, next, 0, 0, a.radius ?? 0.4, map)) continue
-      if (!column && level.actors.some((b) => a !== b && b.hp && !b.floor && distance(next, b) < 0.96))
+      if (
+        !column &&
+        level.actors.some((b) => a !== b && b.hp && (b.floor ?? 0) === floor && distance(next, b) < 0.96)
+      )
         continue
       Object.assign(a, next)
       if (!column) {
@@ -82,6 +163,21 @@ export function distantPulse(g) {
   if (g.phase !== 'ground') drift(g, g.metro?.surface ?? g.heights?.city, 'ground')
   if (g.phase !== 'metro') drift(g, g.subway, 'metro')
   if (g.phase !== 'heights') drift(g, g.uplands, 'heights')
+  else if (g.heights) drift(g, g, 'heights', true)
+  // Les horloges de transition gardent les mêmes références de tableau.
+  // Une nouvelle visite recalcule le cache de stationnement de la route.
+  if (g.heights) terrain.delete(g.heights)
+}
+
+// Les galeries et la Seine ne s'échangent pas directement. Une partie
+// n'a qu'une seule rive gauche, tantôt active, tantôt dans l'un des deux
+// emplacements cachés. Ne pas déplacer les renforts encore en transit.
+export function parisPulse(g) {
+  const q = g.paris
+  if (g.phase !== 'paris' || !q || g.time < (g.nextParisPulse ?? 1)) return
+  g.nextParisPulse = Math.floor(g.time) + 1
+  drift(g, q.hidden, q.below ? 'bank' : 'galleries')
+  drift(g, q.riverHidden, q.river ? 'bank' : 'river')
 }
 
 // Comptabilité de la réserve du port. Une entrée en transit appartient

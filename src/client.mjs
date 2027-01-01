@@ -108,7 +108,7 @@ export class GameClient {
     this.nextContact = 0
     this.docked = false
     this.hud = new HUD($('#hud'), this.settings, this.controls.mobile)
-    const spec = tuned(g.weapon, visit ? null : g.player.mods)
+    const spec = tuned(g.weapon, visit && !g.range ? null : g.player.mods)
     const previous = this.guns[g.weapon]
     if (previous && previous.userData.spec !== spec) {
       previous.userData.dispose()
@@ -243,7 +243,14 @@ export class GameClient {
     updatePost(this, g)
     camera.aspect = this.gunCamera.aspect = aspect
     const gunSpec = this.gun.userData.spec
-    camera.fov = zoomFov(s.fov, p.aim, s.motion ? p.sprint : 0, gunSpec)
+    const origin = g.phase === 'drop' && g.insert?.exit?.paths[p.slot ?? 0]
+    const close = origin ? Math.max(0, 1 - g.phaseTime / 0.26) : 0
+    camera.fov = zoomFov(
+      s.fov,
+      close ? origin.aim * close : p.aim,
+      s.motion ? (close ? origin.sprint * close : p.sprint) : 0,
+      gunSpec,
+    )
     camera.updateProjectionMatrix()
     this.gunCamera.updateProjectionMatrix()
     const bob = s.motion ? Math.sin(g.time * 14) * 0.005 * p.speed * (1 - p.aim) : 0
@@ -259,7 +266,7 @@ export class GameClient {
     let showSelf =
       !g.vehicle &&
       (s.third || g.turned) &&
-      ['paris', 'alps', 'ground', 'heights', 'metro', 'bunker'].includes(g.phase) &&
+      ['earth', 'paris', 'alps', 'ground', 'heights', 'metro', 'bunker'].includes(g.phase) &&
       p.aim < 0.15
     if (showSelf) {
       const eye = camera.position.clone()
@@ -275,7 +282,15 @@ export class GameClient {
         showSelf = false
       } else camera.lookAt(new T.Vector3(0, 0, -12).applyEuler(camera.rotation).add(eye))
     }
-    if (!this.visit && !g.paris && !g.alps && !g.vault && g.phase !== 'metro' && g.phase !== 'heights') {
+    if (
+      !this.visit &&
+      !g.earth &&
+      !g.paris &&
+      !g.alps &&
+      !g.vault &&
+      g.phase !== 'metro' &&
+      g.phase !== 'heights'
+    ) {
       const city = this.world.city
       let view = camera
       if (g.phase === 'plane' && city?.visible) {
@@ -313,8 +328,11 @@ export class GameClient {
         carryPose: body.carryPose,
         seated: body.seated,
         litter: body.litter,
+        flow: body.flow,
+        wait: body.wait,
         hp: body.hp,
         pitch: body.pitch,
+        ammo: body.ammo,
         melee: body.melee,
         reload:
           body.reload ??
@@ -341,7 +359,9 @@ export class GameClient {
     const extras =
       (g.alps?.noor ? [...(g.mates ?? []), g.alps.noor] : null) ||
       (g.flight?.passengers ? [...(g.mates ?? []), ...g.flight.passengers] : g.mates) ||
-      (g.phase === 'ground' && g.sos && g.sos.phase !== 'saved' ? [g.sos.ally] : null)
+      (g.phase === 'ground' && g.sos && g.sos.phase !== 'saved' && g.sos.ally.car == null
+        ? [...(g.mates ?? []), g.sos.ally]
+        : null)
     for (const actor of extras ? [...g.actors, ...extras] : g.actors) {
       if (
         !showSelf &&
@@ -431,6 +451,7 @@ export class GameClient {
         time: g.time,
         aspect,
         speed: s.motion ? p.speed : 0,
+        bracingSpeed: p.speed,
         survival: s.motion ? p.survival : null,
         sightScale: camera.projectionMatrix.elements[5] / this.gunCamera.projectionMatrix.elements[5],
       })

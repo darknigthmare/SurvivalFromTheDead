@@ -1,3 +1,5 @@
+import { restoreParis } from './paris.mjs'
+import { unpackFormation } from './team-patch.mjs'
 import { vaultSpace } from './bunker.mjs'
 import { shafts } from './bunker-layout.mjs'
 import { alpineSpace } from './alps.mjs'
@@ -39,14 +41,16 @@ export function applyFrame(game, state) {
     restoreCabin(world.flight)
     world.flight.passengers = mergeById(game.flight?.passengers, world.flight.passengers)
   }
+  if (world.sos?.team && game.sos?.team) world.sos.ally = Object.assign(game.sos.ally, world.sos.ally)
   if (world.alps?.noor && game.alps?.noor) world.alps.noor = Object.assign(game.alps.noor, world.alps.noor)
   if (world.vault) world.baseSpace = vaultSpace(world.vault)
+  else if (world.paris) restoreParis(world)
   else if (world.alps) world.baseSpace = alpineSpace()
-  else if (game.vault || game.alps) world.baseSpace = undefined
+  else if (game.vault || game.alps || game.paris) world.baseSpace = undefined
   if (game.phase !== world.phase || game.baseSpace !== world.baseSpace) game._space = null
   if (world.metro) restoreMetroSpace(world.metro)
   if (world.heights) restoreHeights(world.heights, player)
-  if (extraction) {
+  if (extraction && !world.paris) {
     extraction.exit = world.vault
       ? shafts.find((e) => e.kind === extraction.exit.kind)
       : world.alps
@@ -113,12 +117,22 @@ export function joinSquad(selection, status, ready, failed, finished, sound) {
     game = { events: [] }
   const voice =
     selection.key && selection.voice && sound
-      ? teamVoice(game, sound, (packet) => {
-          if (connected && socket?.readyState === WebSocket.OPEN && socket.bufferedAmount < 32768)
-            socket.send(packet)
-        })
+      ? teamVoice(
+          game,
+          sound,
+          (packet) => {
+            if (
+              connected &&
+              socket?.readyState === WebSocket.OPEN &&
+              (typeof packet === 'string' || socket.bufferedAmount < 32768)
+            )
+              socket.send(packet)
+          },
+          selection.listenOnly === true,
+        )
       : null
   const link = {
+    voiceControls: voice?.controls.render,
     muteMic() {
       voice?.stop()
     },
@@ -167,6 +181,7 @@ export function joinSquad(selection, status, ready, failed, finished, sound) {
     }
     const current = socket
     let presented = null
+    const history = {}
     timer = setTimeout(
       () => {
         if (current.readyState === WebSocket.CONNECTING) {
@@ -181,8 +196,12 @@ export function joinSquad(selection, status, ready, failed, finished, sound) {
       current.send(
         JSON.stringify(
           ticket
-            ? { type: 'join', resume: transferred ? spare.ticket : ticket }
-            : { type: 'join', ...selection, profile, syncScenes },
+            ? {
+                type: 'join',
+                resume: transferred ? spare.ticket : ticket,
+                ...(selection.size > 8 ? { patch: 1 } : {}),
+              }
+            : { type: 'join', ...selection, profile, syncScenes, patch: 1 },
         ),
       )
     }
@@ -219,6 +238,7 @@ export function joinSquad(selection, status, ready, failed, finished, sound) {
       if (m.type === 'start') {
         ticket = m.ticket
         connected = true
+        voice?.controls.restore(m.session)
         if (transferred) {
           game.serviceRecord = 'Sur l’hôte de secours · Bilan individuel sur l’hôte initial'
           spare.ticket = ticket
@@ -227,6 +247,7 @@ export function joinSquad(selection, status, ready, failed, finished, sound) {
         attempts = 0
       }
       if (m.type !== 'frame') return
+      if (m.patch === 1) unpackFormation(m.state, history)
       const starting = !game.player || (game.phase === 'refuge') !== (m.state.phase === 'refuge')
       applyFrame(game, m.state)
       if (starting) ready(game)

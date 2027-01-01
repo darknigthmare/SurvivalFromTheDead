@@ -1,3 +1,4 @@
+import { drawEarth } from './earth-map.mjs'
 import { routes, tools, service, stranded } from './evac-routes.mjs'
 import { rescuePoint } from './channels.mjs'
 import { drawParis } from './paris-map.mjs'
@@ -12,14 +13,16 @@ import { drawMetro } from './metro-map.mjs'
 import { metroStops } from './metro-layout.mjs'
 import { basins } from './hazards.mjs'
 import { bunker, canExtract, objective } from './mission.mjs'
+import { portLanding, terraces } from './terraces.mjs'
 import { bounds, districts, obstacles, exits, wreck } from './world-layout.mjs'
 import { distance } from './sim-space.mjs'
 
-export function drawMap(ctx, game, mode, size = ctx.canvas.width, mini = false, palette = 'default') {
+export function drawMap(ctx, game, mode, size = ctx.canvas.width, mini = false, palette = 'default', sector) {
   const colors = tactical(palette)
   if (game?.operation === 'bunker' || game?.alps) mode = game.alps ? 'alps' : 'bunker'
   if (game?.flight) return drawFlight(ctx, game, size, colors)
-  if (mode === 'paris') return drawParis(ctx, game, size, mini, colors)
+  if (mode === 'earth') return drawEarth(ctx, game, size, mini, colors, sector)
+  if (game?.paris || mode === 'paris') return drawParis(ctx, game, size, mini, colors)
   if (mode === 'alps') return drawAlps(ctx, game, size, mini, colors)
   if (game?.phase === 'heights') return drawHeights(ctx, game, size, mini, palette)
   if (game?.vault) return drawBunker(ctx, game, size, mini, colors)
@@ -41,6 +44,21 @@ export function drawMap(ctx, game, mode, size = ctx.canvas.width, mini = false, 
     ctx.fillRect(o.x - o.w / 2, o.z - o.d / 2, o.w, o.d)
   }
   ctx.textAlign = 'center'
+  if (game && mode !== 'hardcore' && ((game.phase === 'drop' && portLanding(game)) || p?.parkour?.terrace)) {
+    ctx.save()
+    ctx.lineWidth = mini ? 1.65 : 0.79
+    for (const { id, box, lines } of terraces) {
+      const active = id === (p.parkour?.terrace ?? p.descent?.terrace)
+      ctx.strokeStyle = ctx.fillStyle = active ? colors.mint : colors.orange
+      ctx.strokeRect(box.x - box.w / 2, box.z - box.d / 2, box.w, box.d)
+      if (!mini) {
+        ctx.font = 'bold 5px "Barlow Condensed"'
+        ctx.fillText('T' + id, box.x, box.z + 1.5)
+      }
+      if (!mini || active) for (const l of lines) ctx.fillRect(l.x - 1.6, l.z - 1.6, 3.2, 3.2)
+    }
+    ctx.restore()
+  }
   if (game?.phase === 'ground' && game.front && mode !== 'hardcore') {
     for (const b of game.front.groups) {
       if (!b.count || (mini && (b.count < 3 || distance(p, b) > 61))) continue
@@ -77,8 +95,9 @@ export function drawMap(ctx, game, mode, size = ctx.canvas.width, mini = false, 
       ctx.lineWidth = 1.6
       ctx.strokeStyle = '#10181d'
       ctx.fillStyle = game?.visited?.includes(d.id) ? '#85ffbd' : '#ffffff'
-      ctx.strokeText(d.name, d.x, d.z + 1, 31)
-      ctx.fillText(d.name, d.x, d.z + 1, 31)
+      const label = d.name + (game?.depots?.includes(d.id) ? ' +' : '')
+      ctx.strokeText(label, d.x, d.z + 1, 31)
+      ctx.fillText(label, d.x, d.z + 1, 31)
     }
   ctx.font = 'bold 6px "Barlow Condensed"'
   if (game?.phase === 'ground')
@@ -140,7 +159,7 @@ export function drawMap(ctx, game, mode, size = ctx.canvas.width, mini = false, 
     ctx.fillStyle = '#ffd38770'
     ctx.fill()
     ctx.fillStyle = '#ffdf7d'
-    ctx.fillText('POSTE', w.position.x, w.position.z - 7)
+    ctx.fillText(w.ferry ? 'VEDETTE' : 'POSTE', w.position.x, w.position.z - 7)
   }
   const ping = tracker(game)
   if (ping && (!mini || distance(ping, p) < 25)) {

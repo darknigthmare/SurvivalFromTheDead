@@ -1,4 +1,6 @@
-# Héberger une escouade 0.10
+# Héberger une escouade 0.11
+
+Les parties à 16, 32, 64 ou 100 places concernent uniquement [Dernière vedette](DERNIERE-VEDETTE.md). Utilisez `node scripts/serve.mjs --service 16` ou la taille souhaitée avec le paquet multijoueur. Dans Compose, renseignez `JOUEURS=16`. Les modes historiques et le lanceur graphique gardent leurs propres capacités.
 
 ## Sur le réseau local
 
@@ -24,7 +26,7 @@ Le compte est une clé aléatoire du navigateur, sans adresse mail ni mot de pas
 
 ## Utiliser la voix
 
-Sur une invitation privée, chaque membre choisit d’activer **Voix de l’escouade**. Maintenez **Y** pour transmettre jusqu’à 26 m, **U** pour parler sur la radio de l’équipe. Les boutons tactiles remplissent le même rôle. L’accès au micro est demandé à la première émission. Le son s’arrête au relâchement ou à la perte de focus. Le serveur relaie les trames audio vers les membres inscrits sans les écrire dans le fichier de partie.
+Sur une invitation privée, chaque membre choisit d’activer **Voix de l’escouade**. Le mode **Écouter uniquement** bloque les envois au niveau du navigateur et du serveur. Dans **Pause** puis **Voix et coéquipiers**, [coupez un canal ou une personne pour vous seul](ESCOUADE.md#choisir-qui-entendre). En mode **Parler et écouter**, maintenez **Y** pour transmettre jusqu’à 26 m, **U** pour parler sur la radio de l’équipe. Les boutons tactiles remplissent le même rôle. L’accès au micro est demandé à la première émission. Le son s’arrête au relâchement ou à la perte de focus. Le serveur relaie les trames audio vers les membres inscrits sans les écrire dans le fichier de partie.
 
 Le micro demande un contexte sécurisé. L’hôte peut utiliser localhost ou 127.0.0.1. Sur un autre appareil en HTTP, l’écoute reste possible. Pour utiliser tous les micros, servez le jeu en HTTPS avec un certificat reconnu sur chaque poste. Le son transite par le serveur de confiance. En HTTP local, les communications circulent en clair.
 
@@ -82,6 +84,30 @@ Les journaux contiennent l’invitation privée. Consultez-les seulement dans vo
 
 Le port Docker est limité à la boucle locale. Pour Internet, placez le proxy HTTPS devant ce port, préservez les en-têtes Host et Origin et autorisez le passage en WebSocket sur /escouade et /veille. Donnez à `MASSILIA_ORIGIN` la valeur exacte de votre origine HTTPS avant de recréer le service. Changez `PORT_MASSILIA` si le port 3000 est déjà pris. Le contrôle /sante ne contient aucune donnée de compte. Pour sauvegarder, stoppez le service et copiez le volume entier dans un stockage privé. Pour renouveler une invitation divulguée, arrêtez-le et mettez de côté le seul fichier `service.json` avant la relance.
 
+## Variante Docker avec certificat automatique
+
+Utilisez **deploy/compose.tls.yaml** seul sur un hôte où vous souhaitez publier le site. Caddy termine HTTPS, redirige HTTP vers HTTPS, demande et renouvelle le certificat du domaine. Les invitations restent nécessaires pour entrer dans le salon. Node écoute sur le réseau Docker privé en port 3000. Seul Caddy publie les ports TCP 80 et 443. Il relaie le site, le poste, le marché et les connexions WSS sur `/escouade` et `/veille`.
+
+Depuis la racine du dépôt, après `npm ci` et `npm run build:coop`, vous pouvez contrôler la configuration sans démarrer de service. Compose refuse une valeur vide de `MASSILIA_HOST`.
+
+```sh
+MASSILIA_HOST=jeu.invalid docker compose -f deploy/compose.tls.yaml config --quiet
+```
+
+Pour une mise en ligne, utilisez un nom DNS public que vous contrôlez. Dirigez son enregistrement A et, le cas échéant, son AAAA vers l’hôte. Vérifiez que les ports TCP 80 et 443 sont libres et joignables depuis Internet et que Caddy peut joindre les autorités de certification. Renseignez le domaine en minuscules sans protocole, port, chemin ni barre finale à la place du domaine d’exemple. Compose fixe `MASSILIA_ORIGIN` à l’adresse HTTPS correspondante.
+
+```sh
+export MASSILIA_HOST=jeu.example.org
+export JOUEURS=4
+docker compose -f deploy/compose.tls.yaml up -d --wait --build
+curl --fail "https://$MASSILIA_HOST/sante"
+docker compose -f deploy/compose.tls.yaml logs --tail=15 massilia
+```
+
+Attendez la confirmation de `/sante` avec certificat valide avant de partager l’invitation HTTPS de Node. Si l’émission prend du temps, consultez `docker compose -f deploy/compose.tls.yaml logs --tail=30 caddy` et contrôlez le DNS et les ports. Les journaux du jeu contiennent le lien privé.
+
+Le projet `massilia-tls` possède son propre registre. Une installation locale précédente garde son volume séparé. Pour conserver une progression existante, arrêtez les deux services et transférez une sauvegarde cohérente du registre avant la première partie. Gardez aussi les volumes `certificats` et `configuration` en lieu sûr. La commande `docker compose -f deploy/compose.tls.yaml down` conserve les volumes. L’option `-v` les supprimerait.
+
 ## Reproduire les contrôles
 
 ```sh
@@ -92,6 +118,8 @@ COOP_PACKAGE=dist-coop npm run smoke:coop -- --hub
 COOP_PACKAGE=dist-coop npm run smoke:standby
 npm run smoke:voice
 npm run smoke:scale
+COOP_PACKAGE=dist-coop npm run smoke:ferry
+COOP_PACKAGE=dist-coop npm run smoke:ferry -- 16 --retard
 ```
 
-Le premier test requiert OpenSSL. Il crée un certificat éphémère pour la boucle locale, le passe uniquement aux deux clients de test et vérifie l’accès avec et sans invitation. Il transfère la partie entre deux serveurs sur des ports différents. Le second contrôle le vote puis le saut en duo dans Chromium. La relève est testée avec deux processus serveur, une coupure brutale et un transfert volontaire. Le micro est simulé dans Chromium. Le test de charge répartit les connexions entre des salons de quatre. Ces essais locaux ne mesurent pas la latence Internet, la traversée de routeurs ou le comportement d’un fournisseur externe.
+Le premier test requiert OpenSSL. Il crée un certificat éphémère pour la boucle locale, le passe uniquement aux deux clients de test et vérifie l’accès avec et sans invitation. Il transfère la partie entre deux serveurs sur des ports différents. Le second contrôle le vote puis le saut en duo dans Chromium. La relève est testée avec deux processus serveur, une coupure brutale et un transfert volontaire. Le micro est simulé dans Chromium. Le test `smoke:scale` répartit les connexions entre des salons de quatre. Avec OpenSSL, `smoke:ferry` réunit au contraire chaque effectif sur une carte unique en WSS. L’option `--retard` simule des délais et des omissions de commandes. Les [résultats par palier](DERNIERE-VEDETTE.md#résultats-sur-la-boucle-locale) précisent les conditions de mesure. Ces essais locaux ne mesurent pas la latence Internet, la traversée de routeurs ou le comportement d’un fournisseur externe.

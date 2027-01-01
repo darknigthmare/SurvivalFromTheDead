@@ -1,8 +1,27 @@
 # Feuille de route et critères de validation
 
-## Dix priorités après Massilia 0.10
+## Dix priorités après Massilia 0.11
 
-L’[état du jeu](GAME_BIBLE.md) décrit les options accessibles. Les étapes ci-dessous restent à réaliser et à mesurer.
+La [bible](GAME_BIBLE.md) sépare les fonctionnalités accessibles des travaux encore ouverts. Les seuils de cette liste sont des objectifs pour la prochaine campagne de tests.
+
+| Priorité | Étape | Critère de vérification |
+| --- | --- | --- |
+| 1. Terre en continu | Charger des tuiles voisines à la demande à partir des emprises existantes. | Traverser 5 km sans retour au menu et revenir au point d’origine, avec collisions et sauvegarde intactes. |
+| 2. Relief de Monaco | Introduire altitudes documentées, escaliers, murs de soutènement et tunnels. | Refaire les trois trajets de référence et inspecter dix points de contrôle géographiques. |
+| 3. New York en équipe | Ouvrir les intérieurs d’un dispensaire, d’un immeuble et d’une station. | Extraire à quatre par une rue ou le sous-sol, avec deux replis praticables en cas d’alarme. |
+| 4. Tokyo nocturne | Construire une première expédition Neon Graveyard autour d’une gare en panne. | Lisibilité des repères sans radar, deux trajets de durée différente et retour possible après la panne. |
+| 5. Capture des gestes | Enregistrer et adapter des clips de recharge et de brancard sous licence exploitable. | Vérifier les contacts des doigts, les magasins et les poignées sur les 24 armes et à deux porteurs. |
+| 6. Le deuxième pilote | Poursuivre la piste du vol fantôme dans le métro du Fort. | Deux conclusions sauvegardées, avec dialogue et conséquence visible au refuge. |
+| 7. Pactes de sortie | Proposer une trêve révocable et afficher les embarqués pendant le départ de la vedette. | Accord explicite des deux camps, échéance lisible, aucun changement de reçu après la sortie. |
+| 8. Hordes régionales | Étendre les objectifs et la crue aux secteurs hors champ. | Une heure d’alternance surface, galerie et étage avec deux coupures, sans doublons de corps ni dégâts invisibles. |
+| 9. Marché partagé | Répliquer reçus et ordres entre deux hôtes de confiance. | Coupure au moment d’une vente, rattrapage après redémarrage, soldes et objets identiques chez les deux hôtes. |
+| 10. Exploitation | Déployer le service WSS sur un domaine réel et mesurer 45 minutes de jeu. | Comparer les paliers 16 à 100, les pertes, les temps de trame et la mémoire sur trois GPU physiques. |
+
+## Bilan des dix priorités de Massilia 0.10
+
+Les parcours de vol, huit toits, le stand et les plans, le brancard d’Aster, la vedette concurrente, la Seine et les patrouilles sont disponibles. Les gestes de main restent procéduraux. Le WSS a été vérifié en environnement isolé et les paliers mesurés sur une durée courte avec clients simulés. Les temps d’image sur trois cartes graphiques, les captations et le serveur public restent ouverts. Voir [le rapport](MASSILIA.md).
+
+### Objectifs initiaux de la 0.10
 
 | Priorité | Étape | Critère de vérification |
 | --- | --- | --- |

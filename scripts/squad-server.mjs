@@ -5,21 +5,25 @@ import { randomUUID } from 'node:crypto'
 import { fitMods, readMods } from '../src/armory.mjs'
 import { operationName, operationVote } from '../src/operations.mjs'
 import { resultFor } from '../src/versus.mjs'
-import { createTeam, teamStep, readCommand, snapshot } from '../src/team.mjs'
+import { largePacket } from './large-packet.mjs'
+import { broadcastCache, createTeam, dispatchFerry, teamStep, readCommand, snapshot } from '../src/team.mjs'
 import { weapons } from '../src/simulation.mjs'
 
 import { gather } from '../src/team-refuge.mjs'
-import { routeVoice } from '../src/voice-route.mjs'
+import { readVoiceRules, routeVoice } from '../src/voice-route.mjs'
 import { provision, guardPost } from '../src/outpost.mjs'
 
-const send = (peer, data) => {
+const send = (peer, data, cache) => {
   if (peer?.readyState === WebSocket.OPEN && (peer.bufferedAmount < 256 * 1024 || data.state?.outcome))
-    peer.send(JSON.stringify(data))
+    peer.send(cache ? largePacket(data.state, cache, peer.history) : JSON.stringify(data))
 }
 export function attachSquads(server, accounts = null, host = null) {
   const ws = new WebSocketServer({ noServer: true, maxPayload: 2048, perMessageDeflate: false })
   const rooms = new Set()
   const tickets = new Map()
+  // Rejouer le bilan en cas de coupure pendant l'appareillage sans
+  // rouvrir le salon ni réécrire le compte.
+  const receipts = new Map()
   function upgrade(req, socket, head) {
     if (req.url !== '/escouade') return
     const origin = req.headers.origin
@@ -83,11 +87,16 @@ export function attachSquads(server, accounts = null, host = null) {
     if (host?.backup) return
     const size = msg.size
     const saved = host && msg.code === host.code && host.saved
-    const assault = saved ? !!saved.g.assault : msg.assault === true || size > 4
+    const ferry = saved ? !!saved.g.ferry : msg.ferry === true
+    const assault = saved ? !!saved.g.assault : ferry || msg.assault === true || size > 4
     if (!saved && assault && size % 2) return
     const code = msg.code
     if (
-      !(saved ? [2, 3, 4, 5, 6, 7, 8] : [2, 3, 4, 6, 8]).includes(size) ||
+      !(saved
+        ? Number.isInteger(size) && size >= 2 && size <= 100
+        : ferry
+          ? [2, 4, 6, 8, 16, 32, 64, 100].includes(size)
+          : [2, 3, 4, 6, 8].includes(size)) ||
       typeof code !== 'string' ||
       !/^([A-Z0-9]{4,10})?$/.test(code) ||
       typeof msg.weapon !== 'string' ||
@@ -114,10 +123,12 @@ export function attachSquads(server, accounts = null, host = null) {
         return
       }
     }
-    let room = [...rooms].find((r) => r.code === code && r.size === seats && r.assault === assault && !r.g)
+    let room = [...rooms].find(
+      (r) => r.code === code && r.size === seats && r.assault === assault && r.ferry === ferry && !r.g,
+    )
     if (!room) {
       if (rooms.size >= 64 || (code && [...rooms].some((r) => r.code === code))) return
-      room = { seats: [], size: seats, code, id: randomUUID(), invited, assault }
+      room = { seats: [], size: seats, code, id: randomUUID(), invited, assault, ferry }
       if (invited) {
         try {
           room.base = host.saved?.g.post.base ?? host.files.base()
@@ -132,6 +143,7 @@ export function attachSquads(server, accounts = null, host = null) {
       peer,
       profile,
       voice: invited && msg.voice === true,
+      listenOnly: msg.listenOnly === true,
       visit: invited && msg.visit === true,
       locker: typeof msg.locker === 'string' ? msg.locker : '',
       operation: operationName(msg.operation),
@@ -165,6 +177,7 @@ export function attachSquads(server, accounts = null, host = null) {
         room.g.halo = room.seats[0].halo
         room.g.intro = room.g.halo && room.seats.every((s) => s.cinema) ? INTRO : 0
         for (const [i, s] of room.seats.entries()) fitMods(room.g.squad[i], s.weapon, s.mods)
+        if (ferry) dispatchFerry(room.g)
       }
       if (room.invited) {
         if (host.saved) {
@@ -204,7 +217,7 @@ export function attachSquads(server, accounts = null, host = null) {
       room.seats.forEach((s, i) => {
         s.slot = room.g.squad.filter((p) => !p.left)[i].slot
         if (!s.profile) room.g.squad[s.slot].locker = false
-        send(s.peer, { type: 'start', ticket: s.id, slot: s.slot })
+        send(s.peer, { type: 'start', ticket: s.id, slot: s.slot, session: room.id })
       })
     }
     return { room, seat }
@@ -240,9 +253,19 @@ export function attachSquads(server, accounts = null, host = null) {
       }
       if (!msg || typeof msg !== 'object' || Array.isArray(msg)) return peer.close(1008)
       if (!pair) {
+        const receipt = msg.type === 'join' && receipts.get(msg.resume)
+        if (receipt && receipt.until > Date.now()) {
+          clearTimeout(handshake)
+          if (receipt.stats) send(peer, { type: 'profile', stats: receipt.stats })
+          send(peer, receipt.frame)
+          peer.close(1000)
+          return
+        }
         if (msg.type === 'join' && msg.resume && tickets.get(msg.resume)?.seat.peer) return peer.close(1013)
         if (msg.type !== 'join' || !(pair = connect(peer, msg))) return peer.close(1008)
-        if (msg.resume) send(peer, { type: 'start', ticket: pair.seat.id, slot: pair.seat.slot })
+        if (msg.resume)
+          send(peer, { type: 'start', ticket: pair.seat.id, slot: pair.seat.slot, session: pair.room.id })
+        if (msg.patch === 1 && pair.room.size > 8) peer.history = {}
         clearTimeout(handshake)
       } else if (msg.type === 'leave') {
         // Retirer immédiatement la place, y compris si le client se ferme
@@ -250,6 +273,9 @@ export function attachSquads(server, accounts = null, host = null) {
         pair.seat.peer = null
         release(pair.room, pair.seat)
         peer.close()
+      } else if (msg.type === 'voiceRules' && pair.seat.voice && pair.room.g) {
+        const rules = readVoiceRules(msg.rules, pair.room.g.squad.length)
+        if (rules) pair.seat.voiceRules = rules
       } else if (msg.type === 'loaded') {
         readyForScene(pair.room, pair.seat, msg.stage)
       } else if (msg.type === 'input' && pair.room.g) {
@@ -276,6 +302,7 @@ export function attachSquads(server, accounts = null, host = null) {
   // Détecter les connexions perdues sans trame de fermeture, notamment
   // quand un téléphone change de réseau. Le navigateur répond nativement.
   const heartbeat = setInterval(() => {
+    for (const [id, r] of receipts) if (r.until <= Date.now()) receipts.delete(id)
     for (const peer of ws.clients) {
       if (peer.readyState !== WebSocket.OPEN) continue
       if (!peer.responded && !(peer.renderUntil > Date.now())) {
@@ -317,7 +344,10 @@ export function attachSquads(server, accounts = null, host = null) {
         if (!warming)
           teamStep(
             g,
-            room.g.squad.map((p) => room.seats.find((s) => s.slot === p.slot)?.input),
+            room.seats.reduce((commands, s) => {
+              commands[s.slot] = s.input
+              return commands
+            }, []),
           )
         for (const s of room.seats)
           for (const k of [
@@ -344,34 +374,49 @@ export function attachSquads(server, accounts = null, host = null) {
             }
           } else if (g.time >= room.nextBackup) checkpoint(room)
         }
-        if (frames % (warming ? 15 : 4) !== 0 && !g.outcome) continue
+        const stride = warming ? 15 : room.size > 32 ? 8 : room.size > 8 ? 6 : 4
+        if (frames % stride !== 0 && !g.outcome) continue
         const leader = room.seats.find((s) => s.peer && !g.squad[s.slot].left && g.squad[s.slot].hp > 0)?.slot
         if (leader !== undefined && leader !== room.leader) {
           if (room.leader !== undefined)
             g.events.push({ type: 'message', text: 'Commandement transmis à J' + (leader + 1) })
           room.leader = leader
         }
+        const cache = room.size > 8 ? broadcastCache() : null
+        const strings = cache && new Map()
         for (const s of room.seats) {
-          if (g.outcome && s.profile && !g.squad[s.slot].left) {
+          let stats
+          if (g.outcome && s.profile && (g.ferry || !g.squad[s.slot].left)) {
             try {
-              const stats = s.profile.settle(room.id, resultFor(g, g.squad[s.slot]), g.squad[s.slot])
+              stats = s.profile.settle(room.id, resultFor(g, g.squad[s.slot]), g.squad[s.slot])
               send(s.peer, { type: 'profile', stats })
             } catch {
               g.squad[s.slot].locker = false
               send(s.peer, { type: 'profile', error: true })
             }
           }
-          if (s.peer) {
-            const state = snapshot(g, s.slot)
+          if (s.peer || (g.outcome && g.ferry && tickets.has(s.id))) {
+            const state = snapshot(g, s.slot, cache)
             state.warming = warming ? room.scene.pending.size : 0
             state.leader = room.leader
             if (g.post && !g.assault) state.post = g.post
             for (const e of g.events)
-              if (e.type === 'shot' && e.slot != null && e.slot !== s.slot) {
+              if (
+                e.type === 'shot' &&
+                e.slot != null &&
+                e.slot !== s.slot &&
+                (!e.wing || e.wing === state.player.side)
+              ) {
                 const { x, y, z } = g.squad[e.slot]
                 state.events.push({ type: 'allyShot', x, y: y + 1.4, z })
               }
-            send(s.peer, { type: 'frame', state })
+            if (g.ferry && g.outcome) state.receipt = room.id + '/' + (s.slot + 1)
+            const frame = { type: 'frame', state }
+            if (state.receipt) {
+              if (receipts.size >= 256) receipts.delete(receipts.keys().next().value)
+              receipts.set(s.id, { stats, frame, until: clock + 30000 })
+            }
+            send(s.peer, frame, strings)
           }
           if (g.outcome) {
             tickets.delete(s.id)
@@ -391,6 +436,7 @@ export function attachSquads(server, accounts = null, host = null) {
     for (const peer of ws.clients) peer.terminate()
     rooms.clear()
     tickets.clear()
+    receipts.clear()
     ws.close()
   }
   server.once('close', close)

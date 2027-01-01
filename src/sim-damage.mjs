@@ -66,13 +66,13 @@ export function wound(g, source, target, amount, headshot = false, impact) {
     if (!target.hp) {
       ++source.kills
       ++source.rivalKills
-      g.duel.points[source.side - 1] += 3
+      if (!g.duel.ferry) g.duel.points[source.side - 1] += 3
       g.events.push({
         type: 'kill',
         slot: source.slot,
         kind: 'rival',
         headshot,
-        text: 'Adversaire à terre · +3',
+        text: g.duel.ferry ? 'Adversaire à terre' : 'Adversaire à terre · +3',
       })
     }
   }

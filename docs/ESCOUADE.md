@@ -1,16 +1,41 @@
-# Massilia 0.10 · Sortir ensemble
+# Massilia 0.11 · Sortir ensemble
 
-Le salon propose une **expédition** de deux à quatre joueurs ou **Carrefour** en 1 contre 1, 2 contre 2, 3 contre 3 ou 4 contre 4. En expédition, [choisissez le vol](VOL.md) et répartissez les opérations en cabine. Pour les deux formats, le [guide d’hébergement](HEBERGEMENT.md) couvre la connexion, la reprise, le marché et la liaison de compte.
+Le salon propose une **expédition** de deux à quatre joueurs ou deux opérations adverses. **Carrefour** accueille de un à quatre équipiers par camp. [Dernière vedette](DERNIERE-VEDETTE.md) sépare les camps dans deux cargos puis ouvre un embarquement individuel à capacité limitée. Des salons expérimentaux de 16 à 100 joueurs y sont aussi accessibles. En expédition, [choisissez le vol](VOL.md) et répartissez les opérations en cabine. Pour les trois formats, le [guide d’hébergement](HEBERGEMENT.md) couvre la connexion, la reprise, le marché et la liaison de compte.
+
+## Paris à quatre
+
+Votez pour **Paris · Last Republic** dans le salon d’expédition. Les postes et les enregistrements se partagent. Pour franchir une trappe, une porte de la Seine ou quitter le quartier, rassemblez les survivants au même passage. Un équipier peut reprendre une copie en restant près du poste. Le [guide de Paris](PARIS.md) décrit les deux ponts, la vanne et les issues de repli.
 
 ## Chargement des scènes
 
-Les navigateurs de la version 0.10 confirment l’affichage du refuge, puis de la cabine. Tant que l’écran indique « Synchronisation de l’escouade », les infectés et le compte à rebours attendent. Le serveur laisse jusqu’à trente secondes à chaque changement de scène. Une déconnexion libère l’attente et une reconnexion en cours de vol ne remet pas le chrono à zéro.
+Les navigateurs de la version 0.11 confirment l’affichage du refuge, puis de la cabine. Tant que l’écran indique « Synchronisation de l’escouade », les infectés et le compte à rebours attendent. Le serveur laisse jusqu’à trente secondes à chaque changement de scène. Une déconnexion libère l’attente et une reconnexion en cours de vol ne remet pas le chrono à zéro.
 
 En réseau, le navigateur lit les commandes indépendamment du rendu de l’image, avec au plus trente envois par seconde. Sans nouvelle commande pendant 450 ms, le serveur arrête le mouvement pour éviter qu’un joueur déconnecté poursuive sa course.
 
+## Choisir qui entendre
+
+Dans un salon privé sur invitation, cochez **Voix de l’escouade**. La voix reste désactivée tant que vous ne la cochez pas. **Écouter uniquement** n’ouvre jamais le micro. Pour émettre, sélectionnez **Parler et écouter** sur HTTPS ou localhost. Maintenez **Y** pour parler aux alliés à moins de 26 mètres ou **U** pour appeler toute l’équipe par radio. Relâchez pour fermer le micro.
+
+En partie, appuyez sur **P**, puis ouvrez **Voix et coéquipiers**. Sélectionnez **Radio**, **Proximité** ou **Les deux** dans la ligne de la personne concernée. Les mêmes boutons fonctionnent pour toute l’équipe. Le libellé indique si le canal est actif, partiellement coupé ou coupé. Avec le clavier, utilisez **Tab** puis **Entrée** ou **Espace**. À partir de neuf membres dans le même camp, le sélecteur **Coéquipier** donne directement accès au dernier émetteur reçu ou au numéro de votre choix. Pendant cette opération la partie continue.
+
+Le réglage change uniquement ce que vous entendez. Le navigateur coupe aussi les sons déjà en file. Le serveur cesse de vous transmettre les canaux concernés. Les exclusions personnelles restent en place après la réactivation du groupe. Elles suivent les numéros de place de cette partie, y compris pendant une reconnexion automatique. Si le navigateur autorise le stockage de session, l’onglet retient les choix de la dernière partie modifiée pour une reprise manuelle avec les mêmes places. Les choix ne sont ni des sanctions sur un compte ni des bannissements.
+
+Le test `npm run smoke:voice` vérifie les deux modes dans deux profils Chromium avec micro synthétique. Il contrôle la coupure de la radio au clavier, le maintien de la proximité, la reconnexion, puis le retour du son.
+
 ## Vol et déploiement
 
-Les quatre places au maximum de l’expédition permettent de voter pour [le port, les douanes ou les Alpes](OPERATIONS-COOP.md). Le premier membre du salon détermine le type de saut. En HALO, le premier à sauter lance le largage collectif. Chaque survivant choisit ensuite son ouverture. Les blessés descendent avec le guide. La mission démarre une fois toute l’équipe au sol. En Express, la voile s’ouvre automatiquement à la sortie.
+Les quatre places au maximum de l’expédition permettent de voter pour [le port, les douanes, les Alpes ou Paris](OPERATIONS-COOP.md). Le premier membre du salon détermine le type de saut. En HALO, le premier à sauter lance le largage collectif. Chaque survivant choisit ensuite son ouverture. Les blessés descendent avec le guide. La mission démarre une fois toute l’équipe au sol. En Express, la voile s’ouvre automatiquement à la sortie.
+
+## Aster 07 · le brancard de Saint-Roch
+
+En **Expédition**, choisissez ensemble **Aster 07** et **Port de Massilia**. Secourez un patient, puis attendez qu’il ait franchi la porte. Au sol, le point SOS désigne le premier patient évacué. Le numéro du lit et le nom du patient sont conservés jusqu’à l’admission ou l’abandon du transfert. Cette mission facultative reste compatible avec l’extraction ordinaire.
+
+1. Appuyez sur **K** à moins de 2,5 m de la personne. Un équipier peut reprendre la seconde poignée avec **K** en se tenant derrière le porteur. Si un porteur se déconnecte, la civière est posée au sol.
+2. Marchez directement jusqu’à Saint-Roch ou approchez le flanc arrière d’une ambulance arrêtée. À l’invite **Charger**, appuyez sur **K**. La cellule consomme un soin et sa civière est occupée. Utilisez **E** pour monter et conduire.
+3. Immobilisez le véhicule devant l’hôpital. Descendez et placez-vous à l’arrière, puis appuyez sur **K** pour reprendre le patient. Si l’ambulance est détruite, le blessé reste récupérable à pied. Déchargez-le avant de quitter le port par l’A7.
+4. Transportez la personne au hall de Saint-Roch en (−54, 91). Pendant cinq secondes, le blessé et un accompagnant à pied doivent se trouver à moins de cinq mètres du point d’admission, sans cloison entre eux et le hall. Le premier appel attire cinq infectés. Une interruption remet le temps de garde à zéro. Un seul accompagnant reçoit les 95 crédits du transfert et un soin. Ce gain s’ajoute à son sac et les règles de sortie s’appliquent.
+
+Le test `node --test tests/team-aster.test.mjs` contrôle l’animation du brancard, le chargement, une séquence de conduite et des reprises pendant le portage, à bord, au hall et après admission. Le trajet en véhicule utilise des positions de contrôle entre ces étapes. Le trajet de secours à pied est continu depuis l’arrivée du vol sanitaire jusqu’à l’admission. Le pilote de test, sans combats, l’a parcouru en 68,62 secondes de simulation à 60 Hz. Le patient est stable au sol et ne se défend pas. Le moniteur de réanimation des équipiers reste réservé aux équipiers.
 
 ## Carrefour
 
