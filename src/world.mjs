@@ -39,8 +39,8 @@ export function createWorld(scene, { night = false, economy = false } = {}) {
   const ambient = new T.HemisphereLight(0xd9eaff, 0x927c71, 1.58)
   const emergency = new T.PointLight(0xff2911, 22, 10, 1.5)
   const alert = new T.PointLight(0xff3011, 18, 8, 1.5)
-  emergency.position.set(-1.6, 2.7, 0.3)
-  alert.position.set(1.7, 2.7, 4.6)
+  emergency.position.set(-1.06, 2.19, -1.88)
+  alert.position.set(1.06, 2.19, 3.13)
   plane.add(emergency, alert)
   root.add(plane, city, sun, ambient)
   const uplands = new T.Group()
@@ -82,7 +82,7 @@ export function createWorld(scene, { night = false, economy = false } = {}) {
   const cabinHaze = new T.Fog(night ? 0x394467 : 0xffddbc, 12, 585)
   scene.background = haze.color
   const sky = atmosphere(root, night, random)
-  cabin(plane, textures)
+  const updateHold = cabin(plane, textures)
   const district = port(city, textures, random, night, economy)
   const roadSigns = heightsEntrances(city, textures)
   const transitSigns = accesses(city)
@@ -275,8 +275,8 @@ export function createWorld(scene, { night = false, economy = false } = {}) {
       }
     }
     if (inCabin) {
-      emergency.intensity = 17 + 11 * Math.sin(time * 5)
-      alert.intensity = 23 + 14 * Math.sin(time * 5 + 1.6)
+      emergency.intensity = 2.82 + (settings?.flashes ? 1.66 * Math.sin(time * 5) : 0)
+      alert.intensity = 3.49 + (settings?.flashes ? 1.64 * Math.sin(time * 5 + 1.6) : 0)
     }
     const rain = game?.weather?.rain || 0
     const flash = settings?.flashes && !inCabin ? game?.weather?.flash || 0 : 0
@@ -334,8 +334,10 @@ export function createWorld(scene, { night = false, economy = false } = {}) {
       sky(time, true, rain, flash, path)
       return
     }
-    if (inCabin) supplies(time)
-    else {
+    if (inCabin) {
+      if (plane.visible) updateHold(game, time)
+      supplies(time)
+    } else {
       helicopter(time, extraction?.exit.kind ? null : extraction)
       wreck(time, game?.mission?.recovered)
       if (game) mission(game)

@@ -445,7 +445,7 @@ export function stepMetro(g, input, dt) {
     return true
   }
   if (input.antidote) antidote(g, p)
-  if (input.heal) treatPlayer(g)
+  treatPlayer(g, input, dt)
   if (input.ration) ration(g)
   movement(g, m.aboard && input.jump ? { ...input, jump: false } : input, dt)
   if (g.decoy && g.time >= g.decoy.until) g.decoy = null

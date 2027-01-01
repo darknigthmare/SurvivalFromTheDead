@@ -1,6 +1,6 @@
 {
   "name": "survival-from-the-dead",
-  "version": "0.12.0",
+  "version": "0.13.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -9,6 +9,8 @@
     "start": "vite",
     "listen": "node scripts/serve.mjs --listen",
     "service": "node scripts/serve.mjs --service",
+    "smoke:pair": "node scripts/peer-smoke.mjs",
+    "smoke:manhattan": "node scripts/manhattan-smoke.mjs",
     "smoke:operations": "node scripts/operations-smoke.mjs",
     "smoke:ferry": "node scripts/ferry-scale.mjs",
     "smoke:market": "node scripts/market-smoke.mjs",

@@ -1,3 +1,4 @@
+import { interruptStrike } from './infected-attack.mjs'
 import { dropIdentity } from './identity.mjs'
 import { hitLimb } from './combat-limbs.mjs'
 import { impactWound } from './medical.mjs'
@@ -54,13 +55,17 @@ export function wound(g, source, target, amount, headshot = false, impact) {
         kind: target.kind,
         headshot,
         plated,
+        floor: target.y,
+        fatal: amount >= target.hp,
         x: impact?.x ?? target.x,
         y: impact?.y ?? target.y + target.height * 0.6,
         z: impact?.z ?? target.z,
       })
   }
+  const original = target.lost
   impactWound(g, source, target, amount, headshot, impact)
   if (source === p && impact && amount > 0 && infected[target.kind]) hitLimb(g, target, impact, amount)
+  interruptStrike(target, amount, headshot, plated, target.lost !== original)
   target.hp = Math.max(0, target.hp - amount)
   if (g.duel && target === p && source?.side && target.side !== source.side) {
     g.events.push({ type: 'hit', slot: source.slot, kind: 'rival', headshot, ...impact })
@@ -80,6 +85,8 @@ export function wound(g, source, target, amount, headshot = false, impact) {
   if (target.hp > 0 || target === p) return
 
   if (target.memory) dropIdentity(g, target)
+  target.strikeTarget = null
+  target.windup = target.recover = target.stagger = 0
   target.dead = 0.01
   target.speed = 0
   target.dash = target.scream = target.climb = 0

@@ -4,6 +4,72 @@ import { createGame, deploy, land, step } from '../src/simulation.mjs'
 import { panels, trainState } from '../src/tokyo.mjs'
 import { profile, record } from '../src/profile.mjs'
 import { navigator, clear, distance } from '../src/sim-space.mjs'
+import { readField } from '../src/field-report.mjs'
+import { trainPosts, destination } from '../src/tokyo-journey.mjs'
+
+function onward(g, route, live = false) {
+  const p = g.player,
+    r = g.tokyo.journey
+  assert.ok(r)
+  assert.equal(g.outcome, null)
+  const gps = (channel = 'auto') => readField(g, { diegetic: true }, channel)
+  assert.ok(Number.isFinite(gps().pointer.metres))
+  const frame = (action = {}) => {
+    if (!live) g.actors = []
+    step(g, action, 1 / 60)
+    assert.notEqual(g.outcome, 'dead')
+  }
+  for (let n = 0; n < 224 && r.stage === 'boarding'; n++) frame()
+  assert.equal(r.stage, 'isolate')
+  assert.equal(g.outcome, null)
+  const go = (post) => {
+    const nav = navigator(g)
+    let budget = 1800
+    while (distance(p, post) > 0.88 && --budget) {
+      const target = nav(p, post, g.time)
+      p.yaw = Math.atan2(p.x - target.x, p.z - target.z)
+      frame({ forward: 1, sprint: true })
+    }
+    assert.ok(budget, JSON.stringify({ x: p.x, z: p.z, post }))
+    frame({ use: true })
+  }
+  go(trainPosts.D)
+  assert.ok(r.sealed)
+  for (const id of ['R', 'S']) {
+    const dial = gps(id)
+    assert.equal(dial.channel, id)
+    assert.equal(dial.pointer.metres, Math.ceil(distance(p, trainPosts[id])))
+  }
+  assert.equal(clear({ x: -13, z: -85.35 }, { x: -9, z: -85.35 }, 1, 1, 0, g), false)
+  go(trainPosts[route])
+  assert.equal(r.route, route)
+  assert.equal(gps(route).channel, 'auto')
+  assert.match(gps().status, /km\/h/)
+  assert.ok(r.speed > 0 && r.metres > 0 && r.open === 0)
+  assert.equal(g.outcome, null)
+  if (route === 'S') assert.ok(g.crates.some((c) => c.kind === 'treasure'))
+  const to = destination(route)
+  for (let i = 0; i < 60 * 39 && r.stage !== 'arrival'; i++) {
+    const opp =
+      live &&
+      g.actors
+        .filter((a) => a.hp && clear(p, a, 1.6, 1.35, 0, g))
+        .sort((a, b) => distance(a, p) - distance(b, p))[0]
+    if (opp) {
+      p.yaw = Math.atan2(p.x - opp.x, p.z - opp.z)
+      p.pitch = Math.atan2(-0.26, distance(opp, p))
+    }
+    frame(opp ? { aim: true, fire: true } : {})
+  }
+  assert.equal(r.stage, 'arrival')
+  assert.equal(r.speed, 0)
+  assert.equal(r.open, 1)
+  assert.match(gps().status, /Y/)
+  assert.equal(g.outcome, null)
+  assert.ok(clear({ x: to.x, z: -85.41 }, to, 1, 1, 0.33, g))
+  go(to)
+  assert.equal(g.outcome, 'extracted')
+}
 function game() {
   const g = createGame({ mode: 'tokyo', seed: 132 })
   deploy(g)
@@ -74,6 +140,10 @@ for (const order of ['IGALX', 'IFBAX'])
       }
       if (code === 'A') assert.equal(g.tokyo.outage, order.includes('L'))
     }
+    assert.equal(g.tokyo.journey.stage, 'boarding')
+    assert.equal(p.loot, order.includes('F') ? 330 : 280)
+    t.diagnostic('Arrivée à X en ' + g.time.toFixed(2) + ' s')
+    onward(g, order.includes('F') ? 'R' : 'S')
     assert.equal(g.outcome, 'extracted')
     const data = profile()
     record(data, g)
@@ -99,7 +169,7 @@ for (const path of ['IGALX', 'IFBAX'])
     let index = 0,
       last = '',
       route = navigator(g)
-    for (let frame = 0; frame < 60 * 155 && !g.outcome; frame++) {
+    for (let frame = 0; frame < 60 * 155 && !g.outcome && !g.tokyo.journey; frame++) {
       const q = g.tokyo
       const complete = { I: q.radio, F: q.fuse, G: q.doors, B: q.doors, A: q.signal, L: q.called != null }
       if (complete[path[index]]) index++
@@ -130,6 +200,7 @@ for (const path of ['IGALX', 'IFBAX'])
       }
       step(g, cmd, 1 / 60)
     }
+    onward(g, path.includes('F') ? 'S' : 'R', true)
     t.diagnostic(
       JSON.stringify({ path, time: g.time, poste: last, hp: p.hp, kills: p.kills, reserve: p.reserve }),
     )

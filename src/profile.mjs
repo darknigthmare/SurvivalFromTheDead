@@ -194,6 +194,9 @@ export const initialBindings = {
   torch: 'KeyT',
   inspect: 'KeyI',
   crouch: 'KeyL',
+  leanLeft: 'KeyQ',
+  leanRight: 'KeyZ',
+  listen: 'KeyO',
   build: 'KeyX',
   antidote: 'KeyJ',
   carry: 'KeyK',
@@ -290,6 +293,8 @@ export function profile(data = {}) {
       quality: 'auto',
       motion: true,
       flashes: true,
+      gore: true,
+      largeText: false,
       diegetic: true,
       radar: true,
       help: true,
@@ -332,7 +337,19 @@ export function profile(data = {}) {
   p.settings.fov = Math.max(55, p.settings.fov)
   const keys = Object.keys(initialBindings).map((k) => s.keys?.[k] ?? initialBindings[k])
   // Réserver d’abord les affectations existantes, puis choisir une touche libre pour chaque nouvelle action.
-  for (const action of ['torch', 'build', 'antidote', 'carry', 'speak', 'radio', 'inspect', 'crouch']) {
+  for (const action of [
+    'torch',
+    'build',
+    'antidote',
+    'carry',
+    'speak',
+    'radio',
+    'inspect',
+    'crouch',
+    'leanLeft',
+    'leanRight',
+    'listen',
+  ]) {
     const i = Object.keys(initialBindings).indexOf(action)
     if (!s.keys?.[action] && keys.some((v, j) => v === keys[i] && j !== i))
       keys[i] = Array.from('LJKNUIOXQWERTYASDFGHZCVB', (letter) => 'Key' + letter).find(

@@ -1,3 +1,4 @@
+import { committed, prepare, strikes } from './infected-attack.mjs'
 import { low } from './stance.mjs'
 import { grade } from './alps-layout.mjs'
 import { order } from './factions.mjs'
@@ -102,10 +103,10 @@ function decide(g, a) {
   const rival = a.kind === 'rival'
   const inFlight = g.phase === 'plane'
   const d = distance(p, a)
-  if (g.flight) {
+  if (inFlight) {
     // The cabin has one continuous aisle. Reach the nearest cross-aisle
     // before turning into either door, without using the city pathfinder.
-    const sight = clear(a, p, 0, 0, a.radius, g)
+    const sight = clear(a, p, 0, 0, g.flight ? a.radius : Math.min(a.radius, p.radius) - 0.02, g)
     a.target = sight ? p : null
     a.waypoint = sight ? (d > 1.05 ? p : null) : Math.abs(a.x) > 0.3 ? { x: 0, z: a.z } : { x: 0, z: p.z }
     a.think = 0.105
@@ -226,7 +227,7 @@ function decide(g, a) {
   a.think = 0.16 + random(g) * 0.14
 }
 
-function attack(g, a, target, cabin) {
+function attack(g, a, target, cabin, contact = false) {
   const range = distance(a, target)
   if (armed(a)) {
     if (range > 42 || !clear(a, target, 1.35, target.y + 1.35 - 0.42 * low(target), 0, g)) return
@@ -249,12 +250,13 @@ function attack(g, a, target, cabin) {
     }
   } else {
     if (
-      range > a.radius + 1.34 ||
+      range > a.radius + (strikes[a.kind]?.reach ?? 1.34) ||
       target.y > (g.alps ? grade(target.z) : (g.baseSpace?.ground?.(target.x, target.z) ?? 0)) + 0.8 ||
-      ((!cabin || g.flight) && !clear(a, target, 0, 0, 0, walkingSpace(g)))
+      !clear(a, target, 0, 0, 0, cabin ? g : walkingSpace(g))
     )
       return
-    a.cooldown = cabin ? 2 : 1.28 + random(g) * 0.34
+    if (!contact && strikes[a.kind]) return prepare(g, a, target)
+    if (!contact) a.cooldown = cabin ? 2 : 1.28 + random(g) * 0.34
     const rival = a.kind === 'rival'
     g.events.push({ type: rival ? 'melee' : 'growl', x: a.x, z: a.z })
     wound(g, a, target, rival ? 12 : cabin ? 5 : a.damage)
@@ -330,23 +332,25 @@ export function updateActors(g, dt) {
     a.cooldown -= dt
     if (a.rally && a.rally.until <= g.time) a.rally = null
     if (busy(g, a, dt)) continue
+    const locked = committed(g, a, dt, attack)
     if (
-      a.think <= 0 ||
-      a.target?.hp <= 0 ||
-      a.target?.left ||
-      (a.obstruction && (!a.obstruction.hp || a.obstruction.open))
+      !locked &&
+      (a.think <= 0 ||
+        a.target?.hp <= 0 ||
+        a.target?.left ||
+        (a.obstruction && (!a.obstruction.hp || a.obstruction.open)))
     )
       decide(g, a)
     const facing = a.target ?? a.waypoint
-    if (facing) a.yaw = aimAt(a, facing)
+    if (!locked && facing) a.yaw = aimAt(a, facing)
     if (a.call || a.vault) continue
-    if (a.obstruction) batter(g, a)
+    if (!locked && a.obstruction) batter(g, a)
     if (!a.hp) continue
-    if (a.target && a.cooldown <= 0) attack(g, a, a.target, cabin)
+    if (!locked && a.target && a.cooldown <= 0) attack(g, a, a.target, cabin)
 
     a.vx = 0
     a.vz = 0
-    if (a.waypoint && distance(a, a.waypoint) > 0.15) {
+    if (!locked && !a.windup && a.waypoint && distance(a, a.waypoint) > 0.15) {
       const pace = cabin ? 1 : a.pace * (a.rally ? 1.16 : 1) + a.dash * 4.5
       const direction = aimAt(a, a.waypoint)
       a.vx = -Math.sin(direction) * pace

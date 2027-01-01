@@ -268,8 +268,8 @@ export function effects(plane, city, textures, random, night) {
       let i = 0
       for (const s of [-1, 1]) {
         for (let j = 0; j < 6; j++)
-          glow(i++, s * 2.7, 2.65, -7.33 + j * 2.68, 2.9, 0xff1a04, 0.42 + Math.sin(t * 5 + j * 0.7) * 0.18)
-        glow(i++, s * 2.5, 2.86, -7.64, 1.45, 0x68ffbe, 0.8)
+          glow(i++, s * 1.09, 2.22, -3.97 + j * 2.083, 0.94, j % 2 ? 0xff2a04 : 0xffd69f, 0.23)
+        glow(i++, s * 1.211, 1.727, -4.155, 0.82, 0x68ffbe, 0.63)
       }
       return
     }

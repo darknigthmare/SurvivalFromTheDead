@@ -1,3 +1,5 @@
+import { leverAngle } from './reach-anchor.mjs'
+import { runningLine } from './tokyo-journey-art.mjs'
 import { rideView } from './tokyo-exit.mjs'
 import { precipitation } from './storm.mjs'
 import * as T from 'three'
@@ -17,7 +19,9 @@ const shop = [
   '珈 琲   COFFEE',
   '電 気   DENKI',
 ]
-function district(root, textures, economy) {
+function district(parent, textures, economy) {
+  const root = new T.Group()
+  parent.add(root)
   const rnd = randomSource(2110)
   const rain = precipitation(root, economy, [
     { x: 0, z: -62, d: 12, w: 141 },
@@ -375,9 +379,9 @@ function district(root, textures, economy) {
   const hem = new T.HemisphereLight(0xb7d7ff, 0xa4705a, 1.34)
   const moon = new T.DirectionalLight(0xb4dcff, 1.71)
   moon.position.set(45, 76, -30)
-  root.add(hem, moon)
+  parent.add(hem, moon)
   const spot = new T.PointLight(0x5bd9ff, 100, 14, 1.65)
-  root.add(spot)
+  parent.add(spot)
   const gates = shutters.map((r) => {
     const door = new T.Group()
     root.add(door)
@@ -442,7 +446,7 @@ function district(root, textures, economy) {
     return { plate, tower, panel, bar, dial }
   })
   const train = new T.Group()
-  root.add(train)
+  parent.add(train)
   const rail = batch(train, textures)
   const skin = 0x9caab1,
     teal = 0x146578,
@@ -453,8 +457,9 @@ function district(root, textures, economy) {
     rail.box(x, -0.1, -85.7, 20.52, 0.36, 3.8, 0x354351, 0, 0, 0, 'steel')
     rail.box(x, 3.2, -85.65, 20.52, 0.28, 3.87, skin)
     rail.box(x, 3.45, -85.65, 19.5, 0.22, 2.83, 0x4c5a62)
-    rail.box(x, 1.58, -87.5, 20.52, 3, 0.18, 0x718082)
-    rail.box(x, 1.58, -87.36, 20.52, 1.19, 0.1, glassBlue)
+    rail.box(x, 0.567, -87.5, 20.52, 1.13, 0.18, 0x718082)
+    rail.box(x, 2.77, -87.5, 20.52, 0.68, 0.18, 0x718082)
+    rail.box(x, 1.16, -87.37, 20.52, 0.081, 0.242, chrome)
     for (let j = -9; j <= 9; j++) {
       const px = x + j
       rail.box(px, 1.58, -87.29, 0.087, 1.25, 0.04, chrome)
@@ -467,7 +472,7 @@ function district(root, textures, economy) {
       }
       if (j % 2 === 1 || j % 2 === -1) {
         rail.pipe(px, 1.54, -86.37, 0.043, 2.98, chrome)
-        rail.pipe(px, 1.54, -84.62, 0.043, 2.98, chrome)
+        if (Math.abs(j) !== 5) rail.pipe(px, 1.54, -84.62, 0.043, 2.98, chrome)
       }
       for (const side of [-1, 1]) {
         rail.box(px, 2.45, -85.61 + side * 0.76, 0.019, 0.36, 0.027, 0x616052)
@@ -475,10 +480,12 @@ function district(root, textures, economy) {
       }
     }
     for (const side of [-1, 1]) {
-      rail.box(x + side * 10.15, 1.57, -85.6, 0.18, 3.13, 3.61, 0x51616a)
-      rail.box(x + side * 10.04, 1.26, -85.67, 0.08, 2.31, 1.46, ink)
-      rail.box(x + side * 9.98, 1.25, -85.67, 0.06, 2.22, 1.31, chrome)
-      rail.box(x + side * 9.94, 1.68, -85.67, 0.04, 0.86, 0.92, glassBlue)
+      if (Math.abs(x + side * 10.15) > 29) {
+        rail.box(x + side * 10.15, 1.57, -85.6, 0.18, 3.13, 3.61, 0x51616a)
+        rail.box(x + side * 10.04, 1.26, -85.67, 0.08, 2.31, 1.46, ink)
+        rail.box(x + side * 9.98, 1.25, -85.67, 0.06, 2.22, 1.31, chrome)
+        rail.box(x + side * 9.94, 1.68, -85.67, 0.04, 0.86, 0.92, glassBlue)
+      }
       rail.box(x, 2.666, -85.61 + side * 0.76, 20, 0.044, 0.044, chrome)
       rail.box(x, 2.995, -85.61 + side * 0.47, 19.87, 0.05, 0.17, 0xffe6bc, 0, 0, 0, 'lit')
       rail.box(x + side * 5.15, 0.087, -83.66, 2.3, 0.048, 0.32, 0xc0ad76)
@@ -511,20 +518,27 @@ function district(root, textures, economy) {
   const interior = new T.PointLight(0xffdbac, 19, 8, 1.61)
   interior.position.set(4.5, 2.7, -85.55)
   train.add(interior)
-  const halves = [-1, 1].map((side) => {
-    const leaf = new T.Group()
-    train.add(leaf)
-    const t = batch(leaf, textures)
-    for (let x = -42; x <= 42; x += 21)
-      for (const d of [-1, 1]) {
-        const y = x + d * 5.15 + side * 0.54
-        t.box(y, 1.92, -83.28, 1.07, 3.72, 0.22, metal)
-        t.box(y, 2.53, -83.12, 0.8, 1.3, 0.1, ink)
-        t.box(y, 1.12, -83.11, 1.08, 0.46, 0.12, 0x16a8ad)
-      }
-    t.flush()
-    return leaf
-  })
+  const halves = []
+  for (const side of [-1, 1])
+    for (const code of ['R', 'S', 'other']) {
+      const leaf = new T.Group()
+      train.add(leaf)
+      const t = batch(leaf, textures)
+      for (let x = -42; x <= 42; x += 21)
+        for (const d of [-1, 1]) {
+          const key = x === 0 && d === 1 ? 'R' : x === 21 && d === -1 ? 'S' : 'other'
+          if (key !== code) continue
+          const y = x + d * 5.15 + side * 0.54
+          t.box(y, 0.65, -83.53, 1.07, 1.3, 0.22, metal)
+          t.box(y, 2.56, -83.53, 1.07, 0.33, 0.22, metal)
+          t.box(y, 1.01, -83.52, 1.076, 0.27, 0.25, 0x146578)
+          for (const s of [-1, 1]) t.box(y + s * 0.481, 1.851, -83.53, 0.1, 1.17, 0.23, ink)
+          t.box(y - side * 0.424, 0.87, -83.65, 0.064, 0.55, 0.09, chrome)
+        }
+      t.flush()
+      halves.push({ leaf, side, code })
+    }
+  const running = runningLine(parent, train, textures)
   return (g) => {
     const q = g.tokyo
     const target = q ? tokyoTarget(g) : panels.I
@@ -534,15 +548,23 @@ function district(root, textures, economy) {
       state.open = car.open
       state.x = car.offset
     }
+    const trip = q?.journey
+    running(trip)
+    root.position.x = -(trip?.metres ?? 0)
+    root.visible = !trip || trip.metres < 170
     const dark = q?.outage
-    rain(g.time + (g.railFilm?.time ?? 0), g.phase === 'tokyo' ? 0.93 : 0, true, 0.46)
+    rain(g.time + (g.railFilm?.time ?? 0), g.phase === 'tokyo' && !trip ? 0.93 : 0, true, 0.46)
     train.visible = q?.called != null
     train.position.x = state.x
-    halves.forEach((v, i) => (v.position.x = (i ? 1 : -1) * state.open * 1.14))
+    for (const { leaf, side, code } of halves) {
+      leaf.position.x = code === (trip?.route ?? 'R') ? side * state.open * 1.14 : 0
+    }
+    interior.position.x = trip ? g.player.x : 4.5
+    interior.intensity = trip ? 14 + Math.sin(g.time * 4) * 0.5 : 19
     lights.material.opacity = dark ? 0.19 : 0.74
     hem.intensity = dark ? 0.58 : 1.44
     moon.intensity = dark ? 0.83 : 1.66
-    spot.intensity = g.railFilm ? 18 : 100
+    spot.intensity = trip || g.railFilm ? 18 : 100
     spot.position.set(target.x, 3, target.z + 1)
     spot.color.setHex(dark ? 0xff773c : 0x50c7ff)
     for (const [i, d] of gates.entries())
@@ -566,7 +588,7 @@ function district(root, textures, economy) {
                 : panel.code === q.power)
       if (used) tower.material.color.setHex(0x567d86)
       bar.scale.x = work || 1
-      dial.rotation.z = used ? 2.7 : work * 2.7
+      dial.rotation.z = leverAngle(used ? 1 : work)
     }
   }
 }

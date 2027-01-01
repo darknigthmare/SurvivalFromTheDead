@@ -1,4 +1,5 @@
-import { existsSync } from 'node:fs'
+import { existsSync, renameSync, writeFileSync, unlinkSync } from 'node:fs'
+import { randomUUID } from 'node:crypto'
 import { commerce, credentials } from './service.mjs'
 import { hostFiles } from './relay.mjs'
 import { createServer as httpsServer } from 'node:https'
@@ -13,8 +14,9 @@ import { attachSquads } from './squad-server.mjs'
 import { primary, secondary } from './standby.mjs'
 import { createInterface } from 'node:readline/promises'
 const backup = process.argv.includes('--standby')
+const peerOrigin = process.env.MASSILIA_PEER
 let link
-if (backup) {
+if (backup && !peerOrigin) {
   const reader = createInterface({ input: process.stdin, output: process.stdout })
   link = (await reader.question('Collez le lien de relève privé puis Entrée. ')).trim()
   reader.close()
@@ -30,11 +32,36 @@ if (process.argv.includes('--init-ledger')) {
   console.log('Registre partagé initialisé. Aucun service lancé.')
   process.exit(0)
 }
+const pairFile = resolve(dir, 'releve.txt')
+function privateFile(name, value) {
+  const temp = resolve(dir, randomUUID() + '.tmp')
+  writeFileSync(temp, value + '\n', { flag: 'wx', mode: 0o600, flush: true })
+  renameSync(temp, resolve(dir, name))
+}
+if (peerOrigin) {
+  if (
+    !permanent ||
+    !ledger ||
+    !process.env.MASSILIA_ORIGIN ||
+    peerOrigin === process.env.MASSILIA_ORIGIN ||
+    !peerOrigin.startsWith('https://') ||
+    peerOrigin !== new URL(peerOrigin).origin
+  )
+    throw Error('Définir deux origines HTTPS distinctes et un registre partagé avec --service.')
+  if (backup) {
+    link = (await readFile(pairFile, 'utf8')).trim()
+    if (!link.startsWith(peerOrigin.replace(/^https:/, 'wss:') + '/veille#'))
+      throw Error('Le lien ne correspond pas au serveur attendu.')
+    unlinkSync(pairFile)
+  }
+}
 const relayPath = resolve(
   process.env.MASSILIA_RELAY || (permanent ? resolve(dir, 'Relais.massilia') : 'Relais.massilia'),
 )
 const files = listen ? hostFiles(dir, relayPath) : null
 let saved
+if (backup && permanent && existsSync(relayPath))
+  throw Error('Relais local en attente. Conservez ce dossier pour la reprise.')
 if (resume || (permanent && existsSync(relayPath))) {
   try {
     saved = files.resume()
@@ -56,7 +83,7 @@ if (
   (!listen || !origin || new URL(origin).origin !== origin || !origin.startsWith('https://'))
 )
   throw Error('Définir MASSILIA_ORIGIN au format https://domaine sans barre finale, puis utiliser --listen.')
-const config = listen ? { origin, code, key, size, files, saved, backup, permanent } : null
+const config = listen ? { origin, peerOrigin, code, key, size, files, saved, backup, permanent } : null
 const root = new URL('../dist-web/', import.meta.url)
 const types = {
   js: 'text/javascript',
@@ -71,7 +98,19 @@ const serve = async (req, res) => {
   const path = req.url.split('?')[0]
   if (path === '/sante' && req.method === 'GET') {
     res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' })
-    return res.end(JSON.stringify({ version: '0.12', ready: true }))
+    return res.end(
+      JSON.stringify({
+        version: '0.13',
+        ready: true,
+        ...(peerOrigin
+          ? {
+              role: backup ? (config.promoted ? 'active' : 'standby') : 'primary',
+              paired: !!config.paired,
+              ledger: !ledgerPaused,
+            }
+          : {}),
+      }),
+    )
   }
   if (path === '/marche' && listen) return market(req, res)
   if (path === '/poste' && listen && req.method === 'GET') {
@@ -124,16 +163,16 @@ const server = tls
       serve,
     )
   : createServer(serve)
+let ledgerPaused = false
 if (accounts.register) {
-  let paused = false
   const replication = setInterval(() => {
     try {
       accounts.recover()
-      if (paused) console.log('Registre partagé à jour.')
-      paused = false
+      if (ledgerPaused) console.log('Registre partagé à jour.')
+      ledgerPaused = false
     } catch {
-      if (!paused) console.error('Registre partagé inaccessible. Marché suspendu, bilans en attente.')
-      paused = true
+      if (!ledgerPaused) console.error('Registre partagé inaccessible. Marché suspendu, bilans en attente.')
+      ledgerPaused = true
     }
   }, 1500)
   replication.unref()
@@ -146,6 +185,10 @@ const links = []
 function issue() {
   const secret = spare?.issue()
   if (!secret) return console.log('Un secours est déjà connecté.')
+  if (peerOrigin) {
+    privateFile('releve.txt', origin.replace(/^https:/, 'wss:') + '/veille#' + secret)
+    return console.log('Lien privé dans releve.txt · 2 min')
+  }
   console.log('À confier seulement à l’hôte de secours · 2 min · choisir son réseau')
   for (const base of links) console.log(base.replace(/^http/, 'ws') + '/veille#' + secret)
 }
@@ -183,9 +226,17 @@ server.on('error', (err) => {
 const host = process.env.HOST || (origin && !tls ? '127.0.0.1' : '0.0.0.0')
 server.listen(Number(process.env.PORT || 3000), host, () => {
   const { port } = server.address()
+  if (peerOrigin) {
+    privateFile('invitation.txt', origin + '/' + invitation)
+    console.log('Invitation privée dans invitation.txt')
+    if (!backup) {
+      issue()
+      process.on('SIGUSR2', issue)
+    }
+  }
   if (backup) {
     console.log('Serveur de secours · port', port)
-    secondary(link, port, origin, squads, files, accounts.register).catch(() => {
+    secondary(link, port, origin, squads, files, accounts.register, config).catch(() => {
       console.error('Lien de relève invalide.')
       process.exit(1)
     })
@@ -203,7 +254,7 @@ server.listen(Number(process.env.PORT || 3000), host, () => {
       'R puis Entrée pour associer le secours. S puis Entrée pour sauvegarder et arrêter le serveur. Les liens donnent accès au salon privé.',
     )
   if (origin) {
-    console.log('Invitation privée · ' + origin + '/' + invitation)
+    if (!peerOrigin) console.log('Invitation privée · ' + origin + '/' + invitation)
     return
   }
   if (host === '0.0.0.0' || host === '127.0.0.1') {

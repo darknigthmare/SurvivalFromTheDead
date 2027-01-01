@@ -21,7 +21,7 @@ Les nombres de bâtiments et de voies comprennent une marge de décor au-delà d
 - X ouvre après deux postes distincts. Tenir huit secondes dans le rayon de cinq mètres. Sortir annule le décompte. Le troisième poste reste facultatif. En cas de retour à X, le premier groupe d’infectés reste actif.
 - Les lettres sur la carte correspondent à des balises fictives. Les lieux ne représentent aucun service de secours du monde réel.
 
-## Utrecht à pied
+## Utrecht à pied ou à vélo
 
 **Pour la traversée**, activez T0 près du départ Express. Les chevrons orange mènent à T1, T2, T3, T4 puis T5. En saut HALO, on peut rejoindre T0 sur la carte ou sortir du quartier vers l’ouest. Passer 246 m à l’ouest de l’origine enclenche la traversée automatiquement. **Les deux départs remplacent la sauvegarde précédente.** Pour une mission courte, restez dans le quartier et activez deux postes ordinaires.
 
@@ -31,13 +31,39 @@ Les nombres de bâtiments et de voies comprennent une marge de décor au-delà d
 - Ouvrez la carte pour situer les six relais. La barre du bas couvre toute la liaison, la carte au-dessus suit les rues à portée du joueur. Les balises T0 et T5 sont séparées de 5,2 km à vol d’oiseau.
 - Pour poursuivre après avoir fermé l’onglet, ouvrez le globe et sélectionnez **Reprendre Utrecht** dans le même navigateur et à la même adresse. Un seul emplacement solo est conservé dans `localStorage` sous la clé `sftd.utrecht.v1`. La position, le matériel, les blessures, les caisses et les rencontres sont enregistrés aux relais, aux changements de tuile, toutes les dix secondes de jeu et en pause. L’extraction ou la fin de partie supprime ce point de reprise. Si le navigateur refuse l’écriture, un message signale le problème. Quitter avec un abandon explicite termine la partie.
 
-**Vérification.** Le test de marche avec commandes simulées à 30 Hz parcourt 5 582 m jusqu’à T5 puis revient à T0, pour 11 168 m cumulés. Il reconstruit la partie à T3 avant de poursuivre, contrôle les collisions à chaque pas et finit par A, B et X. Il retire les adversaires pour mesurer le parcours. La ligne des chevrons comporte 763 points et mesure environ 5 643 m à l’aller. De légères différences viennent du rayon d’interaction et des raccourcis du navigateur.
+### Emprunter le vélo
 
-**Endurance avec les infectés.** `node scripts/earth-endurance.mjs` joue l’aller-retour entier avec les règles de survie et les adversaires présents, en simulant les commandes de course et de soin. Il conserve le même personnage, n’interrompt jamais la partie et relit le dernier point de reprise dans une seconde instance à la toute fin. À la graine 42, T5 est atteint en 969 secondes et le retour à T0 en 1 943 secondes de simulation, soit 32 min 23 s pour 11 167 m. Le personnage a consommé deux soins et perdu son armure. Il lui reste 79 points de vie avec 30 % d’infection. Le test vérifie les collisions et la reprise avec 40 infectés conservés. Le stockage en mémoire reçoit 216 écritures, séparément du test de navigateur qui contrôle le stockage local réel.
+À T0, lancez la traversée. Le vélo vert **UV-03** est à deux mètres du départ Express. Appuyez de nouveau sur la touche d’interaction près du vélo. Le terminal ouvert propose aussi **V** tant que le vélo est garé.
+
+| Commande | Effet |
+| --- | --- |
+| Avancer | Pédaler jusqu’à environ 30 km/h en terrain libre. |
+| Avancer et courir | Atteindre 45 km/h brièvement en consommant de l’endurance. |
+| Regarder, gauche et droite | Orienter la roue dans l’axe du regard ou diriger au clavier. |
+| Relâcher | Ralentir en roue libre. Le pédalier s’immobilise, les roues continuent de tourner. |
+| Reculer | Freiner. |
+| Interagir à un relais | S’arrêter et relever le poste sans quitter la selle. |
+| Sauter | Freiner jusqu’à l’arrêt et garer le vélo. Revenez près du cadre et interagissez pour repartir. |
+
+Sur le vélo, les mains tiennent le guidon. Garez-le avant de tirer, de lancer un leurre, de fouiller une caisse ou de traiter les postes A, B, C et X. La position du vélo, son compteur, le mouvement des pédales et l’état des ponts appartiennent à la sauvegarde de la traversée. Le jeu conserve un seul vélo. Un point de reprise de la version précédente place le vélo à T0.
+
+Deux ponts mobiles jalonnent les chevrons. **P1** est sur la voie étroite avant T1, **P2** sur la traversée du grand canal à proximité de T4. À pied ou en selle, l’approche commande la descente des deux battants. Freinez avant la barrière rayée et attendez le feu vert. Depuis la position haute il faut 4,25 secondes. Les capteurs prolongent le passage si un infecté ou un vélo garé occupe le tablier. Après le dégagement, les barrières se referment et le pont se relève. Sur le grand canal, des voies parallèles restent accessibles. Suivez les chevrons verts au retour pour retrouver les deux ponts.
+
+Les axes des deux ponts proviennent des voies OpenStreetMap projetées. Les mécanismes de secours et les signaux P1 et P2 ont été créés pour le jeu. Les parties mobiles mesurent 12,9 m et 21 m. Les roues du vélo, d’un rayon de 34,5 cm, tournent selon la distance réellement parcourue. Le pédalier et les poignées partagent les mêmes coordonnées avec le squelette du cycliste.
+
+### Mesures reproductibles
+
+**Vélo.** `node --test tests/earth-cycle.test.mjs` simule les commandes à 30 Hz, sans adversaires, avec reprise à T3, retour par les mêmes relais, stationnement puis reprise à pied. La course parcourt 11 232 m en 1 131 s, soit 18 min 51 s. Elle traverse chaque pont une fois par sens. Les autres contrôles vérifient le freinage, la sauvegarde pendant la descente d’un pont, la détection d’un vélo garé sur le tablier et le guidage du GPS. Le contrôle des chevilles et des poignets à 30, 60 et 120 Hz porte sur les coordonnées du squelette animé en simulation.
+
+**Marche.** Le test de marche avec commandes simulées à 30 Hz parcourt 5 582 m jusqu’à T5 puis revient à T0, pour 11 168 m cumulés. Il reconstruit la partie à T3 avant de poursuivre, contrôle les collisions à chaque pas et finit par A, B et X. Il retire les adversaires pour mesurer le parcours. La ligne des chevrons comporte 763 points et mesure environ 5 643 m à l’aller. De légères différences viennent du rayon d’interaction et des raccourcis du navigateur.
+
+**Endurance avec les infectés.** `node scripts/earth-endurance.mjs` joue l’aller-retour entier avec les règles de survie et les adversaires présents, en simulant les commandes de course et de soin. Il conserve le même personnage, n’interrompt jamais la partie et relit le dernier point de reprise dans une seconde instance à la toute fin. À la graine 42, T5 est atteint en 971 secondes et le retour à T0 en 1 947 secondes de simulation, soit 32 min 27 s pour 11 167 m. Le personnage a consommé un soin. Il lui reste 99 points de vie et treize points d’armure avec 7 % d’infection. Le test vérifie les collisions et la reprise avec 40 infectés conservés. Le stockage en mémoire reçoit 217 écritures, séparément du test de navigateur qui contrôle le stockage local réel.
+
+La variante `node scripts/earth-endurance.mjs --bike` joue avec les infectés actifs, en selle et sans interruption. Elle repasse par T4 à T1 au retour, vérifie les quatre franchissements et recharge le dernier point de reprise dans une nouvelle instance. Le trajet complet mesure 11 231 m en 18 min 49 s simulées, avec 40 infectés conservés et 136 écritures. L’écart d’un mètre avec la mesure sans combat correspond aux rayons d’approche différents des deux tests.
 
 **Découpage.** Le jeu embarque une archive locale pour fonctionner hors ligne. Les 32 tuiles XYZ de niveau 16 sont groupées en 16 colonnes de deux. Le navigateur décode à la demande les contours et les collisions de six colonnes au plus. Les groupes 3D suivent un horizon de 326 m de part et d’autre du joueur. La géométrie des colonnes éloignées est libérée. Les façades proches reçoivent leurs détails par cellules de 64 m. Les infectés à plus de 120 m conservent leurs coordonnées et leurs blessures en attendant le retour du joueur.
 
-La grille de navigation à un mètre est commune aux colonnes, avec 1 763 211 cellules accessibles. Les 53 plans d’eau coupent le passage sauf au droit de la voirie. Les traversées de chaussée sont simplifiées à niveau, y compris si une rue passe sur l’eau sans indication de pont dans l’extrait. Le jeu compte 56 segments signalés comme ponts et 143 emprises végétalisées. La végétation individuelle, le mobilier et la signalisation sont procéduraux. Des parcelles peu documentées à l’ouest restent dégagées.
+La grille de navigation à un mètre est commune aux colonnes, avec 1 763 211 cellules accessibles. Les 53 plans d’eau coupent le passage sauf au droit de la voirie. En dehors des parties mobiles de P1 et P2, les traversées de chaussée sont simplifiées à niveau, y compris si une rue passe sur l’eau sans indication de pont dans l’extrait. Le jeu compte 56 segments signalés comme ponts et 143 emprises végétalisées. La végétation individuelle, le mobilier et la signalisation sont procéduraux. Des parcelles peu documentées à l’ouest restent dégagées.
 
 ## Monaco en dénivelé
 

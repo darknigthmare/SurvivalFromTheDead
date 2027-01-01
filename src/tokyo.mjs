@@ -1,3 +1,4 @@
+import { board, journeyGoal, journeyTarget, travel } from './tokyo-journey.mjs'
 import { focusedCase } from './search.mjs'
 import { createSpace, navigator, distance, clear, street, clamp } from './sim-space.mjs'
 import { safeSpawn, spawn } from './sim-actors.mjs'
@@ -14,7 +15,7 @@ export const panels = Object.fromEntries(
     ['B', -76, 24, 'Sous-station', 1.8, 'Poser le fusible · silencieux'],
     ['A', -14, -32, 'Aiguillage', 2.4, 'Orienter la voie 3'],
     ['L', -40, -50, 'Secours', 2, 'Réarmer le réseau'],
-    ['X', 5, -78, 'Voie 3', 1, 'Maintenir le départ'],
+    ['X', 5, -78, 'Voie 3', 1, 'Monter dans la rame'],
   ].map(([code, x, z, name, duration, action]) => [code, { code, x, z, name, duration, action }]),
 )
 const walls = []
@@ -141,6 +142,7 @@ function wave(g, points, loud) {
 }
 export function tokyoTarget(g) {
   const q = g.tokyo
+  if (q.journey) return journeyTarget(g)
   if (!q.radio) return panels.I
   if (!q.power)
     return q.fuse
@@ -153,6 +155,7 @@ export function tokyoTarget(g) {
 }
 export function trainState(g) {
   const q = g.tokyo
+  if (q?.journey) return { x: 0, open: q.journey.open, seconds: 0 }
   const elapsed = q?.called == null ? -1 : g.time - q.called
   const motion = clamp(elapsed / 10, 0, 1)
   return {
@@ -164,6 +167,7 @@ export function trainState(g) {
 export function tokyoGoal(g) {
   const q = g.tokyo,
     to = tokyoTarget(g)
+  if (q.journey) return journeyGoal(g)
   if (q.work)
     return (
       panels[q.work.code].name +
@@ -246,7 +250,7 @@ function complete(g, code) {
       pay(55)
       break
     case 'X':
-      return 'extracted'
+      return board(g)
   }
   if (q.signal && !q.outage && q.called == null) {
     q.called = g.time
@@ -271,6 +275,7 @@ export function stepTokyo(g, input, dt, pickup, distraction) {
   g.prompt = null
   if (g.decoy && g.time >= g.decoy.until) g.decoy = null
   if (input.decoy) distraction(g)
+  if (q.journey) return travel(g, input, dt, pickup)
   if (q.called != null && g.time - q.called >= 8.25 && !q.braking) {
     q.braking = true
     g.events.push({ type: 'trainBrake', x: panels.X.x, z: -84 })

@@ -35,7 +35,7 @@ export function attachSquads(server, accounts = null, host = null) {
     } catch {}
     // Le secours n'accepte que les tickets de relève. L'origine est celle du premier serveur.
     if (host?.backup && /^https?:\/\//.test(origin) && (!host.origin || origin.startsWith('https://')))
-      allowed = true
+      allowed = !host.peerOrigin || origin === host.peerOrigin
     if (!allowed || ws.clients.size >= 128) return socket.destroy()
     ws.handleUpgrade(req, socket, head, (s) => ws.emit('connection', s, req))
   }

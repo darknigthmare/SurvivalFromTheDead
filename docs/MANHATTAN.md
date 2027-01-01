@@ -39,3 +39,29 @@ Sur la graine 79, les quatre joueurs automatisés emploient les commandes de mar
 | A, B, repli 2 à chaque alarme, station C, quai Y | 217,65 s | 36 | 4 |
 
 Un autre essai couvre le HALO, l’attente du quatrième joueur et la reconstruction des collisions sur le client. Les contrôles d’interruption et de blessures utilisent un placement direct pour isoler l’action. Des vues de la rue et des trois intérieurs ont été contrôlées dans le moteur WebGL sous Chromium. Ces résultats ne mesurent ni le temps de découverte de joueurs humains ni la latence d’une partie sur Internet.
+
+## Le passage de l’équipe suivante
+
+Après une extraction réussie sur invitation, les Remnants consignent les dernières sorties latérales du dispensaire et de l’immeuble au Poste Nord. La carte montre les deux derniers comptes rendus, avec le nombre d’évacués, la voie X ou Y et les portes utilisées. Le poste conserve six comptes rendus. Les mentions A1 et B2 indiquent le repli ouest du dispensaire et le repli est de l’immeuble.
+
+La prochaine escouade retrouve **3** à l’extérieur du dispensaire et **4** près de l’immeuble. Les deux accès apparaissent aussi comme fréquences du terminal dans la rue. Utilisez la porte avec l’équipe rassemblée. Au-delà des traits verts au sol, une ouverture de 2,84 m traverse la cloison du côté choisi. Les équipiers, infectés et projectiles utilisent la même ouverture. Les entrées principales A et B restent disponibles. Les objets et le courant sont à récupérer à chaque sortie.
+
+Si une équipe évacue sans avoir emprunté de porte latérale dans un bâtiment, les Remnants privilégient A2 et B1 depuis la rue X, ou A1 et B2 depuis le train Y. La dernière issue réellement utilisée dans chaque bâtiment reste prioritaire. Une défaite conserve les anciens passages. La validation suit le règlement du poste. Une sauvegarde de la partie en cours transporte le plan, son journal et les portes déjà franchies.
+
+### Essais de continuité
+
+```sh
+node --test tests/manhattan-journal.test.mjs
+node scripts/manhattan-smoke.mjs
+```
+
+Un duo sort par X puis une équipe de quatre membres lit le même poste sur disque. Un équipier est déconnecté à chaque entrée de secours et la partie reprend depuis le relais. Les quatre atteignent le train Y. Une défaite ultérieure garde les nouvelles issues. Ce contrôle place l’équipe aux bornes et écarte les assaillants pour isoler le règlement.
+
+Le second parcours mesure la marche et le sprint d’un joueur automatisé de la porte latérale jusqu’à la brèche, au poste puis à la même porte, sans adversaires. La différence permet de préparer une entrée plus rapide pour les renforts. Les mesures dépendent de la disposition des cloisons et du navigateur de la simulation.
+
+| Circuit | Ouest · 1 | Est · 2 |
+| --- | ---: | ---: |
+| 3 · Dispensaire A | 4,78 s | 14,72 s |
+| 4 · Immeuble B | 13,48 s | 4,27 s |
+
+Le test Chromium contrôle le journal sur la carte, les deux passages et un [pansement bilatéral](SOINS.md) dans le dispensaire. Utilisez `SHOT_DIR` pour enregistrer les quatre vues dans un dossier existant.

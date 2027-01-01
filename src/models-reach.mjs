@@ -29,6 +29,16 @@ export function handAction(g, s, controls, act) {
     g.vehicle
   )
     return {}
+  if (p.treatment) {
+    const t = p.treatment.progress
+    return {
+      grabbing: Math.min(1, t * 8, (1 - t) * 9),
+      phase: t,
+      treatment: p.treatment,
+      medical: true,
+      twist: Math.sin(t * 5 * Math.PI) * (p.treatment.side || 1),
+    }
+  }
   if (controls.inspect && s.diegetic) return { reader: 1 }
   const task = g.manhattan?.task,
     work = g.tokyo?.work

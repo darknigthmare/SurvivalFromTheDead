@@ -1,5 +1,6 @@
 import { manhattanTarget } from './manhattan.mjs'
-import { interiors, nySpace, rooms, stationsOf } from './manhattan-layout.mjs'
+import { dispatchNote, trailSide } from './manhattan-journal.mjs'
+import { breach, floorPlan, nySpace, rooms, stationsOf } from './manhattan-layout.mjs'
 import { coordinates } from './earth-space.mjs'
 
 let cityMap
@@ -58,7 +59,13 @@ export function drawManhattan(c, g, size, mini, palette) {
   else {
     c.fillStyle = '#43515a'
     c.fillRect(x(-20), z(-16), 40 * scale, 32 * scale)
-    for (const b of interiors[room]) {
+    const side = trailSide(g.manhattan)
+    const gap = breach(room, side)
+    if (gap) {
+      c.fillStyle = mint
+      c.fillRect(x(gap.x - 1.42), z(gap.z - 0.34), 2.84 * scale, 0.68 * scale)
+    }
+    for (const b of floorPlan(room, side)) {
       c.fillStyle = b.h > 2.7 ? '#132932' : b.h > 1.3 ? '#aab0a7' : '#898a80'
       c.fillRect(x(b.x - b.w / 2), z(b.z - b.d / 2), Math.max(1, b.w * scale), Math.max(1, b.d * scale))
     }
@@ -79,15 +86,27 @@ export function drawManhattan(c, g, size, mini, palette) {
   for (const a of g.actors)
     if (a.hp && !a.sleep && Math.hypot(a.x - p.x, a.z - p.z) < 28) dot(a, danger, mini ? 2 : 4)
   for (const a of g.crates) dot(a, mint, mini ? 1.8 : 3)
-  for (const v of stationsOf(g)) {
+  const points = stationsOf(g)
+  for (const v of points) {
     const active = v.code === goal?.code,
-      done = g.earth.recovered.includes(v.code)
+      done = g.earth.recovered.includes(v.site ?? v.code)
     const u = x(v.x),
       w = z(v.z)
-    dot(v, active ? orange : done ? mint : '#f6ead7', mini ? 7 : 17, v.code, active)
+    const alternate = outside && points.find((q) => (v.site ? q.code === v.site : q.site === v.code))
+    dot(
+      v,
+      active ? orange : done || v.site ? mint : '#f6ead7',
+      mini ? 7 : alternate ? 13 : 17,
+      v.code,
+      active,
+    )
     if (!mini) {
       const px = Math.max(108, Math.min(size - 108, u))
-      const y = w + (w > size * 0.68 ? -31 : 31)
+      const y = alternate
+        ? v.site
+          ? Math.max(w, z(alternate.z)) + 30
+          : Math.min(w, z(alternate.z)) - 30
+        : w + (w > size * 0.68 ? -31 : 31)
       c.fillStyle = '#0e1d23ec'
       c.fillRect(px - 104, y - 13, 208, 26)
       label(px, y, v.name, active ? orange : '#eee7d7', 18, 198)
@@ -104,6 +123,15 @@ export function drawManhattan(c, g, size, mini, palette) {
       orange,
       24,
     )
+    const records = g.manhattan.log?.slice(-2).reverse()
+    if (records?.length) {
+      const h = records.length * 22 + 27
+      c.fillStyle = '#0b1c21f2'
+      const journalX = outside ? size * 0.329 : size / 2
+      c.fillRect(journalX - 213, size - 35 - h, 426, h)
+      label(journalX, size - 21 - h, 'REMNANTS   /   JOURNAL DES SECOURS', mint, 17)
+      records.forEach((v, i) => label(journalX, size - 1 - h + i * 22, dispatchNote(v), '#edebd6', 16, 408))
+    }
     const fix = outside ? coordinates(city, p) : null
     label(
       size / 2,

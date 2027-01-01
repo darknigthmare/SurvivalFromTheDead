@@ -1,8 +1,10 @@
+import { Blood } from './blood.mjs'
 import * as T from 'three'
 
 // Effects use their own randomness. Neither frame rate nor quality influences a raid.
 export class Effects {
   constructor(scene) {
+    this.blood = new Blood(scene)
     this.sparks = new T.InstancedMesh(new T.BoxGeometry(1, 1, 1), new T.MeshBasicMaterial(), 128)
     this.sparks.frustumCulled = false
     this.sparks.count = 0
@@ -30,16 +32,19 @@ export class Effects {
     this.reset()
   }
   reset() {
+    this.blood.reset()
     this.particles = []
     this.beep = 0
     this.beacon.visible = false
     this.sparks.count = 0
   }
-  hit(e, t) {
+  hit(e, t, g, gore = true) {
+    if (g && gore) this.blood.burst(g, e)
+    if (e.type === 'sever' || (!e.plated && e.kind !== 'rival')) return
     if (e.x == null) return
     for (let i = 0; i < 9; i++) {
       const radius = 0.016 + Math.random() * 0.038
-      const color = new T.Color(i % 4 === 0 ? 0xffbe6e : 0x90231a)
+      const color = new T.Color(!gore || e.plated || i % 4 === 0 ? 0xffbe6e : 0x90231a)
       this.particles.push({
         x: e.x,
         y: e.y,
@@ -54,7 +59,8 @@ export class Effects {
     }
     if (this.particles.length > 128) this.particles.splice(0, this.particles.length - 128)
   }
-  update(g, sound) {
+  update(g, sound, gore = true) {
+    this.blood.update(g, gore)
     const t = g.time,
       d = g.decoy
     this.beacon.visible = !!d

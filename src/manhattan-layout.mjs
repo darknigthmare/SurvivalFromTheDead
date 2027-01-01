@@ -98,11 +98,43 @@ function layout(room) {
 }
 export const interiors = Object.fromEntries(Object.keys(rooms).map((key) => [key, layout(key)]))
 const spaces = new Map()
-export function nySpace(room) {
+const variants = new Map()
+// Une baie vitrée de l'infirmerie ou la cloison devant les ascenseurs
+// est ouverte au même endroit dans le décor, la grille IA et les rayons.
+export function breach(room, door) {
+  if (!door || room === 'station' || room === 'street') return null
+  const s = door === 1 ? -1 : 1
+  return room === 'clinic' ? { x: 8.6 * s, z: -3.6 } : { x: 11.5 * s, z: -4.2 }
+}
+export function floorPlan(room, door) {
+  const gap = breach(room, door)
+  if (!gap) return interiors[room]
+  const key = room + door
+  if (!variants.has(key)) {
+    const plan = []
+    for (const v of interiors[room]) {
+      if (v.z !== gap.z || Math.abs(v.x - gap.x) > 1 || v.w < 8) {
+        plan.push(v)
+        continue
+      }
+      const l = v.x - v.w / 2,
+        r = v.x + v.w / 2
+      for (const [a, b] of [
+        [l, gap.x - 1.42],
+        [gap.x + 1.42, r],
+      ])
+        plan.push({ ...v, x: (a + b) / 2, w: b - a })
+    }
+    variants.set(key, plan)
+  }
+  return variants.get(key)
+}
+export function nySpace(room, door = 0) {
   if (room === 'street') return earthSpace('nyc')
   if (!Object.hasOwn(rooms, room)) throw Error('Local de Manhattan inconnu')
-  if (!spaces.has(room)) spaces.set(room, { ...createSpace(interiors[room], lobby.x, lobby.z), r: 21 })
-  return spaces.get(room)
+  const key = room + door
+  if (!spaces.has(key)) spaces.set(key, { ...createSpace(floorPlan(room, door), lobby.x, lobby.z), r: 21 })
+  return spaces.get(key)
 }
 
 // Les deux passages de service débouchent sur des rues reliées à la

@@ -1,6 +1,23 @@
 # Feuille de route et critères de validation
 
-## Dix priorités après Massilia 0.12
+## Dix priorités après Massilia 0.13
+
+| Priorité | Étape | Critère de vérification |
+| --- | --- | --- |
+| 1 | Proposer une répétition des huit attaques au refuge | Permettre l’esquive sans perte d’équipement et enregistrer les résultats par famille. |
+| 2 | Donner aux infectés des trajectoires de contournement en intérieur | Rejouer le même couloir avec trois largeurs. Aucun ennemi ne traverse une porte ni un voisin. |
+| 3 | Ajouter le rampement à un bras et les prises sur les meubles | Vérifier les contacts sur une marche, un obstacle et une rampe après une perte de jambe. |
+| 4 | Conserver des traces de sang au mur et au plafond | Projeter sur le premier matériau touché et vérifier portes mobiles, eau, option réduite et limite mémoire. |
+| 5 | Ouvrir le poste de pilotage du cargo | Deux chemins jouables jusqu’à la rampe et une conséquence radio vérifiée après le saut. |
+| 6 | Étendre les contrôles métriques au mobilier du port | Mesurer sur les maillages portes, brancards, barrières, voitures et palettes puis rejouer les extractions. |
+| 7 | Permettre une compression du bras d’un partenaire | Annuler, reprendre, changer de soignant et décompter une seule trousse après une coupure réseau. |
+| 8 | Relier la destination du train de Tokyo à une mission à pied | Réutiliser le choix R ou S et la réserve de l’équipe pour deux débuts distincts puis un seul bilan. |
+| 9 | Enregistrer des gestes humains dédiés et profiler les foules | Autorisation des interprètes, contrôle des poignets à trois cadences et temps par image sur trois GPU physiques. |
+| 10 | Réduire la latence des grands salons | Mesurer à nouveau le p95 puis tester quatre paliers de 45 minutes sur deux hôtes distants avec relève et suivi des reçus. |
+
+## Demandes traitées dans Massilia 0.13
+
+Le [rapport de la version](MASSILIA.md) précise les essais exécutés, les cotes relevées et les parties qui restent ouvertes. Les points 9 et 10 ont une implémentation jouable et des essais locaux. La captation en studio, la mesure matérielle et le banc distant restent à réaliser.
 
 | Priorité | Étape | Critère de vérification |
 | --- | --- | --- |
@@ -17,7 +34,7 @@
 
 ## Bilan des demandes de la 0.11
 
-La [validation de la 0.12](MASSILIA.md) réunit les résultats des opérations ci-dessous. La capture spécifique à ces métiers, l’hébergement permanent sur Internet et les mesures sur trois cartes graphiques physiques restent ouverts.
+La [validation de la 0.12](MASSILIA.md#massilia-012--de-linterphone-au-dernier-train) réunit les résultats des opérations ci-dessous. La capture spécifique à ces métiers, l’hébergement permanent sur Internet et les mesures sur trois cartes graphiques physiques restent ouverts.
 
 La [bible](GAME_BIBLE.md) sépare les fonctionnalités accessibles des travaux encore ouverts. Les seuils de cette liste sont des objectifs pour la prochaine campagne de tests.
 

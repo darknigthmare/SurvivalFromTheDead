@@ -1,5 +1,5 @@
-// The ticket and inventory have already been settled by the simulation.
-// The local departure uses no additional game ticks or inventory changes.
+// Shared threshold path. A live trip borrows only the entry and closing
+// phase. The old film controls are kept for a concluded legacy trip.
 const ease = (t) => {
   t = Math.min(1, Math.max(0, t))
   return t * t * (3 - 2 * t)

@@ -114,3 +114,42 @@ Les 602 088 états attendus ont tous reçu un accusé. À 64 et 100, le banc ré
 Le pas serveur mesure seulement la simulation. Le cycle WSS inclut la préparation et la sérialisation des états, les échanges TLS, la reconstruction côté client et la réception du dernier lot de commandes. La mémoire résidente est échantillonnée après chaque diffusion et inclut le serveur et les clients dans le même processus. Le banc s’exécutait dans un environnement partagé avec d’autres tâches.
 
 Ce protocole accéléré valide le jeu sur une longue durée simulée, à une cadence d’échange réduite. La section précédente mesure la cadence normale du service sur des séquences courtes. L’essai de 45 minutes en temps réel sur un domaine public, la perte de paquets sur un réseau distant et les temps de rendu sur trois GPU physiques restent à effectuer.
+
+## Endurance WSS en temps réel
+
+Avec `--wall`, le service Node s’exécute dans son propre processus à sa cadence normale. Les clients rejoignent tous la même partie WSS avec un certificat local vérifié. Chaque joueur reconstruit sa vue privée, envoie des commandes de marche, saut, course et tir, puis tente de monter à bord. Les survivants et les éliminés doivent recevoir un bilan individuel distinct à chaque fin de manche. Le banc ouvre alors la manche suivante. Les temps de connexion et les changements de manche comptent dans la durée réelle.
+
+### Reproduire localement
+
+```sh
+npm run build:coop
+COOP_PACKAGE=dist-coop node scripts/ferry-scale.mjs --wall=60
+COOP_PACKAGE=dist-coop node scripts/ferry-scale.mjs 16 --wall=2700
+```
+
+La première commande de mesure dure une minute par palier. La suivante dure 45 minutes réelles pour seize joueurs. En retirant le nombre de joueurs, le banc enchaîne les quatre paliers, soit environ trois heures. Le paramètre accepte 15 à 2 700 secondes. Tous les services et certificats de cette variante sont temporaires. Les rapports JSON apparaissent chaque minute puis à la fin.
+
+### Essai avec une invitation privée
+
+Sur des machines de qualification autorisées, utilisez un salon **réservé au test**, avec un dossier local vierge, un certificat HTTPS valide, une invitation de service privée et aucun participant humain. Le banc remplit le salon, joue et règle les manches sur son poste. Une interruption peut laisser une sauvegarde active à la fin du test. Gardez ces données séparées de toute production.
+
+Depuis le poste de mesure, avec les dépendances du dépôt installées, donnez le chemin du fichier privé contenant la seule invitation complète. La taille du salon est lue dans ce fichier. La commande vérifie la version HTTPS, l’invitation et l’absence de reprise en attente. Elle refuse les redirections HTTP. Elle n’écrit ni clé ni profil dans les rapports.
+
+```sh
+node scripts/ferry-private.mjs /chemin/prive/invitation.txt 2700
+```
+
+Cette variante utilise la même vérification de partie, de places et de bilans. Une invitation de test HTTPS en boucle locale a permis de vérifier son démarrage et 3 200 trames livrées en 20,01 secondes à 16 clients. La mémoire du processus serveur distant se relève sur la machine d’hébergement. Le [contrôle de relève](HEBERGEMENT-PAIRE.md) mesure séparément les profils, les achats, les gains et la continuité d’une partie.
+
+### Mesures locales de développement
+
+Le nombre d’écarts correspond aux trames de simulation attendues entre deux états effectivement livrés, selon la cadence du salon. Il ne mesure pas directement les pertes de paquets IP. Les pings sans réponse à la fermeture de la connexion peuvent être encore en transit. La colonne mémoire représente le maximum des relevés RSS du serveur Linux, effectués toutes les secondes. Le temps aller-retour et l’intervalle entre deux états sont mesurés en millisecondes avec des histogrammes de résolution 1 ms. Les clients fonctionnaient sans GPU, sur la même machine que le service. Plusieurs tâches partageaient le processeur.
+
+| Clients | Temps réel | États reçus | Écarts | Pongs / pings émis | Ping p95 | Intervalle p95 | RSS serveur |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 16 | 60,01 s | 9 520 | 0 | 1 006 / 1 006 | 22 ms | 120 ms | 141 516 Kio |
+| 32 | 60,02 s | 19 073 | 0 | 2 012 / 2 021 | 56 ms | 131 ms | 162 804 Kio |
+| 64 | 60,01 s | 27 648 | 0 | 3 942 / 3 957 | 112 ms | 215 ms | 195 980 Kio |
+| 100 | 60,37 s | 41 657 | 0 | 5 944 / 5 965 | 364 ms | 300 ms | 276 088 Kio |
+
+Chaque palier a terminé une première manche avec un bilan par participant puis démarré la suivante. Les quatre essais totalisent 97 898 états livrés et 97 686 commandes. À cent clients, les retards deviennent sensibles même sur la boucle locale. Ces mesures d’une minute ne suffisent pas à qualifier des salons publics ou une session réelle de 45 minutes.

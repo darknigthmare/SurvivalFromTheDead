@@ -1,3 +1,4 @@
+import { dispatchEntries, archiveRescue, trailSide } from './manhattan-journal.mjs'
 import { clear, distance, navigator, street } from './sim-space.mjs'
 import { safeSpawn, spawn } from './sim-actors.mjs'
 import { placeCrate } from './sim-supplies.mjs'
@@ -33,13 +34,15 @@ export function flyManhattan(g) {
   if (!g.halo) for (const p of crew(g)) p.z = 69
 }
 export function manhattanLanded(g) {
+  dispatchEntries(g)
   for (const p of crew(g)) Object.assign(p, { ...street(p.x, p.z, g), y: 0, vy: 0, stamina: 100 })
-  say(g, 'Manhattan · Sérum au dispensaire A, indicatifs dans l’immeuble B. Traversez ensemble.')
+  if (g.manhattan.log?.length) say(g, 'Remnants · Secours 3 vers A et 4 vers B ouverts. Carte mise à jour.')
+  else say(g, 'Manhattan · Sérum au dispensaire A, indicatifs dans l’immeuble B. Traversez ensemble.')
 }
 export function restoreManhattan(g) {
   if (!g.manhattan) return
   if (g.operation !== 'nyc' || g.earth?.id !== 'nyc') throw Error('Relais Manhattan incohérent')
-  g.baseSpace = nySpace(g.manhattan.room)
+  g.baseSpace = nySpace(g.manhattan.room, trailSide(g.manhattan))
 }
 export function nyFrame(g) {
   if (g.operation !== 'nyc') return {}
@@ -60,7 +63,7 @@ export function manhattanTarget(g) {
       places.filter((v) =>
         open(g)
           ? ['X', 'C'].includes(v.code)
-          : ['A', 'B'].includes(v.code) && !g.earth.recovered.includes(v.code),
+          : ['A', 'B'].includes(v.site ?? v.code) && !g.earth.recovered.includes(v.site ?? v.code),
       ),
     )
   const task = places.find((v) => v.code === rooms[m.room].code)
@@ -152,9 +155,17 @@ function arrival(g, center, inside) {
 function cross(g, exit) {
   const m = g.manhattan
   const inside = m.room === 'street'
-  const destination = inside ? doorRoom(exit.code) : 'street'
+  const destination = inside ? doorRoom(exit.site ?? exit.code) : 'street'
+  if (!inside && exit.code !== '0' && m.room !== 'station') {
+    m.trail ??= {}
+    m.trail[rooms[m.room].code] = Number(exit.code)
+  }
   const post = inside ? exit : g.earth.posts.find((v) => v.code === rooms[m.room].code)
-  const center = inside ? lobby : backStreets(post)[Number(exit.code)]
+  const center = inside
+    ? exit.door
+      ? { x: exit.door === 1 ? -15.9 : 15.9, z: 2 }
+      : lobby
+    : backStreets(post)[Number(exit.code)]
   const old = (m.hidden[m.room] = {})
   const next = m.hidden[destination]
   for (const field of ['actors', 'crates', 'horde', 'noise', 'decoy', 'scents']) {
@@ -174,12 +185,15 @@ function cross(g, exit) {
     if (a.rally) a.rally.navigate = navigator(g)
   }
   arrival(g, center, inside)
+  if (inside && exit.door) for (const p of crew(g)) p.yaw = (exit.door === 1 ? -1 : 1) * Math.PI * 0.35
   if (!next) furnish(g)
   if (!inside && m.alarm > g.time) g.noise = { ...center, until: m.alarm }
   say(
     g,
     inside
-      ? rooms[destination].name + ' · 0 vers l’entrée, 1 et 2 vers les issues de secours'
+      ? exit.door
+        ? 'Remnants · Suivez les rubans verts vers la brèche ' + (exit.door === 1 ? 'ouest' : 'est')
+        : rooms[destination].name + ' · 0 vers l’entrée, 1 et 2 vers les issues de secours'
       : 'Retour en rue · ' + exit.name,
     'door',
   )
@@ -284,6 +298,7 @@ export function teamManhattanStep(g, dt) {
   if (active.progress < 1 - 1e-8) return
   if (m.passage) return cross(g, active.exit)
   g.rescues += people.filter((p) => p.carriedBy != null).length
+  archiveRescue(g, active.exit.code, people.length)
   g.outcome = 'extracted'
   active.progress = 1
 }

@@ -22,7 +22,7 @@ export function flightHud(g, { c, w, h, x, edge, small, label, rect, key, mobile
               : op === 'paris'
                 ? 'PARIS  /  RIVE GAUCHE'
                 : 'PORT DE MASSILIA'
-    const code = g.flight?.aid ? 'ASTER 07' : g.flight ? 'ML 218' : 'CARGO 07'
+    const code = g.flight?.aid ? 'ASTER 07' : g.flight ? 'ML 218' : 'AC-130J   ·   CARGO 07'
     const bar = Math.min(64, 0.091 * h),
       low = h - bar
     rect(0, 0, w, bar, '#050a0d')
@@ -109,6 +109,8 @@ export function flightHud(g, { c, w, h, x, edge, small, label, rect, key, mobile
   rect(left, y - 1, 24, 3, color)
   rect(x - 5, y, 11, 1, paper)
   rect(x, y - 5, 1, 11, paper)
+  if (g.pilotFlight?.response && g.phaseTime < 4.8)
+    label(g.pilotFlight.response, x, h * 0.428, small ? 15 : 18, paper, 'center', true)
   const center = mobile ? h * 0.67 : h * 0.791
   label(action, x, center, small ? 18 : 22, color, 'center', true)
   if (settings.help && !d.landed) {

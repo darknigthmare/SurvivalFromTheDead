@@ -180,14 +180,25 @@ export function liftWrist(b, s, x, y, z) {
 
 // The rider and its motorcycle share their origin, with the front along -Z.
 // The palm targets are fixed to the handlebars as the shoulders absorb motion.
-export function ride(b, breath, speed, pitch) {
+export function ride(b, breath, speed, pitch, crank = null) {
   b.hips.position.set(0, 1.005, 0.18)
   b.hips.rotation.set(0, 0, 0)
   b.chest.rotation.set(-0.374 + breath * 0.017 - Math.min(0.092, speed * 0.004), 0, 0)
   b.head.rotation.set(0.37 + pitch * 0.28, 0, 0)
   b.receiver.scale.setScalar(0.0001)
   for (const s of [-1, 1]) {
-    foot(b, s, s * 0.194, 0.586, -0.057, -0.074, -s * 0.098, s * 0.494)
+    if (crank == null) foot(b, s, s * 0.194, 0.586, -0.057, -0.074, -s * 0.098, s * 0.494)
+    else
+      foot(
+        b,
+        s,
+        s * 0.056,
+        0.567 - s * 0.165 * Math.cos(crank),
+        -0.114 - s * 0.165 * Math.sin(crank),
+        -0.08,
+        0,
+        s * 0.35,
+      )
     const arm = b['arm' + s]
     target
       .set(s * 0.364, 1.207, -0.25)
@@ -328,4 +339,19 @@ export function mantle(b, actor, action) {
       hand.quaternion.slerp(oldHand, 1 - reach)
     }
   }
+}
+
+export function reachObject(b, actor, point, amount) {
+  const upper = b['arm-1'],
+    elbow = b['elbow-1'],
+    hand = b['hand-1']
+  oldArm.copy(upper.quaternion)
+  oldElbow.copy(elbow.quaternion)
+  oldHand.copy(hand.quaternion)
+  target.copy(point).sub(actor.position).applyQuaternion(rotation.copy(actor.quaternion).invert())
+  if (target.z >= 0) return
+  liftWrist(b, -1, target.x, target.y + 0.033, target.z + 0.055)
+  upper.quaternion.slerp(oldArm, 1 - amount)
+  elbow.quaternion.slerp(oldElbow, 1 - amount)
+  hand.quaternion.slerp(oldHand, 1 - amount)
 }

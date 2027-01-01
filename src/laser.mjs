@@ -1,3 +1,4 @@
+import { shoulder } from './lean.mjs'
 import { eyeLine } from './stance.mjs'
 import { paperRay, target } from './range-trial.mjs'
 import * as T from 'three'
@@ -7,7 +8,7 @@ import { grade } from './alps-layout.mjs'
 import { alpineSight } from './alps.mjs'
 import { tactical } from './tactical.mjs'
 
-const sectors = new Set(['ground', 'earth', 'paris', 'alps', 'bunker', 'metro', 'heights'])
+const sectors = new Set(['ground', 'tokyo', 'earth', 'paris', 'alps', 'bunker', 'metro', 'heights'])
 export function laserEnabled(g, spec, active) {
   const p = g.player
   return !!(
@@ -59,7 +60,7 @@ function clip(g, a, b) {
 }
 
 export function laserCast(g, spec) {
-  const p = g.player
+  const p = shoulder(g.player)
   const yaw = p.yaw + (p.survival?.yaw || 0)
   const pitch = p.pitch + (p.survival?.pitch || 0)
   const eye = new T.Vector3(p.x, p.y + eyeLine(p), p.z)

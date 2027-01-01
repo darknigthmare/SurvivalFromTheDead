@@ -1,3 +1,4 @@
+import { treatmentStep, dressWound } from './treatment.mjs'
 import { refresh } from './survival.mjs'
 import { bandage } from './medical.mjs'
 import { advanceInfection, infectionStage } from './infection.mjs'
@@ -87,7 +88,14 @@ export function infect(g, options) {
   if (after === 'turned') p.hp = 0
 }
 
-export function treatPlayer(g) {
+export function treatPlayer(g, input, dt) {
+  // Appel direct pour les soins scriptés. Les commandes de partie passent par l'horloge.
+  if (!input) return applyTreatment(g)
+  const p = g.player
+  if (!input.heal && !p.treatment) return
+  treatmentStep(g, input, dt, p.medkits || g.raid.bag.items.medkit, (side) => applyTreatment(g, side))
+}
+function applyTreatment(g, side) {
   const p = g.player
   if (p.hp === 100 && !p.infection && !p.trauma?.bleed && !p.trauma?.fracture && !p.trauma?.arm) {
     g.events.push({ type: 'message', text: 'Santé maximale' })
@@ -107,7 +115,8 @@ export function treatPlayer(g) {
     g.events.push({ type: 'message', text: 'Aucun soin disponible' })
     return
   }
-  bandage(p)
+  if (side == null) bandage(p)
+  else dressWound(p, side)
   p.hp = Math.min(100, p.hp + 55)
   const infected = p.infection > 0
   infect(g, { treatment: g.duty === 'medic' ? 70 : 55 })

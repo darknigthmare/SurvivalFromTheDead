@@ -67,6 +67,9 @@ export function readProgress(b, raw) {
       if (typeof id === 'string' && Object.hasOwn(endings, id) && !b.pilotLog.includes(id))
         b.pilotLog.push(id)
   }
+  // The earlier log records the last testimony but had no consumption flag.
+  const next = raw && Object.hasOwn(raw, 'nextPilot') ? raw.nextPilot : b.pilotLog.at(-1)
+  b.nextPilot = next === b.pilotLog.at(-1) ? (next ?? null) : null
   b.training = {}
   b.routes = {}
   for (const id of Object.keys(roles))
@@ -76,13 +79,17 @@ export function readProgress(b, raw) {
 export function recount(p) {
   p.alpineFile = integer(p.alpineFile, 3)
   p.base.pilotReady = p.alpineFile === 3
-  if (!p.base.pilotReady) p.base.pilotLog = []
+  if (!p.base.pilotReady) {
+    p.base.pilotLog = []
+    p.base.nextPilot = null
+  }
   p.veterans = Object.values(p.base.training).filter((v) => v >= 6).length
   p.restored = Object.values(p.base.routes).filter((v) => v >= 2).length
 }
 export function promote(p, g) {
   const b = p.base,
     updates = []
+  if (!g.squad && g.pilotFlight?.delivered && g.pilotFlight.choice === b.nextPilot) b.nextPilot = null
   if (!['victory', 'extracted'].includes(g.outcome)) return updates
   const choice = g.pilot?.choice
   if (
@@ -92,6 +99,7 @@ export function promote(p, g) {
     g.pilot?.played &&
     Object.hasOwn(endings, choice)
   ) {
+    b.nextPilot = choice
     b.pilotLog = [...b.pilotLog.filter((id) => id !== choice), choice]
     updates.push('Vol 07 · ' + endings[choice].title + ' · Voir le refuge')
   }
@@ -127,8 +135,11 @@ export function promote(p, g) {
   return updates
 }
 export function perks(g, b) {
-  if (b.pilotReady && !g.squad && ['classic', 'signal', 'horde', 'endless', 'rescue'].includes(g.mode))
+  if (b.pilotReady && !g.squad && ['classic', 'signal', 'horde', 'endless', 'rescue'].includes(g.mode)) {
     g.pilot = { played: false, choice: null }
+    if (b.nextPilot && b.nextPilot === b.pilotLog?.at(-1))
+      g.pilotFlight = { choice: b.nextPilot, stage: 0, delivered: false }
+  }
   const level = b.training?.[g.duty] ?? 0
   if (level < 2) return
   if (g.duty === 'medic') {

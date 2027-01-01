@@ -144,7 +144,7 @@ export function stepHeights(g, input, dt) {
     finish(g, 'dead')
     return true
   }
-  if (input.heal) treatPlayer(g)
+  treatPlayer(g, input, dt)
   if (input.antidote) antidote(g, p)
   if (input.ration) ration(g)
   if (input.build) note(g, 'Barricades disponibles au port')

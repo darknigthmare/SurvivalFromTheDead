@@ -1,3 +1,4 @@
+import { cargoPlace } from './cargo-layout.mjs'
 import { street, walkingSpace, navigator } from './sim-space.mjs'
 import { fieldHooks } from './vehicles.mjs'
 import { land } from './simulation.mjs'
@@ -18,12 +19,11 @@ export function splitFormation(g, createTeam) {
     w.airOffset = n ? 33 : -33
     w.intro = g.intro
     w.halo = g.halo
-    const columns = Math.min(5, crew.length)
     crew.forEach((p, i) => {
       p.airborne = true
-      p.x = ((i % columns) - (columns - 1) / 2) * 1.04
-      p.z = 6.75 - Math.floor(i / columns) * 0.94
+      Object.assign(p, cargoPlace(i, crew.length))
     })
+    if (crew.length > 42) w.actors[0].z = -4.88
     for (const k of ['squad', 'player', 'raid', 'hooks', 'navigate']) delete w[k]
     return w
   })

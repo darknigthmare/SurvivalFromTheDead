@@ -1,3 +1,4 @@
+import { lidAngle } from './reach-anchor.mjs'
 import * as THREE from 'three'
 import { Assembly, shadow, tint } from './models-geometry.mjs'
 import { Surface, surfaceMap, metal as plate, nylon } from './models-surface.mjs'
@@ -106,7 +107,7 @@ export function createCrate(kind = 'supply') {
   hinge.add(panel, lit)
   group.add(box, hinge, shadow(1.69, 1.17))
   group.userData.animate = ({ time = 0, opened = 0, focused = false } = {}) => {
-    hinge.rotation.x = -1.85 * (opened * opened * (3 - 2 * opened))
+    hinge.rotation.x = lidAngle(opened)
     lit.visible = !opened && (focused || Math.sin(time * 4 + group.position.x) > -0.75)
   }
   return group

@@ -1,9 +1,11 @@
+import { shoulder } from './lean.mjs'
 import { eyeLine } from './stance.mjs'
 import { clear, traceCover } from './sim-space.mjs'
 
 const names = {
   allyShot: 'Tir allié',
   enemyShot: 'Coup de feu',
+  snarl: 'Infecté prêt à frapper',
   growl: 'Grognement',
   scream: 'Hurleur',
   breach: 'Chocs répétés',
@@ -29,7 +31,7 @@ const directions = [
 ]
 
 export function acousticPath(game, source) {
-  const p = game.player
+  const p = shoulder(game.player)
   const dx = source.x - p.x,
     dz = source.z - p.z,
     y = source.y ?? 1.25,

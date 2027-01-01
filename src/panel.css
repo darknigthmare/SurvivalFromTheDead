@@ -707,3 +707,35 @@ dialog.field-kit {
     top: 12px;
   }
 }
+
+#touch :is([data-control='leanLeft'], [data-control='leanRight'], [data-control='listen']) {
+  width: 36px;
+  height: 36px;
+  top: 12px;
+}
+#touch [data-control='leanLeft'] {
+  right: 176px;
+}
+#touch [data-control='leanRight'] {
+  right: 135px;
+}
+#touch [data-control='leanRight'] svg {
+  transform: rotate(180deg);
+}
+#touch [data-control='listen'] {
+  right: 94px;
+}
+@media (orientation: portrait) {
+  #touch :is([data-control='leanLeft'], [data-control='leanRight'], [data-control='listen']) {
+    top: 258px;
+  }
+  #touch [data-control='listen'] {
+    right: 53px;
+  }
+  #touch [data-control='leanLeft'] {
+    right: 135px;
+  }
+  #touch [data-control='leanRight'] {
+    right: 94px;
+  }
+}

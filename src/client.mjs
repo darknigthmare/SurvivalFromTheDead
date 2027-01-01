@@ -1,3 +1,8 @@
+import { readField } from './field-report.mjs'
+import { listenTo } from './direction-finder.mjs'
+import { gripPoint, handProjection, lidTravel } from './reach-anchor.mjs'
+import { shoulder } from './lean.mjs'
+import { strikes } from './infected-attack.mjs'
 import { advanceRide, boardCamera } from './tokyo-exit.mjs'
 import { eyeLine, low } from './stance.mjs'
 import { scent } from './turn.mjs'
@@ -222,14 +227,27 @@ export class GameClient {
         ) {
           if (e.type === 'loot') this.looting = { time: g.time, phase: g.phase }
           const medical = e.type === 'heal' && !/Ration|Eau/.test(e.text ?? '')
-          this.gesture = { start: g.time, phase: g.phase, medical, duration: medical ? 1.06 : 0.68 }
+          this.gesture = {
+            crate: e.crate,
+            start: g.time,
+            phase: g.phase,
+            medical,
+            duration: medical ? 1.06 : 0.68,
+          }
         }
-        if (e.type === 'hit') this.effects.hit(e, g.time)
+        if (e.type === 'hit' || e.type === 'sever')
+          this.effects.hit(e, g.time, g, this.settings.gore !== false)
         this.sound.fx(e.type, e, g)
         this.hud.event(e, g.time, g)
       }
       g.events.length = 0
-      if (g.outcome === 'extracted' && g.tokyo && this.settings.motion && !document.hidden) {
+      if (
+        g.outcome === 'extracted' &&
+        g.tokyo &&
+        !g.tokyo.journey &&
+        this.settings.motion &&
+        !document.hidden
+      ) {
         const { x, z, yaw } = g.player
         g.railFilm = { start: now, time: 0, x, z, yaw }
         g.prompt = null
@@ -274,7 +292,7 @@ export class GameClient {
       h = Math.round(scale * innerHeight)
     if (renderer.domElement.width !== w || renderer.domElement.height !== h) renderer.setSize(w, h, false)
     this.world.update(g.time, g.phase, g.extraction, g, s)
-    this.effects.update(g, this.sound)
+    this.effects.update(g, this.sound, s.gore !== false)
     this.destruction.update(g)
     this.hazards(g, this.economy)
     updatePost(this, g)
@@ -291,16 +309,21 @@ export class GameClient {
     camera.updateProjectionMatrix()
     this.gunCamera.updateProjectionMatrix()
     const bob = s.motion ? Math.sin(g.time * 14) * 0.005 * p.speed * (1 - p.aim) : 0
-    camera.position.set(p.x, p.y + eyeLine(p) + bob * (1 - low(p) * 0.63), p.z)
+    const eyePosition = shoulder(p)
+    const boarding = g.tokyo?.journey?.stage === 'boarding'
+    const handsBusy = boarding || g.earth?.bike?.mounted || p.treatment
+    camera.position.set(eyePosition.x, p.y + eyeLine(p) + bob * (1 - low(p) * 0.63), eyePosition.z)
     camera.rotation.set(p.pitch, p.yaw, 0, 'YXZ')
     if (g.flight && s.motion) {
       camera.rotation.z = Math.sin(g.time * 2.13) * 0.008 + g.flight.jolt * Math.sin(g.time * 18) * 0.026
     }
+    if (s.motion && p.lean) camera.rotation.z -= 0.115 * p.lean
     const film = g.phase === 'plane' && g.intro > 0
     if (film && s.motion) cameraFlight(g, camera)
     this.skydive(g, camera, s)
     if (g.vehicle) chaseCamera(g, camera)
     let showSelf =
+      !boarding &&
       !g.vehicle &&
       (s.third || g.turned) &&
       ['tokyo', 'earth', 'paris', 'alps', 'ground', 'heights', 'metro', 'bunker'].includes(g.phase) &&
@@ -327,6 +350,13 @@ export class GameClient {
         showSelf = false
       } else camera.lookAt(new T.Vector3(0, 0, -12).applyEuler(camera.rotation).add(eye))
     }
+    if (g.earth?.bike?.mounted && !showSelf) {
+      const eye = camera.position.clone()
+      camera.position.x += 0.28 * Math.sin(p.yaw)
+      camera.position.z += 0.28 * Math.cos(p.yaw)
+      camera.position.y -= 0.105
+      if (!clear(eye, camera.position, eye.y, camera.position.y, 0.12, g)) camera.position.copy(eye)
+    }
     const departingFerry = departureCamera(g, camera, s)
     if (departingFerry) showSelf = false
     if (
@@ -350,14 +380,38 @@ export class GameClient {
     const focus =
       g.prompt?.action === 'use' && ['ground', 'plane', 'tokyo'].includes(g.phase) ? focusedCase(g) : null
     const hand = handAction(g, s, this.controls, this.gesture)
+    if (hand.grabbing && !hand.medical) {
+      hand.handhold = gripPoint(g, this.gesture)
+      hand.gripPoint = handProjection(hand.handhold, camera, this.gunCamera)
+    }
     const active = new Set()
     renderFleet(this, g, active)
     const update = (body, model, playable = false) => {
       active.add(body)
       model.visible = true
       model.position.set(body.x, body.y || 0, body.z)
-      model.rotation.set(0, body.yaw || 0, 0)
-      if (!playable && !body.dead && !body.attack && !body.hit && !body.parkour?.busy) {
+      let yaw = body.yaw || 0
+      if (strikes[body.kind] && !body.dead) {
+        const dt = g.time - model.userData.facedAt
+        if (dt >= 0 && dt < 0.24) {
+          const diff = yaw - model.rotation.y
+          yaw =
+            model.rotation.y +
+            Math.atan2(Math.sin(diff), Math.cos(diff)) * (1 - Math.exp(-dt * (body.windup ? 32 : 14)))
+        }
+        model.userData.facedAt = g.time
+      }
+      model.rotation.set(0, yaw, 0)
+      if (
+        !playable &&
+        !body.dead &&
+        !body.windup &&
+        !body.stagger &&
+        !body.recover &&
+        !body.attack &&
+        !body.hit &&
+        !body.parkour?.busy
+      ) {
         const grade = qualityLevel(Math.hypot(body.x - p.x, body.z - p.z), this.economy, model.userData.grade)
         model.userData.grade = grade
         if (grade && model.userData.poseTime > g.time) return
@@ -367,8 +421,18 @@ export class GameClient {
         time: g.time,
         ...(playable ? hand : null),
         focused: body === focus,
-        opened: body.cash === 0 ? 1 : 0,
+        opened:
+          body.cash === 0
+            ? this.gesture?.crate && this.gesture.crate.x === body.x && this.gesture.crate.z === body.z
+              ? lidTravel(g.time - this.gesture.start)
+              : 1
+            : 0,
         crouch: low(body),
+        lean: body.lean,
+        windup: body.windup,
+        recover: body.recover,
+        stagger: body.stagger,
+        crank: playable && g.earth?.bike?.mounted ? g.earth.bike.angle : null,
         speed: body.speed,
         attack: playable ? p.recoil : body.attack,
         flashes: s.flashes,
@@ -377,7 +441,7 @@ export class GameClient {
         trauma: body.trauma,
         parkour: body.parkour,
         impact: body.impact,
-        lost: body.lost,
+        lost: s.gore === false ? 0 : body.lost,
         severAt: body.severAt,
         sever: body.sever,
         carryPose: body.carryPose,
@@ -496,7 +560,7 @@ export class GameClient {
           obj.userData.openedAt ??= this.looting.time
           const t = g.time - obj.userData.openedAt
           if (t < 1.6) {
-            obj.userData.animate({ time: g.time, opened: clamp(t / 0.39, 0, 1) })
+            obj.userData.animate({ time: g.time, opened: lidTravel(t) })
             obj.position.y = (body.y ?? 0) - clamp((t - 1.25) / 0.35, 0, 1) * 1.3
             continue
           }
@@ -507,7 +571,7 @@ export class GameClient {
     }
     const enhanced = !this.economy
     const cabin = g.phase === 'plane'
-    this.lamp.position.set(p.x, p.y + eyeLine(p) - 0.09, p.z)
+    this.lamp.position.set(eyePosition.x, p.y + eyeLine(p) - 0.09, eyePosition.z)
     this.lamp.target.position.set(0, 0, -12).applyEuler(camera.rotation).add(this.lamp.position)
     const light = gunSpec.light
     this.lamp.angle = light.angle
@@ -532,7 +596,8 @@ export class GameClient {
         survival: s.motion ? p.survival : null,
         sightScale: camera.projectionMatrix.elements[5] / this.gunCamera.projectionMatrix.elements[5],
       })
-    const laserOn = !g.railFilm && !departingFerry && laserEnabled(g, gunSpec, this.controls.active)
+    const laserOn =
+      !handsBusy && !g.railFilm && !departingFerry && laserEnabled(g, gunSpec, this.controls.active)
     if (laserOn) {
       this.laser ??= laserRig(scene)
       // The beam must see this frame’s weapon transform before the world pass.
@@ -548,6 +613,8 @@ export class GameClient {
     if (
       !departingFerry &&
       !g.turned &&
+      !boarding &&
+      !g.earth?.bike?.mounted &&
       !g.railFilm &&
       !film &&
       !showSelf &&
@@ -576,6 +643,9 @@ export class GameClient {
     }
     this.hud.draw(g, camera, showSelf, laserPoint)
     if (s.diegetic) (this.receiver ??= new Receiver()).draw(this)
+    else if (this.controls.hold.listen && !g.turned && !g.intro && !g.warming && !g.ferryFilm && !g.railFilm)
+      listenTo(this, g, readField(g, s), this.sound, true)
+    else this.nextPing = 0
     this.counter.hidden = !s.diagnostics
     if (s.diagnostics) {
       const now = performance.now()

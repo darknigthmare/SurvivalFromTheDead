@@ -1,0 +1,11 @@
+# Réseau de test créé avec --internal. Aucune publication vers la machine hôte.
+services:
+  massilia:
+    networks:
+      default:
+        aliases:
+          - "${MASSILIA_ALIAS:?Nom de test}"
+networks:
+  default:
+    name: "${MASSILIA_NETWORK:?Nom du réseau Docker privé}"
+    external: true

@@ -1,3 +1,4 @@
+import { validJournal } from '../src/manhattan-journal.mjs'
 import { restoreManhattan } from '../src/manhattan.mjs'
 import { restoreParis } from '../src/paris.mjs'
 import { restoreStructure } from '../src/bunker-team.mjs'
@@ -40,6 +41,7 @@ export function encode(room) {
 function validBase(b) {
   return (
     b?.version === 1 &&
+    validJournal(b.nyc) &&
     typeof b.last === 'string' &&
     ['gate', 'lab', 'mill', 'runs', 'stock', 'watches'].every(
       (k) =>

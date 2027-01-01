@@ -104,6 +104,24 @@ function head(g, index, v, heavy, kind) {
       g.tile = skin
     }
   features(g, g.bone)
+  // Recessed gum and individual crowns, carried by the lip weights.
+  if (!g.distant && kind !== 'passenger') {
+    g.tile = skin
+    for (let i = -3; i <= 3; i++) {
+      const x = i * 0.0068,
+        z = -0.152 + x * x * 5.2
+      g.tube(0x4e1816, [x, 1.546, z], [x, 1.562, z], 0.005, 4, 0.004)
+      if (i !== (v % 2 ? -2 : 2))
+        g.tube(
+          0xefe3bf,
+          [x, 1.561, z - 0.0028],
+          [x, 1.554 + Math.abs(i) * 0.00072, z - 0.0038],
+          0.0037,
+          4,
+          0.0032,
+        )
+    }
+  }
   hair(g, index, v, heavy || kind === 'climber' || kind === 'nocturnal')
   if (heavy) hardHat(g, 0x96968f)
   headgear(g, kind)

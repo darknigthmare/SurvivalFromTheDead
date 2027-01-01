@@ -1,4 +1,4 @@
-# Massilia 0.11 — de la cabine aux terrasses
+# Massilia 0.13 — de la cabine aux terrasses
 
 ## Survol et saut HALO
 
@@ -52,7 +52,7 @@ Dans **Mode de jeu**, choisissez un départ en haut du panneau puis un mode solo
 
 | Départ | Temps avant largage automatique | Objectifs facultatifs |
 | --- | ---: | --- |
-| Cargo | 24 s | Fouiller la caisse, éliminer l’infecté et rejoindre la rampe. Un second infecté apparaît à 11 s. |
+| [Cargo AC-130J](AC130.md) | 24 s | Fouiller la caisse, éliminer l’infecté et rejoindre la rampe. Un second infecté apparaît à 11 s. |
 | Vol civil ML 218 | 38 s | Libérer quatre passagers parmi les 44 places. Chaque personne évacuée ajoute 35 crédits au butin. |
 | Humanitaire Aster 07 | 45 s | Détacher quatre blessés et larguer trois colis. Chaque évacuation ajoute 20 crédits et chaque paire donne une trousse. |
 

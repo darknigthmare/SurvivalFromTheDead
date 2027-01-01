@@ -1,3 +1,7 @@
+import { metroStops } from './metro-layout.mjs'
+import { trainPosts } from './tokyo-journey.mjs'
+import { landings, uplinks } from './heights-layout.mjs'
+import { treatmentAction, treatmentLabel } from './treatment.mjs'
 import { tokyoGoal } from './tokyo.mjs'
 import { manhattanGoal } from './manhattan.mjs'
 import { earthGoal } from './earth.mjs'
@@ -136,7 +140,15 @@ function primary(g) {
   if (g.paris) return parisTarget(g)
   if (g.alps) return alpineTarget(g)
   if (g.vault) return bunkerTarget(g)
-  if (g.phase === 'metro') return pilotTarget(g)
+  if (g.phase === 'heights' && canExtract(g))
+    return [...(g.heights.radio ? landings : uplinks)].sort((a, b) => distance(a, p) - distance(b, p))[0]
+  if (g.phase === 'metro')
+    return (
+      pilotTarget(g) ??
+      (!g.squad && !g.metro?.aboard
+        ? [...metroStops].sort((a, b) => distance(a.lift, p) - distance(b.lift, p))[0].lift
+        : null)
+    )
   if (g.phase !== 'ground') return null
   if (g.duel?.ferry) return exits[3]
   if (g.duel || g.war) return (g.duel ?? g.war).position
@@ -151,12 +163,23 @@ export function frequencies(g) {
   const list = [{ id: 'auto', point: primary(g) }]
   if (g.mode === 'hardcore') return [{ id: 'auto' }]
   if (g.phase === 'plane' || g.phase === 'drop' || g.phase === 'refuge' || g.extraction) return list
+  if (g.phase === 'metro' && !g.squad && !g.metro?.aboard)
+    for (const [i, stop] of metroStops.entries())
+      list.push({ id: 'lift' + i, point: stop.lift, name: 'Asc. ' + stop.name })
+  if (g.tokyo?.journey?.stage === 'choice')
+    for (const id of ['R', 'S'])
+      list.push({ id, point: trainPosts[id], name: id + ' · ' + trainPosts[id].name })
+  if (g.earth?.bike && !g.earth.bike.mounted)
+    list.push({ id: 'V', point: g.earth.bike, name: 'V · Vélo garé' })
   if (g.phase === 'ground' && !g.duel && !g.war)
     for (const [i, point] of exits.entries())
       if (canExtract(g, point)) list.push({ id: 'ex' + i, point, name: point.name })
   if (g.tokyo?.radio && !g.tokyo.power && !g.tokyo.work)
     for (const code of ['G', g.tokyo.fuse ? 'B' : 'F'])
       list.push({ id: code, point: panels[code], name: code + ' · ' + panels[code].name })
+  if (g.manhattan?.room === 'street')
+    for (const point of g.earth.posts)
+      if (point.site) list.push({ id: 'secours' + point.code, point, name: point.code + ' · ' + point.name })
   if (g.earth && !g.manhattan && !g.earth.trail?.started)
     for (const point of g.earth.posts.slice(0, 3))
       if (!g.earth.recovered.includes(point.code))
@@ -205,6 +228,10 @@ function objectiveText(g, point, key) {
 function alerts(g) {
   const p = g.player,
     t = p.trauma
+  if (p.treatment) return treatmentLabel(p)
+  if (t?.arm && t.leftArm && t.rightArm) return 'Deux bras touchés' + (t.bleed ? ' · Hémorragie' : '')
+  if (t?.arm && t.armSide)
+    return (t.armSide < 0 ? 'Bras gauche' : 'Bras droit') + (t.bleed ? ' · Hémorragie' : ' · Touché')
   if (t?.bleed || t?.fracture || t?.arm)
     return t.bleed ? 'Hémorragie' : t.fracture ? 'Fracture' : 'Bras touché'
   if (t?.immune) return 'Immunité ' + Math.ceil(t.immune) + ' s'
@@ -238,7 +265,14 @@ function alerts(g) {
 export function readField(g, s, channel = 'auto', mobile = false) {
   const key = (k) =>
     mobile
-      ? ({ jump: 'SAUT · ', use: 'MAIN · ', heal: 'SOIN · ', inspect: 'RADIO · ', carry: 'SAC · ' }[k] ?? '')
+      ? ({
+          jump: 'SAUT · ',
+          use: 'MAIN · ',
+          heal: 'SOIN · ',
+          reload: 'RECH. · ',
+          inspect: 'RADIO · ',
+          carry: 'SAC · ',
+        }[k] ?? '')
       : '[' + pressed(s, k) + '] '
   const p = g.player,
     choices = frequencies(g),
@@ -249,20 +283,24 @@ export function readField(g, s, channel = 'auto', mobile = false) {
     task = g.manhattan?.task,
     d = p.descent
   const urgent = warningText(g)
-  const progress = g.paris?.recording
-    ? g.paris.copy
-    : work
-      ? work.elapsed / panels[work.code].duration
-      : (task?.progress ??
-        g.manhattan?.passage?.progress ??
-        g.extraction?.progress ??
-        (g.mission?.transmitting ? g.mission.progress : p.reload || 0))
+  const progress =
+    p.treatment?.progress ??
+    (g.paris?.recording
+      ? g.paris.copy
+      : work
+        ? work.elapsed / panels[work.code].duration
+        : (task?.progress ??
+          g.manhattan?.passage?.progress ??
+          g.extraction?.progress ??
+          (g.mission?.transmitting ? g.mission.progress : p.reload || 0)))
   const prompt = g.prompt
-  const action = work
-    ? key('use') + 'Interrompre · ' + panels[work.code].name
-    : prompt
-      ? key(prompt.action ?? 'use') + prompt.text + (prompt.carry ? ' · ' + key('carry') + 'Porter' : '')
-      : ''
+  const action =
+    treatmentAction(p, key) ||
+    (work
+      ? key('use') + 'Interrompre · ' + panels[work.code].name
+      : prompt
+        ? key(prompt.action ?? 'use') + prompt.text + (prompt.carry ? ' · ' + key('carry') + 'Porter' : '')
+        : '')
   const nav = work
     ? panels[work.code].name + '  /  ' + Math.ceil(100 * progress) + ' %'
     : selected.name
@@ -277,7 +315,15 @@ export function readField(g, s, channel = 'auto', mobile = false) {
       : null
   const radio =
     g.phase === 'plane'
-      ? (g.flight ? (g.flight.aid ? 'ASTER 07' : 'ML 218') : 'VOL CONTAMINÉ') +
+      ? (g.flight
+          ? g.flight.aid
+            ? 'ASTER 07'
+            : 'ML 218'
+          : g.pilotFlight?.choice
+            ? g.pilotFlight.choice === 'relay'
+              ? 'SAMIA'
+              : 'LINA'
+            : 'AC-130J') +
         '   ' +
         Math.max(0, Math.ceil((g.flight?.duration ?? PLANE_TIME) - g.phaseTime)) +
         ' s'

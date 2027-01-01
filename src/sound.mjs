@@ -303,6 +303,17 @@ export class Sound {
         play('lowpass', 210, 590, 0.42, 2.1, 0.14)
         snap(0.62)
         break
+      case 'locate': {
+        const base = { lift: 940, exit: 570, siren: 350, signal: 764 }[event.family] || 764
+        const hz = base * (event.blocked ? 0.69 : 1)
+        const volume = event.blocked ? 0.053 : 0.083
+        play('sine', hz, event.family === 'siren' ? hz * 1.6 : hz * 0.85, volume, 0.126)
+        if (event.family === 'lift' || event.family === 'exit')
+          play('triangle', hz * 0.72, hz * 0.57, volume * 0.8, 0.083, 0.086)
+        if (event.rear) play('lowpass', 427, 112, 0.54, 0.092, 0.154)
+        if (!event.blocked) play('bandpass', 2910, 1540, 0.12)
+        break
+      }
       case 'beacon':
         play('sine', 787, 608, 0.058, 0.17, 0.19)
         break
@@ -326,6 +337,24 @@ export class Sound {
         play('sine', 1480, 1494, 0.094, 0.1, 0.09)
         play('sine', 1480, 1494, 0.094, 0.1, 0.28)
         break
+      case 'snarl': {
+        const hz =
+          {
+            walker: 94,
+            runner: 157,
+            brute: 54,
+            screamer: 201,
+            armored: 77,
+            sleeper: 134,
+            climber: 113,
+            nocturnal: 63,
+          }[event.kind] || 93
+        play('bandpass', hz * 2.7, hz * 12, 1.08, 0.23)
+        play('sawtooth', hz, hz * 1.52, 0.053, 0.17, 0.03)
+        if (event.kind === 'armored') play('highpass', 5100, 2400, 0.14, 0.12, 0.17)
+        if (event.kind === 'brute') thud(1.05, 0.26)
+        break
+      }
       case 'growl':
         play('sawtooth', 93 * jitter(), 43, 0.064, 0.82)
         play('bandpass', 560 * jitter(), 155, 1.05, 0.94)

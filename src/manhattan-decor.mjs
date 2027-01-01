@@ -1,5 +1,5 @@
 import { paint, randomSource } from './world-art.mjs'
-import { interiors, rooms } from './manhattan-layout.mjs'
+import { breach, floorPlan, rooms } from './manhattan-layout.mjs'
 import { batch } from './world-batch.mjs'
 import * as T from 'three'
 
@@ -37,7 +37,7 @@ function worn(c, w, h, rand) {
   }
   c.putImageData(img, 0, 0)
 }
-function flooring(room, economy) {
+function flooring(room, economy, door) {
   const rand = randomSource(211)
   const scale = economy ? 24 : 40
   const hall = room === 'tower'
@@ -107,7 +107,7 @@ function flooring(room, economy) {
       c.fillRect(-0.05, 0, 0.02 + rand() * 0.92, 0.01 + rand() * 0.078)
       c.restore()
     }
-    for (const s of interiors[room])
+    for (const s of floorPlan(room, door))
       for (let n = 0; n < 12; n++) {
         const k = n * 0.069
         c.fillStyle = '#0710131a'
@@ -418,12 +418,52 @@ function notices(b, room, rand) {
   }
 }
 
-export function furnishHall(parent, maps, room, economy) {
-  const b = batch(parent, { ...maps, tile: flooring(room, economy), ceramic: wallSurface(room) })
+export function furnishHall(parent, maps, room, economy, door) {
+  const b = batch(parent, { ...maps, tile: flooring(room, economy, door), ceramic: wallSurface(room) })
   const rand = randomSource(2026)
   building(b, room, rand)
   notices(b, room, rand)
-  for (const v of interiors[room]) furniture(b, room, v, rand)
+  for (const v of floorPlan(room, door)) furniture(b, room, v, rand)
+  const gap = breach(room, door)
+  if (gap) {
+    const { x, z } = gap,
+      s = Math.sign(x)
+    const title = board(
+      parent,
+      room === 'clinic' ? '3' : '4',
+      'PASSAGE',
+      'REMNANTS  /  ' + (door === 1 ? 'OUEST' : 'EST'),
+      0x174535,
+      2.67,
+    )
+    title.position.set(x, 3.21, z + 0.29)
+    for (const side of [-1, 1]) {
+      const px = x + side * 1.41
+      b.box(px, 1.48, z, 0.11, 2.96, 0.47, steel, 0, 0, 0, 'steel')
+      for (let j = 0; j < 7; j++) {
+        b.box(px, 0.25 + j * 0.37, z, 0.14, 0.177, 0.5, ink)
+        glow(b, px, 0.236 + j * 0.37, z + 0.255, 0.116, 0.108, 0.021, 0x71e6a3)
+      }
+      b.box(x + side * 0.82, 0.018, z + 2, 0.125, 0.012, 7.36, 0x287a5a)
+      b.box(x + side * 0.26, 0.033, z + 0.97, 0.09, 0.02, 0.8, 0x90ffd7, 0.78 * side, 0, 0, 'lit')
+    }
+    for (let i = 0; i < 6; i++) glow(b, x + s * (0.8 + i * 0.87), 0.025, 2, 0.61, 0.016, 0.12, 0x72daa8)
+    b.box(x, 2.72, z, 2.96, 0.13, 0.49, ink)
+    glow(b, x, 2.63, z, 2.4, 0.025, 0.09, 0xbdffda)
+    for (let i = 0; i < 26; i++) {
+      const sign = i % 2 ? 1 : -1
+      b.box(
+        x + sign * (1.14 + rand() * 0.43),
+        0.02,
+        z + (rand() - 0.5) * 1.3,
+        0.11 + rand() * 0.087,
+        0.04,
+        0.076,
+        i % 4 ? steel : palettes[room].pale,
+        rand() * 6,
+      )
+    }
+  }
   const { point: p, code } = rooms[room]
   const task = board(
     parent,

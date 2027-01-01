@@ -302,7 +302,7 @@ export function stepBunker(g, input, dt) {
   if (p.infection) infect(g, { seconds: dt })
   if (!p.hp) return finish(g, 'dead')
   if (input.antidote) antidote(g, p)
-  if (input.heal) treatPlayer(g)
+  treatPlayer(g, input, dt)
   if (input.ration) ration(g)
   movement(g, input, dt)
   if (g.decoy && g.time >= g.decoy.until) g.decoy = null

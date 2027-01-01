@@ -1,3 +1,4 @@
+import { hercules } from './hercules-art.mjs'
 import { aircraftMotion, releaseTime } from './exit-path.mjs'
 import * as T from 'three'
 import { lofts, paint } from './cabin-finish.mjs'
@@ -13,7 +14,7 @@ const orange = 0xf06423
 function skin(cargo, aid) {
   const rand = randomSource(962)
   return paint(2048, 1024, (ctx, w, h) => {
-    ctx.fillStyle = cargo ? '#707975' : '#ebe6dc'
+    ctx.fillStyle = cargo ? '#858f91' : '#ebe6dc'
     ctx.fillRect(0, 0, w, h)
     for (let j = 0; j < 20; j++)
       for (let i = 0; i < 34; i++) {
@@ -43,36 +44,100 @@ function skin(cargo, aid) {
       ctx.font = 'bold 34px sans-serif'
       ctx.textAlign = 'center'
       ctx.fillText(
-        cargo ? 'AÉROPORTÉE    /    07' : aid ? 'S E C O U R S    +    13' : 'M A S S I L I A',
-        -330,
+        cargo ? 'A C - 1 3 0 J     /    07' : aid ? 'S E C O U R S    +    13' : 'M A S S I L I A',
+        cargo ? -212 : -330,
         -22,
       )
       ctx.font = 'bold 23px monospace'
       ctx.fillText('F–LQ13', 534, -20)
-      for (let k = -8; k <= 8; k += cargo ? 2 : 1) {
-        ctx.fillStyle = '#b9cac8'
-        ctx.beginPath()
-        ctx.roundRect(k * 66 - 11, -9, 22, 32, 8)
-        ctx.fill()
-        ctx.fillStyle = '#142833'
-        ctx.beginPath()
-        ctx.roundRect(k * 66 - 9, -7, 18, 28, 7)
-        ctx.fill()
-      }
+      if (!cargo)
+        for (let k = -8; k <= 8; k++) {
+          ctx.fillStyle = '#b9cac8'
+          ctx.beginPath()
+          ctx.roundRect(k * 66 - 11, -9, 22, 32, 8)
+          ctx.fill()
+          ctx.fillStyle = '#142833'
+          ctx.beginPath()
+          ctx.roundRect(k * 66 - 9, -7, 18, 28, 7)
+          ctx.fill()
+        }
       ctx.restore()
     }
   })
 }
+
+// Lignes d'assemblage, trappes, traces de circulation et de suie. Le bord
+// d'attaque occupe les deux bords verticaux de la texture déroulée.
+function wingSkin() {
+  const rand = randomSource(480)
+  const map = paint(1536, 768, (c, w, h) => {
+    c.fillStyle = '#ced2d2'
+    c.fillRect(0, 0, w, h)
+    for (let i = 0; i < 34; i++)
+      for (let j = 0; j < 20; j++) {
+        const x = (w * i) / 34,
+          y = (j * h) / 20
+        c.fillStyle = 'rgba(12,21,28,' + 0.126 * rand() + ')'
+        c.fillRect(x, y, w / 34, h / 20)
+        c.strokeStyle = '#323b404d'
+        c.lineWidth = 0.85
+        c.strokeRect(x, y, w / 34, h / 20)
+        c.fillStyle = '#20272d77'
+        for (let k = 3; k < 38; k += 5) c.fillRect(x + 3, y + k, 1.04, 1.01)
+      }
+    for (let j = 0; j < 2; j++) {
+      c.save()
+      c.translate(0, h * j)
+      c.scale(1, 1 - 2 * j)
+      c.fillStyle = '#3b4347'
+      c.fillRect(0, 0, w, 48)
+      c.fillStyle = '#191d1f'
+      c.fillRect(0, 48, w, 4)
+      c.fillRect(0, 58, w, 2)
+      c.strokeStyle = '#283638b9'
+      c.lineWidth = 2.2
+      c.strokeRect(100, 111, 1135, 124)
+      c.setLineDash([17, 6])
+      c.strokeRect(105, 117, 1124, 112)
+      c.setLineDash([])
+      for (let k = 1; k < 11; k++) {
+        const x = 136 * k
+        c.strokeRect(x, 192, 42, 18)
+        c.fillStyle = '#404f5359'
+        c.fillRect(x + 3, 195, 36, 12)
+        c.fillStyle = '#373c3f'
+        c.font = 'bold 11px monospace'
+        c.fillText('NO STEP', x, 254)
+      }
+      for (const x of [400, 795]) {
+        for (let i = 0; i < 2200; i++) {
+          c.fillStyle = '#060b1014'
+          c.fillRect(x + (rand() + rand() - 1) * 67, 65 + rand() * 224, 1.7 * rand(), rand() * 57)
+        }
+      }
+      c.fillStyle = '#38404a'
+      c.font = 'bold 106px monospace'
+      c.fillText('07', 1290, 231)
+      c.restore()
+    }
+    for (let i = 0; i < 4000; i++) {
+      c.fillStyle = i % 4 ? '#0c182212' : '#fff6d92c'
+      c.fillRect(rand() * w, rand() * h, rand() * 2.2, rand() * 22)
+    }
+  })
+  map.anisotropy = 4
+  return map
+}
 function airframe(parent, textures, kind) {
-  const cargo = kind === 'cargo',
-    r = cargo ? 3.7 : 2.56
+  if (kind === 'cargo') return hercules(parent, textures, skin(true, false), wingSkin())
+  const r = 2.56
   const root = new T.Group(),
     shell = new T.Group()
-  root.rotation.y = cargo ? 0 : Math.PI
+  root.rotation.y = Math.PI
   root.add(shell)
   parent.add(root)
-  const skinHull = lofts(shell, skin(cargo, kind === 'aid'), 0x46484a)
-  const nose = cargo ? 15 : 18
+  const skinHull = lofts(shell, skin(false, kind === 'aid'), 0x46484a)
+  const nose = 18
   const rings = [
     [-19, 0.025, 3.54],
     [-17, 0.19, 3.25],
@@ -140,17 +205,17 @@ function airframe(parent, textures, kind) {
     )
     empennage.surface(2, 1, (u, v) => fin(0, v).map((a, i) => (i ? a : a * (1 - 2 * u))), 0x536569)
     for (const tail of [false, true]) {
-      const span = tail ? 8 : cargo ? 19.1 : 17.2
+      const span = tail ? 8 : 17.2
       const at = (u, v) => {
         const a = tau * v
         const width = (tail ? 1.98 : 3.74) * (1 - u * 0.77)
         const x = 1 + u * span,
-          y = (tail ? (cargo ? 8.21 : 2.9) : cargo ? 3.28 : -0.615) + u * 0.92
+          y = (tail ? 2.9 : -0.615) + u * 0.92
         const z = (tail ? -14 : 1.55) - u * (tail ? 3 : 6.11)
         return [s * x, y + Math.sin(a) * width * 0.123, z + Math.cos(a) * width]
       }
       const foil = tail ? empennage : strakes
-      foil.surface(22, 18, at, tail ? 0x859097 : cargo ? 0x96a19c : 0xe9eeec, 6)
+      foil.surface(22, 18, at, tail ? 0x859097 : 0xe9eeec, 6)
       for (const side of [0.19, 0.33, 0.41])
         foil.surface(
           20,
@@ -179,8 +244,8 @@ function airframe(parent, textures, kind) {
         beacons.push(nav)
       }
     }
-    for (const x of cargo ? [6.76, 12.6] : [6.39]) {
-      const y = cargo ? 1.26 : -2.3,
+    for (const x of [6.39]) {
+      const y = -2.3,
         z = 4.36 - x * 0.279
       b.box(s * x, y + 1.29, z - 0.18, 0.28, 1.7, 2.68, 0x63727a, 0, -0.47)
       const duct = lofts(root, textures.steel, 0x666666)
@@ -274,26 +339,26 @@ export function cameraFlight(g, camera) {
   const t = INTRO - g.intro,
     sign = g.flight ? -1 : 1
   if (g.intro > 2.42) {
-    const theta = 0.8 + t * 0.51
+    const theta = g.flight ? 0.8 + t * 0.51 : 0.754 + t * 0.453
     camera.position.set(
       Math.sin(theta) * (37 - 2.6 * t),
-      22 + t * 3.9,
+      g.flight ? 22 + t * 3.9 : 10.1 + 3.1 * t,
       sign * Math.cos(theta) * (37 - 2.6 * t),
     )
-    camera.lookAt(0, 1.6, sign * (0.09 - t * 0.31))
+    camera.lookAt(0, g.flight ? 1.6 : 1.3, sign * (0.09 - t * 0.31))
     camera.rotateZ(-0.072 + t * 0.029)
-    camera.fov = 46
+    camera.fov = g.flight ? 46 : 42 + Math.min(7, t * 4.4)
   } else {
     // Deuxième plan dans le même volume que le joueur, raccord sur le regard.
     const u = g.intro / 2.42,
       s = u * u * (3 - 2 * u),
       p = g.player
     camera.position.set(
-      p.x * (1 - s) + (g.flight ? 0.21 : 0.73) * s,
+      p.x * (1 - s) + (g.flight ? 0.21 : 0.39) * s,
       1.6 + 0.48 * s,
       p.z - (g.flight ? 5 : 6.5) * s,
     )
-    camera.rotation.set(p.pitch - 0.12 * s, p.yaw - 0.27 * s, 0.057 * s, 'YXZ')
+    camera.rotation.set(p.pitch - 0.12 * s, p.yaw + (g.flight ? -0.27 : 0.195) * s, 0.057 * s, 'YXZ')
     camera.fov = camera.fov * (1 - s) + 57 * s
   }
   camera.updateProjectionMatrix()

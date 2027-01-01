@@ -2,16 +2,20 @@
 
 ## Première sortie
 
+Les codes clavier suivent les positions physiques QWERTY. Sur un AZERTY français courant, les deux appuis correspondent aux emplacements **A** et **W**. Vous pouvez réaffecter les touches. **Paramètres → Grands caractères sur le terminal** agrandit les chiffres et donne la priorité aux instructions essentielles. Avec le son coupé, maintenez **O** pour lire la direction, les obstacles et la distance sur le boîtier. Le mode Hardcore conserve ses restrictions de guidage.
+
 En entrant dans le cargo, repérez le récepteur fixé en bas à gauche. La flèche ambre indique le cap vers la rampe et la distance à vol d’oiseau. Si la flèche pointe vers le bas, faites demi-tour. Un obstacle entre vous et la destination peut imposer un détour. Au seuil, le bandeau change de couleur. Appuyez sur **Espace** pour sauter puis à nouveau pour ouvrir le parachute. L’altitude, la vitesse verticale et l’état de la voile se lisent sur le même écran.
 
 | Situation | Geste | Conséquence |
 | --- | --- | --- |
 | Préparer un trajet | **I** ou la touche tactile Radio | Déplier le récepteur sans suspendre la partie. Les armes s’abaissent. |
 | Choisir une fréquence | **E**, terminal ouvert | Parcourir les destinations disponibles. Une impulsion stéréo signale le côté. Au port, choisir une extraction. Sur Terre, choisir un poste. À Tokyo, arbitrer entre diesel et fusible. En équipe, suivre un allié. |
+| Suivre le son | Maintenir **O** ou l’icône du haut-parleur | Les impulsions accélèrent en approche. Le côté indique le cap, un clic grave marque l’arrière et le son s’assourdit derrière un obstacle. Les ascenseurs et les sorties émettent une double impulsion. Les repères disponibles sont limités aux fréquences publiques. |
+| Se pencher | Maintenir **Q** ou **Z** aux positions QWERTY | Le déplacement latéral atteint 32 cm en 0,20 s. La caméra, le laser et le tir suivent la tête. Une cloison limite l’amplitude. Le sprint et le saut annulent l’appui. |
 | Agir | **I** pour rabattre, puis **E** | Utiliser l’objet indiqué sur la ligne ambre. Tirer, viser ou recharger permet aussi de quitter la consultation. |
 | Avancer à couvert | **L** ou flèche vers le bas sur écran tactile | Fléchir les jambes. Le tir, le laser et la caméra passent de 1,60 à 1,18 m. Appuyer à nouveau, courir ou sauter pour se relever. |
 | Fouiller | Orienter le regard puis **E** | Lorsque les caisses se touchent, le regard et la distance déterminent laquelle s’ouvre. Une caisse isolée reste accessible de côté. |
-| Soigner | **H** | En cas de soin, le personnage présente un pansement. Le tir reprend la priorité. Le geste accompagne le soin déjà appliqué. |
+| Soigner | **H** | **R** change de bras si les deux sont atteints. **H**, un déplacement ou un tir interrompent le geste. Voir [Soins sous pression](SOINS.md). |
 | Conduire | Prendre le volant | Lire vitesse, carburant et état des pièces sur le récepteur. |
 | Examiner la carte ou le paquetage | **M** ou **B** | Les deux panneaux détaillés suspendent le solo. Le serveur continue en équipe. |
 

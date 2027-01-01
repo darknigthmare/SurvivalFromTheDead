@@ -13,10 +13,35 @@ Le terminus est un quartier fictif de Tokyo, sous une pluie nocturne. Choisissez
 
 Le récepteur propose les deux destinations après le premier appel. **I** ouvre l’appareil, **E** change de canal, puis **I** rend la main. Le guidage automatique revient lorsque la destination choisie disparaît. L’autre chemin reste disponible jusqu’à la mise sous tension.
 
-## Tenir le quai
+## Embarquer en X
 
-L’aiguillage A, ou le levier L après la panne, appelle le train. Les roues freinent à l’approche et les portes s’écartent à l’arrêt. À **X**, le voyant passe au vert après 11,15 secondes. Rejoignez la zone d’embarquement puis déclenchez la dernière seconde de départ. Le bilan conserve le butin selon les règles de l’extraction solo. La caméra franchit la porte X. La rame se referme, le quai défile derrière les vitres. On peut tourner la tête ou passer le départ avec **Espace**. Le résultat est déjà arrêté. Désactiver le balancement dans les paramètres coupe cette séquence de 6,36 secondes. Le parcours vers la station suivante reste à développer.
+L’aiguillage A, ou le levier L après la panne, appelle le train. Les roues freinent à l’approche et les portes s’écartent à l’arrêt. À **X**, le voyant passe au vert après 11,15 secondes. Rejoignez la zone d’embarquement et activez X pendant une seconde. Sortez de la zone ou tirez pour annuler avant la fin.
+
+La caméra accompagne l’entrée et la fermeture des portes. La commande de saut permet de passer cette animation de 3,59 secondes. **La partie continue à bord.** Le sac, les munitions, la santé, les blessures, l’infection et les crédits restent ceux du même personnage. Les infectés du quartier restent à quai. Les caisses laissées sur le quai deviennent inaccessibles.
+
+## Traverser la rame
+
+1. **D** se trouve vers l’arrière, sous l’enseigne rouge. Deux infectés remontent le couloir depuis la dernière voiture. Utilisez D pour isoler cette voiture. Si un infecté bloque le seuil, repoussez-le ou éliminez-le. Les infectés ayant déjà franchi la cloison restent dangereux. La cloison fermée bloque les déplacements et les tirs.
+2. Faites demi-tour vers l’avant. Choisissez **R** ou **S** par interaction avec le boîtier correspondant. Les deux itinéraires d’accès au train donnent droit aux deux destinations. Le premier choix à bord fixe le trajet.
+3. En route, le plan des voitures remplace le plan de rue. Le GPS offre les fréquences R et S après le verrouillage de D. Sur le terminal, sélectionnez une destination puis refermez l’appareil pour manipuler la commande. Vous pouvez continuer à vous déplacer, à tirer, à vous soigner ou à fouiller.
+4. Le signal vert au plafond désigne la porte de sortie. Au freinage, attendez l’arrêt et l’ouverture de cette porte, puis rejoignez **Y** sur le quai et interagissez. La partie se conclut à Y avec un seul bilan. Une mort à bord empêche l’extraction.
+
+| Choix | Voie | Risque |
+| --- | --- | --- |
+| **R** | Refuge Kiri à 256 m de l’aiguillage | Parcours plus long, accès par la porte du milieu et quai protégé. |
+| **S** | Triage Est à 144 m de l’aiguillage | Deux infectés supplémentaires arrivent par l’avant. Un coffre y est accessible. Sortie par la voiture de tête jouable. |
+
+Le modèle représente cinq voitures. Les trois centrales sont accessibles avant verrouillage. Le couloir, les projectiles et les acteurs utilisent le repère de la rame. Le décor extérieur défile selon la vitesse intégrée, jusqu’à 14 m/s, soit 50,4 km/h. Le tunnel utilise des sections répétées tant que la destination reste indécise. Les deux gares sont fictives.
 
 ## Essais
 
-`node --test tests/tokyo.test.mjs` couvre le saut, les annulations, les portes et les récompenses uniques. Les circuits de référence depuis le parvis donnent 208 m en 45,97 s pour le diesel et 310 m en 62,67 s pour le réseau de secours, sans combat. Avec visée et déplacements automatisés sur la graine 132 et les infectés actifs, les durées passent à 46,28 et 63,28 s. Ces mesures servent au réglage des trajets. Une première découverte à la main peut être beaucoup plus longue.
+`node --test tests/tokyo.test.mjs` vérifie le saut, les annulations, les portes, la cloison, le GPS et les deux trajets jusqu’au bilan. Depuis le parvis, le parcours sans combat par le diesel mesure 208 m jusqu’à X en 45,98 s. Le réseau de secours demande 310 m en 62,68 s. Les crédits de base restent respectivement 280 et 330 avant le butin éventuel.
+
+| Essai à 60 Hz | Temps simulé jusqu’à Y |
+| --- | ---: |
+| Diesel puis S, sans adversaires | 71,45 s |
+| Fusible puis R, sans adversaires | 93,93 s |
+| Diesel puis R, infectés actifs | 77,55 s |
+| Fusible puis S, infectés actifs | 88,70 s |
+
+Les contrôles avec combat utilisent les commandes simulées et la graine 132. Le test supplémentaire de lecture du bilan appelle deux fois l’enregistrement sur la même partie pour vérifier le décompte unique des trajets et des passages silencieux. Ces mesures servent au réglage. Une découverte manuelle peut durer bien plus longtemps.

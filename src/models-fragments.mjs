@@ -1,5 +1,15 @@
 import { foot } from './models-motion.mjs'
-import { BufferGeometry, Mesh, Vector3, Quaternion, Matrix4 } from 'three'
+import {
+  IcosahedronGeometry,
+  MeshStandardMaterial,
+  Color,
+  Float32BufferAttribute,
+  BufferGeometry,
+  Mesh,
+  Vector3,
+  Quaternion,
+  Matrix4,
+} from 'three'
 import { limbBit, headBit } from './combat-limbs.mjs'
 import { clear } from './sim-space.mjs'
 
@@ -8,6 +18,34 @@ import { clear } from './sim-space.mjs'
 // Geometry of a different walker sharing this rig must never be edited.
 const tables = new WeakMap()
 const parts = ['elbow-1', 'elbow1', 'knee-1', 'knee1', 'head']
+// Close the exposed joint on the retained skeleton. Nested colours and
+// an irregular outline share one indexed LOD-independent material.
+const tissue = new MeshStandardMaterial({ roughness: 0.36, vertexColors: true })
+let cap
+function crossSection(joint, bit) {
+  if (!cap) {
+    cap = new IcosahedronGeometry(1, 2)
+    const p = cap.attributes.position,
+      colours = []
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i),
+        z = p.getZ(i)
+      const n = Math.sin(9 * x + 2 * z) * Math.cos(14 * z)
+      const r = 1 + 0.083 * n
+      p.setXYZ(i, x * r, p.getY(i) * (0.53 + 0.22 * n), z * r)
+      colours.push(
+        ...new Color(Math.hypot(x, z) < 0.24 ? 0xb48c6a : n > 0.23 ? 0x8c1f17 : 0x510906).toArray(),
+      )
+    }
+    cap.setAttribute('color', new Float32BufferAttribute(colours, 3))
+    cap.computeVertexNormals()
+  }
+  const end = new Mesh(cap, tissue)
+  end.name = 'section-' + bit
+  end.scale.setScalar(bit === 16 ? 0.066 : bit > 2 ? 0.063 : 0.048)
+  joint.add(end)
+  return end
+}
 function split(source, mask, only = false) {
   let table = tables.get(source)
   if (!table) tables.set(source, (table = new Map()))
@@ -126,11 +164,17 @@ function launch(actor, source, b, material, bit, time, impact, world) {
 export function fragments(actor, mesh, far, b, lod) {
   const nearSource = mesh.geometry,
     farSource = far.geometry
-  const active = []
+  const active = [],
+    ends = []
   let previous = 0
   return (time, lost, sever, severAt, impact, world) => {
     if (!lost && !previous && !active.length) return
     if (lost !== previous) {
+      for (let i = 0; i < parts.length; i++) {
+        const bit = 1 << i
+        if (lost & bit) ends[i] ??= crossSection(b[parts[i]], bit)
+        if (ends[i]) ends[i].visible = !!(lost & bit)
+      }
       if (lost & sever && !(previous & sever) && time - severAt < 0.45 && lod.getCurrentLevel() === 0) {
         const part = launch(actor, nearSource, b, far.material, sever, severAt, impact, world)
         if (part) active.push(part)

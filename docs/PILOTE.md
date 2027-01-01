@@ -18,8 +18,17 @@ Terminez les trois dossiers du journal dans l’ordre. Évacuez Noor des Alpes, 
 
 Dans la visite du refuge, approchez la caisse sur la gauche en regardant le stand pour consulter le journal. Le dernier choix réussi détermine l’objet exposé. Les deux réponses peuvent rester au journal, une seule fois chacune. Un échec ne remplace jamais le dernier objet rapporté. Cette histoire est individuelle et les répliques sont sous-titrées sans voix enregistrée.
 
+## À bord du vol suivant
+
+Le journal annonce le prochain contact dès la relecture du profil. Démarrez un vol en solo dans l’un des modes de survie compatibles avec l’enquête. En Survie classique, les trois appareils et les deux types de descente conviennent.
+
+- Après **R**, Samia annonce avoir retrouvé sa sœur. Dans l’AC-130J, son nom s’affiche en turquoise sur le poste à droite du départ. Au saut, elle vous indique la poche rouge du harnais. Une capacité de chargeur s’ajoute à la réserve de l’arme à l’atterrissage.
+- Après **S**, Lina confirme avoir protégé l’identité de la pilote. Dans l’AC-130J, le poste affiche son nom en ambre. Elle signale un pli scellé à la sortie. Deux doses d’antidote rejoignent le matériel médical au sol.
+
+Le rapport de vol confirme la livraison. Le départ reste disponible après une mort en cabine. Si le personnage touche terre, la livraison est consommée à l’enregistrement de la partie même s’il meurt ensuite. Une nouvelle extraction réussie avec une décision au Fort prépare un nouveau contact. Les anciens profils 0.12 reprennent le dernier témoignage une fois. Le multijoueur, les modes compétitifs et les départs sans ressources ne consomment pas le contact. Le profil est local. La fermeture de l’onglet sans enregistrement ne valide pas la partie.
+
 ## Contrôle reproductible
 
-`node --test tests/pilot.test.mjs tests/metro*.test.mjs tests/careers.test.mjs`
+`node --test tests/pilot.test.mjs tests/flight-pilot.test.mjs tests/metro*.test.mjs tests/careers.test.mjs`
 
 Le test dépose le joueur à l’entrée du Fort, retire les infectés pour isoler le parcours, emprunte chaque liaison à pied avec les commandes de jeu et termine par le train. Sur la graine 1151, les deux parcours ont pris 49 secondes chacun, attente de la rame comprise. La relecture du profil entre les deux sorties et l’interaction avec la caisse du refuge sont contrôlées. Le temps en combat dépend de la partie.

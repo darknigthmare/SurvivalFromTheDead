@@ -467,6 +467,7 @@ function articulateGlove(hand, digits, z) {
   const geo = hand.geometry
   const rest = geo.attributes.position
   const open = new THREE.BufferAttribute(new Float32Array(rest.count * 3), 3)
+  const wrap = new THREE.BufferAttribute(new Float32Array(rest.count * 3), 3)
   const around = new THREE.Vector3()
   const distal = new THREE.Vector3(0.028, -0.071, 0)
   const knuckle = new THREE.Vector3(-0.046, -0.077, 0)
@@ -493,11 +494,30 @@ function articulateGlove(hand, digits, z) {
         around.z += (2.5 - digit) * 0.005 * spread
       }
       open.setXYZ(i, around.x - rest.getX(i), around.y - rest.getY(i), around.z - rest.getZ(i))
+      // Thumb opposes the index. Roll each distal joint inward around a
+      // smaller cylinder, with progressively shorter reach on digits 3–5.
+      around.fromBufferAttribute(rest, i)
+      if (!digit) around.sub(thumb).applyAxisAngle(hinge, -0.32).add(thumb)
+      else {
+        const u = Math.min(1, Math.max(0, (around.x + 0.048) / 0.072))
+        const flex = Math.min(1, Math.max(0, (around.y + 0.071) * 34))
+        around
+          .sub(distal)
+          .applyAxisAngle(hinge, 0.86 * flex * u)
+          .add(distal)
+        around
+          .sub(knuckle)
+          .applyAxisAngle(hinge, (0.18 + digit * 0.047) * u)
+          .add(knuckle)
+        around.z += (digit - 2.5) * 0.002 * u
+      }
+      wrap.setXYZ(i, around.x - rest.getX(i), around.y - rest.getY(i), around.z - rest.getZ(i))
     }
   }
   open.name = 'release'
   geo.morphTargetsRelative = true
-  geo.morphAttributes.position = [open]
+  wrap.name = 'wrap'
+  geo.morphAttributes.position = [open, wrap]
   hand.updateMorphTargets()
 }
 
@@ -705,9 +725,11 @@ export function createWeapon(id, spec = tuned(id), inspect = false) {
   }
   const gripZ = pistol ? 0.059 : smg ? -0.131 : -0.211
   const digits = grip(hands, true, gripZ, fingers)
+  const bareIndexCount = hands.vertices.length
   const dial = watch(hands, gripZ)
   mesh(main, gun)
   const support = mesh(hands, gun, materials.fabric)
+  support.userData.bareIndexCount = bareIndexCount
   support.add(dial)
   const magazine = mesh(slide, gun)
   const flash = fire(gun, tip)

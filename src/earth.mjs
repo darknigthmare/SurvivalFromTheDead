@@ -3,6 +3,8 @@ import { spawn, safeSpawn } from './sim-actors.mjs'
 import { placeCrate } from './sim-supplies.mjs'
 import { loot } from './match.mjs'
 import { initTrail, followTrail, trailTarget } from './earth-trail.mjs'
+import { attachCycle, bikeUse, updateLocks } from './earth-cycle.mjs'
+import { saveTrail } from './earth-save.mjs'
 import { datum } from './earth-altitude.mjs'
 import { earthSpace, site } from './earth-space.mjs'
 export function earthPosts(map) {
@@ -40,7 +42,10 @@ export function landEarth(g) {
   // À la réception, préserver le regard si la rue est libre. Près d’un mur
   // proposer l’axe dégagé le plus proche du regard de la descente.
   const p = g.player
-  if (g.earth.id === 'utrecht') initTrail(g)
+  if (g.earth.id === 'utrecht') {
+    initTrail(g)
+    attachCycle(g)
+  }
   if (g.baseSpace.ground) {
     p.y = g.baseSpace.ground(p.x, p.z)
     g.earth.altitude = Math.round((p.y + datum) * 10) / 10
@@ -92,7 +97,22 @@ export function earthGoal(g) {
   const cardinal = ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'][(heading + 8) % 8]
   if (q.trail && !q.trail.started && g.phaseTime < 9 && !q.recovered.length)
     return 'T0 · Traversée ouest 5,2 km   /   A B C · Mission courte'
+  if (q.bridgeMessage)
+    return q.bridgeMessage + (q.bike.mounted ? ' · ' + Math.round(q.bike.speed * 3.6) + ' km/h' : '')
   if (trailTarget(q)) {
+    if (q.bike?.mounted)
+      return (
+        'Vélo · ' +
+        Math.round(q.bike.speed * 3.6) +
+        ' km/h · ' +
+        goal.code +
+        ' ' +
+        cardinal +
+        ' ' +
+        Math.ceil(distance(g.player, goal)) +
+        ' m · ' +
+        q.trail.leg
+      )
     return (
       goal.code +
       ' · ' +
@@ -124,7 +144,8 @@ export function stepEarth(g, input, dt, pickup, distraction) {
     p = g.player
   g.prompt = null
   if (g.decoy && g.decoy.until <= g.time) g.decoy = null
-  if (input.decoy) distraction(g)
+  if (q.bike) updateLocks(g, dt)
+  if (input.decoy && !q.bike?.mounted) distraction(g)
   const reach = (v, d = 3) => distance(p, v) <= d && clear(p, v, 0, 0, 0, g)
   if (g.extraction) {
     if (!reach(q.posts[3], 5)) {
@@ -134,6 +155,7 @@ export function stepEarth(g, input, dt, pickup, distraction) {
     return
   }
   if (q.trail && followTrail(g, input, intercept)) return
+  if (q.bike?.mounted) return void bikeUse(g, input)
   const station = q.posts.find((v) => !q.recovered.includes(v.code) && reach(v, v.code === 'X' ? 5 : 3))
   if (station) {
     const { code, name, reward } = station
@@ -178,6 +200,10 @@ export function stepEarth(g, input, dt, pickup, distraction) {
     return
   }
   const crate = g.crates.find((c) => reach(c, 2.4))
+  if (!crate && bikeUse(g, input)) {
+    if (q.bike.mounted) saveTrail(g)
+    return
+  }
   if (crate) {
     if (input.use) pickup(g, crate)
     else g.prompt = { action: 'use', text: 'Récupérer le lot' }

@@ -1,3 +1,4 @@
+import { hold } from './cargo-layout.mjs'
 import { bounds, obstacles } from './world-layout.mjs'
 
 export const clamp = (n, low, high) => Math.min(high, Math.max(low, n))
@@ -69,6 +70,7 @@ export function createSpace(obstacles, x0 = 0, z0 = 0) {
   return { boxes, cells: partition(boxes), road }
 }
 const base = createSpace(obstacles)
+const cargoMap = createSpace(hold)
 
 // No mutable map state is shared by two matches. The local cache isn't part
 // of snapshots, and is rebuilt only on construction or destruction.
@@ -89,12 +91,7 @@ function space(g) {
 }
 
 export function move(body, dx, dz, cabin, g) {
-  if (cabin && !g?.flight) {
-    body.x = clamp(body.x + dx, -2.6, 2.6)
-    body.z = clamp(body.z + dz, -8, 8)
-    return
-  }
-  const map = space(g)
+  const map = cabin && !g?.flight ? cargoMap : space(g)
   const r = body.radius
   if (map.solid) {
     const n = Math.max(1, Math.ceil(Math.max(Math.abs(dx), Math.abs(dz)) / 0.19))
@@ -147,7 +144,7 @@ export function clear(a, b, startHeight, endHeight, padding = 0, g) {
     maxX = Math.max(a.x, b.x) + padding
   const minZ = Math.min(a.z, b.z) - padding,
     maxZ = Math.max(a.z, b.z) + padding
-  const map = space(g)
+  const map = g?.phase === 'plane' && !g.flight ? cargoMap : space(g)
   if (map.visible) return map.visible(a, b, startHeight, endHeight, padding)
   const nearby =
     Math.max(Math.abs(dx), Math.abs(dz)) + padding < 2

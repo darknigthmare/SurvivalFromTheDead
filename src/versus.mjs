@@ -119,7 +119,7 @@ function playerTurn(g, p, input, select) {
   advanceTrauma(g, p, dt)
   if (p.infection) infect(g, { seconds: dt })
   if (!p.hp) return
-  if (input.heal) treatPlayer(g)
+  treatPlayer(g, input, dt)
   if (input.ration) ration(g)
   if (input.antidote) antidote(g, p)
   movement(g, input, dt)

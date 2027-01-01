@@ -1,4 +1,51 @@
-# Massilia 0.12 — de l’interphone au dernier train
+# Massilia 0.13 — du cargo au contact
+
+Le jeu reste un prototype. Il comprend 16 modes solo, trois formats d’équipe, 54 contrats, 24 armes et 42 accessoires. Le travail de cette version porte sur la taille des objets, la perception des attaques et les gestes qui maintiennent l’attention dans la scène.
+
+## Mesures et changements
+
+| Objectif | Point de départ en 0.12 | Observation en 0.13 | Contrôle |
+| --- | --- | --- | --- |
+| Se repérer dans l’avion | Soute générique | [Cargo 07](AC130.md) de 40,41 × 29,79 m, allée de 2,18 m, plancher de 12,5 m et rampe de 3,05 m. Les 4 caisses fermées occupent environ 89,5 × 56,8 cm au sol pour 50,6 cm de haut, stroboscope compris. | `hercules.test.mjs` et `contact.test.mjs` mesurent la géométrie à l’exécution. Le cockpit reste fermé. |
+| Anticiper une attaque | Dégâts dès la première vérification à portée | [Huit préparations](INFECTES.md) de 0,26 à 0,71 s. Retrait de la cible, décalage latéral et obstacle testés au contact. | 48 essais de contact et d’esquive, plus un volet, une interruption de coup et un cri interrompu. |
+| Montrer les impacts | Réactions aux membres et fragments | Teint et lésions dans le repère du corps, sections articulées, gouttes et taches bornées. | Deux lots d’effets, 256 projections et 128 traces au maximum. Réglage local indépendant de la simulation. |
+| 1. Saisir | Trajectoire de main générique | Point d’appui lié au levier ou au couvercle, doigts resserrés et retour progressif en visée. | Six leviers et quatre caisses, trois angles, 30, 60 et 120 Hz. La projection de la paume est contrôlée, chaque phalange n’a pas son propre solveur de collision. |
+| 2. Observer à couvert | Position basse à 1,18 m | Déport de 32 cm de chaque côté, limité par les collisions du secteur. | Origine de tir, laser, posture de l’adversaire et mur latéral. |
+| 3. Soigner | Application immédiate | [Choix du bras](SOINS.md), gestes de 1,8 à 3,2 s hors bonus, une trousse à la fin. | Deux blessures, réaffectation, interruption, réanimation et reconnexion. |
+| 4. Suivre un signal | Impulsion au changement de fréquence | Maintien de **O**, clic pour l’arrière, source étouffée par les obstacles. Indications textuelles si le son est coupé. | Accès aux deux ascenseurs M2 avec le contrôleur, sans minicarte. Le test lit les paramètres audio ou le texte. Une écoute par des joueurs reste nécessaire. |
+| 5. Sortir de Tokyo | Départ en séquence animée | [Trois voitures](TOKYO.md), verrou, R ou S, règlement à la sortie Y. | Avec combats, 77,55 s par diesel et R, 88,70 s par fusible et S en temps simulé. |
+| 6. Retrouver la ville | Sauvetage limité à la sortie en cours | [Manhattan](MANHATTAN.md) conserve deux passages et un journal de faction. | Deux puis quatre membres sur invitation, relecture du disque, coupure à chaque porte, issues X puis Y. |
+| 7. Traverser Utrecht | 11 167 m à pied en 32 min 27 s simulées | [Vélo et deux ponts](TERRE.md). Le circuit à vélo avec infectés atteint 11 231 m en 18 min 49 s simulées. | Quatre franchissements, 136 sauvegardes. Les axes géographiques viennent des données OSM, les dispositifs de secours sont fictifs. |
+| 8. Retrouver la pilote | Journal au refuge | [Samia ou Lina](PILOTE.md) intervient au vol suivant. Le bonus est livré à l’atterrissage. | Relecture du profil, trois avions, Express et HALO. Communications écrites. |
+| 9. Animation et lisibilité | Gestes adaptés de FAIR 1, taille unique | Mélange de marche, frappes par famille, prise de main et [grands caractères](DIEGESE.md). | Chromium WebGL à 390 × 844 et 1 920 × 1 080. Le rendu logiciel et les pas de simulation ne remplacent pas des mesures sur trois GPU physiques. Aucune séance de capture dédiée n’a eu lieu. |
+| 10. Exploitation | Relève en processus locaux et durées accélérées | [Relève WSS](HEBERGEMENT-PAIRE.md) entre deux serveurs HTTPS conteneurisés, reprise des casiers et refus du doublon. | 0,05 s de décalage simulé dans le dernier essai. [Quatre paliers](DERNIERE-VEDETTE.md) de 60 s réelles, 16 à 100 clients locaux. Ping p95 à 100 de 364 ms. Deux machines distantes, domaine public et 45 minutes par palier restent à valider. |
+
+Les mesures suivent les guides Game AI et Game Feel de 3AGameFactory, révision `c6ca6c4`, et Level Design Master, révision `027a64122f07f68fec7fc7a672990c8b4e0202de`. L’essai des rencontres distingue l’anticipation, l’esquive, le contact et le retour. Les itinéraires enregistrent le départ, l’action, les bifurcations et la sortie sans additionner les variantes. Les temps proviennent d’entrées scriptées sur le contrôleur du jeu. Ils ne prédisent pas la durée d’une première partie.
+
+## Reproduire la version 0.13
+
+```sh
+npm ci
+npm test
+npm run build
+npm run build:coop
+COOP_PACKAGE=dist-coop npm run smoke:relay
+COOP_PACKAGE=dist-coop npm run smoke:standby
+COOP_PACKAGE=dist-coop npm run smoke:operations
+npm run smoke:pair
+npm run routes
+node scripts/earth-endurance.mjs --bike
+npm run smoke -- --field
+npm run smoke -- --web
+npm run smoke -- --halo
+npm run smoke -- --earth
+```
+
+La suite locale compte 547 tests réussis sous Node.js 22.24.0. Les quatre parcours Chromium ci-dessus ont testé le récepteur, l’interphone de Tokyo, la collecte et l’extraction au port, la pause tactile, l’ouverture manuelle du parachute, le globe et Berlin. La vérification des dépendances npm n’a signalé aucune vulnérabilité connue lors de la compilation.
+
+Utiliser Node 22.12 ou ultérieur, Chromium pour les parcours WebGL, Docker et OpenSSL pour la paire WSS. Le serveur local sur le port 3000 renvoie sa version et son état sur `/sante`. Les résultats des versions précédentes sont conservés ci-dessous à titre historique.
+
+## Massilia 0.12 — de l’interphone au dernier train
 
 Le prototype reste en développement. La branche comprend seize modes solo, trois formats d’équipe, 54 contrats, 24 armes et 42 accessoires. L'équipe a appliqué les parcours principal, alternatif et de repli de [Level Design Master](https://github.com/darknigthmare/Skills-LevelDesignMaster/tree/79c36483025a961090635b4f1e3490c8a5014390/.agents/skills/level-design-master) et les contrôles d’animation, de lisibilité et d’interaction de [GameFactory-3A](https://github.com/OpenDCAI/GameFactory-3A/tree/b185ac5bc627fb5ebd0d4588a3d39b9c056bd8c5). Les scènes et gestes ajoutés ici sont construits dans Three.js.
 

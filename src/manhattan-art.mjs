@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { batch } from './world-batch.mjs'
+import { trailSide } from './manhattan-journal.mjs'
 import { rooms } from './manhattan-layout.mjs'
 import { board, furnishHall, palettes } from './manhattan-decor.mjs'
 
@@ -74,11 +75,11 @@ function train(parent, maps) {
     body.visible = t > 0
   }
 }
-function hall(parent, maps, room, economy) {
+function hall(parent, maps, room, economy, door) {
   const group = new T.Group()
   parent.add(group)
   const color = palettes[room]
-  furnishHall(group, maps, room, economy)
+  furnishHall(group, maps, room, economy, door)
   const updates = [
     gate(group, maps, 0, 15.87, Math.PI, '0', 'RUE'),
     gate(group, maps, -19.87, 2, Math.PI / 2, '1', 'OUEST'),
@@ -141,8 +142,8 @@ function outside(parent, g) {
       group,
       p.code,
       p.name.toUpperCase(),
-      p.code === 'X' ? 'SORTIE  /  8 S' : 'ENTRÉE  /  GROUPÉE',
-      0x7d4428,
+      p.site ? 'REMNANTS  /  ' + p.site : p.code === 'X' ? 'SORTIE  /  8 S' : 'ENTRÉE  /  GROUPÉE',
+      p.site ? 0x175543 : 0x7d4428,
       3.1,
     )
     mesh.position.set(p.x, 2.53, p.z)
@@ -185,10 +186,12 @@ export function createManhattan(scene, maps, economy) {
     root.visible = !!key
     if (!key) return
     if (district) district.visible = key === 'street'
-    if (!layouts.has(key))
-      layouts.set(key, key === 'street' ? outside(root, g) : hall(root, maps, key, economy))
-    for (const [id, s] of layouts) s.group.visible = id === key
-    layouts.get(key).update(g)
+    const side = trailSide(g.manhattan)
+    const id = key + (key === 'street' ? g.earth.posts.map((p) => p.door || 0).join('') : side)
+    if (!layouts.has(id))
+      layouts.set(id, key === 'street' ? outside(root, g) : hall(root, maps, key, economy, side))
+    for (const [k, s] of layouts) s.group.visible = k === id
+    layouts.get(id).update(g)
   }
   show.release = (parent) => parent.add(root)
   return show

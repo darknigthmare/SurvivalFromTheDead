@@ -51,7 +51,8 @@ export function followTrail(g, input, intercept) {
   const p = g.player,
     t = g.earth.trail
   if (!t) return
-  let checkpoint = false
+  let checkpoint = !!g.earth.bike?.dirty
+  if (checkpoint) delete g.earth.bike.dirty
   if (!t.started && p.x <= -246) {
     t.started = true
     t.index = 1
@@ -93,6 +94,7 @@ export function followTrail(g, input, intercept) {
     if (!input.use) g.prompt = { action: 'use', text: name }
     else {
       checkpoint = true
+      if (g.earth.bike?.mounted) g.earth.bike.speed = p.speed = 0
       if (start) {
         t.started = true
         t.index = 1
@@ -113,7 +115,9 @@ export function followTrail(g, input, intercept) {
         ? 'Carnet livré · Terminez la mission A, B ou C et rejoignez X'
         : t.leg === 'retour'
           ? 'Journal reçu · Chevrons verts jusqu’à T0'
-          : 'Chevrons orange vers T' + t.index + ' · Sauvegarde automatique'
+          : start
+            ? 'Vélo V disponible à côté de T0 · Interagir pour monter'
+            : 'Chevrons orange vers T' + t.index + ' · Sauvegarde automatique'
       g.events.push({ type: 'radio', text })
     }
   }

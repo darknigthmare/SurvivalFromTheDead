@@ -1,3 +1,4 @@
+import { hurtArm, stopTreatment } from './treatment.mjs'
 import { advanceCondition, reveal } from './survival.mjs'
 import { consume } from './scavenger-raid.mjs'
 import { clamp } from './sim-space.mjs'
@@ -39,6 +40,7 @@ export function impactWound(g, source, target, amount, headshot, impact) {
     }
     return
   }
+  stopTreatment(g, target)
   reveal(g, target, 1.65)
   if (g.phase === 'plane' || amount < 8 || source.kind === 'fire') return
   const t = (target.trauma ??= traumaState())
@@ -46,11 +48,15 @@ export function impactWound(g, source, target, amount, headshot, impact) {
     if (!t.fracture) report(g, target, 'Fracture · Course impossible')
     t.fracture = 24
   } else if (region === 'arm') {
-    if (!t.arm) report(g, target, 'Bras touché · Rechargement ralenti')
-    t.arm = 16
+    const x = impact
+      ? (impact.x - target.x) * Math.cos(target.yaw) - (impact.z - target.z) * Math.sin(target.yaw)
+      : -side
+    hurtArm(target, x < 0 ? -1 : 1)
+    report(g, target, 'Bras ' + (x < 0 ? 'gauche' : 'droit') + ' touché · Rechargement ralenti')
   }
   if (amount >= 18 || (amount >= 10 && region === 'torso' && t.bruise > 0)) {
     if (!t.bleed) report(g, target, 'Hémorragie · Utilisez un soin')
+    t.bleedSide = region === 'arm' ? t.armSide : 0
     t.bleed = 12
   }
   t.bruise = 6
@@ -63,10 +69,28 @@ export function advanceTrauma(g, p, dt) {
     const lost = Math.floor(12 - t.bleed + elapsed + 1e-8) - Math.floor(12 - t.bleed + 1e-8)
     p.hp = Math.max(0, p.hp - lost)
   }
+  if (t.leftArm || t.rightArm) {
+    t.leftArm = Math.max(0, (t.leftArm || 0) - dt)
+    t.rightArm = Math.max(0, (t.rightArm || 0) - dt)
+    if (!t.leftArm || !t.rightArm) t.armSide = t.leftArm ? -1 : t.rightArm ? 1 : 0
+  }
+  if (t.bleed <= dt) t.bleedSide = 0
+  if (!p.hp) p.treatment = null
   for (const key of ['bleed', 'fracture', 'arm', 'immune', 'bruise']) t[key] = Math.max(0, t[key] - dt)
 }
 export function bandage(p) {
-  if (p.trauma) Object.assign(p.trauma, { bleed: 0, arm: 0, fracture: 0, bruise: 0 })
+  p.treatment = null
+  if (p.trauma)
+    Object.assign(p.trauma, {
+      bleed: 0,
+      arm: 0,
+      bleedSide: 0,
+      armSide: 0,
+      leftArm: 0,
+      rightArm: 0,
+      fracture: 0,
+      bruise: 0,
+    })
 }
 export function antidote(g, p) {
   const t = (p.trauma ??= traumaState())

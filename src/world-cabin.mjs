@@ -2,368 +2,527 @@ import * as T from 'three'
 import { batch } from './world-batch.mjs'
 import { randomSource } from './world-art.mjs'
 import { fittings, finishMetal, lofts, paint, weathering } from './cabin-finish.mjs'
+import { cargo, portholes, supply } from './cargo-layout.mjs'
 
-const steel = 0xb7b4a3,
-  metal = 0x5b6264,
-  rim = 0x373f43,
-  dark = 0x151b20,
-  yellow = 0xf5a122,
-  red = 0xff2911
-const halfPi = Math.PI / 2
+const sides = [-1, 1]
+const steel = 0x9a9f9e,
+  metal = 0x636e70,
+  rim = 0x39464b,
+  dark = 0x171f24,
+  ivory = 0xefe6c8
+const yellow = 0xf5a122,
+  red = 0xc43e28,
+  canvas = 0xb34b34
+const pi = Math.PI,
+  tau = 2 * pi
+const half = cargo.width / 2
+const cells = 12
+const unit = cargo.floor / cells
+const zAt = (i) => cargo.hinge + unit * i
+const yaw = (s) => (-s * pi) / 2
 
-export function cabin(group, textures) {
-  const random = randomSource(97314)
-  const maps = { ...textures, ...fittings() }
-  // The port materials may be shared or photo-based. Keep the markings local.
-  maps.deck = paint(512, 1024, (c, w, h) => c.drawImage(textures.deck.image, 0, 0, w, h))
-  const interior = new T.Group()
-  group.add(interior)
-  const b = batch(interior, maps)
-  const ribs = lofts(interior, maps.panel)
-  const fabric = lofts(interior, maps.fabric, 0x151411)
-  const hull = lofts(interior, maps.fabric, 0x141312)
-  const frame = lofts(interior, null, 0x68615a)
-  const tau = Math.PI * 2
-  // Longitudinal section of the insulated pressure hull. Flanges and webs
-  // follow the same arch, so ribs always meet the curved ceiling.
-  function arch(t, z, r = 1) {
-    const a = 3.84 * t - 0.35
-    return [3.51 * r * Math.cos(a), 1.1 + 3.36 * r * Math.sin(a), z]
-  }
-  for (let j = 0; j <= 12; j++) {
-    const z = -8 + j * 1.34
-    if (j < 12)
-      hull.surface(
-        j % 2 ? 44 : 158,
-        j % 2 ? 8 : 19,
-        (u, v) => {
-          const arc = Math.sin(4 * Math.PI * u * 3) * Math.sin(Math.PI * v)
-          return [
-            ...arch(u, z + v * 1.34, 1 - 0.013 * arc * arc),
-            0.56 + 0.38 * Math.sin(v * Math.PI) + 0.07 * arc,
-          ]
-        },
-        0x908a7d,
-        9,
-        j % 2 ? undefined : (u, v) => Math.hypot(arch(u, z)[1] - 1.212, (v - 0.5) * 1.34) < 0.517,
-      )
-    ribs.surface(44, 3, (u, v) => [...arch(u, z + v * 0.14 - 0.07, 0.936), 0.8 + v * 0.15], 0xa7a699, 12)
-    for (const side of [-1, 1]) {
-      ribs.surface(
-        44,
-        1,
-        (u, v) => [...arch(u, z + side * 0.045, 0.94 + v * 0.074), 1 - 0.76 * v],
-        0x899093,
-        12,
-      )
-      frame.surface(44, 1, (u, v) => arch(u, z + side * (0.067 + 0.01 * v), 0.935 + 0.016 * v), 0x6a6b63)
-    }
-  }
-  // Existing stains, rubber marks, tie-down sockets and shadows baked onto
-  // one surface instead of adding alpha-blended decals.
-  const c = maps.deck.image.getContext('2d')
-  const { width: w, height: h } = c.canvas
-  c.save()
-  c.scale(w / 7, h / 16.6)
-  c.translate(3.5, 8.1)
-  for (const s of [-1, 1]) {
-    for (let i = 0; i < 24; i++) {
-      const z = 8 - i * 0.66
-      c.fillStyle = '#11161abf'
-      c.fillRect(-3.5, z, 7, 0.009)
-      c.fillStyle = '#f8eed14e'
-      c.fillRect(-3.5, z + 0.01, 7, 0.014)
-      for (const x of [0.74, 2.14]) {
-        const grad = c.createLinearGradient(0, z - 0.39, 0, z - 0.19)
-        grad.addColorStop(0, '#1a1b1b')
-        grad.addColorStop(0.4, '#dbd5c8')
-        grad.addColorStop(1, '#302d2d')
-        c.fillStyle = grad
-        c.beginPath()
-        c.arc(s * x, z - 0.29, 0.088, 0, tau)
-        c.fill()
-        c.fillStyle = '#1b1c1e'
-        c.beginPath()
-        c.arc(s * x, z - 0.29, 0.054, 0, tau)
-        c.fill()
-        c.fillStyle = '#969381'
-        c.fillRect(s * x - 0.077, z - 0.306, 0.154, 0.023)
+// Four co-registered deck strips avoid a blurred, lengthwise-stretched texture.
+function floorMap(base, random) {
+  const map = paint(768, 3072, (c, w, h) => {
+    for (let i = 0; i < 4; i++) c.drawImage(base.image, 0, (i * h) / 4, w, h / 4)
+    c.save()
+    c.scale(w / cargo.width, h / (cargo.floor + cargo.ramp))
+    c.translate(half, -cargo.lip)
+    for (const s of sides) {
+      const shade = c.createLinearGradient(s * 0.38, 0, s * half, 0)
+      shade.addColorStop(0, '#00000000')
+      shade.addColorStop(0.52, '#17202b42')
+      shade.addColorStop(1, '#0b1014f1')
+      c.fillStyle = shade
+      c.fillRect(0, cargo.lip, s * half, 16)
+      c.fillStyle = '#ffcb5680'
+      c.fillRect(0.53 * s, cargo.lip, 0.012, 16)
+      for (let j = 0; j < 20; j++) {
+        c.fillStyle = '#0b13196e'
+        c.fillRect(0, zAt(0) + j * 0.625, s * half, 0.009)
+        c.fillStyle = '#9caaaf82'
+        c.fillRect(0, zAt(0) + j * 0.625 + 0.009, s * half, 0.006)
+      }
+      for (let j = 0; j < 8; j++) {
+        c.save()
+        c.translate(s * 0.145, 6.65 - j * 1.72)
+        c.rotate(s * 0.47)
+        c.fillStyle = '#f9e9c2a8'
+        c.fillRect(-0.17, -0.017, 0.34, 0.034)
+        c.restore()
+      }
+      for (let i = 0; i < 110; i++) {
+        c.fillStyle = i % 4 ? '#0c0b1316' : '#f3d9ae18'
+        c.fillRect(random() * s, random() * 14 - 7, 0.026 * random(), 0.2 + random() * 1.28)
       }
     }
-    const shade = c.createLinearGradient(s * 1.7, 0, s * 3.1, 0)
-    shade.addColorStop(0, '#15141c00')
-    shade.addColorStop(0.64, '#1110164c')
-    shade.addColorStop(1, '#0e1114da')
-    c.fillStyle = shade
-    c.fillRect(0, -8.1, 3.55 * s, 16.6)
-    for (let i = 0; i < 8; i++) {
-      c.save()
-      c.translate(s * 0.32, 6.9 - i * 1.55)
-      c.rotate(s * 0.55)
-      c.fillStyle = i < 5 ? '#d7c8a9a0' : '#ede3c9b9'
-      c.fillRect(-0.38, -0.045, 0.76, 0.09)
-      c.restore()
+    for (const z of [cargo.lip, -4]) {
+      c.fillStyle = '#12191d'
+      c.fillRect(-half, z, cargo.width, 0.14)
+      c.fillStyle = '#f9ba4e'
+      for (let i = -1.52; i < 1.46; i += 0.17) {
+        c.beginPath()
+        c.moveTo(i, z)
+        c.lineTo(i + 0.083, z)
+        c.lineTo(i + 0.178, z + 0.14)
+        c.lineTo(i + 0.095, z + 0.14)
+        c.fill()
+      }
     }
-    c.fillStyle = '#ffd385a0'
-    c.fillRect(s * 1.62, -8, 0.033, 16)
-    for (let i = 0; i < 18; i++) {
-      const x = s * (0.11 + random() * 0.97),
-        z = random() * 13 - 7
-      c.fillStyle = '#110e1217'
-      c.fillRect(x, z, 0.035 + random() * 0.09, 0.5 + random() * 3)
-    }
-  }
-  const bounce = c.createLinearGradient(0, -8, 0, -1)
-  bounce.addColorStop(0, '#ffdea576')
-  bounce.addColorStop(1, '#fff2e000')
-  c.fillStyle = bounce
-  c.fillRect(-3.5, -8.1, 7, 7)
-  c.restore()
-  weathering(c, random, 28)
-  maps.deck.needsUpdate = true
-  maps.deck.anisotropy = 4
-  const { box, beam, pipe, quad, label, wall } = b
-  // Plancher antidérapant, rampe ouverte et rails à rouleaux.
-  box(0, -0.17, 0.32, 7.2, 0.3, 16.9, rim)
-  quad(
+    c.font = 'bold .093px monospace'
+    c.textAlign = 'center'
+    c.fillStyle = '#ddd0ac'
+    c.fillText('S A U T    /    0 7', 0, -3.66)
+    c.restore()
+    weathering(c, random, 24)
+  })
+  map.anisotropy = 4
+  return map
+}
+
+function deck(b) {
+  const center = (cargo.lip + cargo.front) / 2
+  b.box(0, -0.153, center, cargo.width, 0.298, 15.55, rim)
+  b.quad(
     [
-      [-3.5, 0, 8.5],
-      [3.5, 0, 8.5],
-      [3.5, 0, -8.1],
-      [-3.5, 0, -8.1],
+      [-half, 0, cargo.front],
+      [half, 0, cargo.front],
+      [half, 0, cargo.lip],
+      [-half, 0, cargo.lip],
     ],
-    0x858d91,
+    0xd8dbda,
     'deck',
   )
-  for (const s of [-1, 1]) {
-    const x = 1.28 * s
-    box(x, 0.004, 0, 0.29, 0.01, 16.1, dark)
-    for (const k of [-1, 1]) box(x + 0.14 * k, 0.014, 0, 0.04, 0.026, 16.2, 0x939592)
-
-    for (let i = 0; i < 32; i++) {
-      const z = 8 - i * 0.5
-      box(x, 0.012, z, 0.21, 0.019, 0.36, metal)
-      beam(x - 0.095, 0.022, z, x + 0.095, 0.022, z, 0.068, 0x99978e, 0.068, '', true)
+  for (const s of sides) {
+    const x = 0.72 * s
+    b.box(x, 0.002, center, 0.217, 0.008, 15.55, dark)
+    for (const k of sides) b.box(x + k * 0.095, 0.014, center, 0.018, 0.02, 15.55, steel)
+    for (let i = 0; i < 40; i++) {
+      const z = 8 - i * 0.383
+      b.box(x, 0.009, z, 0.153, 0.01, 0.319, metal)
+      b.beam(x - 0.075, 0.024, z, x + 0.075, 0.024, z, 0.053, steel, 0.053, '', true)
+      b.box(x, 0.015, z + 0.153, 0.15, 0.008, 0.021, dark)
       if (i % 2 === 0) {
-        box(s * 2.52, 0.012, z, 0.092, 0.02, 0.36, dark)
-        box(s * 2.52, 0.024, z, 0.034, 0.006, 0.28, 0xff481f, 0, 0, 0, 'lit')
+        b.pipe(0.937 * s, 0.006, z, 0.126, 0.008, dark)
+        b.pipe(0.937 * s, 0.013, z, 0.097, 0.009, metal)
+        b.pipe(0.937 * s, 0.018, z, 0.077, 0.007, rim)
+        b.box(0.937 * s, 0.025, z, 0.088, 0.015, 0.017, steel)
       }
     }
   }
-  for (const z of [-3.8, -7.95])
-    quad(
-      [
-        [-3, 0.021, z + 0.17],
-        [3, 0.021, z + 0.17],
-        [3, 0.021, z - 0.17],
-        [-3, 0.021, z - 0.17],
-      ],
-      0xffffff,
-      'caution',
-      10,
+  for (let i = 0; i < 13; i++)
+    b.beam(
+      -1.54 + i * 0.24,
+      0.019,
+      cargo.hinge,
+      -1.34 + i * 0.24,
+      0.019,
+      cargo.hinge,
+      0.059,
+      i % 2 ? steel : rim,
+      0.059,
+      '',
+      true,
     )
-  box(0, 2.2, 8.44, 7.2, 4.5, 0.25, rim, 0, 0, 0, 'panel')
-  for (let i = 0; i < 2; i++) {
-    box(i * 1.66 - 0.83, 1.66, 8.28, 1.62, 3.32, 0.2, metal)
-    box(i * 1.66 - 0.83, 2, 8.15, 1.2, 0.85, 0.1, dark)
+}
+
+function fixtures(b, s, z) {
+  const x = s * 1.326
+  const side = s * 1.087
+  const n = z > 0 ? 3 : 2
+  for (let j = 0; j < n; j++) {
+    const y = 0.296 + j * 0.575
+    b.box(x, y, z, 0.462, 0.551, 1.14, j % 2 ? 0x807b60 : 0x585a46, 0, 0, 0, 'panel')
+    for (const k of sides) {
+      b.box(x, y + 0.246 * k, z, 0.473, 0.036, 1.152, rim)
+      b.box(x, y, z + k * 0.501, 0.472, 0.569, 0.041, metal)
+      b.box(side, y + 0.066, z + k * 0.316, 0.034, 0.146, 0.094, dark)
+      b.box(side - s * 0.015, y + 0.054, z + k * 0.316, 0.035, 0.111, 0.066, steel)
+      b.box(side - s * 0.035, y + 0.047, z + k * 0.316, 0.012, 0.053, 0.035, rim)
+    }
+    b.wall(side - s * 0.003, y, z, 0.288, 0.139, yaw(s), 0xf3eed8, 'placard')
   }
-  label(0, 3.61, 8.21, 4.7, Math.PI, 3)
-  for (const s of [-1, 1]) {
-    for (let j = 0; j < 12; j++) {
-      const z = -7.33 + j * 1.34
-      const x = s * 2.94
-      if (j % 2 === 0) {
-        // Recessed pressure windows, gasket, retaining ring and sill.
-        for (const [offset, width, depth, tint] of [
-          [3.23, 0.43, 0.15, 0x353c3b],
-          [3.13, 0.37, 0.056, 0x88847b],
-          [3.09, 0.316, 0.044, dark],
-        ]) {
-          frame.surface(
-            24,
-            5,
-            (u, v) => {
-              const r = width + Math.cos(v * tau) * depth * 0.4
-              return [
-                s * (offset + Math.sin(v * tau) * depth * 0.4),
-                1.421 - (offset - 3.09) * 0.52 + r * Math.cos(u * tau),
-                z + r * Math.sin(u * tau),
-              ]
-            },
-            tint,
-          )
-        }
-        // Tunnel biseauté entre le joint intérieur et le revêtement extérieur.
-        frame.surface(
-          36,
-          2,
-          (u, v) => [
-            s * (3.092 + v * 0.423),
-            1.421 - v * 0.209 + Math.cos(u * tau) * (0.315 + v * 0.234),
-            z + Math.sin(u * tau) * (0.315 + v * 0.234),
-          ],
-          0x475159,
-        )
-        box(x, 2.76, z, 0.27, 0.25, 0.72, dark)
-        beam(s * 2.824, 2.646, z - 0.295, s * 2.824, 2.646, z + 0.295, 0.108, 0xff4122, 0.108, 'lit', true)
-        for (const y of [2.615, 2.659]) box(s * 2.773, y, z, 0.023, 0.014, 0.59, 0xffb39c, 0, 0, 0, 'lit')
-        for (const v of [-1, 0, 1]) box(s * 2.83, 2.642, z + 0.255 * v, 0.164, 0.128, 0.019, metal)
-      } else {
-        box(s * 3.25, 2.11, z, 0.13, 0.71, 0.86, 0x7f7e71, 0, 0, 0, 'panel')
-        for (let i = 0; i < 7; i++) box(s * 3.171, 2.31 - i * 0.036, z, 0.036, 0.014, 0.59, dark)
-        wall(s * 3.168, 1.93, z, 0.31, 0.155, -s * halfPi, 0xe5e4d8, 'placard')
-      }
-      // A paired oxygen line, clamps and rubber insulation.
-      for (const k of [-1, 1]) {
-        const cx = s * (2.08 + k * 0.08),
-          cy = 3.28 - k * 0.045
-        beam(cx, cy, z - 0.67, cx, cy, z + 0.67, 0.079, k === 1 ? 0x7d7a6a : 0x372c25, 0.079, '', true)
-        beam(cx, cy, z - 0.58, cx, cy, z - 0.51, 0.123, steel, 0.123, '', true)
-      }
-    }
-    for (let i = 0; i < 4; i++) {
-      const x = s * (2.33 + i * 0.15)
-      beam(
-        x,
-        3.55 - i * 0.17,
-        -7.98,
-        x,
-        3.55 - i * 0.17,
-        8.13,
-        0.14,
-        i === 0 ? 0x9b3227 : dark,
-        0.14,
-        '',
-        true,
-      )
-    }
-    for (let j = 0; j < 8; j++) {
-      const z = j * 1.18 - 2.95
-      if (j === 3 || (j === 6 && s > 0)) continue
-      // Sewn canvas with slack between the anchor rails, webbing, steel latch.
-      const tone = [0x9e4532, 0xa4482f, 0x943922][j % 3]
-      const pad = (x, y, w, h, d, angle = 0) => {
-        const sq = (t) => Math.sign(t) * Math.pow(Math.abs(t), 0.34)
-        fabric.surface(
-          16,
-          10,
-          (u, v) => {
-            const a = tau * u,
-              lat = Math.PI * (v - 0.5)
-            const dz = sq(Math.sin(lat)),
-              taper = sq(Math.cos(lat))
-            const dx = w * sq(Math.cos(a)) * taper + 0.008 * Math.sin(v * 18)
-            const dy = h * sq(Math.sin(a)) * taper
-            return [s * (x + dx + angle * dy), y + dy, z + d * dz, 0.81 + 0.13 * Math.cos(v * 22) + 0.12 * dy]
-          },
-          tone,
-        )
-      }
-      pad(3.13, 0.825, 0.1, 0.274, 0.48, 0.12)
-      pad(2.99, 0.53, 0.305, 0.068, 0.47)
-      for (const k of [-1, 1]) {
-        const z0 = z + k * 0.42
-        beam(s * 2.71, 0.49, z0, s * 3.22, 0.04, z0, 0.05, metal, 0.05, '', true)
-        beam(s * 2.76, 0.04, z0, s * 3.23, 0.49, z0, 0.05, metal, 0.05, '', true)
-        beam(s * 2.67, 0.54, z0, s * 3.19, 0.54, z0, 0.048, steel, 0.048, '', true)
-        beam(s * 3.14, 1.08, z0, s * 2.95, 0.49, z0, 0.05, metal, 0.05, '', true)
-        const az = z + k * 0.223
-        const short = random() * 0.33
-        for (let i = 0; i < 5; i++) {
-          const pt = (t) => [
-            s * (3.07 - 0.166 * t - Math.sin(t * Math.PI) * 0.052),
-            1.09 - t * (0.49 - short),
-            az + 0.075 * Math.sin(Math.PI * t) * k,
-          ]
-          beam(...pt(i / 5), ...pt((i + 1) / 5), 0.016, 0x2a2923, 0.075)
-        }
-        box(s * 2.9, 0.8 + short, az, 0.051, 0.097, 0.097, steel)
-        box(s * 2.87, 0.8 + short, az, 0.011, 0.078, 0.073, dark)
-        beam(s * 2.68, 0.64, az, s * 2.96, 0.68, az + 0.06, 0.036, dark, 0.084)
-      }
-      beam(s * 3.17, 1.09, z - 0.48, s * 3.17, 1.09, z + 0.48, 0.039, 0xb7ac9a, 0.039, '', true)
-      if (j % 3 === 0) wall(s * 2.999, 0.93, z, 0.207, 0.1, -s * halfPi, 0xddcbb0, 'placard')
-    }
-    // Caisses arrimées derrière le filet de retenue.
-    for (const z of [-5.99, 7.09]) {
-      box(s * 3.08, 0.89, z, 0.83, 1.78, 1.636, 0x81795b, 0, 0, 0, 'fabric')
-      for (let j = 0; j < 8; j++) {
-        const y = j * 0.217 + 0.15
-        box(s * 2.65, y, z, 0.04, 0.045, 1.69, dark)
-        box(s * 2.65, 0.89, z + j * 0.22 - 0.77, 0.05, 1.82, 0.046, dark)
-      }
-      for (const k of [-1, 1]) box(s * 2.63, 0.89, z + k * 0.67, 0.05, 1.82, 0.09, yellow)
-      label(s * 2.585, 1.35, z, 1.35, -s * halfPi, 6)
-      wall(s * 2.598, 0.96, z + 0.11, 0.41, 0.205, -s * halfPi, 0xffe8c1, 'placard')
-      for (const k of [-1, 1]) {
-        box(s * 2.61, 1.49, z + k * 0.67, 0.043, 0.15, 0.135, metal)
-        box(s * 2.58, 1.49, z + k * 0.67, 0.033, 0.081, 0.099, dark)
-        for (let j = 0; j < 3; j++)
-          box(s * 3.07, 0.32 + j * 0.57, z + k * 0.825, 0.79, 0.55, 0.037, 0x82805e, 0, 0, 0, 'panel')
-      }
-    }
-    // Petits câbles lâches suspendus au plafond.
-    for (let j = 0; j < 5; j++) {
-      const z = -7 + 3 * j
-      for (let i = 0; i < 8; i++) {
-        const pt = (t) => [
-          s * (1.72 - Math.sin(t * Math.PI) * 0.21),
-          4.15 - Math.sin(t * Math.PI) * 0.49,
-          z + t * 3,
+  for (const k of sides) {
+    b.box(x, 0.292 * n, z + 0.418 * k, 0.49, 0.59 * n, 0.065, 0x353b38, 0, 0, 0, 'fabric')
+    b.box(side - 0.033 * s, 0.458 * n, z + 0.418 * k, 0.046, 0.138, 0.071, steel)
+    b.box(side - 0.06 * s, 0.458 * n, z + 0.418 * k, 0.019, 0.082, 0.043, dark)
+  }
+  for (let j = 0; j < 4; j++) b.box(side - 0.028 * s, 0.17 + 0.14 * n * j, z, 0.03, 0.021, 1.154, 0x353630)
+}
+
+function seat(b, fabric, s, z, i, rand) {
+  const edge = (s * cargo.aisle) / 2,
+    mid = 1.303 * s
+  // Sag, weave and a double-thickness hem on the canvas pan.
+  const color = i % 4 === 0 ? 0x8c4a31 : canvas
+  fabric.surface(
+    10,
+    9,
+    (u, t) => {
+      const sag = Math.sin(Math.PI * u) * Math.sin(Math.PI * t)
+      return [
+        s * (1.106 + u * 0.396),
+        cargo.seat - 0.039 * sag + 0.003 * Math.cos(23 * u),
+        z + 0.579 * (t - 0.5),
+        0.69 + 0.22 * (1 - sag),
+      ]
+    },
+    color,
+  )
+  fabric.surface(1, 8, (u, t) => [s * 1.105, cargo.seat - 0.061 * u, z + 0.579 * (t - 0.5)], color)
+  const tube = (p, q, d, c = metal) => b.beam(...p, ...q, d, c, d, '', true)
+  tube([edge, cargo.seat - 0.032, z - 0.309], [edge, cargo.seat - 0.032, z + 0.309], 0.028, steel)
+  tube([1.51 * s, 1.102, z - 0.313], [1.51 * s, 1.102, z + 0.313], 0.032, steel)
+  for (const k of sides) {
+    const d = z + k * 0.278
+    tube([1.486 * s, 0.028, d], [1.123 * s, 0.427, d], 0.025)
+    tube([1.122 * s, 0.025, d], [1.468 * s, 0.432, d], 0.032)
+    tube([1.457 * s, 0.455, d], [1.513 * s, 1.11, d], 0.024, steel)
+    b.box(mid, 0.228, d, 0.045, 0.047, 0.061, steel)
+    b.box(mid, 0.421, d, 0.439, 0.022, 0.033, rim)
+    // Five panels articulate a loose shoulder belt with metal adjustment tab.
+    const bottom = 0.613 + 0.173 * rand()
+    const strap = (t) => [
+      s * (1.472 - 0.124 * t - 0.053 * Math.sin(pi * t)),
+      1.118 - (1.118 - bottom) * t,
+      z + k * (0.167 - 0.052 * t),
+    ]
+    for (let j = 0; j < 5; j++) b.beam(...strap(j / 5), ...strap((j + 1) / 5), 0.011, dark, 0.047)
+    b.box(...strap(1), 0.026, 0.067, 0.067, steel, 0, 0, -s * 0.13)
+    b.box(...strap(1), 0.031, 0.034, 0.046, dark)
+    b.beam(
+      s * 1.313,
+      cargo.seat + 0.001,
+      z + k * 0.276,
+      edge,
+      cargo.seat - 0.095,
+      z + k * 0.184,
+      0.025,
+      dark,
+      0.043,
+    )
+  }
+  for (let n = -2; n <= 2; n++) {
+    const d = z + n * 0.103
+    b.beam(s * 1.448, 0.471, d, 1.49 * s, 1.094, d, 0.024, color, 0.062, 'fabric')
+    b.box(s * 1.423, 0.791, z + n * 0.121, 0.014, 0.036, 0.091, dark)
+  }
+  for (let n = 0; n < 3; n++)
+    b.box(s * (1.441 + n * 0.009), 0.552 + n * 0.223, z, 0.031, 0.067, 0.54, color, 0, 0, 0, 'fabric')
+  if (!(i % 5)) {
+    fabric.surface(
+      16,
+      9,
+      (u, v) => {
+        const a = pi * (v - 0.5)
+        const curve = (x) => Math.sign(x) * Math.abs(x) ** 0.63
+        return [
+          mid + 0.197 * curve(Math.cos(tau * u) * Math.cos(a)),
+          0.18 + 0.17 * curve(Math.sin(a)),
+          z + 0.242 * curve(Math.sin(tau * u) * Math.cos(a)),
         ]
-        beam(...pt(i / 8), ...pt((i + 1) / 8), 0.042, dark)
-      }
-    }
-    box(s * 2.84, 1.67, -7.96, 0.21, 3.35, 0.27, dark)
-    wall(s * 2.84, 1.67, -7.81, 0.18, 3.34, 0, 0xffffff, 'caution', 1, 12)
-    box(s * 2.54, 2.86, -7.9, 0.26, 0.24, 0.31, 0x79ffcc, 0, 0, 0, 'lit')
-    pipe(s * 2.92, 1.42, -3.62, 0.28, 1.06, 0xa02114)
-    box(s * 2.92, 2, -3.62, 0.25, 0.16, 0.3, dark)
-    box(s * 0.8, 4.04, 0, 0.32, 0.13, 16, dark)
-    for (let i = 0; i < 50; i++) {
-      const z = 7.8 - i * 0.319
-      box(s * 0.8, 3.911, z, 0.248, 0.021, 0.022, 0x645e51)
-    }
-    for (let j = 0; j < 5; j++) {
-      box(s * 0.8, 3.96, -6.4 + j * 3.2, 0.14, 0.05, 1.81, j % 2 ? 0xffefe0 : red, 0, 0, 0, 'lit')
-    }
+      },
+      0x747254,
+    )
+    for (const k of sides) b.box(mid, 0.182, z + k * 0.112, 0.4, 0.34, 0.032, 0x303935)
   }
-  box(0, 3.84, -7.96, 5.55, 0.75, 0.38, dark)
-  label(0, 3.83, -7.74, 4.8, 0, 7)
-  // Armatures de fixation du treuil et vérins hydrauliques de la rampe.
-  for (const s of [-1, 1]) {
-    for (const z of [-5.7, -2.3, 1.1, 4.5, 7.9]) {
-      box(s * 1.52, 3.88, z, 0.29, 0.21, 0.23, dark)
-      beam(s * 1.52, 3.86, z, s * 1.52, 3.61, z, 0.064, steel, 0.064, '', true)
-      for (let j = 0; j < 7; j++) {
-        const a = (t) => [s * 1.52, 3.56 + Math.cos(t) * 0.12, z + Math.sin(t) * 0.094]
-        beam(...a((j * tau) / 7), ...a(((j + 1) * tau) / 7), 0.027, steel, 0.027, '', true)
-      }
-    }
-    beam(s * 2.92, 2.8, -7.16, s * 2.95, 1.54, -7.49, 0.18, dark, 0.18, '', true)
-    beam(s * 2.95, 1.54, -7.49, s * 2.93, 0.12, -7.87, 0.11, steel, 0.11, '', true)
-    // Keep an occasional discarded kit underneath the seats.
-    for (const z of [-1.23, s > 0 ? 4.3 : 2.33]) {
-      fabric.surface(
-        12,
-        7,
+}
+
+function windowFrame(frame, b, s, z) {
+  const point = (u, r, x) => [s * x, 1.52 + r * Math.sin(tau * u), z + r * Math.cos(tau * u)]
+  for (const [x, x1, r, r1, c] of [
+    [1.522, 1.468, 0.292, 0.259, steel],
+    [1.468, 1.455, 0.259, 0.217, dark],
+    [1.455, 1.897, 0.217, 0.231, metal],
+    [1.895, 1.913, 0.247, 0.211, rim],
+  ])
+    frame.surface(40, 2, (u, v) => point(u, r + (r1 - r) * v, x + v * (x1 - x)), c)
+  for (let i = 0; i < 12; i++) {
+    const [, y, q] = point(i / 12, 0.267, 0)
+    b.beam(s * 1.482, y, q, s * 1.449, y, q, 0.013, steel, 0.013, '', true)
+  }
+}
+
+function arc(s, y) {
+  const t = Math.max(0, (y - 1.812) / 0.928)
+  return s * (half - 0.62 * t * t)
+}
+function insulation(c, s) {
+  const { fabric, hull, b, frame } = c
+  for (let i = 0; i <= cells; i++) {
+    const z = zAt(i)
+    const window = portholes.includes(i)
+    if (i < cells) {
+      hull.surface(
+        window ? 30 : 10,
+        window ? 66 : 30,
         (u, v) => {
-          const lat = Math.PI * (v - 0.5)
-          return [
-            s * (2.94 + 0.34 * Math.cos(u * tau) * Math.cos(lat)),
-            0.18 + 0.235 * Math.sin(lat),
-            z + 0.53 * Math.sin(u * tau) * Math.cos(lat),
-          ]
+          const y = v * cargo.ceiling,
+            quilt = Math.sin(6 * pi * u) * Math.sin(12 * pi * v)
+          const x = arc(s, y) + s * (0.026 + 0.014 * quilt * quilt)
+          return [x, y, z + u * unit, 0.55 + 0.23 * Math.sin(pi * u) + 0.13 * quilt]
         },
-        0x747254,
+        0x9d998e,
+        (u, v) => [u * 2, v * 3],
+        window ? (u, v) => Math.hypot((u - 0.5) * unit, v * cargo.ceiling - 1.52) < 0.248 : undefined,
       )
-      for (const k of [-1, 1]) box(s * 2.95, 0.18, z + k * 0.16, 0.66, 0.42, 0.056, dark)
+      if (window) windowFrame(frame, b, s, z + unit * 0.5)
+    }
+    for (let j = 0; j < 7; j++) {
+      const y = j ? 1.81 + (j - 1) * 0.155 : 0,
+        y1 = 1.81 + j * 0.155
+      b.beam(arc(s, y), y, z, arc(s, y1), y1, z, 0.091, metal, 0.087, 'panel')
+      b.beam(arc(s, y) - s * 0.058, y, z, arc(s, y1) - s * 0.058, y1, z, 0.018, steel, 0.105)
+    }
+    b.box(s * 1.43, 2.01, z, 0.166, 0.133, 0.178, rim)
+    // Wiring conduits carry along the cutouts in the crown of the frames.
+    if (i < cells) {
+      for (let j = 0; j < 4; j++) {
+        const x = s * (1.365 - j * 0.053),
+          y = 1.98 + 0.051 * j
+        b.beam(x, y, z, x, y, z + unit, 0.048, j === 1 ? 0x814231 : dark, 0.048, '', true)
+        b.beam(x, y, z + 0.089, x, y, z + 0.13, 0.056, steel, 0.056, '', true)
+      }
+    }
+    if (i % 2 === 0 && i < cells) {
+      const x = 1.171 * s
+      b.box(x, 2.32, z + 0.33, 0.182, 0.093, 0.494, rim, 0, 0, -s * 0.65)
+      b.box(
+        x - 0.034 * s,
+        2.276,
+        z + 0.33,
+        0.124,
+        0.068,
+        0.409,
+        i % 4 ? 0xff5422 : 0xffe6bc,
+        0,
+        0,
+        -s * 0.65,
+        'lit',
+      )
+      for (let k = 0; k < 4; k++)
+        b.box(x - 0.048 * s, 2.264, z + 0.193 + 0.09 * k, 0.136, 0.083, 0.012, metal, 0, 0, -s * 0.65)
     }
   }
+  for (let i = 0; i < 16; i++) {
+    const z = zAt(1.25) + cargo.pitch * (i + 0.5)
+    if (s < 0 && Math.abs(z - supply.z) < 0.72) continue
+    if (s > 0 && Math.abs(z - 4.81) < 0.72) continue
+    seat(b, fabric, s, z, i, c.rand)
+  }
+  fixtures(b, s, -3.67)
+  fixtures(b, s, 7.54)
+}
+function overhead(b, s, frame) {
+  b.box(0.482 * s, cargo.ceiling + 0.038, 1.95, 0.968, 0.075, cargo.floor, 0x93968d, 0, 0, 0, 'panel')
+  for (const x of [0.21, 0.66, 0.882]) b.box(s * x, 2.704, 1.95, 0.061, 0.071, cargo.floor, metal)
+  b.beam(0.763 * s, 2.418, cargo.hinge, 0.763 * s, 2.418, cargo.front, 0.027, dark, 0.027, '', true)
+  for (let i = 0; i < cells; i++) {
+    const z = zAt(i) + 0.29
+    b.box(0.467 * s, 2.681, zAt(i), 0.938, 0.039, 0.096, steel)
+    b.box(0.765 * s, 2.536, z, 0.025, 0.278, 0.047, metal)
+    b.box(0.763 * s, 2.425, z, 0.061, 0.064, 0.071, steel)
+    frame.surface(
+      13,
+      5,
+      (u, v) => {
+        const r = 0.061 + 0.008 * Math.cos(tau * v)
+        return [
+          s * 0.763 + 0.008 * Math.sin(tau * v),
+          2.35 + r * Math.sin(tau * u),
+          z + 0.84 * r * Math.cos(tau * u),
+        ]
+      },
+      steel,
+    )
+    if (i % 2 !== 0) continue
+    b.box(0, 2.674, z, 0.284, 0.064, 0.619, rim)
+    b.box(0.046 * s, 2.633, z, 0.051, 0.041, 0.526, 0xfdf6dc, 0, 0, 0, 'lit')
+  }
+}
+
+function ramp(b, s) {
+  const zinc = 0xb3b6b0
+  b.box(s * 1.437, 0.079, -5.825, 0.135, 0.158, cargo.ramp, metal)
+  for (let j = 0; j < 13; j++) {
+    const z = -4.436 - j * 0.229
+    b.box(s * 1.432, 0.158, z, 0.132, 0.026, 0.13, j % 2 ? dark : yellow)
+  }
+  b.beam(s * 1.42, 2.03, -4.28, s * 1.451, 1, -5.789, 0.124, rim, 0.124, '', true)
+  b.beam(s * 1.445, 1.281, -5.374, s * 1.476, 0.127, -7.062, 0.066, zinc, 0.066, '', true)
+  b.beam(s * 1.43, 1.05, -5.69, s * 1.46, 0.931, -5.894, 0.139, yellow, 0.139, '', true)
+  b.box(s * 1.466, 0.217, -7.037, 0.122, 0.147, 0.162, rim)
+  b.box(s * 1.211, 1.839, -4.37, 0.277, 0.505, 0.16, dark)
+  b.box(s * 1.211, 1.839, -4.289, 0.254, 0.49, 0.068, metal)
+  for (const k of sides) {
+    const y = 1.838 + k * 0.111
+    b.beam(s * 1.211, y, -4.258, s * 1.211, y, -4.211, 0.181, dark, 0.181, '', true)
+    b.beam(
+      s * 1.211,
+      y,
+      -4.211,
+      s * 1.211,
+      y,
+      -4.18,
+      0.137,
+      k === 1 ? 0x752421 : 0x3eff94,
+      0.137,
+      k === 1 ? '' : 'lit',
+      true,
+    )
+  }
+}
+
+function radioPanel() {
+  const map = paint(512, 256, () => {})
+  map.anisotropy = 4
+  const mesh = new T.Mesh(new T.PlaneGeometry(0.356, 0.178), new T.MeshBasicMaterial({ map }))
+  mesh.rotation.y = -pi / 2
+  mesh.position.set(1.055, 1.395, 4.96)
+  const c = map.image.getContext('2d')
+  let last = ''
+  function refresh(g, t) {
+    const choice = g?.pilotFlight?.choice
+    const frame = Math.floor(12 * t) % 60
+    const id = frame + '-' + choice
+    if (id === last) return
+    last = id
+    const hue = choice === 'seal' ? '#ffbf6b' : choice ? '#61e4cf' : '#f1e2c7'
+    c.fillStyle = '#061316'
+    c.fillRect(0, 0, 512, 256)
+    c.fillStyle = '#122e32'
+    c.fillRect(0, 0, 512, 57)
+    c.fillStyle = hue
+    c.font = '700 36px monospace'
+    c.fillText(choice === 'seal' ? '07  /  LINA' : choice ? '07  /  SAMIA' : 'NEX  /  13', 22, 42)
+    c.fillText(choice ? 'RX' : 'INT', 391, 42)
+    c.globalAlpha = 0.23
+    for (let i = 0; i < 20; i++) c.fillRect(18 + i * 24, 72, 1, 112)
+    for (let i = 0; i < 5; i++) c.fillRect(18, 76 + i * 26, 460, 1)
+    c.globalAlpha = 1
+    for (let i = 0; i < 80; i++) {
+      const n = (i + frame) / 5
+      const amplitude = choice ? Math.sin(7 * n) * Math.sin(2.2 * n) * Math.cos(0.91 * n) : 0.023
+      const q = 2 + 50 * Math.abs(amplitude)
+      c.fillRect(23 + i * 5.82, 128 - q, 3.8, 2 * q)
+    }
+    c.font = '600 27px monospace'
+    c.fillText(
+      choice === 'seal'
+        ? 'PLI SCELLÉ    /    ST-ROCH'
+        : choice
+          ? 'CANAL OUVERT   /   FORT'
+          : 'CARGO 07   /    RAMPE OUVERTE',
+      18,
+      224,
+    )
+    map.needsUpdate = true
+  }
+  return { mesh, refresh }
+}
+
+function communications(b) {
+  b.box(1.321, 0.972, 4.866, 0.466, 1.944, 1.071, rim, 0, 0, 0, 'panel')
+  const d = 1.079
+  for (let i = 0; i < 7; i++) {
+    const y = 0.158 + i * 0.179
+    b.box(d, y, 4.864, 0.028, 0.157, 1.02, metal)
+    b.box(d - 0.022, y, 4.756, 0.02, 0.119, 0.727, dark)
+    for (let j = 0; j < 14; j++) {
+      const z = 4.425 + j * 0.05
+      b.box(d - 0.031, y, z, 0.009, 0.056, 0.028, j % 6 ? steel : yellow)
+      b.box(d - 0.039, y + 0.014, z, 0.012, 0.038, 0.023, rim)
+      b.box(d - 0.039, y - 0.04, z, 0.011, 0.008, 0.021, j % 5 ? rim : 0x79ffd8, 0, 0, 0, 'lit')
+    }
+    for (const z of [5.188, 5.291]) {
+      b.beam(d, y, z, d - 0.064, y, z, 0.078, dark, 0.078, '', true)
+      b.box(d - 0.064, y + 0.007, z, 0.012, 0.031, 0.006, ivory, i)
+    }
+  }
+  b.box(d, 1.395, 4.96, 0.041, 0.254, 0.466, dark)
+  for (let i = 0; i < 6; i++)
+    b.box(d - 0.025, 1.29 + i * 0.043, 4.579, 0.052, 0.026, 0.226, i === 1 ? red : steel)
+  b.wall(d - 0.001, 1.718, 4.974, 0.367, 0.183, yaw(1), ivory, 'placard')
+  // An old handset hanging above a curled, rubber-coated cord.
+  b.box(d - 0.013, 1.711, 4.571, 0.093, 0.204, 0.062, dark)
+  for (const k of sides) b.box(d - 0.036, 1.711 + k * 0.081, 4.571, 0.105, 0.067, 0.088, rim)
+  const wire = (t) => [
+    1.024 - 0.093 * Math.sin(pi * t) + 0.014 * Math.cos(tau * t * 33),
+    1.622 - 0.48 * Math.sin(pi * t),
+    4.566 - 0.182 * t + 0.014 * Math.sin(tau * 33 * t),
+  ]
+  for (let i = 0; i < 160; i++) b.beam(...wire(i / 160), ...wire((i + 1) / 160), 0.008, dark)
+}
+
+function forward(b) {
+  b.box(0, 1.36, 8.243, 2.95, 2.81, 0.092, 0x858980, 0, 0, 0, 'panel')
+  b.box(0, 1.027, 8.184, 1.016, 2.054, 0.067, rim)
+  b.box(0, 1.016, 8.134, 0.902, 2.018, 0.066, 0x9ca49a, 0, 0, 0, 'panel')
+  b.box(0, 1.549, 8.096, 0.461, 0.396, 0.061, dark)
+  b.box(0, 1.552, 8.059, 0.398, 0.333, 0.026, 0x27373e)
+  b.box(0.296, 0.995, 8.074, 0.095, 0.34, 0.067, metal)
+  b.box(0.22, 1.027, 8.029, 0.197, 0.041, 0.042, dark)
+  for (let n = 0; n < 6; n++) b.box(0, 0.271 + n * 0.043, 8.082, 0.555, 0.025, 0.056, rim)
+  b.wall(0, 2.237, 8.177, 1.16, 0.22, pi, 0xffffff, 'exitSigns', 1, 0.5)
+  b.box(0, 2.478, 8.101, 0.65, 0.078, 0.152, ivory, 0, 0, 0, 'lit')
+  for (const s of sides) {
+    const x = s * 0.834
+    b.box(x, 1.299, 8.112, 0.276, 1.146, 0.146, rim)
+    b.pipe(x, 1.283, 7.994, 0.203, 0.74, red)
+    for (const k of sides) b.pipe(x, 1.286 + k * 0.292, 7.994, 0.213, 0.043, dark)
+    b.pipe(x, 1.689, 7.994, 0.104, 0.104, steel)
+    b.box(x, 1.753, 7.994, 0.223, 0.037, 0.053, dark)
+    b.wall(x, 1.264, 7.884, 0.123, 0.212, pi, ivory, 'placard')
+    b.beam(x + 0.11 * s, 1.671, 7.976, x + 0.118 * s, 1.169, 7.976, 0.021, dark, 0.021, '', true)
+  }
+}
+
+export function cargoInterior(group, maps, rand, radio) {
+  const b = batch(group, maps)
+  const fabric = lofts(group, maps.fabric, 0x151411)
+  const hull = lofts(group, maps.fabric, 0x121414)
+  const frame = lofts(group, null, 0x68615a)
+  deck(b)
+  for (const s of sides) {
+    insulation({ b, fabric, hull, frame, rand }, s)
+    overhead(b, s, frame)
+    ramp(b, s)
+  }
+  communications(b)
+  forward(b)
+  b.box(0, 2.573, -4.357, 2.06, 0.318, 0.142, rim)
+  b.wall(0, 2.57, -4.277, 1.513, 0.245, 0, 0xffffff, 'exitSigns', 1, 0.5, 0, 0.5)
+  b.box(0, 2.361, -4.366, 1.825, 0.043, 0.082, 0x84ffbf, 0, 0, 0, 'lit')
+  b.box(-1.32, 0.117, supply.z, 0.463, 0.218, 1.069, metal, 0, 0, 0, 'panel')
+  b.box(-1.32, 0.223, supply.z, 0.47, 0.03, 1.084, dark)
+  // Recessed cradle has no lip on its aisle side.
+  for (const k of sides) b.box(-1.337, 0.296, supply.z + k * 0.494, 0.419, 0.158, 0.062, yellow)
   b.flush()
-  finishMetal(interior, maps)
-  for (const surface of [ribs, hull, fabric, frame]) surface.flush()
-  const wash = new T.PointLight(0xffcf9a, 19, 10, 1.6)
-  wash.position.set(0, 2.42, -7.42)
+  finishMetal(group, maps)
+  for (const surface of [hull, fabric, frame]) surface.flush()
+  if (radio) group.add(radio)
+}
+
+export function cabin(group, textures) {
+  const rand = randomSource(97314)
+  const maps = { ...textures, ...fittings() }
+  maps.deck = floorMap(textures.deck, rand)
+  maps.exitSigns = paint(1024, 256, (c, w, h) => {
+    c.fillStyle = '#151d21'
+    c.fillRect(0, 0, w, h)
+    c.fillStyle = '#f6d697'
+    c.font = 'bold 77px monospace'
+    c.textAlign = 'center'
+    c.fillText('↓  SAUT   /   EXIT  ↓', w / 2, 93)
+    c.fillText('POSTE  /  ÉQUIPAGE', w / 2, 219)
+    weathering(c, rand, 23)
+  })
+  const interior = new T.Group()
+  group.add(interior)
+  const radio = radioPanel()
+  cargoInterior(interior, maps, rand, radio.mesh)
+  const wash = new T.PointLight(0xffdfbf, 5, 9, 1.6)
+  wash.position.set(0, 2.34, -3.561)
   interior.add(wash)
+  return (g, t) => radio.refresh(g, t)
 }

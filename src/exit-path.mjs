@@ -20,8 +20,8 @@ function route(f, p, side, station) {
     } else via(p.x, station)
     via(3.43 * side, station)
   } else {
-    if (p.z > -4) via(Math.min(1.3, Math.max(-1.3, p.x)), p.z)
-    via(Math.min(1.88, Math.max(-1.88, p.x)), -9.68)
+    if (p.z > -4) via(Math.min(0.7, Math.max(-0.7, p.x)), p.z)
+    via(Math.min(0.98, Math.max(-0.98, p.x)), -9.68)
   }
   return { way, yaw: p.yaw, pitch: p.pitch, y: p.y, aim: p.aim ?? 0, sprint: p.sprint ?? 0 }
 }

@@ -1,3 +1,4 @@
+import { cargoPlace } from './cargo-layout.mjs'
 import { flyParis, parisUse, teamParisStep, parisView } from './paris.mjs'
 import { prepareJump, rollFilm } from './halo.mjs'
 import { cargoState, formationStep, splitFormation } from './team-launch.mjs'
@@ -64,6 +65,7 @@ export function readCommand(input, prev = {}) {
   const clean = {
     forward: axes(input.forward),
     right: axes(input.right),
+    lean: axes(input.lean),
     fire: input.fire === true,
     aim: input.aim === true,
     sprint: input.sprint === true,
@@ -103,8 +105,7 @@ export function createTeam(
       slot: i,
       gun,
       ...(assault ? { side: 1 + (i % 2) } : {}),
-      x: weapons.length > 4 ? ((i % 4) - 1.5) * 1.12 : (i - (weapons.length - 1) / 2) * 1.12,
-      z: player.z - (weapons.length > 4 ? Math.floor(i / 4) * 1.1 : 0),
+      ...cargoPlace(i, weapons.length),
       down: 0,
       reviving: 0,
     })
@@ -302,6 +303,7 @@ function markDown(g) {
     }
     Object.assign(p, {
       down: 25,
+      treatment: null,
       sling: null,
       reviving: 0,
       prompt: null,
@@ -400,7 +402,7 @@ export function teamStep(g, commands = []) {
     if (!p.hp) continue
     const personal = g.events.length
     if (input.antidote) antidote(g, p)
-    if (input.heal) treatPlayer(g)
+    treatPlayer(g, input, dt)
     if (input.ration) ration(g)
     for (let i = personal; i < g.events.length; i++) g.events[i].slot = p.slot
     g.prompt = null
@@ -482,7 +484,7 @@ export function teamStep(g, commands = []) {
 
 // État de rendu uniquement. Ne pas sérialiser le graphe de navigation ou les cibles IA.
 const actorKeys =
-  'id kind hp x y z floor yaw speed crouch attack dead hit plates dash climb sleep scream height radius limp impact lost severAt sever'.split(
+  'id kind hp x y z floor yaw speed crouch lean attack dead hit plates dash climb sleep scream height radius limp impact lost severAt sever windup recover stagger'.split(
     ' ',
   )
 const actorState = (a) => Object.fromEntries(actorKeys.map((k) => [k, a[k]]))
@@ -538,6 +540,7 @@ export function snapshot(g, slot, cache) {
         mods: equippedMods(a),
         parkour: a.parkour ?? null,
         trauma: a.trauma,
+        treatment: a.treatment,
         disconnected: a.disconnected,
         kind: 'player',
         pitch: a.pitch,
@@ -605,6 +608,7 @@ export function snapshot(g, slot, cache) {
                 project(cache?.enemies, (q) => ({
                   ...actorState(q),
                   gun: q.gun,
+                  treatment: q.treatment,
                   mods: equippedMods(q),
                   vy: q.vy,
                   jumpHeight: q.jumpHeight,
@@ -621,13 +625,14 @@ export function snapshot(g, slot, cache) {
     crates: g.crates
       .filter((c) => distance(c, p) <= 112)
       .map(
-        project(cache?.crates, ({ id, kind, x, y, z, floor, flight }) => ({
+        project(cache?.crates, ({ id, kind, x, y, z, floor, flight, yaw }) => ({
           id,
           kind,
           x,
           y,
           z,
           floor,
+          ...(yaw ? { yaw } : {}),
           ...(flight ? { flight } : {}),
         })),
       ),

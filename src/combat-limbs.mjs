@@ -49,5 +49,13 @@ export function hitLimb(g, a, point, amount) {
     a.dashUntil = 0
   }
   a.cooldown = Math.max(a.cooldown, 0.31)
-  g.events.push({ type: 'sever', id: a.id, region: part, side: mark.side, ...point })
+  g.events.push({
+    type: 'sever',
+    kind: a.kind,
+    floor: a.y,
+    id: a.id,
+    region: part,
+    side: mark.side,
+    ...point,
+  })
 }

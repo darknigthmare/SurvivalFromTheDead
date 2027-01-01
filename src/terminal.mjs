@@ -1,3 +1,4 @@
+import { listenTo } from './direction-finder.mjs'
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { fieldDisplay, readField } from './field-report.mjs'
@@ -199,6 +200,59 @@ function print(c, g, s, hud, f, large) {
     signal = !!(f.action || f.urgent || g.phase === 'drop')
   const amber = s.palette === 'default' || !s.palette ? gold : tactical(s.palette).orange
   waveform(c, 332)
+  if (s.largeText || f.listening) {
+    const text = f.urgent || f.action || f.alert || hud.messages.find((m) => m.until > g.time)?.label
+    const cue = f.listening
+    const cueText = cue?.label ?? f.nav
+    if (large && !cue) {
+      c.save()
+      c.beginPath()
+      c.rect(4, 4, 130, 132)
+      c.clip()
+      mapView(c, g, s, f)
+      c.restore()
+      label(c, f.nav, 141, 20, 25, paper, 183)
+      label(
+        c,
+        text || (f.pointer ? f.pointer.metres + ' m   /   ' + f.heading + '°' : f.status),
+        141,
+        52,
+        21,
+        amber,
+        183,
+      )
+      label(c, '+' + p.hp + ' PV   ' + p.ammo + ' / ' + p.reserve, 141, 83, 21, ice, 182)
+      label(c, f.key('use') + 'Balise  ' + f.key('inspect') + 'Fermer', 141, 119, 20, green, 182)
+      return
+    }
+    label(c, '+' + p.hp + ' PV', 9, 16, 24, p.hp < 31 ? amber : green, 94)
+    label(c, f.heading + '°', 166, 16, 22, ice, 78, 'center')
+    label(c, p.ammo + ' / ' + p.reserve, 323, 16, 24, paper, 106, 'right')
+    label(c, cueText, 166, 53, 28, paper, 311, 'center')
+    label(
+      c,
+      text || (cue ? f.nav : f.key('heal') + f.meds + ' soins   ' + f.key('inspect') + 'GPS'),
+      166,
+      87,
+      22,
+      amber,
+      310,
+      'center',
+    )
+    c.fillStyle = '#153837'
+    c.fillRect(0, 107, 332, 33)
+    label(
+      c,
+      cue ? 'ÉCOUTE   /   ' + f.channel.toUpperCase() : f.radio || f.weapon,
+      166,
+      124,
+      21,
+      green,
+      310,
+      'center',
+    )
+    return
+  }
   if (large) return mapView(c, g, s, f)
   const heading = ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'][Math.round(f.heading / 45) % 8]
   const panic = p.hp <= 30
@@ -312,6 +366,7 @@ export class Receiver {
       this.game = g
       this.inspect = false
       this.channel = 'auto'
+      this.nextPing = 0
       this.lift = 0
       this.last = g.time
     }
@@ -336,15 +391,17 @@ export class Receiver {
     if (f.pointer && f.pointer.metres > 5 && this.channel !== f.channel) {
       sound?.fx?.('beacon', { angle: p.yaw - f.pointer.angle }, g)
     }
+    f.listening = listenTo(this, g, f, sound, controls.hold?.listen)
     this.channel = f.channel
     const w = innerWidth,
       h = innerHeight,
       m = controls.mobile,
       ratio = h / w
-    const size = Math.max(
+    const normalSize = Math.max(
       0.45,
       Math.min(m ? 0.87 : 1.26, h / (m ? 2.24 : 3.26) / 190, w / (m ? 1.34 : 2.72) / 390),
     )
+    const size = s.largeText ? Math.min(normalSize * 1.17, w / 438) : normalSize
     const zoom = mix(size, Math.min(w / 440, h / 326, 2.7), u)
     const sway = s.motion ? Math.min(1, (p.speed ?? 0) * 0.22) : 0
     const bob = sway * Math.sin(13 * g.time)

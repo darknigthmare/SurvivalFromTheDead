@@ -1,4 +1,6 @@
 import * as T from 'three'
+import { canals } from './earth-cycle-art.mjs'
+import { approaches } from './earth-cycle.mjs'
 import { earthPosts } from './earth.mjs'
 import { earthSpace, heightOf, site } from './earth-space.mjs'
 import { batch } from './world-batch.mjs'
@@ -19,7 +21,7 @@ function block(parent, b, textures, key, economy, map, city) {
   const fronts = streetFronts(parent, b, map, key, economy)
   const grass = key === 'berlin'
   const roadLines = []
-  for (const [w, line] of city.roads)
+  for (const [w, line] of map.stream ? approaches(city.roads, 'road') : city.roads)
     for (let j = 1; j < line.length; j++) {
       const [x, z] = line[j - 1],
         [u, v] = line[j],
@@ -236,6 +238,7 @@ function build(parent, textures, key, economy) {
       )
     }
   }
+  const transport = map.stream ? canals(parent, textures) : null
   const stations = map.stream ? relayStands(parent, b, textures) : null
   b.flush()
   const select = map.stream
@@ -246,6 +249,7 @@ function build(parent, textures, key, economy) {
   return (g) => {
     select(g)
     stations?.(g.earth?.trail)
+    transport?.(g)
     lamps.forEach((lamp, i) => {
       const taken = g.earth?.recovered.includes('ABC'[i])
       lamp.material.color.setHex(taken ? 0x68ffc7 : i === 3 ? 0xfffee1 : 0xff6a21)

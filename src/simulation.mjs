@@ -1,3 +1,7 @@
+import { shoulder, peek } from './lean.mjs'
+import { pedal } from './earth-cycle.mjs'
+import { supply } from './cargo-layout.mjs'
+import { pilotFlight, pilotLanding } from './pilot.mjs'
 import { stance, eyeLine, low } from './stance.mjs'
 import { focusedCase } from './search.mjs'
 import { flyTokyo, landTokyo, stepTokyo } from './tokyo.mjs'
@@ -159,7 +163,8 @@ export function createGame({
   if ((flight === 'civil' || flight === 'aid') && mode !== 'coop') boarding(g, flight)
   else {
     spawn(g, 'walker', { x: random(g) - 0.5, z: -3.2 })
-    placeCrate(g, 'supply', { x: -1.35, z: 2.65 })
+    placeCrate(g, 'supply', supply)
+    Object.assign(g.crates.at(-1), { y: 0.24, yaw: Math.PI / 2 })
   }
   initMission(g, archive)
   if (mods) fitMods(g.player, weapon, mods)
@@ -225,6 +230,7 @@ function land(g) {
   g.wave = 1
   g.nextPack = 10
   emit(g, 'land')
+  if (g.pilotFlight) pilotLanding(g, weapons[g.weapon].mag)
   if (g.earth) {
     landEarth(g)
     approach(g)
@@ -357,7 +363,13 @@ function finish(g, outcome) {
 }
 
 function movement(g, input, dt) {
+  movePlayer(g, input, dt)
+  peek(g, input, dt)
+}
+function movePlayer(g, input, dt) {
   const p = g.player
+  if (g.earth?.bike?.mounted) return pedal(g, input, dt)
+  if (g.tokyo?.journey?.stage === 'boarding') return
   const forward = input.forward || 0,
     right = input.right || 0
   const length = Math.max(1, Math.hypot(forward, right))
@@ -435,7 +447,7 @@ function movement(g, input, dt) {
 }
 
 export function traceShot(g, yaw, pitch, gun, excluded) {
-  const p = g.player
+  const p = shoulder(g.player)
   const eye = p.y + eyeLine(p)
   const sx = Math.sin(yaw),
     cz = Math.cos(yaw)
@@ -444,9 +456,16 @@ export function traceShot(g, yaw, pitch, gun, excluded) {
   let nearest = gun === weapons[g.weapon] ? tuned(g.weapon, p.mods).range : gun.range
   for (const a of g.actors) {
     if (!a.hp) continue
-    const x = p.x - a.x,
+    let x = p.x - a.x,
       z = p.z - a.z
-    const depth = x * sx + z * cz
+    let depth = x * sx + z * cz
+    if (a.lean) {
+      const weight = clamp(((eye + slope * depth - a.y) / (a.height - 0.42 * low(a)) - 0.45) * 2, 0, 1)
+      const centre = shoulder(a, a.lean * weight)
+      x = p.x - centre.x
+      z = p.z - centre.z
+      depth = x * sx + z * cz
+    }
     if (depth <= 0 || depth >= nearest) continue
     const y = eye + slope * depth
     const localY = y - a.y
@@ -458,7 +477,7 @@ export function traceShot(g, yaw, pitch, gun, excluded) {
     const point = { x: p.x - sx * depth, y, z: p.z - cz * depth }
     if (a.lost && missingAt(a, point)) continue
     if (g.alps && !alpineSight(g, p, point, eye, y)) continue
-    if (g.flight && !clear(p, point, eye, y, 0, g)) continue
+    if (g.phase === 'plane' && !clear(p, point, eye, y, 0, g)) continue
     if (
       (g.phase === 'tokyo' ||
         g.phase === 'paris' ||
@@ -505,7 +524,7 @@ function combat(g, input, dt) {
       if (!a.hp || d >= reach || a.y > p.y + 0.8) continue
       const facing = (p.x - a.x) * Math.sin(p.yaw) + (p.z - a.z) * Math.cos(p.yaw)
       if (g.alps && !alpineSight(g, p, a, p.y + 1, a.y + 1)) continue
-      if (g.flight && !clear(p, a, 1, 1, 0, g)) continue
+      if (g.phase === 'plane' && !clear(p, a, 1, 1, 0, g)) continue
       if (g.phase === 'heights' && (Math.abs(a.y - p.y) > 0.88 || !clear(p, a, p.y + 1, a.y + 1, 0, g)))
         continue
       if (
@@ -595,7 +614,11 @@ function pickup(g, crate) {
     rewards.unshift('Ancien sac')
   }
   if (g.crates.includes(crate)) rewards.push('Reste sur place')
-  emit(g, 'loot', rewards.join('  ·  '))
+  g.events.push({
+    type: 'loot',
+    text: rewards.join('  ·  '),
+    crate: { x: crate.x, y: crate.y ?? 0, z: crate.z, yaw: crate.yaw ?? 0 },
+  })
 }
 
 function interact(g, input) {
@@ -765,8 +788,9 @@ export function step(g, input, dt) {
   if (p.infection) infect(g, { seconds: dt })
   if (!p.hp) return finish(g, 'dead')
   if (input.antidote) antidote(g, p)
-  if (input.heal) treatPlayer(g)
+  treatPlayer(g, input, dt)
   if (input.ration) ration(g)
+  if (g.pilotFlight) pilotFlight(g)
   if (g.phase === 'drop') return movement(g, input, dt)
 
   const riding = g.phase === 'ground' && roadControl(g, input, dt)
@@ -782,7 +806,7 @@ export function step(g, input, dt) {
             ? stepParis
             : stepAlps
     const outcome = act(g, input, dt, pickup, distraction)
-    combat(g, input, dt)
+    if (!g.earth?.bike?.mounted && g.tokyo?.journey?.stage !== 'boarding') combat(g, input, dt)
     updateActors(g, dt)
     if (!p.hp || outcome) finish(g, p.hp ? outcome : 'dead')
     return
@@ -794,7 +818,7 @@ export function step(g, input, dt) {
     if (g.phaseTime >= PLANE_TIME || (input.jump && p.z <= -4)) return deploy(g)
     if (g.phaseTime >= 11 && !g.reinforcement) {
       g.reinforcement = true
-      spawn(g, g.seed % 3 === 1 ? 'runner' : 'walker', { x: g.seed % 2 ? 1.65 : -1.65, z: -6.75 })
+      spawn(g, g.seed % 3 === 1 ? 'runner' : 'walker', { x: g.seed % 2 ? 0.91 : -0.91, z: -6.75 })
       emit(g, 'message', 'Nouvelle contamination à bord')
     }
   }

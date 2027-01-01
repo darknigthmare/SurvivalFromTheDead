@@ -1,3 +1,4 @@
+import { bridges } from './earth-cycle.mjs'
 import { earthSpace, coordinates, tile } from './earth-space.mjs'
 import { earthPosts, targetEarth } from './earth.mjs'
 import { terrain, flights, gallery, span } from './earth-altitude.mjs'
@@ -170,6 +171,19 @@ export function drawEarth(c, g, size, mini, colors, sector) {
     for (const a of g.actors) if (a.hp && Math.hypot(a.x - p.x, a.z - p.z) < 32) dot(a, colors.danger, 3)
     for (const a of g.crates) if (Math.hypot(a.x - p.x, a.z - p.z) < 52) dot(a, colors.mint, 3)
   }
+  if (map.stream)
+    for (const [i, b] of bridges.entries()) {
+      if (Math.abs(b.x - centre) > d + 18) continue
+      c.beginPath()
+      for (const n of [-b.half, b.half]) {
+        const [x, z] = b.at(n)
+        c.lineTo(ox + s * x, oz + s * z)
+      }
+      c.lineWidth = mini ? 4 : 6
+      c.strokeStyle = q?.locks?.[i].lift > 0 ? colors.danger : colors.mint
+      c.stroke()
+      if (!mini) dot({ ...b, z: b.z - 16 }, colors.mint, 14, b.code)
+    }
   for (const v of map.stream ? [...posts, ...stops] : posts) {
     const trail = v.code.startsWith('T')
     if (map.stream && v !== active && Math.abs(v.x - centre) > d) continue
@@ -194,6 +208,15 @@ export function drawEarth(c, g, size, mini, colors, sector) {
       done ? '✓' : v.code,
     )
   }
+  if (
+    q?.bike &&
+    !q.bike.mounted &&
+    p &&
+    Math.hypot(p.x - q.bike.x, p.z - q.bike.z) > 7 &&
+    Math.abs(q.bike.x - centre) < d &&
+    (!mini || Math.abs(q.bike.z - p.z) < d)
+  )
+    dot(q.bike, '#b3ff96', mini ? 8 : 14, 'V')
   if (p) {
     c.save()
     c.translate(ox + s * p.x, oz + s * p.z)

@@ -11,6 +11,8 @@ export function flightResult(f, d) {
         ? 'Rampe arrière'
         : 'Porte ' + f.exit
   const log = ['Foyer initial · ' + f.infected[0]]
+  if (f.pilot === 'relay') log.push('Vol 07 · Samia · Un chargeur de réserve')
+  if (f.pilot === 'seal') log.push('Vol 07 · Lina · Deux antidotes')
   if (d?.openedAt)
     log.push(
       'HALO · ' +

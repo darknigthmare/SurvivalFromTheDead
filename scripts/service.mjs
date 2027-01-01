@@ -25,7 +25,11 @@ export function commerce(accounts, host) {
       })
       res.end(JSON.stringify(body))
     }
-    if (req.method !== 'POST' || req.headers.authorization !== 'Bearer ' + host.key || host.backup)
+    if (
+      req.method !== 'POST' ||
+      req.headers.authorization !== 'Bearer ' + host.key ||
+      (host.backup && !host.peerOrigin)
+    )
       return send(403, {})
     const origin = req.headers.origin
     if (origin && origin !== (host.origin || 'http://' + req.headers.host)) return send(403, {})
@@ -47,6 +51,11 @@ export function commerce(accounts, host) {
       return send(400, {})
     }
     try {
+      const pending = host.backup && !host.promoted
+      if (pending && !['list', 'redeem'].includes(data?.op))
+        return send(403, {
+          error: 'Hôte de secours en attente. Seules la consultation et l’association sont ouvertes.',
+        })
       return send(200, accounts.trade(req.headers['x-massilia-profile'], data))
     } catch (e) {
       return e instanceof TradeError

@@ -1,3 +1,4 @@
+import { attachCycle, validCycle } from './earth-cycle.mjs'
 import { earthSpace } from './earth-space.mjs'
 import { navigator } from './sim-space.mjs'
 import { weapons, readMods } from './armory.mjs'
@@ -66,6 +67,7 @@ function read(storage) {
     !Number.isFinite(s.time) ||
     s.earth?.id !== 'utrecht' ||
     !t?.started ||
+    !validCycle(s.earth) ||
     !Number.isInteger(t.index) ||
     t.index < 0 ||
     t.index > 5 ||
@@ -147,6 +149,7 @@ export function resumeTrails(g, storage) {
       events: [{ type: 'radio', text: 'Traversée reprise · Suivez les balises T' }],
       checkpoint: { id, revision },
     })
+    attachCycle(g)
     g.navigate = navigator(g)
     for (const a of g.actors) if (a.rally) a.rally.navigate = g.navigate
     return true

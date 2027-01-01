@@ -1,10 +1,11 @@
+import { attackPose, attackDrop } from './models-infected.mjs'
 import { patientSupport, transport } from './models-carry.mjs'
 import { fragments, compensate } from './models-fragments.mjs'
 import { expression, skinResponse } from './models-face.mjs'
 import { createRagdoll } from './models-ragdoll.mjs'
 import { walkCapture, jumpCapture } from './models-capture.mjs'
 import { equipModel } from './models-weapons.mjs'
-import { feedCurve, foot, pulse, ramp, mantle, ride, supportHand } from './models-motion.mjs'
+import { reachObject, feedCurve, foot, pulse, ramp, mantle, ride, supportHand } from './models-motion.mjs'
 import { finishes } from './models-tailoring.mjs'
 import * as THREE from 'three'
 import { articulate, falloff, shadow } from './models-geometry.mjs'
@@ -55,7 +56,7 @@ export function createActor(kind, variant = 0, weapon, airborne = false) {
   const human = kind === 'rival' || kind === 'player',
     fast = kind === 'runner' || kind === 'nocturnal' || kind === 'climber',
     brute = kind === 'brute'
-  const updateSkin = skinResponse(material, human, passenger)
+  const updateSkin = skinResponse(material, human, passenger, serial, kind)
   const size = brute ? 1.17 : fast ? 0.968 : 1
   const shade = shadow(1.37, 1.11)
   actor.scale.set(identities[kind]?.width ?? (brute ? 1.37 : fast ? 0.91 : 1), size, size)
@@ -136,6 +137,7 @@ export function createActor(kind, variant = 0, weapon, airborne = false) {
     attack = 0,
     flashes = true,
     riding = false,
+    crank = null,
     carryPose,
     seated = 0,
     litter,
@@ -153,9 +155,14 @@ export function createActor(kind, variant = 0, weapon, airborne = false) {
     pitch = 0,
     reload = 0,
     grabbing = 0,
+    handhold,
     phase = 0,
     medical = false,
     crouch = 0,
+    lean = 0,
+    windup = 0,
+    recover = 0,
+    stagger = 0,
     ammo,
     melee = 0,
     dead = 0,
@@ -249,7 +256,7 @@ export function createActor(kind, variant = 0, weapon, airborne = false) {
     const lift = pace * sqWalk(cycle)
     const limp = (pain * 0.54 + legInjury * 0.9) * pace * Math.max(0, hurtSide * walk)
     const airborne = human && !parkour && !carried && !riding ? ramp(jumpHeight, 0.015, 0.47) : 0
-    const punch = ramp(attack)
+    const punch = Math.max(ramp(attack), ramp(windup, 0.62, 1))
     const strain = shambler ? 0.16 : stalker ? 0.35 : fast ? 0.255 : human ? 0.043 : brute ? 0.14 : 0.112
     const bent = human && !carried && !riding && !dead && !parkour?.busy ? crouch : 0
     const slouch = 0.27 * bent + mix(strain + pace * 0.055 + charge * 0.19 + vault * 0.44, 0.73, curled)
@@ -259,6 +266,11 @@ export function createActor(kind, variant = 0, weapon, airborne = false) {
     b.root.position.set(0, 0, 0)
     b.hips.position.set(-walk * 0.013, pelvis + breath * 0.003, curled * 0.173)
     b.hips.position.z += 0.122 * bent
+    b.hips.position.y -= attackDrop(kind, windup, recover, stagger)
+    if (human && lean) {
+      b.hips.position.x += 0.107 * lean
+      b.hips.position.y -= 0.036 * Math.abs(lean)
+    }
     b.hips.position.y -= 0.044 * limp + 0.022 * kick + 0.02 * legInjury
     b.hips.rotation.set(
       0,
@@ -285,6 +297,7 @@ export function createActor(kind, variant = 0, weapon, airborne = false) {
         hurtSide * (pain * 0.056 + kick * 0.097 + armInjury * 0.081) +
         (human ? reloading * 0.297 : 0),
     )
+    if (human && lean) b.chest.rotation.z -= 0.44 * lean
     if (kick && impact?.force && Number.isFinite(impact.x) && Number.isFinite(impact.z)) {
       // Project the server impact into the moving ribcage frame.
       const sy = Math.sin(actor.rotation.y),
@@ -309,10 +322,13 @@ export function createActor(kind, variant = 0, weapon, airborne = false) {
             breath * 0.035 +
             hurtSide * kick * (part === 'head' ? 0.434 : 0.136),
     )
+    if (human && lean) b.head.rotation.z += 0.32 * lean
     // Blend out into the attack and impact poses to keep hands on target.
     const sway =
-      shambler || brute || armored || kind === 'screamer'
-        ? pace * (shambler ? 0.81 : brute ? 0.48 : 0.35) * (1 - Math.max(punch, calling, curled, kick))
+      !human && !passenger
+        ? pace *
+          (shambler ? 0.81 : brute ? 0.48 : fast ? 0.32 : 0.35) *
+          (1 - Math.max(punch, calling, curled, kick, vault, charge, windup, stagger))
         : 0
     const jump = airborne && Number.isFinite(vy) ? airborne : 0
     // Keep the original FAIR walk's alternating weight shift under the
@@ -442,6 +458,7 @@ export function createActor(kind, variant = 0, weapon, airborne = false) {
         hand.rotation.z -= s * flinch * 0.133
       }
     }
+    if (!human && !passenger) attackPose(b, kind, side, windup, recover, stagger, punch, lost)
     if (lost && !human) compensate(b, lost, time, pace)
     if (passenger) {
       const tuck = ramp(seated)
@@ -495,9 +512,12 @@ export function createActor(kind, variant = 0, weapon, airborne = false) {
       b.pack.position.set(0, 0.331, 0.154)
       b.pack.rotation.set(0, 0, 0)
       if (carried) transport(b, carried, time, breath, liftOffset)
-      else if (riding && !dead) ride(b, breath, speed, pitch)
+      else if (riding && !dead) ride(b, breath, speed, pitch, crank)
       else if (parkour?.busy) mantle(b, actor, parkour)
-      else supportHand(b, feed, weapon, grabbing, phase, medical)
+      else {
+        supportHand(b, feed, weapon, grabbing, phase, medical)
+        if (handhold && grabbing) reachObject(b, actor, handhold, grabbing)
+      }
     }
     if (passenger && carried) transport(b, carried, time, breath, liftOffset)
     if (spark?.visible) {

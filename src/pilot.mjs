@@ -85,6 +85,11 @@ export function pilotJournal(base) {
   return (
     '<article class="recording"><small>M2  /  LIGNE 07</small><h3>Le deuxième pilote</h3>' +
     '<p>En Survie classique solo, descendez au Fort et lisez la bande P sur le meuble à 7,5 m à l’est de l’ascenseur. Réarmez le poste central. Au fond de Joliette-Basse, R relaie le nom de Samia et attire les infectés. S protège son identité. Évacuez. Une nouvelle sortie permet de conserver l’autre témoignage.</p>' +
+    (base.nextPilot === 'relay'
+      ? '<p>Prochain vol en Survie classique · Samia a laissé une fréquence ouverte.</p>'
+      : base.nextPilot === 'seal'
+        ? '<p>Prochain vol en Survie classique · Un pli scellé vous attend chez Lina.</p>'
+        : '') +
     base.pilotLog
       .map(
         (id) =>
@@ -99,4 +104,42 @@ export function pilotJournal(base) {
       .join('') +
     '</article>'
   )
+}
+
+// Vol 07, écoute de la montée puis réponse à la sortie.
+// Independent from the new case on the ground, which can select the other ending.
+export function pilotFlight(g) {
+  const q = g.pilotFlight
+  if (!q || q.delivered) return
+  const samia = q.choice === 'relay'
+  if (g.phase === 'plane' && g.phaseTime > 0.18 && !q.stage) {
+    q.stage = 1
+    g.events.push({
+      type: 'radio',
+      text: samia
+        ? 'Samia · « Ici 07. Ma sœur a reconnu ma voix au Fort. Elle est vivante ! »'
+        : 'Lina · « Son nom reste secret. Un pli scellé t’attend à bord. »',
+    })
+  }
+  if (g.phase === 'drop' && q.stage < 2) {
+    q.stage = 2
+    q.response = samia
+      ? 'Samia · « Visuel sur toi. Au sol, ouvre la poche rouge du harnais. »'
+      : 'Lina · « Pas de balise. Deux antidotes dans la poche étanche. »'
+    g.events.push({ type: 'radio', text: q.response })
+  }
+}
+
+export function pilotLanding(g, magazine) {
+  const q = g.pilotFlight
+  if (!q || q.delivered || g.phase !== 'ground' || g.squad) return
+  q.delivered = true
+  const samia = q.choice === 'relay'
+  if (samia) g.player.reserve += magazine
+  else g.player.trauma.doses += 2
+  if (g.flightReport) g.flightReport.pilot = q.choice
+  g.events.push({
+    type: 'message',
+    text: samia ? 'Vol 07 · Samia · +' + magazine + ' munitions' : 'Vol 07 · Lina · +2 antidotes',
+  })
 }

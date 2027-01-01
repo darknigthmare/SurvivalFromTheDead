@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { approaches, deckPoint } from './earth-cycle.mjs'
 import { batch } from './world-batch.mjs'
 import { sign } from './paris-street.mjs'
 import { randomSource, paint } from './world-art.mjs'
@@ -33,7 +34,7 @@ function shoreline(b, data) {
   }
   for (const [, pts] of data.green) sheet(pts, 0.004, 0x84934a, 'rough')
   for (const [, pts] of data.water) sheet(pts, 0.011, 0x345962, '')
-  for (const [w, line] of data.bridges) {
+  for (const [w, line] of approaches(data.bridges, 'deck')) {
     const [[x, z], [u, v]] = line
     const len = Math.hypot(u - x, v - z)
     if (len < 2) continue
@@ -60,7 +61,7 @@ function directions(parent, textures, data, reverse) {
       const t = (k + 0.5) / n
       const x = p.x + (q.x - p.x) * t,
         z = p.z + (q.z - p.z) * t
-      if (x < data.left || x >= data.right) continue
+      if (x < data.left || x >= data.right || deckPoint(x, z)) continue
       const yaw = Math.atan2(p.z - q.z, q.x - p.x) + (reverse ? Math.PI : 0)
       for (const s of [-1, 1]) {
         const a = yaw + s * 0.67

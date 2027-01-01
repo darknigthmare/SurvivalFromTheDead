@@ -1,3 +1,4 @@
+import { compression } from './models-dressing.mjs'
 import { gesture } from './models-reach.mjs'
 import { Vector3 } from 'three'
 import { walkCapture } from './models-capture.mjs'
@@ -30,6 +31,7 @@ export function animateView({
   belt,
   rightHand,
 }) {
+  let dress
   const spec = gun.userData.spec
   const pistol = spec.family === 'pistol'
   const machine = spec.family === 'support'
@@ -37,6 +39,11 @@ export function animateView({
   const fist = new Vector3()
   const palm = new Vector3(-0.046, -0.061, gripZ)
   const wrist = new Vector3(-0.096, -0.101, gripZ + 0.055)
+  const lastGrip = new Vector3()
+  let releaseAt,
+    priorGrip = 0,
+    priorTwist = 0,
+    priorPhase = 0
   const contact = new Vector3(),
     target = new Vector3(),
     pivot = new Vector3()
@@ -82,14 +89,30 @@ export function animateView({
     survival,
     sightScale = 1,
     grabbing = 0,
+    gripPoint,
     phase = 0,
     medical = false,
+    treatment,
     reader = 0,
     twist = 0,
   } = {}) => {
     const resumed = previous == null || time < previous || time - previous > 0.35
     const dt = resumed ? 0 : time - previous
     previous = time
+    if (resumed || reload || melee) priorGrip = 0
+    if (gripPoint && grabbing) {
+      lastGrip.copy(gripPoint)
+      releaseAt = time
+      priorGrip = grabbing
+      priorTwist = twist
+      priorPhase = phase
+    } else if (!grabbing && priorGrip) {
+      grabbing = priorGrip * (1 - ramp(time - releaseAt, 0, 0.148))
+      twist = priorTwist
+      phase = priorPhase
+      gripPoint = lastGrip
+      if (!grabbing) priorGrip = 0
+    }
     const damping = dt ? 1 - Math.exp(-dt * 13) : 1
     if (resumed) {
       priorRecoil = 0
@@ -232,6 +255,10 @@ export function animateView({
       gun.rotation.y += horizontal
     }
     const lower = Math.max(grabbing, reader)
+    if (treatment || dress) {
+      if (!dress) dress = compression(gun, hand, support, dressing, gripZ)
+      if (treatment) gun.position.y -= 0.47 * grabbing
+    }
     gun.position.y -= lower * 0.16
     gun.position.x += lower * 0.11
     gun.rotation.z += lower * 0.28
@@ -296,6 +323,7 @@ export function animateView({
     const release = pump ? pulse(feed.phase, 0.06, 0.7, 1) * feed.reach * 0.39 : feed.bolt * 0.46
     const loose = Math.max(detach, release, brace, machine ? pulse(reload, 0.64, 0.73, 0.84) : 0)
     hand.morphTargetInfluences[0] = Math.min(1, loose)
+    hand.morphTargetInfluences[1] = 0
     hand.rotation.x += gripRoll * (1 - holdPart)
     contact.x -= 0.018 * detach
     if (brace > 0) {
@@ -323,6 +351,7 @@ export function animateView({
         medical ? -0.09 : -0.045 + y * 0.12,
         (medical ? -0.34 : -0.54) + z * 0.23,
       )
+      if (gripPoint) target.copy(gripPoint)
       target.sub(gun.position).applyQuaternion(support.quaternion.copy(gun.quaternion).invert())
       contact.lerp(target, grabbing)
       hand.rotation.set(
@@ -331,7 +360,9 @@ export function animateView({
         grabbing * (-0.35 - twist * 0.75),
       )
       hand.morphTargetInfluences[0] =
-        grabbing * (medical ? 0.32 : 0.94 - 0.58 * pulse(phase, 0.37, 0.55, 0.88))
+        grabbing *
+        (medical ? 0.32 : gripPoint ? 0.66 * (1 - grabbing) : 0.94 - 0.58 * pulse(phase, 0.37, 0.55, 0.88))
+      if (gripPoint) hand.morphTargetInfluences[1] = ramp(grabbing, 0.29, 1)
     }
     hand.position.copy(contact).sub(pivot.copy(palm).applyQuaternion(hand.quaternion))
     target.copy(wrist).applyQuaternion(hand.quaternion).add(hand.position)
@@ -363,6 +394,7 @@ export function animateView({
       lever.set(0.093, -0.035, 0.119).applyQuaternion(bolt.quaternion).add(bolt.position)
       rightHand.position.copy(lever).sub(fist).multiplyScalar(cycle)
     }
+    dress?.(treatment, grabbing)
     dot.visible = aim > 0.6 && hold < 0.08
     flash.visible = flashes && recoil > 0.68
     flash.rotation.z = time * 218

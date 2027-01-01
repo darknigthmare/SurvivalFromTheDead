@@ -1,4 +1,6 @@
-# Héberger une escouade 0.12
+# Héberger une escouade 0.13
+
+Pour deux serveurs HTTPS, consultez le [guide de jumelage Docker et de relève WSS](HEBERGEMENT-PAIRE.md). Il inclut un essai isolé de marché et d’extraction sans publication. Sur invitation, le [journal de Manhattan](MANHATTAN.md#le-passage-de-léquipe-suivante) accompagne le Poste Nord.
 
 Les parties à 16, 32, 64 ou 100 places concernent uniquement [Dernière vedette](DERNIERE-VEDETTE.md). Utilisez `node scripts/serve.mjs --service 16` ou la taille souhaitée avec le paquet multijoueur. Dans Compose, renseignez `JOUEURS=16`. Les modes historiques et le lanceur graphique gardent leurs propres capacités.
 
@@ -122,6 +124,7 @@ npm run smoke:voice
 node scripts/pact-smoke.mjs
 COOP_PACKAGE=dist-coop node scripts/ledger-smoke.mjs
 COOP_PACKAGE=dist-coop node scripts/standby-smoke.mjs --ledger
+node scripts/manhattan-smoke.mjs
 npm run smoke:scale
 COOP_PACKAGE=dist-coop npm run smoke:ferry
 COOP_PACKAGE=dist-coop npm run smoke:ferry -- 16 --retard

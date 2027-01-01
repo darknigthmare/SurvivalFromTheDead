@@ -107,11 +107,14 @@ export function expression(b, time, seed, strain, hurt, alarm, breath, sleep) {
 // Localized discolouration and skin sheen. Bind-space coordinates follow
 // deformation of the wounded region. No decals, screen-space masks or
 // per-frame changes to the shared geometry are needed.
-export function skinResponse(material, human, passenger = false) {
+export function skinResponse(material, human, passenger = false, serial = 0, kind) {
   const gaze = new Vector4(0, 0, 0, passenger ? 1 : 0)
   const stain = new Vector4(0, 0, 0, 0)
   const complexion = human ? 0 : 1
   material.onBeforeCompile = (shader) => {
+    shader.uniforms.decaySeed = {
+      value: human || passenger ? 0 : 1 + ((serial * 13 + kind.length * 7) % 89) * 0.173,
+    }
     shader.uniforms.gaze = { value: gaze }
     shader.uniforms.contactMark = { value: stain }
     shader.uniforms.exposedFace = { value: complexion }
@@ -122,7 +125,7 @@ export function skinResponse(material, human, passenger = false) {
         '#include <begin_vertex>\nrestPosition=position;',
       )
     shader.fragmentShader =
-      'varying vec3 restPosition;\nuniform vec4 contactMark;\nuniform vec4 gaze;\nuniform float exposedFace;\n' +
+      'varying vec3 restPosition;\nuniform vec4 contactMark;\nuniform vec4 gaze;\nuniform float exposedFace;\nuniform float decaySeed;\n' +
       shader.fragmentShader
         .replace(
           '#include <roughnessmap_fragment>',

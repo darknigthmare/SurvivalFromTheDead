@@ -1,5 +1,6 @@
 // Une partie par palier, deux vols, un serveur WSS --service hors du
 // processus de mesure. Le certificat de boucle locale n'est jamais publié.
+import { watchFerry } from './ferry-watch.mjs'
 import assert from 'node:assert/strict'
 import { spawn, execFileSync } from 'node:child_process'
 import { once } from 'node:events'
@@ -12,7 +13,11 @@ import { WebSocket } from 'ws'
 import { unpackFormation } from '../src/team-patch.mjs'
 
 const delayed = process.argv.includes('--retard')
-const target = process.argv.slice(2).find((a) => a !== '--retard')
+const wallOption = process.argv.find((a) => a.startsWith('--wall='))
+const seconds = Number(wallOption?.split('=')[1])
+if (wallOption && (!Number.isInteger(seconds) || seconds < 15 || seconds > 2700 || delayed))
+  throw Error('Prévoir 15 à 2700 secondes, sans retard simulé.')
+const target = process.argv.slice(2).find((a) => a !== '--retard' && a !== wallOption)
 if (target && !['16', '32', '64', '100'].includes(target)) throw Error('Palier 16, 32, 64 ou 100 requis')
 const root = mkdtempSync(join(tmpdir(), 'vedette-wss-'))
 const cert = join(root, 'test.crt')
@@ -33,6 +38,7 @@ async function measure(n, resume = false) {
       PORT: String(port),
       MASSILIA_ORIGIN: origin,
       MASSILIA_LEDGER: '',
+      MASSILIA_PEER: '',
       MASSILIA_DATA: dir,
       MASSILIA_RELAY: join(dir, 'Relais.massilia'),
       MASSILIA_CERT: cert,
@@ -60,6 +66,8 @@ async function measure(n, resume = false) {
       if (!invite) await wait(20)
     }
     assert.equal(Number(invite?.[2]), n)
+    if (wallOption)
+      return await watchFerry({ n, origin, ca, code: invite[1], key: invite[3], seconds, pid: host.pid })
     const begin = performance.now()
     const stride = n > 32 ? 8 : n > 8 ? 6 : 4
     for (let i = 0; i < n; i++) {
@@ -198,7 +206,7 @@ try {
   for (const n of [16, 32, 64, 100]) {
     if (target && target !== String(n)) continue
     await measure(n)
-    if (n === 16 || n === 100) await measure(n, true)
+    if (!wallOption && (n === 16 || n === 100)) await measure(n, true)
   }
 } finally {
   rmSync(root, { recursive: true, force: true })

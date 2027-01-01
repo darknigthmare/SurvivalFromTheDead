@@ -1,4 +1,4 @@
-# Survival From The Dead — Bible de jeu 0.12
+# Survival From The Dead — Bible de jeu 0.13
 
 ## La promesse
 
@@ -6,7 +6,7 @@ Un cargo se dépressurise au-dessus de Massilia. La caisse de secours est encore
 
 Le projet vise un FPS/TPS photoréaliste mêlant survie, extraction et battle royale. Les trois décisions qui portent le jeu sont le moment du saut, la manière d’orienter la horde et le moment de partir. Chaque option doit avoir une conséquence visible dans le monde.
 
-**Version jouable** — Massilia 0.12 propose 16 modes solo et trois opérations d’équipe. Le port, les Hautes-Terres, le métro, les douanes, l’Aiguille Blanche et les deux rives de Paris et Manhattan accueillent des expéditions de deux à quatre. Le Carrefour et Dernière vedette opposent deux camps. Terre 1:1 ajoute quatre secteurs solo sur le globe. Le fichier autonome permet de jouer en solo. Les parties réseau utilisent le serveur Node.js. Les essais locaux de 45 minutes accélérées ont couvert 16, 32, 64 et 100 connexions WSS. La cible de 25 à 45 minutes sur Internet avec des joueurs en solo, duo ou escouade reste à éprouver.
+**Version jouable** — Massilia 0.13 propose 16 modes solo et trois opérations d’équipe. Le port, les Hautes-Terres, le métro, les douanes, l’Aiguille Blanche et les deux rives de Paris et Manhattan accueillent des expéditions de deux à quatre. Le Carrefour et Dernière vedette opposent deux camps. Terre 1:1 ajoute quatre secteurs solo sur le globe. Le fichier autonome permet de jouer en solo. Les parties réseau utilisent le serveur Node.js. Les essais locaux de 45 minutes accélérées ont couvert 16, 32, 64 et 100 connexions WSS. La cible de 25 à 45 minutes sur Internet avec des joueurs en solo, duo ou escouade reste à éprouver.
 
 ## Un départ, deux formes de réussite
 
@@ -64,6 +64,10 @@ Les passagers de ML 218 et d’Aster 07 ralentissent en file, cèdent la priorit
 Les [horaires et trajets](SORTIES.md) détaillent les nouveaux départs. En surface, l’appel lance une défense de 8 s dans un rayon de 5 m. Sortir annule l’appel. La transmission déjà acquise reste valable pour cette partie. Le sas s’ouvre par étapes. L’intérieur du bunker reste hors du secteur jouable.
 
 ## Lire le monde en action
+
+Dans le [cargo de secours](AC130.md), les poutres de la soute, les filets, les caisses et les premières silhouettes fournissent l’échelle. Une unité représente un mètre. Le seuil, les collisions et la caméra dépendent du même gabarit. La géométrie intérieure est propre à Massilia. Le [choix du Vol 07](PILOTE.md) revient dans l’avion suivant. Samia confie une réserve de munitions et Lina fournit deux doses d’antidote au sol.
+
+Le poids qui bascule, les râles et le geste des [huit infectés](INFECTES.md) annoncent le danger. Le joueur peut esquiver, prendre un angle en se penchant, fermer un passage ou interrompre la frappe. Le [soin](SOINS.md) demande de rester à couvert. Changer de bras, couvrir un coéquipier ou sacrifier quelques secondes de progression sont des décisions visibles.
 
 Dès la soute, le [récepteur](DIEGESE.md) porte le cap, les soins, les munitions et l’ordre en cours. **I** lève la carte pendant que la partie continue. **E** choisit une fréquence. **I** rabat la carte et rend l’usage des objets. **L** permet une marche basse et discrète. Le regard privilégie une caisse quand plusieurs sont accessibles. Les mains, les leviers, les portes et les signaux sonores confirment les gestes. L’interface classique demeure disponible pour la lisibilité.
 
@@ -273,20 +277,24 @@ Deux extraits FAIR 1 fournissent des arcs de poignet et des variations de charge
 
 La montre, la radio, la carte, le sac et les postes du refuge ancrent l’interface dans le monde. Le HUD complète ces repères avec du texte et des symboles. Les réglages couvrent champ de vision, sensibilité, mouvement de caméra, contrastes, flashs, radar, aide et touches. Les sous-titres indiquent où les pas, les tirs et les chocs ont été entendus, même avec le son coupé. Les trois palettes tactiques ciblent la protanopie, la deutéranopie et la tritanopie. La séparation directionnelle, les réflexions et le filtrage des obstacles sont testés dans le moteur Web Audio. Leur lisibilité pour les personnes concernées reste à évaluer.
 
+À [Tokyo](TOKYO.md), l’embarquement à la voie 3 fait entrer dans trois voitures. Les survivants qui ont économisé leurs munitions pendant l’approche disposent de plus de marge pour contenir l’infection avant la bifurcation. Le choix du refuge ou du triage mène à un seul règlement en Y.
+
+À [Manhattan](MANHATTAN.md), les Remnants laissent au prochain groupe une trace du repli effectué en équipe sur invitation. À [Utrecht](TERRE.md), les ponts sur les canaux rendent la continuité d’un parcours de onze kilomètres dépendante de la position du vélo, de la rive atteinte et de l’état du tablier.
+
 ## Périmètre actuel et suite de la conception
 
-| Chantier | Jouable ou vérifié dans Massilia 0.12 | Travail restant |
+| Chantier | Jouable ou vérifié dans Massilia 0.13 | Travail restant |
 | --- | --- | --- |
-| Vol contaminé | Trois cabines jouables, foule, sauvetages, seuil animé, parachute orientable, huit toits. | Affiner l’évitement aux portes, les visages et la turbulence en conditions extrêmes. |
+| Vol contaminé | Cargo métrique, trois cabines jouables, foule, sauvetages, seuil animé, parachute orientable, huit toits. | Affiner l’évitement aux portes, les visages et la turbulence en conditions extrêmes. |
 | Pression régionale | Six axes, odeurs, météo, escaliers, débris, étages et galeries. [Patrouilles](PATROUILLES.md) d’une heure, deux reprises, crue et échanges hors champ. | Étendre les objectifs aux autres décors. Les conflits hors champ préservent les blessures sans dégâts à distance. |
-| Évacuations | Six issues du port, Dernière vedette à deux camps, Paris à deux rives. | Prolonger le départ animé du ponton par une traversée jouable. |
-| Survie et coopération | Ambulance, civière, écoute seule et filtres individuels ou par camp. | Élargir les trêves du ponton et tester la modération en environnement distant. |
+| Évacuations | Trajet à bord à Tokyo, six issues du port, Dernière vedette à deux camps, Paris à deux rives. | Prolonger le départ animé du ponton par une traversée jouable. |
+| Survie et coopération | Pansement latéralisé, ambulance, civière, écoute seule et filtres individuels ou par camp. | Élargir les trêves du ponton et tester la modération en environnement distant. |
 | Refuge | Neuf insignes, trois carrières et quatre dépôts, marché privé et stand de contrôle. | Partager les effets de quartier entre postes. |
-| Persistance | Réserve locale, casier sur l’hôte, reçus de partie et assurance solo. | Tester le [registre POSIX](REGISTRE.md) sur hôtes distants et restaurer après perte du volume. |
-| Réseau | Relève jumelée, WSS local avec proxy, mesures jusqu’à 100 connexions dans un salon. | Domaine public, certificat et partie Internet de 45 minutes sous charge. |
-| Identité et histoire | Ancien sac, sept témoins, trois bandes et trois chapitres sur Noor et Jules. | Développer les conséquences des choix du deuxième pilote pour les factions. |
+| Persistance | Accès de Manhattan, sauvegarde du vélo et des ponts, réserve locale, casier sur l’hôte, reçus de partie et assurance solo. | Tester le [registre POSIX](REGISTRE.md) sur hôtes distants et restaurer après perte du volume. |
+| Réseau | [Relève WSS](HEBERGEMENT-PAIRE.md) et reprise du journal après coupure, mesures jusqu’à 100 connexions dans un salon. | Domaine public, certificat et partie Internet de 45 minutes sous charge. |
+| Identité et histoire | Samia ou Lina au vol suivant, ancien sac, sept témoins, trois bandes et trois chapitres sur Noor et Jules. | Développer les conséquences des choix du deuxième pilote pour les factions. |
 | Géographie | Quatre secteurs métriques reliés à Earth Centralisations. | Étendre le relief de Monaco, la traversée d’Utrecht et les intérieurs de Manhattan à d’autres secteurs. |
-| Réalisme | Matériaux, personnages, nuages volumétriques et gestes de manipulation procéduraux. | Capture dédiée du rechargement et du portage, détails de très près, éclairage et mesures sur trois GPU physiques. |
+| Réalisme | Attaques articulées, lésions, appui latéral, terminal agrandi et poignées animées. | Capture dédiée du rechargement et du portage, détails de très près, éclairage et mesures sur trois GPU physiques. |
 
 **Factions.** Last Horizon coordonne les évacuations. Continuity revendique l’autorité gouvernementale. Les Remnants protègent les civils et disputent le Poste central à Black Meridian. Genesis, Hollow et les Free Runners apportent trois points de vue sur le même signal.
 

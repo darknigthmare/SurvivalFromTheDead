@@ -106,7 +106,7 @@ try {
       window.seen = []
       CanvasRenderingContext2D.prototype.fillText = function (text, ...args) {
         // Le terminal écrit sur sa propre texture, le mode classique sur le HUD.
-        if (/REFUGE|VOL CONTAMINÉ|Rejoignez une balise|PV/.test(text)) window.seen.push(text)
+        if (/REFUGE|AC-130J|Rejoignez une balise|PV/.test(text)) window.seen.push(text)
         return original.call(this, text, ...args)
       }
     })
@@ -153,7 +153,7 @@ try {
   }
   await Promise.all(
     players.map(async ({ page, states }, slot) => {
-      await page.waitForFunction(() => window.seen.includes('VOL CONTAMINÉ'), null, { timeout: 90000 })
+      await page.waitForFunction(() => window.seen.includes('AC-130J'), null, { timeout: 90000 })
       assert.equal(states[0].id, slot)
       assert.equal(states[0].mates, 1)
       assert.equal(states[0].gate, 1)
