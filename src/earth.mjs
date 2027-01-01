@@ -2,6 +2,8 @@ import { clear, distance, navigator } from './sim-space.mjs'
 import { spawn, safeSpawn } from './sim-actors.mjs'
 import { placeCrate } from './sim-supplies.mjs'
 import { loot } from './match.mjs'
+import { initTrail, followTrail, trailTarget } from './earth-trail.mjs'
+import { datum } from './earth-altitude.mjs'
 import { earthSpace, site } from './earth-space.mjs'
 export function earthPosts(map) {
   const pos = (u, v) => map.street(u * map.r, v * map.r)
@@ -38,9 +40,14 @@ export function landEarth(g) {
   // À la réception, préserver le regard si la rue est libre. Près d’un mur
   // proposer l’axe dégagé le plus proche du regard de la descente.
   const p = g.player
+  if (g.earth.id === 'utrecht') initTrail(g)
+  if (g.baseSpace.ground) {
+    p.y = g.baseSpace.ground(p.x, p.z)
+    g.earth.altitude = Math.round((p.y + datum) * 10) / 10
+  }
   for (let j = 0; j <= 32; j++) {
     const yaw = p.yaw + (Math.ceil(j / 2) * (j % 2 ? 1 : -1) * Math.PI) / 16
-    if (clear(p, { x: p.x - 12 * Math.sin(yaw), z: p.z - 12 * Math.cos(yaw) }, 1, 1, 0.32, g)) {
+    if (clear(p, { x: p.x - 12 * Math.sin(yaw), z: p.z - 12 * Math.cos(yaw) }, p.y + 1, p.y + 1, 0.32, g)) {
       p.yaw = yaw
       break
     }
@@ -63,10 +70,14 @@ export function landEarth(g) {
     if (safeSpawn(g, p, 14)) spawn(g, 'walker', p)
     placeCrate(g, 'supply', g.baseSpace.street(x + 6, z + 8))
   }
-  say(g, 'Relais Terre · Deux postes sur trois. A soigne, B coupe la sirène, C rapporte plus.')
+  if (g.earth.trail) say(g, 'Utrecht · T0 lance la traversée. A, B ou C pour évacuer.')
+  else if (g.operation !== 'nyc')
+    say(g, 'Relais Terre · Deux postes sur trois. A soigne, B coupe la sirène, C rapporte plus.')
 }
 export function targetEarth(g) {
   const q = g.earth
+  const target = trailTarget(q)
+  if (target && !g.extraction) return target
   if (q.recovered.length >= 2) return q.posts[3]
   return q.posts
     .slice(0, 3)
@@ -79,6 +90,22 @@ export function earthGoal(g) {
   if (g.extraction) return 'Tenez la zone · ' + Math.ceil((1 - g.extraction.progress) * 8) + ' s'
   const heading = Math.round((Math.atan2(goal.x - g.player.x, g.player.z - goal.z) * 4) / Math.PI)
   const cardinal = ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'][(heading + 8) % 8]
+  if (q.trail && !q.trail.started && g.phaseTime < 9 && !q.recovered.length)
+    return 'T0 · Traversée ouest 5,2 km   /   A B C · Mission courte'
+  if (trailTarget(q)) {
+    return (
+      goal.code +
+      ' · ' +
+      cardinal +
+      ' · ' +
+      Math.ceil(distance(g.player, goal)) +
+      ' m · ' +
+      q.trail.leg +
+      ' · ' +
+      Math.round(q.trail.distance) +
+      ' m'
+    )
+  }
   return (
     q.recovered.length +
     '/3  ·  ' +
@@ -106,6 +133,7 @@ export function stepEarth(g, input, dt, pickup, distraction) {
     } else if ((g.extraction.progress += dt / 8) >= 1 - 1e-8) return 'extracted'
     return
   }
+  if (q.trail && followTrail(g, input, intercept)) return
   const station = q.posts.find((v) => !q.recovered.includes(v.code) && reach(v, v.code === 'X' ? 5 : 3))
   if (station) {
     const { code, name, reward } = station

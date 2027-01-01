@@ -152,6 +152,10 @@ export function createActor(kind, variant = 0, weapon, airborne = false) {
     hp,
     pitch = 0,
     reload = 0,
+    grabbing = 0,
+    phase = 0,
+    medical = false,
+    crouch = 0,
     ammo,
     melee = 0,
     dead = 0,
@@ -247,11 +251,14 @@ export function createActor(kind, variant = 0, weapon, airborne = false) {
     const airborne = human && !parkour && !carried && !riding ? ramp(jumpHeight, 0.015, 0.47) : 0
     const punch = ramp(attack)
     const strain = shambler ? 0.16 : stalker ? 0.35 : fast ? 0.255 : human ? 0.043 : brute ? 0.14 : 0.112
-    const slouch = mix(strain + pace * 0.055 + charge * 0.19 + vault * 0.44, 0.73, curled)
-    const pelvis = mix(0.867 - pace * (0.052 + 0.047 * run) + lift * (0.035 + 0.034 * run), 0.344, curled)
+    const bent = human && !carried && !riding && !dead && !parkour?.busy ? crouch : 0
+    const slouch = 0.27 * bent + mix(strain + pace * 0.055 + charge * 0.19 + vault * 0.44, 0.73, curled)
+    const pelvis =
+      -0.39 * bent + mix(0.867 - pace * (0.052 + 0.047 * run) + lift * (0.035 + 0.034 * run), 0.344, curled)
     b.root.rotation.set(0, 0, 0)
     b.root.position.set(0, 0, 0)
     b.hips.position.set(-walk * 0.013, pelvis + breath * 0.003, curled * 0.173)
+    b.hips.position.z += 0.122 * bent
     b.hips.position.y -= 0.044 * limp + 0.022 * kick + 0.02 * legInjury
     b.hips.rotation.set(
       0,
@@ -346,7 +353,7 @@ export function createActor(kind, variant = 0, weapon, airborne = false) {
         0.132 * heelStrike - 0.346 * toeOff - (0.208 + 0.737 * run) * rising * pace - 0.254 * airborne
       const liftToContact = 0.078 * heelStrike * 0.13 + 0.194 * toeOff * 0.273
       const footZ =
-        mix(leading * forward + 0.006, -0.321 + s * 0.053, curled) -
+        mix(leading * forward + 0.006 - 0.122 * bent + 0.14 * s * bent, -0.321 + s * 0.053, curled) -
         vault * (s === 1 ? 0.35 : 0.18) -
         s * 0.125 * airborne
       const footY =
@@ -357,7 +364,8 @@ export function createActor(kind, variant = 0, weapon, airborne = false) {
         airborne * (s === 1 ? 0.183 : 0.073)
       // Account for hip roll and yaw before locking each foot to the ground.
       const dy = b.hips.position.y - 0.001 - footY + s * 0.091 * Math.sin(b.hips.rotation.z)
-      const footX = s * (0.023 + 0.085 * curled + 0.035 * vault) - leading * lateral - b.hips.position.x
+      const footX =
+        s * (0.023 + 0.072 * bent + 0.085 * curled + 0.035 * vault) - leading * lateral - b.hips.position.x
       foot(
         b,
         s,
@@ -489,7 +497,7 @@ export function createActor(kind, variant = 0, weapon, airborne = false) {
       if (carried) transport(b, carried, time, breath, liftOffset)
       else if (riding && !dead) ride(b, breath, speed, pitch)
       else if (parkour?.busy) mantle(b, actor, parkour)
-      else supportHand(b, feed, weapon)
+      else supportHand(b, feed, weapon, grabbing, phase, medical)
     }
     if (passenger && carried) transport(b, carried, time, breath, liftOffset)
     if (spark?.visible) {

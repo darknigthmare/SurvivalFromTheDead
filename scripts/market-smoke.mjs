@@ -13,6 +13,7 @@ const server = spawn(process.execPath, ['scripts/serve.mjs', '--listen', '--no-b
   cwd: process.env.COOP_PACKAGE || process.cwd(),
   env: {
     ...process.env,
+    MASSILIA_LEDGER: '',
     MASSILIA_DATA: dir,
     MASSILIA_RELAY: join(dir, 'test.massilia'),
     HOST: '127.0.0.1',
@@ -72,8 +73,18 @@ try {
   await b.click('[data-lot]')
   await b.locator('.post-summary').filter({ hasText: '195 CR' }).waitFor()
   assert.ok((await b.textContent('.post-info')).includes('Pièces ×2'))
+  await b.getByText('Mes derniers reçus', { exact: false }).click()
+  await b
+    .locator('#market details p')
+    .filter({ hasText: /^Achat · Pièces × 2 · −55 CR/ })
+    .waitFor()
   await a.click('#refreshMarket')
   await a.locator('.post-summary').filter({ hasText: '305 CR' }).waitFor()
+  await a.getByText('Mes derniers reçus', { exact: false }).click()
+  await a
+    .locator('#market details p')
+    .filter({ hasText: /^Vente · Pièces × 2 · \+55 CR/ })
+    .waitFor()
   await a.click('#newPair')
   const privateCode = await a.locator('#market p strong').innerText()
   await b.fill('#linkCode', privateCode)

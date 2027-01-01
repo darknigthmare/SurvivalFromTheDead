@@ -1,7 +1,21 @@
 import data from './art/earth.json' with { type: 'json' }
+import west from './art/earth-west.json' with { type: 'json' }
+import { corridorSpace } from './earth-stream.mjs'
+import { terrain, ground, barriers, hitsCeiling, stairBlock } from './earth-altitude.mjs'
 export const { cities, world } = data
+Object.assign(cities.utrecht.tiles, west.tiles)
 export const site = (key) => (Object.hasOwn(cities, key) ? key : 'nyc')
 export function coordinates(city, p) {
+  if (city === cities.utrecht) {
+    const n = Math.max(0, Math.min(west.anchors.length - 2, Math.floor((p.x - west.west) / 135)))
+    const [x, lon, lat, lean] = west.anchors[n],
+      next = west.anchors[n + 1],
+      t = (p.x - x) / 135
+    return {
+      lat: lat + (next[2] - lat) * t + p.z * city.scale[1],
+      lon: lon + (next[1] - lon) * t + (lean + (next[3] - lean) * t) * p.z,
+    }
+  }
   // Dérivées locales calculées par le SDK à la compilation. Le négatif Z pointe vers le nord.
   return { lat: city.lat + p.z * city.scale[1], lon: city.lon + p.x * city.scale[0] }
 }
@@ -19,12 +33,18 @@ const cache = new Map()
 export function earthSpace(key) {
   key = site(key)
   if (cache.has(key)) return cache.get(key)
+  if (key === 'utrecht') {
+    const map = corridorSpace(cities.utrecht, west)
+    cache.set(key, map)
+    return map
+  }
+  const monaco = key === 'monaco'
   const city = cities[key],
     r = city.extent,
     w = 2 * r + 1,
     n = w * w,
     s = 4 * r + 1,
-    mask = new Uint8Array(s * s)
+    mask = monaco ? new Uint16Array(s * s) : new Uint8Array(s * s)
   const cell = (x, z) => Math.round((z + r) * 2) * s + Math.round((x + r) * 2)
   function raster(pts, h) {
     const zz = pts.map((p) => p[1])
@@ -49,9 +69,17 @@ export function earthSpace(key) {
       }
     }
   }
-  city.houses.forEach(([l, p], i) => raster(p, Math.ceil(heightOf(l, i))))
+  city.houses.forEach(([l, p], i) => {
+    const roof = monaco ? Math.max(...p.map((v) => terrain(...v))) : 0
+    raster(p, Math.ceil(heightOf(l, i) + roof + (monaco ? 128 : 0)))
+  })
+  if (monaco)
+    for (const [h, ring] of barriers) {
+      raster(ring, Math.ceil(Math.max(...ring.map((v) => ground(...v))) + 128 + h))
+    }
   const solid = (x, z, pad = 0, h = 0) => {
     if (Math.max(Math.abs(x), Math.abs(z)) + pad >= r) return true
+    if (monaco && stairBlock(x, z, pad, h)) return true
     if (!pad) return mask[cell(x, z)] > h
     for (const dx of [-pad, 0, pad])
       for (const dz of [-pad, 0, pad]) if (mask[cell(x + dx, z + dz)] > h) return true
@@ -111,10 +139,20 @@ export function earthSpace(key) {
   function visible(a, b, h, k, pad = 0) {
     const dx = b.x - a.x,
       dz = b.z - a.z
-    const steps = Math.max(1, Math.ceil(Math.max(Math.abs(dx), Math.abs(dz)) * 3))
+    const steps = Math.max(
+      1,
+      Math.ceil(Math.max(Math.abs(dx), Math.abs(dz), monaco ? Math.abs(k - h) : 0) * 3),
+    )
     for (let j = 0; j <= steps; j++) {
       const t = j / steps
-      if (solid(a.x + t * dx, a.z + t * dz, pad, h + (k - h) * t)) return false
+      const x = a.x + t * dx,
+        z = a.z + t * dz
+      let y = h + (k - h) * t
+      if (monaco && (h || k)) {
+        if (y < ground(x, z) - 0.06 || hitsCeiling(x, z, y)) return false
+        y += 128
+      }
+      if (solid(x, z, pad, y)) return false
     }
     return true
   }
@@ -156,6 +194,7 @@ export function earthSpace(key) {
     }
   }
   const map = { city, street, visible, navigate, solid, road, r, boxes: [], cells: [] }
+  if (monaco) map.ground = ground
   cache.set(key, map)
   return map
 }

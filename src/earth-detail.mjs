@@ -224,11 +224,22 @@ export function streetFronts(parent, b, map, key, economy) {
     if (!cells.has(id)) {
       const group = new T.Group()
       parent.add(group)
-      cells.set(id, { group, X, Z, tools: batch(group, {}) })
+      // On the long route defer small 3D trim until the cell enters
+      // walking range. Store local metre offsets, not transform matrices.
+      const rows = map.stream ? [] : null
+      if (rows) group.position.set(X, 0, Z)
+      const tools = rows
+        ? {
+            box(x, y, z, ...args) {
+              rows.push([x - X, y, z - Z, ...args])
+            },
+          }
+        : batch(group, {})
+      cells.set(id, { group, X, Z, tools, rows })
     }
     return cells.get(id).tools
   }
-  function wall(x, z, yaw, w, h, i, j, tint) {
+  function wall(x, z, yaw, w, h, i, j, tint, base = 0) {
     const nx = Math.sin(yaw),
       nz = Math.cos(yaw)
     const seed = i * 3149 + j * 179
@@ -242,7 +253,7 @@ export function streetFronts(parent, b, map, key, economy) {
     const floors = Math.max(1, Math.round((h - height) / 3.12))
     b.wall(
       x,
-      (h + height) * 0.5,
+      base + (h + height) * 0.5,
       z,
       w,
       h - height,
@@ -259,7 +270,7 @@ export function streetFronts(parent, b, map, key, economy) {
     const span = w / shops
     const relief = cellAt(x, z)
     const part = (dx, y, d, W, H, D, tone, tilt = 0) =>
-      relief.box(x + dx * nz + d * nx, y, z - dx * nx + d * nz, W, H, D, tone, yaw, tilt)
+      relief.box(x + dx * nz + d * nx, y + base, z - dx * nx + d * nz, W, H, D, tone, yaw, tilt)
     const trim = key === 'monaco' ? 0xeacba5 : key === 'utrecht' ? 0xdfc9b9 : 0xbba18d
     part(0, height + 0.02, 0.08, w + 0.08, 0.23, 0.36, trim)
     part(0, h - 0.19, 0.06, w + 0.06, 0.3, 0.34, 0x645b55)
@@ -275,7 +286,7 @@ export function streetFronts(parent, b, map, key, economy) {
       if ((seed + k) % 4 === 0 && (shops > 1 || w < 4.2)) {
         b.wall(
           x + nz * dx,
-          height * 0.5,
+          base + height * 0.5,
           z - nx * dx,
           span + 0.006,
           height,
@@ -293,7 +304,7 @@ export function streetFronts(parent, b, map, key, economy) {
       }
       b.wall(
         x + nz * dx,
-        height * 0.5,
+        base + height * 0.5,
         z - nx * dx,
         span + 0.006,
         height,
@@ -357,14 +368,24 @@ export function streetFronts(parent, b, map, key, economy) {
   }
   function finish() {
     for (const cell of cells.values()) {
+      if (cell.rows) continue
       cell.tools.flush()
       delete cell.tools
       for (const obj of cell.group.children) obj.castShadow = false
     }
     return (g) => {
-      for (const { X, Z, group } of cells.values()) {
+      for (const cell of cells.values()) {
+        const { X, Z, group } = cell
         group.visible =
           g.phase === 'earth' && Math.hypot(X - g.player.x, Z - g.player.z) < (economy ? 83 : 112)
+        if (group.visible && cell.rows) {
+          const details = batch(group, {})
+          for (const row of cell.rows) details.box(...row)
+          details.flush()
+          for (const obj of group.children) obj.castShadow = false
+          delete cell.rows
+          delete cell.tools
+        }
       }
     }
   }

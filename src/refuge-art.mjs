@@ -1,3 +1,4 @@
+import { pilotArchive } from './pilot-art.mjs'
 import { annex } from './hangar-art.mjs'
 import * as T from 'three'
 import { batch } from './world-batch.mjs'
@@ -678,6 +679,7 @@ export function createShelter(scene, fixtures, target) {
   range(b)
   const refreshBay = annex(root, maps, random)
   const refreshBoard = workshop(root, maps, b)
+  const archive = pilotArchive(root, maps)
   b.flush()
   finishMetal(room, maps)
   for (const obj of room.children) {
@@ -755,6 +757,7 @@ export function createShelter(scene, fixtures, target) {
   function update(time, phase, extraction, game) {
     refreshBay(game)
     refreshBoard(game?.base)
+    archive(game)
     const series = game?.range?.series
     const refresh = previousSeries !== series || previousShots !== game?.shots
     previousSeries = series

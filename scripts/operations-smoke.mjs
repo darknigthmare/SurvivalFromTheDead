@@ -25,6 +25,7 @@ async function start(n, dir) {
     cwd: process.env.COOP_PACKAGE || process.cwd(),
     env: {
       ...process.env,
+      MASSILIA_LEDGER: '',
       MASSILIA_DATA: join(root, dir),
       MASSILIA_RELAY: join(root, dir, 'Relais.massilia'),
       PORT: '0',

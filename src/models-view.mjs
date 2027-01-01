@@ -1,3 +1,4 @@
+import { gesture } from './models-reach.mjs'
 import { Vector3 } from 'three'
 import { walkCapture } from './models-capture.mjs'
 import { braced } from './armory.mjs'
@@ -18,6 +19,7 @@ export function animateView({
   eject,
   support,
   hand,
+  dressing,
   gripZ,
   attachmentZ,
   bipod,
@@ -79,6 +81,11 @@ export function animateView({
     trauma,
     survival,
     sightScale = 1,
+    grabbing = 0,
+    phase = 0,
+    medical = false,
+    reader = 0,
+    twist = 0,
   } = {}) => {
     const resumed = previous == null || time < previous || time - previous > 0.35
     const dt = resumed ? 0 : time - previous
@@ -224,6 +231,11 @@ export function animateView({
       gun.rotation.x += vertical
       gun.rotation.y += horizontal
     }
+    const lower = Math.max(grabbing, reader)
+    gun.position.y -= lower * 0.16
+    gun.position.x += lower * 0.11
+    gun.rotation.z += lower * 0.28
+    gun.rotation.x -= lower * 0.31
     const grip = feed.grasp
     if (pump) {
       // A shotgun is fed from below. Insertions repeat during the reload
@@ -291,6 +303,35 @@ export function animateView({
       target.sub(gun.position).applyQuaternion(support.quaternion.copy(gun.quaternion).invert())
       contact.lerp(target, brace)
       hand.rotation.set(-0.044 * brace, 0.694 * brace, -0.457 * brace)
+    }
+    // Add captured elbow and wrist motion only in free space. On the
+    // magazine, breech and pump the fingers must stay at the hard points.
+    if (detach && !pump) {
+      const t = reload < 0.44 ? grip : 1 - grip
+      contact.x += detach * gesture('mag', t, 0) * 0.042
+      contact.y += detach * gesture('mag', t, 1) * 0.033
+      contact.z += detach * gesture('mag', t, 2) * 0.034
+      hand.rotation.z += detach * gesture('mag', t, 5) * 0.24
+    }
+    dressing.visible = !!(medical && grabbing > 0.34)
+    if (grabbing) {
+      const x = gesture('reach', phase, 0),
+        y = gesture('reach', phase, 1),
+        z = gesture('reach', phase, 2)
+      target.set(
+        medical ? -0.115 + 0.089 * twist : -0.052 + x * 0.32,
+        medical ? -0.09 : -0.045 + y * 0.12,
+        (medical ? -0.34 : -0.54) + z * 0.23,
+      )
+      target.sub(gun.position).applyQuaternion(support.quaternion.copy(gun.quaternion).invert())
+      contact.lerp(target, grabbing)
+      hand.rotation.set(
+        grabbing * (medical ? 0.2 : -0.18),
+        grabbing * (0.63 + gesture('reach', phase, 5) * 0.7),
+        grabbing * (-0.35 - twist * 0.75),
+      )
+      hand.morphTargetInfluences[0] =
+        grabbing * (medical ? 0.32 : 0.94 - 0.58 * pulse(phase, 0.37, 0.55, 0.88))
     }
     hand.position.copy(contact).sub(pivot.copy(palm).applyQuaternion(hand.quaternion))
     target.copy(wrist).applyQuaternion(hand.quaternion).add(hand.position)

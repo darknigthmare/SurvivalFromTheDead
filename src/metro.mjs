@@ -1,3 +1,4 @@
+import { pilotAction, pilotRadio, pilotTarget } from './pilot.mjs'
 import { tunnelMap, runGoal, brakeAction, brakeStep } from './metro-tunnel.mjs'
 import { returnInfected } from './identity.mjs'
 import { movement, combat, distraction } from './simulation.mjs'
@@ -239,6 +240,11 @@ export function metroGoal(g) {
       ? 'Tenez le quai · Rame dans ' + left + ' s'
       : 'Embarquement · ' + Math.ceil(8 * (1 - g.extraction.progress)) + ' s'
   }
+  const onboard = pilotTarget(g)
+  if (onboard && (p.x < -38 || g.pilot.played) && !g.pilot.choice) {
+    if (g.pilot.played && m.power) return 'Vol 07 · Joliette-Basse · R diffuser ou S sceller'
+    return 'Vol 07 · ' + onboard.code + ' ' + onboard.name + ' · ' + Math.ceil(distance(p, onboard)) + ' m'
+  }
   if (p.z > 16.2) {
     if (!m.backup) return 'Joliette-Basse · Groupe de secours · ' + Math.ceil(distance(p, joliette)) + ' m'
     return 'Retour par le dépôt A ou B'
@@ -327,6 +333,7 @@ export function actions(g, input, transport = false) {
     }
     return
   }
+  if (!g.squad && pilotAction(g, input)) return
   const bag = !g.squad && g.crates.find((c) => c.identity && near(g, c, 1.55))
   if (bag) return input.use ? lootCache(g, bag) : prompt(g, 'Reprendre mon ancien sac')
   if (!g.squad)
@@ -449,6 +456,7 @@ export function stepMetro(g, input, dt) {
     finish(g, 'dead')
     return true
   }
+  pilotRadio(g)
   actions(g, input)
   if (g.phase !== 'metro') return true
   metroFight(g, input, dt)

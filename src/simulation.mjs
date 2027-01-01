@@ -1,3 +1,6 @@
+import { stance, eyeLine, low } from './stance.mjs'
+import { focusedCase } from './search.mjs'
+import { flyTokyo, landTokyo, stepTokyo } from './tokyo.mjs'
 import { recordExit } from './exit-path.mjs'
 import { INTRO, rollFilm, prepareJump, flightPath, expressPose, fly } from './halo.mjs'
 import { rendezvous } from './evac-layout.mjs'
@@ -11,6 +14,7 @@ import { reveal, staminaRecovery } from './survival.mjs'
 import { initialRoutes, portAction, stepRoutes } from './evac-routes.mjs'
 import { hospitalTransfer, openChannel, followContact, helpContact } from './channels.mjs'
 import { flyEarth, landEarth, stepEarth } from './earth.mjs'
+import { earthGravity } from './earth-altitude.mjs'
 import { flyParis, landParis, stepParis } from './paris.mjs'
 import { flyAlps, landAlps, stepAlps, alpineSight } from './alps.mjs'
 import { stepHeights } from './heights.mjs'
@@ -100,6 +104,7 @@ export function createGame({
     nextId: 0,
     rivals: [
       'earth',
+      'tokyo',
       'paris',
       'alps',
       'horde',
@@ -199,6 +204,7 @@ function deploy(g) {
     cooldown: 0,
   })
   if (g.mode === 'earth') flyEarth(g)
+  if (g.mode === 'tokyo') flyTokyo(g)
   if (g.mode === 'paris') flyParis(g)
   if (g.mode === 'alps') flyAlps(g)
   prepareJump(g, p)
@@ -221,6 +227,11 @@ function land(g) {
   emit(g, 'land')
   if (g.earth) {
     landEarth(g)
+    approach(g)
+    return
+  }
+  if (g.tokyo) {
+    landTokyo(g)
     approach(g)
     return
   }
@@ -328,7 +339,13 @@ function finish(g, outcome) {
   const p = g.player
   if (g.phase === 'plane') recordFlight(g, true)
   // A death in the cabin occurs before the match's ground settlement phase.
-  if (g.phase === 'ground' || g.phase === 'alps' || g.phase === 'paris' || g.phase === 'earth')
+  if (
+    g.phase === 'ground' ||
+    g.phase === 'alps' ||
+    g.phase === 'tokyo' ||
+    g.phase === 'paris' ||
+    g.phase === 'earth'
+  )
     settle(g.match, SELF, outcome === 'dead' ? 'dead' : 'extracted')
   if (outcome === 'dead') g.deathSite = g.phase
   g.outcome = outcome
@@ -346,7 +363,8 @@ function movement(g, input, dt) {
   const length = Math.max(1, Math.hypot(forward, right))
   const sprint =
     input.sprint && !input.aim && !input.fire && forward > 0 && !p.exhausted && !p.trauma?.fracture
-  let speed = sprint ? 7.4 : input.aim ? 2.5 : 4.5
+  const lowered = stance(g, p, input, dt)
+  let speed = (sprint ? 7.4 : input.aim ? 2.5 : 4.5) * (1 - 0.59 * lowered)
   if (p.trauma?.fracture) speed *= 0.72
   if (g.phase === 'ground' && g.flood && !p.y) speed *= 1 - 0.38 * floodAt(g, p.x, p.z)
   if (g.phase === 'ground' && !p.y) {
@@ -382,6 +400,7 @@ function movement(g, input, dt) {
     }
     expressPose(g, p)
     if (p.y <= 0) land(g)
+    else if (g.earth && g.baseSpace.ground) p.y += g.baseSpace.ground(p.x, p.z)
     return
   }
   if (g.phase === 'ground' && parkour(g, input, dt, dx, dz)) return
@@ -395,7 +414,9 @@ function movement(g, input, dt) {
   p.stamina = clamp(p.stamina + (sprint && p.speed > 0 ? -16 : regeneration) * dt, 0, 100)
   if (!p.stamina) p.exhausted = true
   if (p.stamina > 25) p.exhausted = false
+  if (g.phase === 'earth' && g.baseSpace.ground) return earthGravity(g, input, dt)
   if (
+    g.phase === 'tokyo' ||
     g.phase === 'paris' ||
     g.phase === 'earth' ||
     g.phase === 'ground' ||
@@ -415,7 +436,7 @@ function movement(g, input, dt) {
 
 export function traceShot(g, yaw, pitch, gun, excluded) {
   const p = g.player
-  const eye = p.y + 1.6
+  const eye = p.y + eyeLine(p)
   const sx = Math.sin(yaw),
     cz = Math.cos(yaw)
   const slope = Math.tan(pitch)
@@ -429,8 +450,9 @@ export function traceShot(g, yaw, pitch, gun, excluded) {
     if (depth <= 0 || depth >= nearest) continue
     const y = eye + slope * depth
     const localY = y - a.y
-    if (localY < 0 || localY > a.height + 0.04) continue
-    const head = localY >= a.height * 0.82
+    const height = a.height - 0.42 * low(a)
+    if (localY < 0 || localY > height + 0.04) continue
+    const head = localY >= height - 0.18 * a.height
     const radius = a.radius * (head ? 0.8 : 1)
     if (Math.abs(x * cz - z * sx) > radius) continue
     const point = { x: p.x - sx * depth, y, z: p.z - cz * depth }
@@ -438,7 +460,8 @@ export function traceShot(g, yaw, pitch, gun, excluded) {
     if (g.alps && !alpineSight(g, p, point, eye, y)) continue
     if (g.flight && !clear(p, point, eye, y, 0, g)) continue
     if (
-      (g.phase === 'paris' ||
+      (g.phase === 'tokyo' ||
+        g.phase === 'paris' ||
         g.phase === 'earth' ||
         g.phase === 'ground' ||
         g.phase === 'metro' ||
@@ -487,8 +510,12 @@ function combat(g, input, dt) {
         continue
       if (
         facing < d * 0.4 ||
-        ((g.phase === 'paris' || g.phase === 'earth' || g.phase === 'ground' || g.phase === 'bunker') &&
-          !clear(p, a, 1, 1, 0, g))
+        ((g.phase === 'tokyo' ||
+          g.phase === 'paris' ||
+          g.phase === 'earth' ||
+          g.phase === 'ground' ||
+          g.phase === 'bunker') &&
+          !clear(p, a, g.earth ? p.y + 1 : 1, g.earth ? a.y + 1 : 1, 0, g))
       )
         continue
       closest = a
@@ -553,6 +580,7 @@ function pickup(g, crate) {
       g.phase === 'heights' ||
       g.phase === 'bunker' ||
       g.phase === 'alps' ||
+      g.phase === 'tokyo' ||
       g.phase === 'paris' ||
       g.phase === 'earth'
     )
@@ -610,14 +638,7 @@ function interact(g, input) {
       return
     }
   }
-  let nearest,
-    range = 2.6
-  for (const c of g.crates) {
-    const d = distance(p, c)
-    if (d >= range || ((g.phase === 'ground' || g.flight) && !clear(p, c, 0.8, 0.8, 0, g))) continue
-    nearest = c
-    range = d
-  }
+  const nearest = focusedCase(g)
   if (nearest) {
     if (input.use) pickup(g, nearest)
     else
@@ -698,7 +719,7 @@ function distraction(g) {
   for (let d = 1; d <= 16; d++) {
     const target = { x: p.x - Math.sin(p.yaw) * d, z: p.z - Math.cos(p.yaw) * d }
     if (
-      Math.max(Math.abs(target.x), Math.abs(target.z)) > (g.earth ? g.baseSpace.r : bounds) - 1 ||
+      (!g.earth && Math.max(Math.abs(target.x), Math.abs(target.z)) > bounds - 1) ||
       !clear(p, target, 0, 0, 0.25, g)
     )
       break
@@ -733,7 +754,13 @@ export function step(g, input, dt) {
   const p = g.player
   g.time += dt
   g.phaseTime += dt
-  if (g.phase === 'ground' || g.phase === 'alps' || g.phase === 'paris' || g.phase === 'earth')
+  if (
+    g.phase === 'ground' ||
+    g.phase === 'alps' ||
+    g.phase === 'tokyo' ||
+    g.phase === 'paris' ||
+    g.phase === 'earth'
+  )
     advanceTrauma(g, p, dt)
   if (p.infection) infect(g, { seconds: dt })
   if (!p.hp) return finish(g, 'dead')
@@ -745,8 +772,15 @@ export function step(g, input, dt) {
   const riding = g.phase === 'ground' && roadControl(g, input, dt)
   if (g.phase === 'heights') return
   if (!riding) movement(g, input, dt)
-  if (g.phase === 'paris' || g.phase === 'earth' || g.phase === 'alps') {
-    const act = g.phase === 'earth' ? stepEarth : g.phase === 'paris' ? stepParis : stepAlps
+  if (g.phase === 'tokyo' || g.phase === 'paris' || g.phase === 'earth' || g.phase === 'alps') {
+    const act =
+      g.phase === 'earth'
+        ? stepEarth
+        : g.phase === 'tokyo'
+          ? stepTokyo
+          : g.phase === 'paris'
+            ? stepParis
+            : stepAlps
     const outcome = act(g, input, dt, pickup, distraction)
     combat(g, input, dt)
     updateActors(g, dt)

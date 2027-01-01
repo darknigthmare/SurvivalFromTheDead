@@ -1,4 +1,4 @@
-# Survival From The Dead — Bible de jeu 0.11
+# Survival From The Dead — Bible de jeu 0.12
 
 ## La promesse
 
@@ -6,7 +6,7 @@ Un cargo se dépressurise au-dessus de Massilia. La caisse de secours est encore
 
 Le projet vise un FPS/TPS photoréaliste mêlant survie, extraction et battle royale. Les trois décisions qui portent le jeu sont le moment du saut, la manière d’orienter la horde et le moment de partir. Chaque option doit avoir une conséquence visible dans le monde.
 
-**Version jouable** — Massilia 0.11 propose 15 modes solo et trois opérations d’équipe. Le port, les Hautes-Terres, le métro, les douanes, l’Aiguille Blanche et les deux rives de Paris accueillent des expéditions de deux à quatre. Le Carrefour et Dernière vedette opposent deux camps. Terre 1:1 ajoute quatre secteurs solo sur le globe. Le fichier autonome permet de jouer en solo. Les parties réseau utilisent le serveur Node.js. Le format à 100 a passé un essai court de connexions simulées dans un seul salon. La cible de 25 à 45 minutes sur Internet avec des joueurs en solo, duo ou escouade reste à éprouver.
+**Version jouable** — Massilia 0.12 propose 16 modes solo et trois opérations d’équipe. Le port, les Hautes-Terres, le métro, les douanes, l’Aiguille Blanche et les deux rives de Paris et Manhattan accueillent des expéditions de deux à quatre. Le Carrefour et Dernière vedette opposent deux camps. Terre 1:1 ajoute quatre secteurs solo sur le globe. Le fichier autonome permet de jouer en solo. Les parties réseau utilisent le serveur Node.js. Les essais locaux de 45 minutes accélérées ont couvert 16, 32, 64 et 100 connexions WSS. La cible de 25 à 45 minutes sur Internet avec des joueurs en solo, duo ou escouade reste à éprouver.
 
 ## Un départ, deux formes de réussite
 
@@ -14,7 +14,7 @@ Le projet vise un FPS/TPS photoréaliste mêlant survie, extraction et battle ro
 2. **Dead Flight.** Le cargo est jouable dès le départ. On traverse la soute, on peut fouiller à gauche et une seconde contamination survient à 11 s. La rampe permet un saut volontaire. À 24 s, le largage intervient automatiquement. Le départ HALO montre le secteur depuis l’avion, laisse le choix de l’ouverture après le saut et déclenche la sécurité à 135 m. La descente Express dure 6 s. Une correction de trajectoire à basse altitude évite les toits impraticables.
 3. **Choisir un quartier.** L’axe central dessert vite le Quai Nord. Les entrepôts à l’est offrent des couloirs entre les conteneurs. À l’ouest, le couvert des rues étroites facilite aussi les embuscades. Au nord-ouest, l’épave M-217 attire les chasseurs d’archives.
 4. **Décider de sortir.** Un joueur qui évacue conserve le butin et gagne 50 crédits. Dans un mode compétitif, la disparition du dernier rival provoque la victoire et rapporte 200 crédits. Une seule issue règle la partie. Les crédits et les objets déjà déposés au refuge survivent à la mort.
-5. **Revenir.** Le bilan présente pertes, gains, assurance et bande récupérée. Les 52 primes de contrat se retirent une fois chacune. Un objet engagé ne peut pas servir en même temps au refuge.
+5. **Revenir.** Le bilan présente pertes, gains, assurance et bande récupérée. Les 54 primes de contrat se retirent une fois chacune. Un objet engagé ne peut pas servir en même temps au refuge.
 
 ### Choisir son vol
 
@@ -26,10 +26,11 @@ Sur **Aster 07**, le premier évacué conserve son bracelet. Il attend au point 
 
 Les passagers de ML 218 et d’Aster 07 ralentissent en file, cèdent la priorité aux jonctions et peuvent changer de porte suivant les flammes et les infectés. La course jusqu’au seuil enchaîne avec le passage de deux couches nuageuses. Huit terrasses du port possèdent chacune deux descentes en rappel. Le [guide de vol](VOL.md) détaille les essais et la compression verticale. En [expédition](ESCOUADE.md), le bracelet d’Aster suit le patient jusqu’au brancard, à l’ambulance puis au hall des urgences.
 
-### Règles des quinze modes solo et des trois formats d’Escouade
+### Règles des seize modes solo et des trois formats d’Escouade
 
 | Mode actuel | Menace | Condition de réussite |
 | --- | --- | --- |
+| [Neon Graveyard](TOKYO.md) | Infectés, sirène, coupure de courant et quai découvert | Rallumer la gare et tenir le départ de la voie 3. |
 | Survie classique | Sept rivaux IA et les infectés | Sortir ou finir dernier en vie. |
 | Signal perdu | Infectés sous l’orage | Transmettre la boîte noire puis sortir. |
 | Dernier survivant | Sept rivaux IA et les infectés | Finir dernier en vie. Toutes les extractions sont fermées. |
@@ -62,7 +63,15 @@ Les passagers de ML 218 et d’Aster 07 ralentissent en file, cèdent la priorit
 
 Les [horaires et trajets](SORTIES.md) détaillent les nouveaux départs. En surface, l’appel lance une défense de 8 s dans un rayon de 5 m. Sortir annule l’appel. La transmission déjà acquise reste valable pour cette partie. Le sas s’ouvre par étapes. L’intérieur du bunker reste hors du secteur jouable.
 
+## Lire le monde en action
+
+Dès la soute, le [récepteur](DIEGESE.md) porte le cap, les soins, les munitions et l’ordre en cours. **I** lève la carte pendant que la partie continue. **E** choisit une fréquence. **I** rabat la carte et rend l’usage des objets. **L** permet une marche basse et discrète. Le regard privilégie une caisse quand plusieurs sont accessibles. Les mains, les leviers, les portes et les signaux sonores confirment les gestes. L’interface classique demeure disponible pour la lisibilité.
+
+À [Tokyo](TOKYO.md), le raccourci attire la horde et provoque une panne. Le détour par la clinique demande plus de marche, ouvre un second accès et évite la surcharge. La pluie, la pénombre et le dégagement du quai mettent à l’épreuve les deux approches. Le joueur peut s’orienter avec les lettres des appareils, le câble bleu, les feux ambre et le voyant vert.
+
 ## Terre 1:1
+
+À Utrecht, la tournée de T0 à T5 et le retour représentent plus de onze kilomètres de marche. Les colonnes de terrain se chargent localement à mesure que le joueur avance. Le globe propose de reprendre la tournée. À Monaco, les chemins en escalier s’appuient sur le relief radar. La galerie et le viaduc sont fictifs. L’[expédition à Manhattan](MANHATTAN.md) introduit trois intérieurs collectifs et deux sorties. Le mode solo du globe reste indépendant de cette opération.
 
 La carte mondiale relie quatre lieux sur le globe du [mode Terre](TERRE.md). Explorez les rues du West Village à New York, les îlots de Monte-Carlo à Monaco, Wittevrouwen à Utrecht et le carrefour du Großer Stern à Berlin. Une unité représente un mètre au sol dans chaque secteur. Les emprises et les rues sont dérivées d’OpenStreetMap et projetées avec Earth Centralisations. Les objectifs, les façades et la menace relèvent de la fiction. Le choix du globe charge une zone locale et ses marges. La surface entre deux secteurs ne se traverse pas à pied.
 
@@ -73,6 +82,10 @@ L’équipe radio demande deux liaisons. **A** donne deux soins, **B** réduit l
 Après le SOS du port, [Last Republic](PARIS.md) permet de retrouver le récepteur sous l’horloge. Le boulevard ouest expose l’équipe radio aux infectés pendant cinq secondes. Le passage est exige une remise sous tension mais réduit le temps d’émission à 2,5 secondes. Chaque fréquence donne accès au départ. En recherchant les deux, on peut passer par les galeries U et écouter le standard L pour réduire les renforts à la vedette. Le poste de coordination **R** sur la rive opposée ouvre une seconde sortie, **N**. L’écoute à L avant la fermeture protège la route ouest. La passerelle est permet de revenir par le sud si la vanne coupe le pont.
 
 L’enquête [Le vol fantôme](CARRIERES.md) relie le registre de Noor, les deux fréquences de Jules et les archives C à Monaco. Les documents se lisent au refuge dans l’ordre des trois extractions.
+
+## Le choix de Samia
+
+Une fois les trois dossiers du vol fantôme rapportés, le métro du Fort donne accès au [deuxième pilote](PILOTE.md). Le signal public ou la confidentialité du registre modifie l’objet présenté au refuge. Le journal conserve les conclusions obtenues.
 
 ## Deux pistes ouvertes par Signal perdu
 
@@ -256,30 +269,30 @@ Une horde peut se répartir les points d’impact d’un rideau ou d’une barri
 
 Les indices essentiels doivent être compréhensibles en mouvement. On reconnaît la silhouette du cargo entre les bâtiments, le reflet du feu sur le quai, le voyant de la boîte noire puis les antennes du relais. La pluie et la brume rapprochent l’horizon. L’éclair précède le tonnerre. La météo agit sur la visibilité, les incendies, la marche et la conduite. La pluie amortit les sons, les éclairs trahissent le mouvement. Deux secondes en visée immobile favorisent le camouflage. Les blessures et les efforts laissent une piste. Se reposer ou prendre une ration réduit la fatigue et les tremblements. Voir [Approche discrète et migrations](SURVIE.md).
 
-Deux extraits de capture de mouvement pilotent la marche des infectés et le saut humain. Les personnages partagent des articulations entre leurs deux niveaux de détail. Les vêtements, les harnais et les armes réagissent différemment à la lumière. Une main accompagne le changement de chargeur, les jambes prennent appui et une blessure modifie la pose. Les chutes suivent une animation articulée. Les modèles du scanner et des véhicules sont exportés de Blender. Les ombres, la pluie occultée par les toits et l’asphalte humide renforcent la lecture des volumes. Les visages et les effets de poussière restent à affiner.
+Deux extraits FAIR 1 fournissent des arcs de poignet et des variations de charge pour les rechargements et le brancard. Deux autres extraits pilotent la marche des infectés et le saut humain. Les personnages partagent des articulations entre leurs deux niveaux de détail. Les vêtements, les harnais et les armes réagissent différemment à la lumière. Une main accompagne le changement de chargeur, les jambes prennent appui et une blessure modifie la pose. Les chutes suivent une animation articulée. Les modèles du scanner et des véhicules sont exportés de Blender. Les ombres, la pluie occultée par les toits et l’asphalte humide renforcent la lecture des volumes. Les visages et les effets de poussière restent à affiner.
 
 La montre, la radio, la carte, le sac et les postes du refuge ancrent l’interface dans le monde. Le HUD complète ces repères avec du texte et des symboles. Les réglages couvrent champ de vision, sensibilité, mouvement de caméra, contrastes, flashs, radar, aide et touches. Les sous-titres indiquent où les pas, les tirs et les chocs ont été entendus, même avec le son coupé. Les trois palettes tactiques ciblent la protanopie, la deutéranopie et la tritanopie. La séparation directionnelle, les réflexions et le filtrage des obstacles sont testés dans le moteur Web Audio. Leur lisibilité pour les personnes concernées reste à évaluer.
 
 ## Périmètre actuel et suite de la conception
 
-| Chantier | Jouable ou vérifié dans Massilia 0.11 | Travail restant |
+| Chantier | Jouable ou vérifié dans Massilia 0.12 | Travail restant |
 | --- | --- | --- |
 | Vol contaminé | Trois cabines jouables, foule, sauvetages, seuil animé, parachute orientable, huit toits. | Affiner l’évitement aux portes, les visages et la turbulence en conditions extrêmes. |
-| Pression régionale | Six axes, odeurs, météo, escaliers, débris, étages et galeries. Patrouilles d’une heure avec deux reprises. | Combats et objectifs simulés hors champ, évolution de la crue en absence du groupe. |
-| Évacuations | Six issues du port, Dernière vedette à deux camps, Paris à deux rives. | Départ visible du vainqueur et suite du voyage à bord. |
-| Survie et coopération | Ambulance, civière, écoute seule et filtres individuels ou par camp. | Alliances temporaires, modération de salon et intelligibilité en environnement distant. |
-| Refuge | Neuf insignes, trois carrières et quatre dépôts, marché privé et stand de contrôle. | Vente différée entre serveurs et partage des effets de quartier. |
-| Persistance | Réserve locale, casier sur l’hôte, reçus de partie et assurance solo. | Compte commun entre hôtes, journal distribué et résolution des conflits. |
+| Pression régionale | Six axes, odeurs, météo, escaliers, débris, étages et galeries. [Patrouilles](PATROUILLES.md) d’une heure, deux reprises, crue et échanges hors champ. | Étendre les objectifs aux autres décors. Les conflits hors champ préservent les blessures sans dégâts à distance. |
+| Évacuations | Six issues du port, Dernière vedette à deux camps, Paris à deux rives. | Prolonger le départ animé du ponton par une traversée jouable. |
+| Survie et coopération | Ambulance, civière, écoute seule et filtres individuels ou par camp. | Élargir les trêves du ponton et tester la modération en environnement distant. |
+| Refuge | Neuf insignes, trois carrières et quatre dépôts, marché privé et stand de contrôle. | Partager les effets de quartier entre postes. |
+| Persistance | Réserve locale, casier sur l’hôte, reçus de partie et assurance solo. | Tester le [registre POSIX](REGISTRE.md) sur hôtes distants et restaurer après perte du volume. |
 | Réseau | Relève jumelée, WSS local avec proxy, mesures jusqu’à 100 connexions dans un salon. | Domaine public, certificat et partie Internet de 45 minutes sous charge. |
-| Identité et histoire | Ancien sac, sept témoins, trois bandes et trois chapitres sur Noor et Jules. | Poursuivre la piste du métro et approfondir les factions. |
-| Géographie | Quatre secteurs métriques reliés à Earth Centralisations. | Relief réel, tuiles en continu, intérieurs et autres territoires. |
+| Identité et histoire | Ancien sac, sept témoins, trois bandes et trois chapitres sur Noor et Jules. | Développer les conséquences des choix du deuxième pilote pour les factions. |
+| Géographie | Quatre secteurs métriques reliés à Earth Centralisations. | Étendre le relief de Monaco, la traversée d’Utrecht et les intérieurs de Manhattan à d’autres secteurs. |
 | Réalisme | Matériaux, personnages, nuages volumétriques et gestes de manipulation procéduraux. | Capture dédiée du rechargement et du portage, détails de très près, éclairage et mesures sur trois GPU physiques. |
 
 **Factions.** Last Horizon coordonne les évacuations. Continuity revendique l’autorité gouvernementale. Les Remnants protègent les civils et disputent le Poste central à Black Meridian. Genesis, Hollow et les Free Runners apportent trois points de vue sur le même signal.
 
 **Événements.** La migration, l’alimentation du métro, les colis, les appels de détresse, le convoi, le train, les inondations et les tempêtes interviennent dans les sorties. Les effondrements, le laboratoire, les sirènes et le convoi abandonné sont jouables. Au repère F de la rocade ouest, forcer le fourgon déclenche une alarme et attire quatre assaillants. Rester cinq secondes sur place donne accès à deux caisses uniques. Le convoi Est C sert toujours à partir. Dernière vedette ajoute une course aux places entre deux équipes.
 
-**Territoires.** Massilia s’inspire de Marseille. White Death ouvre un secteur fictif des Alpes et Last Republic deux rives d’un quartier parisien. Les campagnes à développer comprennent Ground Zero à New York au-delà de l’incursion de West Village, Neon Graveyard à Tokyo, Paradise Lost sur une île tropicale, Dead Vegas et la zone industrielle Exclusion. Toute reconstruction 1:1 dépend des droits géographiques, de l’attribution des données et des budgets de diffusion.
+**Territoires.** Massilia s’inspire de Marseille. White Death ouvre un secteur fictif des Alpes et Last Republic deux rives d’un quartier parisien. Les campagnes à développer comprennent Ground Zero à New York au-delà de l’incursion de West Village, la suite de Neon Graveyard à Tokyo, Paradise Lost sur une île tropicale, Dead Vegas et la zone industrielle Exclusion. Toute reconstruction 1:1 dépend des droits géographiques, de l’attribution des données et des budgets de diffusion.
 
 **Formats à évaluer.** Classic 100, Hardcore 40–60, Last Man Standing 100, Mega Horde 150–200, Ground Zero 60 sans équipement, Nightfall 60, Infected 100, Outbreak PvE 1–4, Endless 1–8, Rescue 4–16, Faction War 100 et jeu hors ligne contre l’IA. Les nombres sont des hypothèses de conception.
 

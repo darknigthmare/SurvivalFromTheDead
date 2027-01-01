@@ -724,6 +724,17 @@ export function createWeapon(id, spec = tuned(id), inspect = false) {
     round = mesh(shell, gun)
     round.name = 'cartridge'
   }
+  const gauze = new Surface(metal)
+  gauze.rail(0xeeead6, 0, 0, 0, 0.115, 0.071, 0.036, 0.009)
+  gauze.rail(0x697469, 0, 0, 0, 0.094, 0.069, 0.043, 0.005)
+  for (const z of [-0.023, 0.023]) {
+    gauze.box(0xffddd3, 0, 0, z, 0.011, 0.036, 0.002)
+    gauze.box(0xffddd3, 0, 0, z, 0.036, 0.011, 0.002)
+    gauze.box(0xe46227, 0.038, 0, z, 0.012, 0.07, 0.002)
+  }
+  const dressing = mesh(gauze, hand)
+  dressing.name = 'field-dressing'
+  dressing.position.set(-0.04, -0.032, gripZ)
   hand.name = 'support-hand'
   support.name = 'support-sleeve'
   bolt.name = 'bolt'
@@ -740,6 +751,7 @@ export function createWeapon(id, spec = tuned(id), inspect = false) {
     eject,
     support,
     hand,
+    dressing,
     gripZ,
     attachmentZ: gripAnchor(spec, end),
     bipod,

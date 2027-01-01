@@ -2,6 +2,9 @@ import * as T from 'three'
 import { earthPosts } from './earth.mjs'
 import { earthSpace, heightOf, site } from './earth-space.mjs'
 import { batch } from './world-batch.mjs'
+import { streamDistrict, relayStands } from './earth-trail-art.mjs'
+import { terrain } from './earth-altitude.mjs'
+import { hillside, hillsideRoad, reliefScene } from './earth-relief-art.mjs'
 import { randomSource } from './world-art.mjs'
 
 import { earthMaterials, streetFronts, tiergarten } from './earth-detail.mjs'
@@ -12,39 +15,9 @@ const paints = {
   utrecht: [0x99553c, 0x966748, 0xcc986e, 0xb9947a],
   berlin: [0xb2aa99, 0xf1dfb3, 0x9d8b7c, 0xb0998e],
 }
-function build(parent, textures, key, economy) {
-  textures = earthMaterials(textures, key)
-  daylight(parent)
-  const map = earthSpace(key),
-    { city, r } = map,
-    rand = randomSource(870),
-    b = batch(parent, textures)
-  const grass = key === 'berlin'
+function block(parent, b, textures, key, economy, map, city) {
   const fronts = streetFronts(parent, b, map, key, economy)
-  const sun = new T.DirectionalLight(key === 'monaco' ? 0xffdfa8 : 0xffe6c8, 3.8)
-  sun.position.set(-180, 258, 263)
-  sun.castShadow = true
-  const sh = sun.shadow
-  Object.assign(sh.camera, { left: -r, right: r, top: r, bottom: -r, near: 1, far: 870 })
-  sh.camera.updateProjectionMatrix()
-  sh.mapSize.setScalar(economy ? 1024 : 2048)
-  sh.normalBias = 0.09
-  sh.bias = -0.0002
-  sh.autoUpdate = false
-  sh.needsUpdate = true
-  parent.add(sun, new T.HemisphereLight(0xdbecff, 0xd3b9a2, 2.14))
-  b.quad(
-    [
-      [-400, 0, 400],
-      [400, 0, 400],
-      [400, 0, -400],
-      [-400, 0, -400],
-    ],
-    grass ? 0x7d8243 : 0xfaf8f5,
-    grass ? 'rough' : 'paving',
-    148,
-    148,
-  )
+  const grass = key === 'berlin'
   const roadLines = []
   for (const [w, line] of city.roads)
     for (let j = 1; j < line.length; j++) {
@@ -54,6 +27,10 @@ function build(parent, textures, key, economy) {
         dz = v - z,
         len = Math.hypot(dx, dz)
       if (len < 0.1) continue
+      if (map.ground) {
+        hillsideRoad(b, x, z, u, v, w)
+        continue
+      }
       roadLines.push([x, z, u, v, w])
       const yaw = -Math.atan2(dz, dx),
         a = (x + u) / 2,
@@ -92,8 +69,10 @@ function build(parent, textures, key, economy) {
       }
     }
   // Pieds, murs et couvertures utilisent le même anneau ENU que les collisions.
-  city.houses.forEach(([levels, points], i) => {
-    const h = heightOf(levels, i)
+  city.houses.forEach(([levels, points, code], i) => {
+    i = code ?? i
+    const base = map.ground ? Math.max(...points.map(([x, z]) => terrain(x, z))) : 0
+    const h = base + (map.stream ? levels : heightOf(levels, i))
     const ring = points.slice(0, -1).map(([x, z]) => new T.Vector2(x, z))
     if (T.ShapeUtils.area(ring) > 0) ring.reverse()
     const tint = paints[key][i % 4]
@@ -119,6 +98,15 @@ function build(parent, textures, key, economy) {
           Math.max(1, h / 6),
         )
         if (w > 2) b.box(x, h * 0.16, z, w, h * 0.32, 0.16, 0x6a5441, yaw)
+      } else if (map.ground) {
+        const n = Math.max(1, Math.floor(w / 5))
+        for (let k = 0; k < n; k++) {
+          const u = a.x + ((c.x - a.x) * (k + 0.5)) / n,
+            v = a.y + ((c.y - a.y) * (k + 0.5)) / n
+          const level = terrain(u, v)
+          b.wall(u, level - 1.6, v, w / n, 3.2, yaw, 0x948378, 'rough', 1.17, 0.71)
+          fronts.wall(u, v, yaw, w / n, Math.max(1, h - level), i, j + k, tint, level)
+        }
       } else fronts.wall(x, z, yaw, w, h, i, j, tint)
     }
     for (const tri of T.ShapeUtils.triangulateShape(ring, [])) {
@@ -127,38 +115,118 @@ function build(parent, textures, key, economy) {
     }
   })
   // Lisière de Tiergarten et repère de la place, habillage fictif.
-  if (grass) tiergarten(parent, b, rand, roadLines, economy)
+  if (grass) tiergarten(parent, b, randomSource(870), roadLines, economy)
   const select = fronts.finish()
+
+  b.flush()
+  for (const obj of parent.children)
+    if (
+      obj.isMesh &&
+      (obj.material.map === textures.facade || (obj.material.map === textures.store && textures.store))
+    )
+      obj.castShadow = true
+
+  return select
+}
+function build(parent, textures, key, economy) {
+  textures = earthMaterials(textures, key)
+  daylight(parent)
+  const map = earthSpace(key),
+    { city, r } = map,
+    b = batch(parent, textures)
+  const grass = key === 'berlin'
+
+  const sun = new T.DirectionalLight(key === 'monaco' ? 0xffdfa8 : 0xffe6c8, 3.8)
+  sun.position.set(-180, 258, 263)
+  sun.castShadow = true
+  const sh = sun.shadow
+  Object.assign(sh.camera, { left: -r, right: r, top: r, bottom: -r, near: 1, far: 870 })
+  sh.camera.updateProjectionMatrix()
+  sh.mapSize.setScalar(economy ? 1024 : 2048)
+  sh.normalBias = 0.09
+  sh.bias = -0.0002
+  sh.autoUpdate = false
+  sh.needsUpdate = true
+  parent.add(sun, new T.HemisphereLight(0xdbecff, 0xd3b9a2, 2.14))
+  const western = map.west ? map.west - 96 : -400
+  if (map.ground) {
+    hillside(b)
+    reliefScene(parent, b)
+  } else if (map.stream) {
+    for (let x = western; x < 400; x += 32)
+      for (let z = -330; z < 330; z += 30) {
+        b.quad(
+          [
+            [x, 0, z + 30],
+            [x + 32, 0, z + 30],
+            [x + 32, 0, z],
+            [x, 0, z],
+          ],
+          x < -2630 ? 0xc0ad83 : 0xf9f6ec,
+          x < -2630 ? 'rough' : 'paving',
+          6,
+          6,
+        )
+      }
+  } else
+    b.quad(
+      [
+        [western, 0, 400],
+        [400, 0, 400],
+        [400, 0, -400],
+        [western, 0, -400],
+      ],
+      grass ? 0x7d8243 : 0xfaf8f5,
+      grass ? 'rough' : 'paving',
+      (400 - western) / 5.4,
+      148,
+    )
   for (const a of [-1, 1])
     for (let i = -r; i <= r; i += 8) {
       for (const [x, z, yaw] of [
         [a * r, i, Math.PI / 2],
         [i, a * r, 0],
       ]) {
-        b.box(x, 0.7, z, 7.99, 1.4, 0.6, 0x776a57, yaw, 0, 0, 'rough')
-        b.box(x, 1.24, z, 7.98, 0.19, 0.63, 0xe09b45, yaw, 0, 0, 'caution')
+        if (map.stream && yaw === 0) continue
+        const X = map.stream && x < 0 ? map.west : x,
+          Y = map.ground ? terrain(X, z) : 0
+        b.box(
+          X,
+          Y + (map.ground ? -0.8 : 0.7),
+          z,
+          7.99,
+          map.ground ? 4.4 : 1.4,
+          0.6,
+          0x776a57,
+          yaw,
+          0,
+          0,
+          'rough',
+        )
+        b.box(X, Y + 1.24, z, 7.98, 0.19, 0.63, 0xe09b45, yaw, 0, 0, 'caution')
       }
     }
   const lamps = []
   for (const [i, p] of earthPosts(map).entries()) {
     const { x, z } = p
+    const floor = map.ground?.(x, z) ?? 0
     const light = new T.Mesh(
       new T.SphereGeometry(0.21, 10, 8),
       new T.MeshBasicMaterial({ color: i === 3 ? 0xfffee1 : 0xff6a21 }),
     )
-    light.position.set(x, 3.33, z)
+    light.position.set(x, floor + 3.33, z)
     parent.add(light)
     lamps.push(light)
-    b.box(x, 0.45, z, 0.73, 0.9, 0.56, 0x5b584a, 0, 0, 0, 'steel')
-    b.pipe(x, 1.78, z, 0.09, 3.02, 0x252523)
-    b.box(x, 1.17, z, 0.58, 0.35, 0.34, 0x272726)
-    b.box(x, 1.17, z, 0.46, 0.17, 0.36, 0x86ffe0, 0, 0, 0, 'lit')
+    b.box(x, floor + 0.45, z, 0.73, 0.9, 0.56, 0x5b584a, 0, 0, 0, 'steel')
+    b.pipe(x, floor + 1.78, z, 0.09, 3.02, 0x252523)
+    b.box(x, floor + 1.17, z, 0.58, 0.35, 0.34, 0x272726)
+    b.box(x, floor + 1.17, z, 0.46, 0.17, 0.36, 0x86ffe0, 0, 0, 0, 'lit')
     for (let j = 0; j < 24; j++) {
       const a = (j * Math.PI) / 12,
         rad = i === 3 ? 5 : 3
       b.box(
         x + Math.sin(a) * rad,
-        0.05,
+        map.ground ? terrain(x + Math.sin(a) * rad, z + Math.cos(a) * rad) + 0.147 : 0.05,
         z + Math.cos(a) * rad,
         rad * 0.17,
         0.025,
@@ -168,15 +236,16 @@ function build(parent, textures, key, economy) {
       )
     }
   }
+  const stations = map.stream ? relayStands(parent, b, textures) : null
   b.flush()
-  for (const obj of parent.children)
-    if (
-      obj.isMesh &&
-      (obj.material.map === textures.facade || (obj.material.map === textures.store && textures.store))
-    )
-      obj.castShadow = true
+  const select = map.stream
+    ? streamDistrict(parent, map, textures, sun, (group, part) =>
+        block(group, batch(group, textures), textures, key, economy, map, part),
+      )
+    : block(parent, batch(parent, textures), textures, key, economy, map, city)
   return (g) => {
     select(g)
+    stations?.(g.earth?.trail)
     lamps.forEach((lamp, i) => {
       const taken = g.earth?.recovered.includes('ABC'[i])
       lamp.material.color.setHex(taken ? 0x68ffc7 : i === 3 ? 0xfffee1 : 0xff6a21)

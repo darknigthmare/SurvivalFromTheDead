@@ -1,28 +1,22 @@
-import { earthGoal } from './earth.mjs'
+import { orders, fieldDisplay } from './field-report.mjs'
+import { bunkerTarget } from './bunker.mjs'
+import { drawDeparture } from './ferry-departure.mjs'
 import { cities as earthCities } from './earth-space.mjs'
 import { drawGroup } from './range-hud.mjs'
 import { flightHud } from './halo-hud.mjs'
 import { scent } from './turn.mjs'
 import { conditionText, concealment } from './survival.mjs'
-import { routeGoal } from './evac-routes.mjs'
-import { rescueGoal } from './channels.mjs'
 import { parisHUD } from './paris-map.mjs'
-import { parisGoal } from './paris.mjs'
 import { altitudeHUD } from './alps-map.mjs'
-import { alpineGoal } from './alps.mjs'
-import { heightsGoal } from './heights.mjs'
 import { flightStatus } from './flight.mjs'
 import { weight } from './scavenger-inventory.mjs'
 import { Vector3 } from 'three'
 import { atCustoms } from './operations.mjs'
-import { bunkerGoal, bunkerTarget } from './bunker.mjs'
 import { warningText } from './bunker-structure.mjs'
-import { metroGoal } from './metro.mjs'
 import { floodAt } from './hazards.mjs'
-import { bunker, canExtract, signalMode, objective, sendTime } from './mission.mjs'
+import { bunker, canExtract, signalMode, objective } from './mission.mjs'
 import { exits } from './world-layout.mjs'
-import { ferryGoal } from './team-ferry.mjs'
-import { PLANE_TIME, EXTRACTION_TIME, traceShot, weapons } from './simulation.mjs'
+import { PLANE_TIME, traceShot, weapons } from './simulation.mjs'
 import { tuned, braced, shotCone } from './armory.mjs'
 import { fireModes } from './weapon-catalog.mjs'
 import { distance } from './sim-space.mjs'
@@ -61,13 +55,15 @@ export class HUD {
       {
         kill: (e.headshot ? 'Tête · ' : '') + (e.kind === 'rival' ? 'Rival abattu' : 'Infecté abattu'),
         heal: 'Soin appliqué',
-        land: g?.earth
-          ? 'Terre  //  ' + earthCities[g.earth.id].city
-          : g?.paris
-            ? 'Paris  //  Rive gauche'
-            : g?.alps
-              ? 'Alpes  //  Aiguille Blanche'
-              : 'Massilia  //  Zone portuaire',
+        land: g?.tokyo
+          ? 'Tokyo  //  Voie 3'
+          : g?.earth
+            ? 'Terre  //  ' + earthCities[g.earth.id].city
+            : g?.paris
+              ? 'Paris  //  Rive gauche'
+              : g?.alps
+                ? 'Alpes  //  Aiguille Blanche'
+                : 'Massilia  //  Zone portuaire',
         call: 'Signal envoyé',
       }[e.type]
     if (label) {
@@ -93,6 +89,8 @@ export class HUD {
     }
     c.setTransform(ratio, 0, 0, ratio, 0, 0)
     c.clearRect(0, 0, w, h)
+    if (g.railFilm) return
+    if (g.ferryFilm) return drawDeparture(g, c, w, h)
     const small = w < 760 || h < 500,
       compact = w < 540,
       edge = small ? 12 : 26
@@ -140,6 +138,39 @@ export class HUD {
     const shade = c.createRadialGradient(x, y, Math.min(x, y) * 0.42, x, y, Math.hypot(x, y))
     shade.addColorStop(0, 'transparent')
     shade.addColorStop(1, hurt || p.hp < 25 ? `rgba(170,8,2,${0.35 + hurt * 0.8})` : '#000a')
+    if (g.turned && this.settings.diegetic) {
+      // A peripheral flush follows the scent. The skin pulses faster
+      // when the prey is close. An infected host no longer has a radio.
+      const prey = scent(g)
+      rect(0, 0, w, h, shade)
+      if (prey) {
+        const dx = -Math.sin(prey.angle),
+          dy = -Math.cos(prey.angle)
+        const pulse = 1 + Math.sin(g.time * (5 + 14 / (1 + prey.meters / 8)))
+        const strength = 0.12 + pulse * (0.07 + 0.15 / (1 + prey.meters / 16))
+        const rim = c.createRadialGradient(
+          x + dx * x,
+          y + dy * y,
+          0,
+          x + dx * x,
+          y + dy * y,
+          Math.min(x, y) * 1.12,
+        )
+        rim.addColorStop(0, 'rgba(215,51,21,' + strength + ')')
+        rim.addColorStop(1, 'rgba(118,11,5,0)')
+        rect(0, 0, w, h, rim)
+      }
+      if (this.settings.captions && this.subtitle?.until > t)
+        label(this.subtitle.text, x, h * 0.66, size - 2, white, 'center', true)
+      return
+    }
+    if (fieldDisplay(g, this.settings)) {
+      if (hurt || p.hp < 25) rect(0, 0, w, h, shade)
+      if (this.settings.captions && this.subtitle?.until > t)
+        label(this.subtitle.text, x, h * 0.66, size - 2, white, 'center', true)
+      if (g.range && g.shots && !g.watch) drawGroup(c, g, gun, edge, edge + 10, size, w, h, orange, mint)
+      return
+    }
     rect(0, 0, w, h, shade)
     if (
       flightHud(g, {
@@ -334,7 +365,7 @@ export class HUD {
     } else {
       const m = g.mission,
         target =
-          g.earth || g.paris || g.alps || g.phase === 'metro' || g.phase === 'heights'
+          g.tokyo || g.earth || g.paris || g.alps || g.phase === 'metro' || g.phase === 'heights'
             ? null
             : atCustoms(g) && m.transmitted
               ? g.vault
@@ -351,83 +382,7 @@ export class HUD {
         c.restore()
         if (!this.mobile) label('[' + key('map') + ']  CARTE', edge, edge + dim + 13, size - 4)
       }
-      let goal
-      if (g.vehicle?.clinic?.patient != null) {
-        const c = g.vehicle.clinic
-        goal = 'Réanimation J' + (c.patient + 1) + ' · ' + Math.floor(c.progress * 100) + ' %'
-      } else if (g.phase === 'heights') goal = heightsGoal(g)
-      else if ((g.phase === 'bunker' || g.phase === 'alps') && p.down)
-        goal = 'À terre · ' + Math.ceil(p.down) + ' s pour vous relever'
-      else if (g.phase === 'earth') goal = earthGoal(g)
-      else if (g.phase === 'paris') goal = parisGoal(g)
-      else if (g.phase === 'alps') goal = alpineGoal(g)
-      else if (g.phase === 'bunker') goal = bunkerGoal(g)
-      else if (g.phase === 'metro') goal = metroGoal(g)
-      else if (drop) goal = 'Parachute  ·  ' + Math.ceil(p.y) + ' m'
-      else if (g.extraction && g.mates && [p, ...g.mates].some((a) => a.vehicleId != null))
-        goal = 'Descendez pour évacuer'
-      else if (g.duel?.ferry) goal = ferryGoal(g)
-      else if (g.duel) {
-        const d = g.duel
-        goal = p.down
-          ? 'Retour dans ' + Math.ceil(p.down) + ' s · Réanimation possible'
-          : d.team +
-            ' · ' +
-            Math.floor(d.blue) +
-            ' / ' +
-            Math.floor(d.red) +
-            ' · ' +
-            d.status +
-            ' à ' +
-            Math.ceil(distance(p, d.position)) +
-            ' m · ' +
-            (d.remaining ? Math.ceil(d.remaining) + ' s' : 'Prolongation')
-      } else if (p.down) goal = 'À terre · ' + Math.ceil(p.down) + ' s pour vous relever'
-      else if (
-        g.extraction &&
-        g.mates &&
-        [p, ...g.mates].some((a) => (a.down && !a.carryPose) || distance(a, g.extraction.exit) > 5)
-      )
-        goal = 'Regroupez toute l’escouade'
-      else if (g.extraction)
-        goal = `${g.extraction.exit.kind === 'boat' ? 'Bateau en approche' : g.extraction.exit.kind === 'bunker' ? 'Ouverture du sas' : 'Tenez la zone'}  ·  ${Math.ceil((1 - g.extraction.progress) * EXTRACTION_TIME)} s`
-      else if (g.war)
-        goal =
-          'Relais ' +
-          g.war.status +
-          ' · ' +
-          Math.ceil(distance(p, g.war.position)) +
-          ' m · ' +
-          Math.floor(g.war.blue) +
-          ' / ' +
-          Math.floor(g.war.red) +
-          ' s'
-      else if (g.sos && rescueGoal(g)) goal = rescueGoal(g)
-      else if (g.mode === 'endless')
-        goal = g.wave < 4 ? 'Survivez jusqu’à la vague 4' : 'Évacuez ou tentez la vague suivante'
-      else if (m.transmitting) goal = 'Défendez le relais · ' + Math.ceil((1 - m.progress) * sendTime) + ' s'
-      else if (g.siege?.remaining > 0) goal = 'Résistez · ' + Math.ceil(g.siege.remaining) + ' s'
-      else if ((signalMode(g) || m.recovered) && target)
-        goal =
-          (target === bunker
-            ? 'S · Descendez aux douanes'
-            : m.recovered
-              ? 'Rejoignez le relais'
-              : 'Trouvez l’épave') +
-          ' · ' +
-          Math.round(distance(p, target)) +
-          ' m'
-      else if (g.mode === 'horde' && p.infectedKills < g.quota)
-        goal = `Infectés abattus   ${p.infectedKills} / ${g.quota}`
-      else if (g.mode === 'royale') goal = 'Restez le dernier en vie'
-      else if (m.transmitted) goal = 'Évacuez par le sas ou une balise'
-      else goal = 'Rejoignez une balise'
-      if (!g.duel && !g.sos?.team && !p.down && g.vehicle?.clinic?.patient == null)
-        goal = routeGoal(g) ?? goal
-      if (p.parkour?.terrace && !p.down)
-        goal = p.parkour.busy
-          ? 'Rappel  ·  ' + Math.ceil(p.y) + ' m'
-          : 'T' + p.parkour.terrace + '  ·  Avancez entre les repères orange'
+      const goal = orders(g, target)
       const warning = warningText(g)
       label(warning ?? goal, x, top + 4, size, warning ? '#ff996a' : white, 'center', true)
       if (g.phase === 'ground' && g.transport?.technician != null)
@@ -468,6 +423,7 @@ export class HUD {
         )
       }
       if (
+        !g.tokyo &&
         !g.earth &&
         !g.paris &&
         !g.alps &&
@@ -588,7 +544,7 @@ export class HUD {
     if (g.alps) altitudeHUD(g, label, rect, { x, right, top, size, compact, white, orange, mint, ally })
     const counters = g.war
       ? g.war.blueCount + ' vs ' + g.war.redCount
-      : ['earth', 'paris', 'alps', 'rescue', 'endless', 'horde'].includes(g.mode) ||
+      : ['tokyo', 'earth', 'paris', 'alps', 'rescue', 'endless', 'horde'].includes(g.mode) ||
           g.mates ||
           g.siege ||
           signalMode(g)
@@ -728,7 +684,11 @@ export class HUD {
       )
     }
     if (
-      (g.phase === 'ground' || g.phase === 'alps' || g.phase === 'earth' || g.phase === 'paris') &&
+      (g.phase === 'ground' ||
+        g.phase === 'alps' ||
+        g.phase === 'tokyo' ||
+        g.phase === 'earth' ||
+        g.phase === 'paris') &&
       !compact &&
       !g.vehicle &&
       (g.decoy || g.raid.bag.items.parts >= 2)

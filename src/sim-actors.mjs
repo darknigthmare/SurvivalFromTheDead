@@ -1,3 +1,4 @@
+import { low } from './stance.mjs'
 import { grade } from './alps-layout.mjs'
 import { order } from './factions.mjs'
 import { audible, visibility, followScent, concealment } from './survival.mjs'
@@ -34,7 +35,7 @@ export function spawn(g, kind, loc, id = ++g.nextId) {
     kind,
     x: loc.x,
     z: loc.z,
-    y: 0,
+    y: g.earth ? (g.baseSpace.ground?.(loc.x, loc.z) ?? 0) : 0,
     yaw: 0,
     speed: 0,
     attack: 0,
@@ -136,7 +137,7 @@ function decide(g, a) {
     (!g.turned || rival) &&
     d < nearest &&
     d < acquisition &&
-    (inFlight || clear(a, p, sight, sight, ranged ? 0 : a.radius, sightMap))
+    (inFlight || clear(a, p, sight, ranged ? sight - 0.42 * low(p) : sight, ranged ? 0 : a.radius, sightMap))
   ) {
     nearest = d
     a.target = p
@@ -150,7 +151,14 @@ function decide(g, a) {
       const range = distance(a, other)
       if (
         range < nearest &&
-        clear(a, other, sight, ranged ? other.y + 1.35 : sight, ranged ? 0 : a.radius, sightMap)
+        clear(
+          a,
+          other,
+          sight,
+          ranged ? other.y + 1.35 - 0.42 * low(other) : sight,
+          ranged ? 0 : a.radius,
+          sightMap,
+        )
       ) {
         nearest = range
         a.target = other
@@ -221,7 +229,7 @@ function decide(g, a) {
 function attack(g, a, target, cabin) {
   const range = distance(a, target)
   if (armed(a)) {
-    if (range > 42 || !clear(a, target, 1.35, target.y + 1.35, 0, g)) return
+    if (range > 42 || !clear(a, target, 1.35, target.y + 1.35 - 0.42 * low(target), 0, g)) return
     const gun = a.weapon
     updateWeapon(gun, g.time)
     if (!gun.ammo) {
@@ -242,7 +250,7 @@ function attack(g, a, target, cabin) {
   } else {
     if (
       range > a.radius + 1.34 ||
-      target.y > (g.alps ? grade(target.z) : 0) + 0.8 ||
+      target.y > (g.alps ? grade(target.z) : (g.baseSpace?.ground?.(target.x, target.z) ?? 0)) + 0.8 ||
       ((!cabin || g.flight) && !clear(a, target, 0, 0, 0, walkingSpace(g)))
     )
       return
@@ -311,10 +319,13 @@ export function updateActors(g, dt) {
     if (a.dead) {
       a.dead = Math.min(1, a.dead + (dt * 72) / 84)
       a.sinceDeath = (a.sinceDeath ?? 0) + dt
-      if (a.y > 0 && !g.alps) a.y = Math.max(a.landing ?? 0, a.y - 9.81 * a.sinceDeath * dt)
+      if (a.y > 0 && !g.alps && !g.earth) a.y = Math.max(a.landing ?? 0, a.y - 9.81 * a.sinceDeath * dt)
       if (a.sinceDeath > 2.6) g.actors.splice(i, 1)
       continue
     }
+    // Keep distant actors and injuries at their world coordinates without
+    // paging abandoned streets back into the player's collision cache.
+    if (g.earth?.id === 'utrecht' && distance(a, g.player) > 120) continue
     a.think -= dt
     a.cooldown -= dt
     if (a.rally && a.rally.until <= g.time) a.rally = null
@@ -347,7 +358,7 @@ export function updateActors(g, dt) {
     if (grid) separate(a, grid)
     else
       for (const other of g.actors) {
-        if (other !== a && other.hp > 0 && (g.alps || other.y < 0.8)) avoid(a, other, 10)
+        if (other !== a && other.hp > 0 && (g.alps || g.earth || other.y < 0.8)) avoid(a, other, 10)
       }
     // Resolve knockback with regular swept collision, not by teleporting
     // the actor on the damage frame. The impulse decays in game time.
@@ -364,6 +375,7 @@ export function updateActors(g, dt) {
       beforeZ = a.z
     move(a, a.vx * dt, a.vz * dt, cabin, g)
     if (g.alps) a.y = grade(a.z)
+    if (g.earth && g.baseSpace.ground) a.y = g.baseSpace.ground(a.x, a.z)
     a.speed = Math.hypot(a.x - beforeX, a.z - beforeZ) / dt
   }
 }

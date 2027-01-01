@@ -655,3 +655,55 @@ kbd {
   min-width: 0;
   max-width: 65%;
 }
+
+#touch [data-control='inspect'] {
+  right: 12px;
+  top: 217px;
+  width: 36px;
+  height: 36px;
+}
+@media (max-height: 490px) {
+  #touch [data-control='inspect'] {
+    right: 53px;
+    top: 53px;
+  }
+}
+dialog.field-kit {
+  border: 7px solid #222927;
+  border-radius: 16px;
+  background: linear-gradient(114deg, #16373b, #0b171b 45%, #102830);
+  outline: 1px solid #777966;
+  box-shadow:
+    inset 0 0 0 3px #030909,
+    1px 5px 0 3px #0e1111,
+    0 16px 56px #000b;
+}
+.field-kit .panel-body {
+  border-top: 1px solid #75bbae63;
+}
+.field-kit h2 {
+  color: #b4f7e0;
+  letter-spacing: 1px;
+}
+.field-kit #tactical {
+  border: 1px solid #759b99;
+  box-shadow: 0 2px 7px #04070999;
+}
+.field-kit button:not(.primary) {
+  background-color: #192e2b;
+  color: #caf1e8;
+  border-color: #58736e;
+}
+
+#touch [data-control='crouch'] {
+  top: 258px;
+  right: 12px;
+  width: 36px;
+  height: 36px;
+}
+@media (max-height: 520px) {
+  #touch [data-control='crouch'] {
+    right: 53px;
+    top: 12px;
+  }
+}

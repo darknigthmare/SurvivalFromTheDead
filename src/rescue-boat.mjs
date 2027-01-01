@@ -1,3 +1,4 @@
+import { pierRadios, convoy } from './ferry-art.mjs'
 import * as T from 'three'
 import { batch } from './world-batch.mjs'
 import { lofts, finishMetal } from './cabin-finish.mjs'
@@ -287,7 +288,19 @@ export function rescueBoat(city, textures, exit, bank = 1) {
   beacon.scale.setScalar(3.2)
   boat.add(beacon)
   waterline.visible = false
-  return (time, extraction) => {
+  let posts, sail
+  return (time, extraction, game) => {
+    if (bank > 0 && game?.duel?.ferry) posts ??= pierRadios(city, textures)
+    posts?.(game)
+    const film = game?.ferryFilm
+    if (bank > 0 && film) sail ??= convoy(city, waterline, boat, trail, exit, wake)
+    if (sail) {
+      sail(time, film)
+      if (film) {
+        beacon.material.opacity = 0.13 + 0.87 * Math.max(0, Math.cos(time * 9.2)) ** 16
+        return
+      }
+    }
     waterline.visible = bank < 0 ? !!extraction : extraction?.exit?.kind === 'boat'
     if (!waterline.visible) return
     const a = (1 - T.MathUtils.clamp(extraction.progress ?? 0, 0, 1)) ** 1.65

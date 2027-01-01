@@ -5,6 +5,7 @@ import { clear } from './sim-space.mjs'
 export function hidden(g, eye, body, economy, crate = false) {
   if (
     g.phase !== 'earth' &&
+    g.phase !== 'tokyo' &&
     g.phase !== 'paris' &&
     g.phase !== 'alps' &&
     g.phase !== 'ground' &&

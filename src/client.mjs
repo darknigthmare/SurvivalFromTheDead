@@ -1,3 +1,8 @@
+import { advanceRide, boardCamera } from './tokyo-exit.mjs'
+import { eyeLine, low } from './stance.mjs'
+import { scent } from './turn.mjs'
+import { focusedCase } from './search.mjs'
+import { departureCamera } from './ferry-departure.mjs'
 import { skydive } from './skydive-art.mjs'
 import { cameraFlight } from './airframe-art.mjs'
 import { kitNoor } from './alps-noor.mjs'
@@ -17,6 +22,8 @@ import { laserEnabled, laserRig } from './laser.mjs'
 import { tuned, zoomFov } from './armory.mjs'
 import { Controls } from './input.mjs'
 import { Effects } from './effects.mjs'
+import { handAction } from './models-reach.mjs'
+import { Receiver } from './terminal.mjs'
 import { HUD } from './hud.mjs'
 import { renderFleet, chaseCamera } from './fleet-art.mjs'
 import { createHazardArt } from './hazard-art.mjs'
@@ -87,7 +94,7 @@ export class GameClient {
   }
   start(g, torch = g.mode === 'horde') {
     this.stop()
-    const night = g.mode === 'horde'
+    const night = g.mode === 'horde' || g.mode === 'tokyo'
     const visit = g.phase === 'refuge'
     const economy = this.economyMode()
     this.controls.torch = torch
@@ -104,6 +111,9 @@ export class GameClient {
       this.night = night
     }
     this.effects.reset()
+    this.gesture = null
+    this.looting = null
+    this.nextScent = 0
     this.game = g
     this.nextContact = 0
     this.docked = false
@@ -168,6 +178,8 @@ export class GameClient {
   resume() {
     // Réinitialiser les ombres et les matériaux si le niveau change en pause.
     if (this.game && this.economy !== this.economyMode()) return this.start(this.game, this.controls.torch)
+    const button = document.querySelector('[data-control=inspect]')
+    if (button) button.hidden = !this.settings.diegetic
     this.controls.active = true
     this.controls.lock()
     this.last = performance.now()
@@ -187,6 +199,12 @@ export class GameClient {
     this.last = now
     this.accumulator += elapsed
     const g = this.game
+    if (g.railFilm) {
+      if (advanceRide(g, now, this.controls, this.sound)) return this.finish()
+      this.render()
+      this.handle = requestAnimationFrame(this.frame)
+      return
+    }
     while (this.accumulator >= tick) {
       const simulate = this.visit ? visitStep : step
       if (!g.net) simulate(g, this.controls.sample(), tick)
@@ -198,12 +216,31 @@ export class GameClient {
           this.pause()
           return this.station(e.page)
         }
+        if (
+          (e.type === 'loot' || e.type === 'heal' || e.type === 'build') &&
+          (e.slot == null || e.slot === g.player.slot)
+        ) {
+          if (e.type === 'loot') this.looting = { time: g.time, phase: g.phase }
+          const medical = e.type === 'heal' && !/Ration|Eau/.test(e.text ?? '')
+          this.gesture = { start: g.time, phase: g.phase, medical, duration: medical ? 1.06 : 0.68 }
+        }
         if (e.type === 'hit') this.effects.hit(e, g.time)
         this.sound.fx(e.type, e, g)
         this.hud.event(e, g.time, g)
       }
       g.events.length = 0
+      if (g.outcome === 'extracted' && g.tokyo && this.settings.motion && !document.hidden) {
+        const { x, z, yaw } = g.player
+        g.railFilm = { start: now, time: 0, x, z, yaw }
+        g.prompt = null
+        break
+      }
       if (g.outcome) return this.finish()
+    }
+    if (g.turned && this.settings.diegetic && g.time >= this.nextScent) {
+      const prey = scent(g)
+      if (prey) this.sound.fx('pulse', { angle: prey.angle + g.player.yaw }, g)
+      this.nextScent = g.time + (prey ? Math.min(1.4, 0.42 + prey.meters / 37) : 1)
     }
     this.sound.update(g)
     // Sur un pilote logiciel, soumettre plusieurs images en retard peut
@@ -254,7 +291,7 @@ export class GameClient {
     camera.updateProjectionMatrix()
     this.gunCamera.updateProjectionMatrix()
     const bob = s.motion ? Math.sin(g.time * 14) * 0.005 * p.speed * (1 - p.aim) : 0
-    camera.position.set(p.x, p.y + 1.6 + bob, p.z)
+    camera.position.set(p.x, p.y + eyeLine(p) + bob * (1 - low(p) * 0.63), p.z)
     camera.rotation.set(p.pitch, p.yaw, 0, 'YXZ')
     if (g.flight && s.motion) {
       camera.rotation.z = Math.sin(g.time * 2.13) * 0.008 + g.flight.jolt * Math.sin(g.time * 18) * 0.026
@@ -266,14 +303,22 @@ export class GameClient {
     let showSelf =
       !g.vehicle &&
       (s.third || g.turned) &&
-      ['earth', 'paris', 'alps', 'ground', 'heights', 'metro', 'bunker'].includes(g.phase) &&
+      ['tokyo', 'earth', 'paris', 'alps', 'ground', 'heights', 'metro', 'bunker'].includes(g.phase) &&
       p.aim < 0.15
+    if (g.railFilm) {
+      boardCamera(g, camera)
+      showSelf = false
+    }
     if (showSelf) {
       const eye = camera.position.clone()
       camera.translateZ(2.35)
       camera.translateX(0.59)
       camera.translateY(0.39)
-      const ground = g.alps ? alpineGround(camera.position.z) : 0
+      const ground = g.earth
+        ? (g.baseSpace.ground?.(camera.position.x, camera.position.z) ?? 0)
+        : g.alps
+          ? alpineGround(camera.position.z)
+          : 0
       if (
         camera.position.y < ground + 0.3 ||
         !clear(eye, camera.position, eye.y, camera.position.y, 0.25, g)
@@ -282,8 +327,11 @@ export class GameClient {
         showSelf = false
       } else camera.lookAt(new T.Vector3(0, 0, -12).applyEuler(camera.rotation).add(eye))
     }
+    const departingFerry = departureCamera(g, camera, s)
+    if (departingFerry) showSelf = false
     if (
       !this.visit &&
+      !g.tokyo &&
       !g.earth &&
       !g.paris &&
       !g.alps &&
@@ -299,6 +347,9 @@ export class GameClient {
       }
       this.selectCity(scene, view, this.economy)
     }
+    const focus =
+      g.prompt?.action === 'use' && ['ground', 'plane', 'tokyo'].includes(g.phase) ? focusedCase(g) : null
+    const hand = handAction(g, s, this.controls, this.gesture)
     const active = new Set()
     renderFleet(this, g, active)
     const update = (body, model, playable = false) => {
@@ -314,6 +365,10 @@ export class GameClient {
       }
       model.userData.animate({
         time: g.time,
+        ...(playable ? hand : null),
+        focused: body === focus,
+        opened: body.cash === 0 ? 1 : 0,
+        crouch: low(body),
         speed: body.speed,
         attack: playable ? p.recoil : body.attack,
         flashes: s.flashes,
@@ -353,7 +408,9 @@ export class GameClient {
             ? (body.jumpHeight ?? 0)
             : g.phase === 'alps'
               ? Math.max(0, body.y - alpineGround(body.z))
-              : body.y,
+              : g.phase === 'earth' && g.baseSpace.ground
+                ? Math.max(0, body.y - g.baseSpace.ground(body.x, body.z))
+                : body.y,
       })
     }
     const extras =
@@ -426,19 +483,38 @@ export class GameClient {
     }
     for (const [body, obj] of this.models) {
       if (!active.has(body)) {
+        if (
+          s.motion &&
+          this.looting?.phase === g.phase &&
+          g.time - this.looting.time < 1.6 &&
+          obj.visible &&
+          body.bag &&
+          body.kind &&
+          Math.hypot(p.x - body.x, p.z - body.z) < 3.6 &&
+          obj.getObjectByName('charnière')
+        ) {
+          obj.userData.openedAt ??= this.looting.time
+          const t = g.time - obj.userData.openedAt
+          if (t < 1.6) {
+            obj.userData.animate({ time: g.time, opened: clamp(t / 0.39, 0, 1) })
+            obj.position.y = (body.y ?? 0) - clamp((t - 1.25) / 0.35, 0, 1) * 1.3
+            continue
+          }
+        }
         this.remove(obj)
         this.models.delete(body)
       }
     }
     const enhanced = !this.economy
     const cabin = g.phase === 'plane'
-    this.lamp.position.set(p.x, p.y + 1.51, p.z)
+    this.lamp.position.set(p.x, p.y + eyeLine(p) - 0.09, p.z)
     this.lamp.target.position.set(0, 0, -12).applyEuler(camera.rotation).add(this.lamp.position)
     const light = gunSpec.light
     this.lamp.angle = light.angle
     this.lamp.distance = light.distance
     this.lamp.color.setHex(light.color)
-    this.lamp.intensity = this.controls.torch && g.phase !== 'drop' ? light.intensity : 0
+    this.lamp.intensity =
+      this.controls.torch && !g.railFilm && !departingFerry && g.phase !== 'drop' ? light.intensity : 0
     this.lamp.castShadow = enhanced && !this.visit && this.lamp.intensity > 0
     this.flash.position.set(0.15, -0.12, -0.75).applyEuler(camera.rotation).add(this.lamp.position)
     const muzzle = s.flashes ? p.recoil ** 4 * gunSpec.flash : 0
@@ -447,6 +523,7 @@ export class GameClient {
     const animateWeapon = () =>
       this.gun.userData.animate({
         ...p,
+        ...hand,
         flashes: s.flashes,
         time: g.time,
         aspect,
@@ -455,7 +532,7 @@ export class GameClient {
         survival: s.motion ? p.survival : null,
         sightScale: camera.projectionMatrix.elements[5] / this.gunCamera.projectionMatrix.elements[5],
       })
-    const laserOn = laserEnabled(g, gunSpec, this.controls.active)
+    const laserOn = !g.railFilm && !departingFerry && laserEnabled(g, gunSpec, this.controls.active)
     if (laserOn) {
       this.laser ??= laserRig(scene)
       // The beam must see this frame’s weapon transform before the world pass.
@@ -469,7 +546,9 @@ export class GameClient {
       renderer.render(scene, camera)
     }
     if (
+      !departingFerry &&
       !g.turned &&
+      !g.railFilm &&
       !film &&
       !showSelf &&
       (!g.vehicle || p.role === 'gunner') &&
@@ -496,6 +575,7 @@ export class GameClient {
       gl.flush()
     }
     this.hud.draw(g, camera, showSelf, laserPoint)
+    if (s.diegetic) (this.receiver ??= new Receiver()).draw(this)
     this.counter.hidden = !s.diagnostics
     if (s.diagnostics) {
       const now = performance.now()

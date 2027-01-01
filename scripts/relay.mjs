@@ -1,3 +1,4 @@
+import { restoreManhattan } from '../src/manhattan.mjs'
 import { restoreParis } from '../src/paris.mjs'
 import { restoreStructure } from '../src/bunker-team.mjs'
 import { restoreAlpine } from '../src/alps-team.mjs'
@@ -56,7 +57,10 @@ export function decode(text) {
     typeof id !== 'string' ||
     g?.mode !== 'coop' ||
     g.outcome ||
-    !['refuge', 'plane', 'ground', 'metro', 'heights', 'drop', 'bunker', 'alps', 'paris'].includes(g.phase) ||
+    !['refuge', 'plane', 'ground', 'metro', 'heights', 'drop', 'bunker', 'alps', 'paris', 'earth'].includes(
+      g.phase,
+    ) ||
+    (g.phase === 'earth' && (g.operation !== 'nyc' || !g.manhattan)) ||
     (g.operation != null && operationName(g.operation) !== g.operation) ||
     (g.assault && g.operation && g.operation !== 'port') ||
     (g.phase === 'heights' && !g.heights?.city) ||
@@ -89,6 +93,7 @@ export function decode(text) {
   restoreStructure(g)
   restoreAlpine(g)
   restoreParis(g)
+  restoreManhattan(g)
   g.navigate = navigator(g)
   const metro = g.metro ?? g.subway
   if (g.flight) restoreCabin(g.flight)

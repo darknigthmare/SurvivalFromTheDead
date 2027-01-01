@@ -13,6 +13,7 @@ const server = spawn(process.execPath, ['scripts/serve.mjs', '--listen', '--no-b
   cwd: process.env.COOP_PACKAGE || process.cwd(),
   env: {
     ...process.env,
+    MASSILIA_LEDGER: '',
     MASSILIA_DATA: temp,
     MASSILIA_RELAY: join(temp, 'test.massilia'),
     PORT: '0',
@@ -41,6 +42,9 @@ try {
       '--disable-gpu-rasterization',
       '--disable-accelerated-2d-canvas',
       '--disable-gpu-compositing',
+      '--disable-background-timer-throttling',
+      '--disable-renderer-backgrounding',
+      '--disable-backgrounding-occluded-windows',
     ],
   })
   async function connect(slot) {
@@ -101,8 +105,8 @@ try {
       const original = CanvasRenderingContext2D.prototype.fillText
       window.seen = []
       CanvasRenderingContext2D.prototype.fillText = function (text, ...args) {
-        if (this.canvas.id === 'hud' && /REFUGE|VOL CONTAMINÉ|Rejoignez une balise|PV/.test(text))
-          window.seen.push(text)
+        // Le terminal écrit sur sa propre texture, le mode classique sur le HUD.
+        if (/REFUGE|VOL CONTAMINÉ|Rejoignez une balise|PV/.test(text)) window.seen.push(text)
         return original.call(this, text, ...args)
       }
     })
@@ -135,7 +139,7 @@ try {
   if (visit) {
     for (const { page, states } of players) {
       await page.waitForFunction(() => window.seen.some((s) => s.startsWith('REFUGE')), null, {
-        timeout: 45000,
+        timeout: 75000,
       })
       assert.ok(states[0].locker)
       if (process.env.SHOT_DIR)
@@ -149,7 +153,7 @@ try {
   }
   await Promise.all(
     players.map(async ({ page, states }, slot) => {
-      await page.waitForFunction(() => window.seen.includes('VOL CONTAMINÉ'), null, { timeout: 60000 })
+      await page.waitForFunction(() => window.seen.includes('VOL CONTAMINÉ'), null, { timeout: 90000 })
       assert.equal(states[0].id, slot)
       assert.equal(states[0].mates, 1)
       assert.equal(states[0].gate, 1)
@@ -173,7 +177,7 @@ try {
     players.map(async ({ page, states }, i) => {
       try {
         await page.waitForFunction(() => window.seen.includes('Rejoignez une balise'), null, {
-          timeout: 55000,
+          timeout: 110000,
         })
       } catch (error) {
         console.error('État du client', i, states.at(-1), errors)

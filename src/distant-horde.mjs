@@ -1,3 +1,4 @@
+import { crossfire, relayPoint, investigate, hiddenRunoff, migrate } from './regional-alerts.mjs'
 import { clamp, clear, distance, walkingSpace } from './sim-space.mjs'
 import { districts } from './world-layout.mjs'
 import { audible, followScent } from './survival.mjs'
@@ -60,7 +61,8 @@ function exposed(zone, point) {
 // mais chacune possède une liste de traces séparée.
 function ambience(g, level, zone) {
   const phase = zone === 'bank' || zone === 'river' ? 'paris' : zone
-  const rain = clamp(g.weather?.rain ?? level.rain ?? g.rain ?? 0, 0, 1)
+  const port = zone === 'ground' && Number.isFinite(level.phaseTime)
+  const rain = port ? level.rain : clamp(g.weather?.rain ?? level.rain ?? g.rain ?? 0, 0, 1)
   const traces = phase === 'paris' ? level.scents : g.scents
   const scents = traces?.filter(
     (s) => s.phase === phase && s.at <= g.time && g.time - s.at < s.life && exposed(zone, s),
@@ -85,8 +87,10 @@ function drift(g, level, zone, secondary = false) {
   const base = !secondary && roads(level, zone, g.paris?.closed)
   const people = secondary ? (g.squad ?? [g.player]).filter((p) => !p.left) : []
   const damage = secondary ? g.heights.damage : level.damage
-  const source = level.decoy?.until > g.time ? level.decoy : level.noise?.until > g.time ? level.noise : null
   const climate = ambience(g, level, zone)
+  const battle = zone === 'ground' ? crossfire(g, level, base, climate, exposed) : null
+  const anchor = relayPoint(g, level, zone)
+  const source = level.decoy?.until > g.time ? level.decoy : level.noise?.until > g.time ? level.noise : null
   const audibleRange = source && source === level.noise ? audible(climate, 43 * (source.radius ?? 1)) : 43
   const columns = zone === 'ground' ? (g.front?.groups ?? []) : []
   for (const a of [...level.actors, ...columns]) {
@@ -99,7 +103,7 @@ function drift(g, level, zone, secondary = false) {
           a.sleep ||
           a.flight ||
           a.memory ||
-          a.kind === 'rival' ||
+          (a.kind === 'rival' && !battle?.has(a)) ||
           Math.abs((a.y ?? 0) - (a.floor ?? 0) * rise) > 0.15 ||
           a.parkour?.busy
     )
@@ -123,20 +127,34 @@ function drift(g, level, zone, secondary = false) {
     const outside = exposed(zone, a)
     const hear =
       source && (source.floor ?? 0) === floor && distance(a, source) < (outside ? audibleRange : 43)
-    const focus = hear ? source : outside && !column && trail(climate, a, map)
-    const angle = focus
-      ? Math.atan2(focus.x - a.x, focus.z - a.z)
-      : seed * 2.39 + Math.floor((g.time + (seed % 9)) / 9) * 1.79
-    const step = column
-      ? 0.47 * (outside ? (1 - 0.16 * climate.rain) * (1 - 0.46 * floodAt(level, a.x, a.z)) : 1)
-      : Math.min(0.78, (a.pace ?? 1.4) * (focus ? 0.52 : 0.19))
-    if (focus && distance(a, focus) < 1.9) continue
+    const duel = battle?.get(a)
+    const signal = hear ? source : outside && !column && trail(climate, a, map)
+    if (!duel && signal && distance(a, signal) < 1.9) continue
+    const focus = duel ? null : signal || investigate(g, level, a, anchor, map, site, column)
+    const angle =
+      duel?.angle ??
+      (focus
+        ? Math.atan2(focus.x - a.x, focus.z - a.z)
+        : seed * 2.39 + Math.floor((g.time + (seed % 9)) / 9) * 1.79)
+    const water = zone === 'ground' && outside ? floodAt(level, a.x, a.z) : 0
+    const speed = column
+      ? 0.47 * (outside ? 1 - 0.16 * climate.rain : 1)
+      : (duel?.pace ?? Math.min(0.78, (a.pace ?? 1.4) * (focus ? 0.52 : 0.19)))
+    const step = speed * (1 - 0.46 * water) * (a.limp ? 0.68 : 1)
     for (const turn of [0, 1.32, -1.32]) {
       const dx = Math.sin(angle + turn) * step,
         dz = Math.cos(angle + turn) * step
       const next = { x: a.x + dx, z: a.z + dz }
       if (Math.max(Math.abs(next.x), Math.abs(next.z)) > 107) continue
       if (site && location(next) !== site) continue
+      if (
+        zone === 'ground' &&
+        !signal &&
+        !duel &&
+        level.flood > 0.45 &&
+        floodAt(level, next.x, next.z) > water + 0.06
+      )
+        continue
       if (at.some((p) => distance(p, next) < 5.4 && distance(p, next) <= distance(p, a))) continue
       if (!clear(a, next, 0, 0, a.radius ?? 0.4, map)) continue
       if (
@@ -146,7 +164,7 @@ function drift(g, level, zone, secondary = false) {
         continue
       Object.assign(a, next)
       if (!column) {
-        a.yaw = Math.atan2(-dx, -dz)
+        a.yaw = duel ? duel.face + Math.PI : Math.atan2(-dx, -dz)
         a.think = 0
         a.speed = 0
       } else {
@@ -160,7 +178,13 @@ function drift(g, level, zone, secondary = false) {
 export function distantPulse(g) {
   if (!['ground', 'metro', 'heights'].includes(g.phase) || g.time < (g.nextDistant ?? 1)) return
   g.nextDistant = Math.floor(g.time) + 1
-  if (g.phase !== 'ground') drift(g, g.metro?.surface ?? g.heights?.city, 'ground')
+  if (g.phase !== 'ground') {
+    const city = g.metro?.surface ?? g.heights?.city
+    hiddenRunoff(g, city)
+    if (g.phase === 'metro' && city && g.uplands)
+      migrate(g, city, g.uplands, roads(city, 'ground'), roads(g.uplands, 'heights'))
+    drift(g, city, 'ground')
+  }
   if (g.phase !== 'metro') drift(g, g.subway, 'metro')
   if (g.phase !== 'heights') drift(g, g.uplands, 'heights')
   else if (g.heights) drift(g, g, 'heights', true)

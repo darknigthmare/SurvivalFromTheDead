@@ -1,3 +1,4 @@
+import { gesture } from './models-reach.mjs'
 import { Vector3, Quaternion } from 'three'
 
 const up = new Vector3(0, 1, 0)
@@ -82,7 +83,7 @@ export function feedCurve(progress, out, weapon, ammo) {
   return out
 }
 
-export function supportHand(b, feed, weapon) {
+export function supportHand(b, feed, weapon, grabbing = 0, phase = 0, medical = false) {
   const pistol = weapon?.family === 'pistol'
   const compact = weapon?.family === 'pdw'
   const machine = weapon?.family === 'support'
@@ -99,7 +100,7 @@ export function supportHand(b, feed, weapon) {
   const scatter = weapon?.family === 'scatter'
   const grasp = scatter ? feed.reach : feed.grasp
   const vertical = weapon?.grip === 1 || weapon?.grip === 2 || weapon?.grip === 3
-  if (!grasp && !pistol && !compact && !vertical) return
+  if (!grabbing && !grasp && !pistol && !compact && !vertical) return
   // Elbow bias taken from the bind pose, projected off the target axis.
   // This preserves the bend direction while the palm locks to the baseplate.
   target.copy(elbow.position).add(hand.position)
@@ -126,6 +127,20 @@ export function supportHand(b, feed, weapon) {
   }
   target.lerp(lower, grasp)
   target.y -= 0.107 * grasp * (1 - grasp)
+  const free = 4 * grasp * (1 - grasp)
+  if (free && !scatter) {
+    target.x += 0.04 * free * gesture('mag', grasp, 0)
+    target.y += 0.04 * free * gesture('mag', grasp, 1)
+    target.z += 0.04 * free * gesture('mag', grasp, 2)
+  }
+  if (grabbing) {
+    lower.set(
+      0.14 + 0.24 * gesture('reach', phase, 0),
+      -0.2 + 0.25 * gesture('reach', phase, 1),
+      medical ? -0.22 : -0.62 + 0.23 * gesture('reach', phase, 2),
+    )
+    target.lerp(lower, grabbing)
+  }
   reachWrist(arm, elbow, hand)
   if (vertical) hand.rotateX((weapon.grip === 1 ? 1.24 : 0.62) * (1 - grasp))
   if (grasp) hand.rotateX(-0.28 * grasp)

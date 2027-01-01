@@ -1,3 +1,4 @@
+import { newPact, pactAction, pactLabel } from './team-pact.mjs'
 import { exits } from './world-layout.mjs'
 import { distance, clear, street, walkingSpace } from './sim-space.mjs'
 import { placeCrate } from './sim-supplies.mjs'
@@ -17,6 +18,7 @@ const inRange = (g, p) =>
 export function startFerry(g) {
   g.duel = {
     ferry: true,
+    pact: newPact(),
     position: quay,
     capacity: Math.max(1, Math.ceil((g.squad.length * 3) / 8)),
     queue: [],
@@ -29,14 +31,23 @@ export function startFerry(g) {
   for (const x of [-32, 32]) placeCrate(g, 'medical', street(x, -7, walkingSpace(g)))
   g.events.push({
     type: 'radio',
-    text: 'Dernière vedette · Embarcadère nord · Les places sont individuelles',
+    text: 'Ponton nord · Bornes de trêve au garde-corps · Places individuelles',
   })
 }
 export function boardingAction(g, p, input) {
+  if (g.outcome) return false
+  if (pactAction(g, p, input)) return true
   if (!inRange(g, p)) return false
   const d = g.duel
   if (g.wings) {
     g.prompt = { action: 'use', text: 'Couloir aérien occupé · Couvrez le quai' }
+    return true
+  }
+  if (d.pact?.brokenBy === p.slot && g.time < d.pact.barredUntil) {
+    g.prompt = {
+      action: 'use',
+      text: 'Rupture · Réservation bloquée ' + Math.ceil(d.pact.barredUntil - g.time) + ' s',
+    }
     return true
   }
   const pos = d.queue.indexOf(p.slot)
@@ -113,7 +124,7 @@ export function ferryGoal(g) {
         ? 'Place ' + (pos + 1) + ' · Défendez le quai'
         : 'Attente ' + (pos - d.capacity + 1)
   return (
-    d.team +
+    (pactLabel(g) || d.team) +
     ' · ' +
     label +
     ' · ' +

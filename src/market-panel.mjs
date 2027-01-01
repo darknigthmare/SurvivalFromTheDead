@@ -40,6 +40,25 @@ export function marketPanel(node, access) {
     content.inert = true
     status.textContent = 'Transmission…'
     try {
+      const writing = ['buy', 'sell', 'cancel'].includes(op)
+      const pending = key + '.ordre'
+      let reference
+      if (writing) {
+        const signature = JSON.stringify([op, extra])
+        let old
+        try {
+          old = JSON.parse(sessionStorage.getItem(pending))
+        } catch {}
+        reference =
+          old?.signature === signature
+            ? old.reference
+            : Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) =>
+                b.toString(16).padStart(2, '0'),
+              ).join('')
+        try {
+          sessionStorage.setItem(pending, JSON.stringify({ signature, reference }))
+        } catch {}
+      }
       const answer = await fetch('/marche', {
         method: 'POST',
         headers: {
@@ -47,11 +66,16 @@ export function marketPanel(node, access) {
           authorization: 'Bearer ' + access,
           'X-Massilia-Profile': token,
         },
-        body: JSON.stringify({ op, ...extra }),
+        body: JSON.stringify({ op, ...extra, order: reference }),
         cache: 'no-store',
         redirect: 'error',
       })
       const result = await answer.json()
+      if (writing && (answer.ok || answer.status === 409)) {
+        try {
+          sessionStorage.removeItem(pending)
+        } catch {}
+      }
       if (!answer.ok) {
         status.textContent = result.error || 'Accès impossible. Vérifiez votre invitation.'
         return
@@ -63,15 +87,16 @@ export function marketPanel(node, access) {
         back.hidden = false
       }
       if (!node.isConnected) return
-      status.textContent =
-        {
-          pair: 'Code privé valable deux minutes sur ce serveur',
-          redeem: 'Compte associé',
-          revoke: 'Accès secondaires révoqués',
-          sell: 'Lot réservé à la vente',
-          cancel: 'Lot restitué',
-          buy: 'Lot livré',
-        }[op] || ''
+      status.textContent = result.duplicate
+        ? 'Ordre déjà enregistré · Consultez vos reçus'
+        : {
+            pair: 'Code privé valable deux minutes dans ce registre',
+            redeem: 'Compte associé',
+            revoke: 'Accès secondaires révoqués',
+            sell: 'Lot réservé à la vente',
+            cancel: 'Lot restitué',
+            buy: 'Lot livré',
+          }[op] || ''
       draw(result)
     } catch {
       status.textContent = 'Connexion perdue. Actualisez le registre avant toute nouvelle transaction.'
@@ -80,11 +105,11 @@ export function marketPanel(node, access) {
       content.inert = false
     }
   }
-  function draw({ stats, offers, primary, code }) {
+  function draw({ stats, offers, primary, code, shared, history = [] }) {
     const choices = Object.keys(catalog).filter((item) => stats.items[item])
     content.innerHTML = `<section class="post-info"><div class="post-summary"><span>Casier · ${stats.id}</span><strong>${stats.credits} CR</strong></div>
       <small>${stats.evacs} extractions · ${stats.wins || 0} victoires · ${stats.kills} infectés · ${stats.sales || 0} ventes · ${stats.purchases || 0} achats</small>
-      <p>${describe(stats)}</p></section>
+      <p>${describe(stats)}</p>${shared ? '<small>Registre partagé · Casier et marché synchronisés</small>' : ''}</section>
       <h3>Lots disponibles · ${offers.length}</h3>
       ${offers.length ? offers.map((e, i) => `<div class="row"><span>${labels[e.item]} × ${e.n} · ${e.price} CR<small>${e.mine ? 'Votre lot' : 'Casier ' + e.vendor}</small></span><button data-lot="${i}" ${!e.mine && e.price > stats.credits ? 'disabled' : ''}>${e.mine ? 'Retirer' : 'Acheter'}</button></div>`).join('') : '<small>Aucun lot en vente.</small>'}
       <h3>Vendre un lot</h3>
@@ -97,7 +122,7 @@ export function marketPanel(node, access) {
        <button id="sellLot" class="primary">Mettre en vente</button>`
           : '<small>Pour approvisionner ce casier, sélectionnez le dépôt avant une expédition et évacuez avec du butin.</small>'
       }
-      <h3>Compte sur ce serveur</h3>
+      <h3>${shared ? 'Compte partagé entre les hôtes' : 'Compte sur ce serveur'}</h3>
       <small>Les crédits, les résultats et le casier suivent le compte. La progression solo reste sur cet appareil.</small>
       ${
         primary
@@ -107,6 +132,24 @@ export function marketPanel(node, access) {
       <button id="usePair">Utiliser ce compte ici</button><button id="unlink">Révoquer les appareils associés</button>`
           : '<p>Appareil associé</p>'
       }`
+    if (history.length) {
+      const drawer = document.createElement('details'),
+        head = document.createElement('summary')
+      head.textContent = 'Mes derniers reçus · ' + history.length
+      drawer.append(head)
+      const kinds = { sell: 'Mise en vente', cancel: 'Retrait', buy: 'Achat', sold: 'Vente' }
+      for (const row of history) {
+        const line = document.createElement('p'),
+          stamp = document.createElement('small')
+        const amount = (row.action === 'buy' ? '−' : row.action === 'sold' ? '+' : '') + row.price + ' CR'
+        line.textContent = kinds[row.action] + ' · ' + labels[row.item] + ' × ' + row.n + ' · ' + amount
+        stamp.textContent =
+          'Lot ' + row.id.slice(0, 8).toUpperCase() + ' · ' + new Date(row.at).toLocaleString('fr-FR')
+        line.append(document.createElement('br'), stamp)
+        drawer.append(line)
+      }
+      content.querySelector('section').append(drawer)
+    }
     content.querySelectorAll('[data-lot]').forEach((b) => {
       const offer = offers[b.dataset.lot]
       b.onclick = () => order(offer.mine ? 'cancel' : 'buy', { id: offer.id })

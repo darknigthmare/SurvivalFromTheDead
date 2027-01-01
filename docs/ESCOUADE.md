@@ -1,4 +1,6 @@
-# Massilia 0.11 · Sortir ensemble
+# Massilia 0.12 · Sortir ensemble
+
+Les expéditions incluent [Manhattan](MANHATTAN.md). Consultez le [récepteur](DIEGESE.md) avec **I** et parcourez les balises avec **E** pour guider votre escouade. Refermez-le avant de relever un équipier. **L** abaisse la posture. Au ponton, les deux camps peuvent proposer une [trêve](DERNIERE-VEDETTE.md). Les permissions et les reçus du [registre partagé](REGISTRE.md) nécessitent une configuration sur les deux serveurs.
 
 Le salon propose une **expédition** de deux à quatre joueurs ou deux opérations adverses. **Carrefour** accueille de un à quatre équipiers par camp. [Dernière vedette](DERNIERE-VEDETTE.md) sépare les camps dans deux cargos puis ouvre un embarquement individuel à capacité limitée. Des salons expérimentaux de 16 à 100 joueurs y sont aussi accessibles. En expédition, [choisissez le vol](VOL.md) et répartissez les opérations en cabine. Pour les trois formats, le [guide d’hébergement](HEBERGEMENT.md) couvre la connexion, la reprise, le marché et la liaison de compte.
 
@@ -8,7 +10,7 @@ Votez pour **Paris · Last Republic** dans le salon d’expédition. Les postes 
 
 ## Chargement des scènes
 
-Les navigateurs de la version 0.11 confirment l’affichage du refuge, puis de la cabine. Tant que l’écran indique « Synchronisation de l’escouade », les infectés et le compte à rebours attendent. Le serveur laisse jusqu’à trente secondes à chaque changement de scène. Une déconnexion libère l’attente et une reconnexion en cours de vol ne remet pas le chrono à zéro.
+Les navigateurs de la version 0.12 confirment l’affichage du refuge, puis de la cabine. Tant que l’écran indique « Synchronisation de l’escouade », les infectés et le compte à rebours attendent. Le serveur laisse jusqu’à trente secondes à chaque changement de scène. Une déconnexion libère l’attente et une reconnexion en cours de vol ne remet pas le chrono à zéro.
 
 En réseau, le navigateur lit les commandes indépendamment du rendu de l’image, avec au plus trente envois par seconde. Sans nouvelle commande pendant 450 ms, le serveur arrête le mouvement pour éviter qu’un joueur déconnecté poursuive sa course.
 

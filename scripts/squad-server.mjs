@@ -449,7 +449,8 @@ export function attachSquads(server, accounts = null, host = null) {
       for (const seat of seats) {
         Object.assign(seat, { input: {}, received: 0, until: Date.now() + 45000 })
         g.squad[seat.slot].disconnected = true
-        g.squad[seat.slot].locker = false
+        if (accounts?.register && seat.owner) seat.profile = accounts.resume(seat.owner)
+        if (!seat.profile) g.squad[seat.slot].locker = false
         tickets.set(seat.id, { room, seat })
       }
       rooms.add(room)

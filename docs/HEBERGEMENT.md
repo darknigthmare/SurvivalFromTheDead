@@ -1,4 +1,4 @@
-# Héberger une escouade 0.11
+# Héberger une escouade 0.12
 
 Les parties à 16, 32, 64 ou 100 places concernent uniquement [Dernière vedette](DERNIERE-VEDETTE.md). Utilisez `node scripts/serve.mjs --service 16` ou la taille souhaitée avec le paquet multijoueur. Dans Compose, renseignez `JOUEURS=16`. Les modes historiques et le lanceur graphique gardent leurs propres capacités.
 
@@ -18,11 +18,13 @@ Pour retrouver le casier, gardez le même navigateur, la même adresse et le mê
 
 ## Marché et accès depuis un deuxième appareil
 
+Pour continuer sur un second poste de confiance, consultez le [guide du registre partagé](REGISTRE.md). Les deux hôtes utilisent un volume POSIX privé. Le marché refuse une transaction si le journal commun devient indisponible.
+
 1. Dans l’invitation, ouvrez **Marché et compte**. Après une expédition avec dépôt dans le casier de cet hôte, choisissez une ressource, la quantité et le prix du lot. Mettre un lot en vente en réserve immédiatement les unités. Retirer restitue le lot. Un achat livre au casier et règle le vendeur même s’il est déconnecté. **Actualiser** recharge les annonces.
 2. Sur l’appareil principal, **Obtenir un code privé** ouvre une fenêtre de deux minutes. Sur votre deuxième appareil, ouvrez l’invitation du même hôte, puis entrez les douze caractères sous **Code de l’autre appareil**. Choisissez **Utiliser ce compte ici**. Le code ne sert qu’une fois et donne accès au compte. Gardez-le privé.
-3. Le casier, les crédits, les résultats et les annonces sont communs. Un même profil ne peut pas occuper deux places simultanément. **Revenir à mon compte local** restaure le compte précédent. Sur le principal, **Révoquer les appareils associés** bloque les nouvelles connexions et les transactions de ces appareils. Une partie déjà connectée peut finir. Les profils solo restent propres au navigateur.
+3. Le casier, les crédits, les résultats et les annonces sont communs. Sur un même serveur, un profil ne peut pas occuper deux places simultanément. **Revenir à mon compte local** restaure le compte précédent. Sur le principal, **Révoquer les appareils associés** bloque les nouvelles connexions et les transactions de ces appareils. Une partie déjà connectée peut finir. Les profils solo restent propres au navigateur.
 
-Le compte est une clé aléatoire du navigateur, sans adresse mail ni mot de passe. La perte du stockage principal sans autre appareil associé peut rendre le casier inaccessible. Le serveur conserve les empreintes des clés et les soldes sur le volume. Une transaction interrompue après écriture du journal est rejouée avec les mêmes soldes au redémarrage. Un seul processus doit écrire dans ce volume. La relève sur une autre machine emporte la simulation et le poste. Les comptes et le marché restent sur l’hôte initial.
+Le compte est une clé aléatoire du navigateur, sans adresse mail ni mot de passe. La perte du stockage principal sans autre appareil associé peut rendre le casier inaccessible. Le serveur conserve les empreintes des clés et les soldes sur le volume. Une transaction interrompue après écriture du journal est rejouée avec les mêmes soldes au redémarrage. Un seul processus doit écrire dans ce volume. La relève sur une autre machine emporte la simulation et le poste. Par défaut, les comptes et le marché restent sur l’hôte initial. Pour partager les casiers entre deux serveurs de confiance et conserver les bilans pendant une relève, installez le [registre partagé](REGISTRE.md). Chaque serveur garde son dossier local distinct.
 
 ## Utiliser la voix
 
@@ -37,7 +39,7 @@ Le micro demande un contexte sécurisé. L’hôte peut utiliser localhost ou 12
 3. Collez le lien de relève dans la console de secours. Attendez **Partie synchronisée** et le message de relève sur les clients. Il faut une partie active, y compris en préparation au refuge. Le serveur principal envoie jusqu’à quatre états par seconde. Chaque joueur reçoit un ticket de secours distinct.
 4. Gardez les onglets de jeu ouverts. Pour passer la main volontairement, tapez **B** puis Entrée sur le principal. Un arrêt brutal peut aussi déclencher la relève. **S** et Ctrl+C sauvegardent et ferment normalement la session pour une reprise manuelle. Le second serveur accepte uniquement les tickets de cette partie. Le premier retour laisse jusqu’à 4,5 secondes au reste du groupe avant la reprise de l’horloge.
 
-La relève peut provoquer une pause et un bref retour en arrière. Elle ne garantit pas une session unique si une coupure isole deux sous-réseaux encore actifs. La session et le Poste Nord suivent le groupe. Le compte individuel, sa clé et le casier restent sur le premier hôte. Les objets récupérés après une relève automatique reviennent dans le navigateur. Fermer l’onglet fait perdre le ticket de reprise en mémoire. Pour la partie suivante, relancez le serveur choisi avec **Jouer**.
+La relève peut provoquer une pause et un bref retour en arrière. Elle ne garantit pas une session unique si une coupure isole deux sous-réseaux encore actifs. La session et le Poste Nord suivent le groupe. Sans registre commun, le casier reste sur le premier serveur et les objets récupérés après une relève automatique reviennent dans le navigateur. Avec le même registre sur les deux serveurs, la relève conserve le casier et la destination du butin. Fermer l’onglet fait perdre le ticket de reprise en mémoire. Pour la partie suivante, relancez le serveur choisi avec **Jouer**.
 
 ## Changer de machine ou reprendre
 
@@ -117,6 +119,9 @@ COOP_PACKAGE=dist-coop npm run smoke:relay
 COOP_PACKAGE=dist-coop npm run smoke:coop -- --hub
 COOP_PACKAGE=dist-coop npm run smoke:standby
 npm run smoke:voice
+node scripts/pact-smoke.mjs
+COOP_PACKAGE=dist-coop node scripts/ledger-smoke.mjs
+COOP_PACKAGE=dist-coop node scripts/standby-smoke.mjs --ledger
 npm run smoke:scale
 COOP_PACKAGE=dist-coop npm run smoke:ferry
 COOP_PACKAGE=dist-coop npm run smoke:ferry -- 16 --retard

@@ -1,3 +1,5 @@
+import { tokyoDistrict } from './tokyo-art.mjs'
+import { createManhattan } from './manhattan-art.mjs'
 import { createSeine } from './seine-art.mjs'
 import { clouds } from './cloud-banks.mjs'
 import { releaseTime } from './exit-path.mjs'
@@ -50,6 +52,9 @@ export function createWorld(scene, { night = false, economy = false } = {}) {
   scene.add(vaultRoot)
   city.add(shoring)
   let vault, streets
+  const manhattan = createManhattan(scene, textures, economy)
+  const tokyo = tokyoDistrict(scene, textures, economy)
+  const nightFog = new T.Fog(0x10223b, 15, 155)
   const regions = earthDistricts(scene, textures, economy)
   const capital = new T.Group()
   const sewers = new T.Group()
@@ -140,15 +145,31 @@ export function createWorld(scene, { night = false, economy = false } = {}) {
     capital.visible = !!game?.paris && !game.paris.below && !seine.visible
     sewers.visible = !!game?.paris?.below
     const earth = regions.show(
-      game?.earth?.id ?? (phase === 'plane' && game?.mode === 'earth' ? game.sector : null),
+      game?.earth?.id ??
+        (phase === 'plane' && game?.operation === 'nyc'
+          ? 'nyc'
+          : phase === 'plane' && game?.mode === 'earth'
+            ? game.sector
+            : null),
       game,
     )
+    manhattan(game, earth)
+    const neon = tokyo(game)
+    if (neon && game.tokyo) {
+      root.visible = lower.visible = false
+      lastPlane = undefined
+      nightFog.far = phase === 'drop' ? 490 : game.tokyo.outage ? 104 : 157
+      scene.fog = nightFog
+      scene.background = nightFog.color
+      scene.environmentIntensity = 0.19
+      return
+    }
     if (game?.earth) {
       root.visible = lower.visible = false
       lastPlane = undefined
       parisFog.far = phase === 'drop' ? 750 : 310
-      scene.fog = parisFog
-      scene.background = parisFog.color
+      scene.fog = game.manhattan?.room && game.manhattan.room !== 'street' ? tunnelFog : parisFog
+      scene.background = scene.fog.color
       scene.environmentIntensity = 0.48
       return
     }
@@ -266,7 +287,8 @@ export function createWorld(scene, { night = false, economy = false } = {}) {
       if (path.op === 'alps') {
         alpine ??= createAlps(summits, textures, economy, snowFog)
         below = summits
-      } else if (earth) below = earth
+      } else if (neon) below = neon
+      else if (earth) below = earth
       else if (path.op === 'paris') below = parisSector()
       else below = city
       below.visible = true
@@ -324,7 +346,7 @@ export function createWorld(scene, { night = false, economy = false } = {}) {
       }
       district?.(time, rain, game?.player)
       shower(time, rain, night, flash)
-      boat(time, extraction)
+      boat(time, extraction, game)
       if (game) evacuation(game, settings)
     }
     sky(time, inCabin, rain, flash, path, phase === 'drop' ? game.player.y : 0)
@@ -333,6 +355,10 @@ export function createWorld(scene, { night = false, economy = false } = {}) {
   update(0, 'plane')
   function dispose() {
     root.add(frame.group, boarding, cloudBanks.group)
+    manhattan.release?.(root)
+    tokyo.release(root)
+    if (scene.fog === nightFog) scene.fog = oldFog
+    if (scene.background === nightFog.color) scene.background = oldBackground
     regions.release(root)
     scene.remove(capital, sewers)
     root.add(capital, sewers, seine)

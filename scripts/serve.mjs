@@ -4,7 +4,8 @@ import { hostFiles } from './relay.mjs'
 import { createServer as httpsServer } from 'node:https'
 import { spawn } from 'node:child_process'
 import { resolve } from 'node:path'
-import { accountsAt } from './accounts.mjs'
+import { serviceAccounts } from './shared-accounts.mjs'
+import { initLedger } from './ledger-pages.mjs'
 import { networkInterfaces } from 'node:os'
 import { createServer } from 'node:http'
 import { readFile } from 'node:fs/promises'
@@ -22,6 +23,13 @@ const resume = process.argv.includes('--resume')
 const permanent = process.argv.includes('--service')
 const listen = permanent || backup || resume || process.argv.includes('--listen')
 const dir = resolve(process.env.MASSILIA_DATA || '.massilia')
+const ledger = process.env.MASSILIA_LEDGER
+if (process.argv.includes('--init-ledger')) {
+  if (!ledger) throw Error('Indiquez le volume partagé dans MASSILIA_LEDGER.')
+  initLedger(dir, ledger)
+  console.log('Registre partagé initialisé. Aucun service lancé.')
+  process.exit(0)
+}
 const relayPath = resolve(
   process.env.MASSILIA_RELAY || (permanent ? resolve(dir, 'Relais.massilia') : 'Relais.massilia'),
 )
@@ -63,7 +71,7 @@ const serve = async (req, res) => {
   const path = req.url.split('?')[0]
   if (path === '/sante' && req.method === 'GET') {
     res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' })
-    return res.end(JSON.stringify({ version: '0.11', ready: true }))
+    return res.end(JSON.stringify({ version: '0.12', ready: true }))
   }
   if (path === '/marche' && listen) return market(req, res)
   if (path === '/poste' && listen && req.method === 'GET') {
@@ -103,7 +111,8 @@ const serve = async (req, res) => {
     res.writeHead(404).end()
   }
 }
-const accounts = accountsAt(dir)
+const accounts = serviceAccounts(dir, ledger)
+if (config && accounts.register) config.register = accounts.register
 const market = listen ? commerce(accounts, config) : null
 const server = tls
   ? httpsServer(
@@ -115,6 +124,22 @@ const server = tls
       serve,
     )
   : createServer(serve)
+if (accounts.register) {
+  let paused = false
+  const replication = setInterval(() => {
+    try {
+      accounts.recover()
+      if (paused) console.log('Registre partagé à jour.')
+      paused = false
+    } catch {
+      if (!paused) console.error('Registre partagé inaccessible. Marché suspendu, bilans en attente.')
+      paused = true
+    }
+  }, 1500)
+  replication.unref()
+  server.once('close', () => clearInterval(replication))
+  console.log('Casiers et marché partagés · Réplique locale à jour.')
+}
 const squads = attachSquads(server, accounts, config)
 const spare = listen && !backup ? primary(server, squads, config) : null
 const links = []
@@ -160,7 +185,7 @@ server.listen(Number(process.env.PORT || 3000), host, () => {
   const { port } = server.address()
   if (backup) {
     console.log('Serveur de secours · port', port)
-    secondary(link, port, origin, squads, files).catch(() => {
+    secondary(link, port, origin, squads, files, accounts.register).catch(() => {
       console.error('Lien de relève invalide.')
       process.exit(1)
     })

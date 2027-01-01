@@ -23,6 +23,22 @@ Chaque autre joueur doit aussi interagir. La file est commune aux deux camps. Un
 
 Le serveur garde les premiers de la file au moment du départ. Le verdict est individuel, y compris si des adversaires partagent la sortie. Les crédits et les évacuations suivent le même reçu de partie que les autres missions. Un client déconnecté juste avant le départ garde trente secondes pour récupérer son bilan avec son billet initial. Le serveur conserve au plus 256 bilans de ce type en mémoire. Les relectures ne recréditent pas le profil. Le billet demeure privé.
 
+## Proposer une trêve au ponton
+
+Cherchez les deux radios VHF fixées au garde-corps. La borne **01** à l’ouest est réservée aux Remnants. La borne **02** à l’est appartient à Meridian. Depuis le cercle d’embarquement, longez les bandes jaunes au sol vers l’extérieur du quai. Les radios se trouvent en (−6,45, −80,2) et (6,45, −80,2). Pour les atteindre à pied, quittez le cercle. Si vous aviez une réservation, elle est libérée.
+
+- **Proposition.** À moins de 2,65 m de votre borne, appuyez sur **E**. La radio indique l’offre à l’autre camp pendant douze secondes. Le proposant peut la retirer en appuyant de nouveau. La perte du proposant avant la réponse annule l’offre.
+- **Accord.** Un équipier adverse doit répondre avec **E** sur sa propre borne. Deux signatures distinctes enclenchent vingt-deux secondes de trêve. L’écran de la radio et l’objectif indiquent le temps restant. Le compte à rebours continue pendant les déplacements. Les tirs et le corps à corps ne blessent plus les joueurs de l’autre camp. Les infectés demeurent dangereux. La réservation reste individuelle.
+- **Révocation.** Avant les trois dernières secondes de trêve, retournez à votre radio. Appuyez sur **E**, attendez au moins un tiers de seconde, puis confirmez avec **E** dans les quatre secondes, sans vous éloigner. La sirène annonce trois secondes de préavis. À la rupture, le bruit attire quatre infectés si le budget le permet. L’auteur de la rupture ne peut plus réserver pendant six secondes. Sans rupture, la trêve prend fin normalement. Après l’un ou l’autre dénouement, les radios restent indisponibles vingt secondes.
+
+## Voir les embarqués
+
+Dès que le serveur arrête la file, il règle les comptes et associe le résultat individuel à la référence de la partie et de la place. Dans l’onglet visible, le navigateur montre ensuite le départ pendant 5,4 secondes. Le manifeste contient les numéros embarqués, les couleurs des camps et votre propre numéro encadré si vous avez obtenu une place. Une coque embarque six personnes. Des vedettes supplémentaires accompagnent les grands groupes. Avec les mouvements de caméra désactivés, le cadrage reste fixe.
+
+Pendant ce plan, aucune commande de combat n’est transmise. La coupure de la séquence, la relance de l’onglet ou le départ d’un autre joueur ne modifient pas le reçu conservé par le serveur. Le retour après coupure exige toujours le billet d’origine, présent en mémoire dans l’onglet.
+
+Les tests `node --test tests/team-pact.test.mjs` contrôlent les signatures, les dommages, la révocation, la sauvegarde, le départ et le second usage des mêmes modèles. `node scripts/pact-smoke.mjs` vérifie la scène du quai et le manifeste dans Chromium. Pour enregistrer les deux vues, indiquez un dossier existant avec `SHOT_DIR`.
+
 ## Mesures de parcours
 
 Le pilote de test utilise les commandes normales de sprint et de déplacement sur le graphe du port. Il part après un largage Express et contourne les collisions sans téléportation. La route ouest passe près du fret puis se rabat sur le quai. La route est traverse les accès du marché avant de rejoindre le centre. La traversée du bateau est comptée une seule fois par scénario.
@@ -36,7 +52,7 @@ Les tirs et infectés sont retirés pour mesurer ces trajets. La différence de 
 
 ## Hôte permanent et essai de charge
 
-Le service Node.js avec `--service` retrouve sur disque l’invitation, le poste, les profils et le dernier point de reprise. Après une reprise manuelle, les personnes rejoignent dans le même ordre. Le guide [Hébergement](HEBERGEMENT.md) décrit le lancement et les paramètres TLS. Les bilans de fin rejouables en mémoire disparaissent au redémarrage, tandis que le règlement effectué sur disque reste acquis. La copie de secours sur un autre ordinateur ne transfère pas les comptes privés.
+Le service Node.js avec `--service` retrouve sur disque l’invitation, le poste, les profils et le dernier point de reprise. Après une reprise manuelle, les personnes rejoignent dans le même ordre. Le guide [Hébergement](HEBERGEMENT.md) décrit le lancement et les paramètres TLS. Les bilans de fin rejouables en mémoire disparaissent au redémarrage, tandis que le règlement effectué sur disque reste acquis. Avec un [registre partagé](REGISTRE.md), les comptes suivent la relève. Sans ce registre, les comptes privés restent sur l’hôte initial.
 
 Sur un salon de plus de huit joueurs, le serveur réutilise les objets publics déjà sérialisés pour une même diffusion. Des références remplacent les objets inchangés si le client accepte le protocole différentiel. Le filtrage des rivaux reste propre à chaque observateur. Une connexion neuve reçoit un état complet. L’interface montre les équipiers les plus proches et le nombre des autres. La simulation vise 60 Hz. Le serveur tente dix envois par seconde à 16 et 32, puis 7,5 à 64 et 100.
 
@@ -72,3 +88,29 @@ Pour répéter le palier à seize avec perturbation des entrées, lancer `npm ru
 | Reprise | 139 | 8 | 103,4 ms | 288,3 ms | 192 |
 
 Les seize places ont rejoint le sol et repris la même partie sans trou dans les états simulés. Cet essai reproduit des retards et oublis de commandes au niveau de l’application. Les pertes de paquets sur un réseau distant demandent un autre banc de mesure.
+
+## Endurance accélérée de 45 minutes
+
+Le test suivant utilise Node.js 22 et OpenSSL sur la boucle locale Linux. Chaque palier simule **2 700 secondes à 60 pas par seconde**. Les mêmes clients WSS restent connectés pendant la succession des manches. Tous occupent la même carte à chaque manche. Le banc crée un certificat éphémère accepté explicitement par les clients.
+
+```sh
+for joueurs in 16 32 64 100
+do
+  node scripts/ferry-duration.mjs "$joueurs" 2700 --wss
+done
+```
+
+Le serveur appelle `teamStep` pour les vols, la marche, le sprint, les tirs, les soins, les infectés, la file et le décompte. Les clients reconstituent leur état différentiel privé et renvoient chacun dix commandes groupées par seconde simulée. La seconde suivante attend les réponses de tous les clients. Chaque fin de manche provoque aussi une diffusion. Le test vérifie l’identité de chaque place et le camp de ses équipiers.
+
+| Postes | Temps réel | Manches terminées | États et réponses | Pas serveur p95 | Cycle WSS p95 | RSS maximale |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 16 | 60,42 s | 90 | 44 640 | 0,574 ms | 10,654 ms | 185,3 Mo |
+| 32 | 117,67 s | 90 | 89 280 | 0,926 ms | 26,741 ms | 221,6 Mo |
+| 64 | 242,49 s | 91 | 181 568 | 1,659 ms | 73,489 ms | 264,4 Mo |
+| 100 | 357,78 s | 92 | 286 600 | 2,235 ms | 92,058 ms | 289,7 Mo |
+
+Les 602 088 états attendus ont tous reçu un accusé. À 64 et 100, le banc réencode puis recharge neuf fois la simulation à intervalles de cinq minutes. À 16 et 32, ces échéances tombent exactement aux fins de manche et le banc crée la partie suivante directement. La ligne à cent postes représente 11,21 Go de données descendantes et 336,19 Mo de commandes, avant en-têtes.
+
+Le pas serveur mesure seulement la simulation. Le cycle WSS inclut la préparation et la sérialisation des états, les échanges TLS, la reconstruction côté client et la réception du dernier lot de commandes. La mémoire résidente est échantillonnée après chaque diffusion et inclut le serveur et les clients dans le même processus. Le banc s’exécutait dans un environnement partagé avec d’autres tâches.
+
+Ce protocole accéléré valide le jeu sur une longue durée simulée, à une cadence d’échange réduite. La section précédente mesure la cadence normale du service sur des séquences courtes. L’essai de 45 minutes en temps réel sur un domaine public, la perte de paquets sur un réseau distant et les temps de rendu sur trois GPU physiques restent à effectuer.

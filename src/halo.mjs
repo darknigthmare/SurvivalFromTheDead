@@ -21,7 +21,8 @@ export function flightPath(g) {
   const op = g?.operation ?? g?.mode
   const kind = g?.flight?.kind ?? 'cargo'
   const t = clamp((g?.phaseTime ?? 0) / (g?.flight?.duration ?? 24), 0, 1)
-  const south = op === 'alps' ? 68 : op === 'paris' || op === 'earth' ? 69 : 0
+  const south =
+    op === 'alps' ? 68 : op === 'tokyo' || op === 'paris' || op === 'nyc' || op === 'earth' ? 69 : 0
   const dir = kind === 'cargo' ? 1 : -1
   const altitude = g?.halo ? Math.round(2350 - 310 * t) : 60
   const x = g?.halo ? Math.sin((t - 0.35) * 2.1) * 12 + (g?.airOffset ?? 0) : 0
@@ -120,6 +121,7 @@ export function fly(g, p, input, dt) {
     }
   } else move(p, deltaX, deltaZ, false, g)
   p.y = height(d.altitude) + (g.alps ? grade(p.z) * Math.max(0, 1 - d.altitude / 75) : 0)
+  if (g.earth && g.baseSpace.ground) p.y += g.baseSpace.ground(p.x, p.z)
   if (d.altitude <= (d.ground ?? 0)) {
     if (d.terrace) onTerrace(p, d.terrace)
     d.landed = true

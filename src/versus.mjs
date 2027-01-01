@@ -1,3 +1,4 @@
+import { pactClock, underPact } from './team-pact.mjs'
 import { boardingAction, finishFerry, ferryResult } from './team-ferry.mjs'
 export { startFerry } from './team-ferry.mjs'
 import { clear, distance, street, walkingSpace } from './sim-space.mjs'
@@ -72,6 +73,7 @@ function insertion(g, p, reentry) {
     stamina: 100,
     aim: 0,
     sprint: 0,
+    crouch: 0,
     cooldown: 0,
     reload: 0,
     melee: 0,
@@ -128,7 +130,7 @@ function playerTurn(g, p, input, select) {
     const actors = g.actors
     // Les volumes des autres joueurs n'existent que pour le rayon du tir.
     // Le serveur est seul à calculer la portée, la cadence et la pénétration.
-    if (input.fire || input.melee || p.burstLeft)
+    if ((input.fire || input.melee || p.burstLeft) && !underPact(g.duel.pact))
       g.actors = [...actors, ...g.squad.filter((q) => q.side !== p.side && q.hp && !q.left)]
     try {
       combat(g, input, dt)
@@ -166,6 +168,7 @@ export function scorePost(g, seconds) {
 }
 
 export function versusStep(g, inputs, select) {
+  if (g.ferry) pactClock(g)
   const all = g.squad.filter((p) => !p.left)
   if (!all.length) {
     if (g.wings) return

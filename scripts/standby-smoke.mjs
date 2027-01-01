@@ -1,6 +1,7 @@
 // Deux processus distincts et deux clients utilisant les reconnexions du jeu.
 import { spawn } from 'node:child_process'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { initLedger } from './ledger-pages.mjs'
+import { mkdtempSync, mkdirSync, rmSync } from 'node:fs'
 import { resolve, join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { setTimeout as wait } from 'node:timers/promises'
@@ -17,9 +18,15 @@ async function until(fn) {
   }
   throw Error('Délai de relève dépassé')
 }
+const shared = process.argv.includes('--ledger')
 const cwd = resolve(process.env.COOP_PACKAGE || process.cwd())
 for (const accident of [true, false]) {
   const root = mkdtempSync(join(tmpdir(), 'massilia-backup-'))
+  const ledger = join(root, 'journal')
+  if (shared) {
+    mkdirSync(ledger)
+    initLedger(join(root, 'premier'), ledger)
+  }
   const clients = [],
     children = []
   const launch = (name, mode) => {
@@ -30,6 +37,7 @@ for (const accident of [true, false]) {
         HOST: '127.0.0.1',
         PORT: '0',
         MASSILIA_DATA: join(root, name),
+        MASSILIA_LEDGER: shared ? ledger : '',
         MASSILIA_RELAY: join(root, name + '.massilia'),
       },
       stdio: ['pipe', 'pipe', 'inherit'],
@@ -76,7 +84,7 @@ for (const accident of [true, false]) {
     for (const weapon of ['rifle', 'smg']) {
       clients.push(
         joinSquad(
-          { size: 2, key, code, weapon, vote: 'gate', visit: true },
+          { size: 2, key, code, weapon, vote: 'gate', visit: true, locker: 'deposit' },
           () => {},
           (g) => (clients.find((c) => c === g.net).g = g),
           (e) => problems.push(e),
@@ -98,10 +106,13 @@ for (const accident of [true, false]) {
       assert.equal(c.g.player.slot, i)
       assert.equal(c.g.post.base.gate, 1)
       assert.equal(c.g.phase, 'refuge')
+      assert.equal(c.g.player.locker, shared)
+      if (shared) assert.match(c.g.serviceRecord, /Casier partagé/)
       assert.ok(c.g.time >= times[i] - 0.4)
     }
     console.log(
       'OK · ' +
+        (shared ? 'casier répliqué · ' : '') +
         (accident ? 'arrêt brutal' : 'bascule volontaire') +
         ' · les deux places sont conservées, nouveau serveur en ' +
         (clients[0].g.time - times[0]).toFixed(2) +

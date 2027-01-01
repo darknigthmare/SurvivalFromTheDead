@@ -12,6 +12,7 @@ export function placeCrate(g, kind, loc, variant = 0) {
   const { bag } = makeCrate(options[variant % options.length])
   const cash = kind === 'treasure' ? 80 : 25
   g.crates.push({ id: ++g.nextId, kind, x: loc.x, z: loc.z, bag, cash })
+  if (g.earth && g.baseSpace.ground) g.crates.at(-1).y = g.baseSpace.ground(loc.x, loc.z)
 }
 
 // A plate is spent once equipped. Spare plates stay in the bag until needed.

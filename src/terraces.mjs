@@ -36,7 +36,7 @@ export function portLanding(g) {
     !g.alps &&
     !g.earth &&
     !g.vault &&
-    !['paris', 'earth', 'alps'].includes(g.operation ?? g.mode)
+    !['tokyo', 'paris', 'earth', 'alps'].includes(g.operation ?? g.mode)
   )
 }
 

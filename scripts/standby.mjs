@@ -36,8 +36,10 @@ export function primary(server, squads, config) {
       })
       ws.once('message', (text) => {
         try {
-          const u = new URL(text.toString())
-          if (u.protocol !== (config.origin ? 'https:' : 'http:') || u.origin !== String(text)) throw Error()
+          const [address, register] = String(text).split('|')
+          const u = new URL(address)
+          if (u.protocol !== (config.origin ? 'https:' : 'http:') || u.origin !== address) throw Error()
+          ws.shared = !!config.register && config.register === register
           destination = u.origin.replace(/^http/, 'ws') + '/escouade'
           clearTimeout(timeout)
           pending = null
@@ -50,7 +52,14 @@ export function primary(server, squads, config) {
               if (seat.peer?.readyState !== WebSocket.OPEN || !seat.spare || seat.notified === seat.peer)
                 continue
               seat.notified = seat.peer
-              seat.peer.send(JSON.stringify({ type: 'standby', endpoint: destination, ticket: seat.spare }))
+              seat.peer.send(
+                JSON.stringify({
+                  type: 'standby',
+                  endpoint: destination,
+                  ticket: seat.spare,
+                  shared: ws.shared,
+                }),
+              )
             }
           })
           for (const room of squads.rooms) for (const seat of room.seats) seat.notified = null
@@ -78,6 +87,7 @@ export function primary(server, squads, config) {
       .map((s) => ({
         slot: s.slot,
         id: (s.spare ??= randomUUID()),
+        owner: active.shared ? s.profile?.id : undefined,
         voice: !!s.voice,
         listenOnly: !!s.listenOnly,
         voiceRules: s.voiceRules,
@@ -117,7 +127,7 @@ export function primary(server, squads, config) {
   }
 }
 
-export async function secondary(link, port, origin, squads, files) {
+export async function secondary(link, port, origin, squads, files, register) {
   const u = new URL(link)
   if (
     !/^#[a-f0-9]{64}$/.test(u.hash) ||
@@ -147,7 +157,8 @@ export async function secondary(link, port, origin, squads, files) {
     heartbeat = Date.now()
     peer.on('ping', () => (heartbeat = Date.now()))
     const address = peer._socket.localAddress.replace(/^::ffff:/, '')
-    peer.send(origin || 'http://' + (address.includes(':') ? '[' + address + ']' : address) + ':' + port)
+    const base = origin || 'http://' + (address.includes(':') ? '[' + address + ']' : address) + ':' + port
+    peer.send(register ? base + '|' + register : base)
   })
   peer.on('message', (data) => {
     const raw = String(data)

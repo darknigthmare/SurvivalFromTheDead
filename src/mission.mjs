@@ -115,7 +115,7 @@ export function missionStep(g, dt) {
   const w = g.weather,
     t = g.phaseTime,
     m = g.mission
-  const cycle = t % 120
+  const cycle = (t + (g.regional?.seconds ?? 0)) % 120
   w.rain = signalMode(g) ? 1 : clamp(Math.min((cycle - 45) / 12, (105 - cycle) / 12), 0, 1)
   if (w.rain > 0.6 && t >= w.next) {
     w.next = t + 12 + (g.seed % 9)

@@ -1,4 +1,6 @@
+import { restoreManhattan } from './manhattan.mjs'
 import { restoreParis } from './paris.mjs'
+import { playDeparture } from './ferry-departure.mjs'
 import { unpackFormation } from './team-patch.mjs'
 import { vaultSpace } from './bunker.mjs'
 import { shafts } from './bunker-layout.mjs'
@@ -26,6 +28,7 @@ export function applyFrame(game, state) {
   const vehicles = receiveFleet(game.vehicles, fleet)
   if (
     game.phase === world.phase &&
+    game.manhattan?.room === world.manhattan?.room &&
     game.metro?.aboard === world.metro?.aboard &&
     !['rear', 'shouldered', 'stretcher'].includes(player.carryPose) &&
     game.player &&
@@ -44,13 +47,14 @@ export function applyFrame(game, state) {
   if (world.sos?.team && game.sos?.team) world.sos.ally = Object.assign(game.sos.ally, world.sos.ally)
   if (world.alps?.noor && game.alps?.noor) world.alps.noor = Object.assign(game.alps.noor, world.alps.noor)
   if (world.vault) world.baseSpace = vaultSpace(world.vault)
+  else if (world.manhattan) restoreManhattan(world)
   else if (world.paris) restoreParis(world)
   else if (world.alps) world.baseSpace = alpineSpace()
   else if (game.vault || game.alps || game.paris) world.baseSpace = undefined
   if (game.phase !== world.phase || game.baseSpace !== world.baseSpace) game._space = null
   if (world.metro) restoreMetroSpace(world.metro)
   if (world.heights) restoreHeights(world.heights, player)
-  if (extraction && !world.paris) {
+  if (extraction && !world.paris && !world.manhattan) {
     extraction.exit = world.vault
       ? shafts.find((e) => e.kind === extraction.exit.kind)
       : world.alps
@@ -161,6 +165,7 @@ export function joinSquad(selection, status, ready, failed, finished, sound) {
       for (const k in queue) delete queue[k]
     },
     close() {
+      link.stopFilm?.()
       voice?.dispose()
       clearInterval(watching)
       closed = true
@@ -229,7 +234,8 @@ export function joinSquad(selection, status, ready, failed, finished, sound) {
             ' évacuations · ' +
             stats.credits +
             ' CR' +
-            (stats.restored ? ' · Copie restaurée' : '')
+            (stats.restored ? ' · Copie restaurée' : '') +
+            (stats.awaiting ? ' · Bilan en attente de synchronisation' : '')
           : 'Sauvegarde serveur indisponible'
         const node = document.getElementById('teamProfile')
         if (node) node.textContent = game.serviceRecord
@@ -240,7 +246,9 @@ export function joinSquad(selection, status, ready, failed, finished, sound) {
         connected = true
         voice?.controls.restore(m.session)
         if (transferred) {
-          game.serviceRecord = 'Sur l’hôte de secours · Bilan individuel sur l’hôte initial'
+          game.serviceRecord = spare.shared
+            ? 'Hôte de secours · Casier partagé'
+            : 'Sur l’hôte de secours · Bilan individuel sur l’hôte initial'
           spare.ticket = ticket
           promoted = true
         }
@@ -272,7 +280,9 @@ export function joinSquad(selection, status, ready, failed, finished, sound) {
         voice?.dispose()
         clearInterval(watching)
         closed = true
-        finished()
+        if (syncScenes && game.duel?.ferry && game.extraction && !document.hidden)
+          link.stopFilm = playDeparture(game, finished)
+        else finished()
       }
     }
     socket.onclose = (e) => {

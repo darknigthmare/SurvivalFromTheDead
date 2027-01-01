@@ -1,3 +1,5 @@
+import { drawManhattan } from './manhattan-map.mjs'
+import { drawTokyo } from './tokyo-map.mjs'
 import { drawEarth } from './earth-map.mjs'
 import { routes, tools, service, stranded } from './evac-routes.mjs'
 import { rescuePoint } from './channels.mjs'
@@ -21,6 +23,8 @@ export function drawMap(ctx, game, mode, size = ctx.canvas.width, mini = false, 
   const colors = tactical(palette)
   if (game?.operation === 'bunker' || game?.alps) mode = game.alps ? 'alps' : 'bunker'
   if (game?.flight) return drawFlight(ctx, game, size, colors)
+  if (game?.manhattan) return drawManhattan(ctx, game, size, mini, colors)
+  if (game?.tokyo || mode === 'tokyo') return drawTokyo(ctx, game, size, mini, colors)
   if (mode === 'earth') return drawEarth(ctx, game, size, mini, colors, sector)
   if (game?.paris || mode === 'paris') return drawParis(ctx, game, size, mini, colors)
   if (mode === 'alps') return drawAlps(ctx, game, size, mini, colors)

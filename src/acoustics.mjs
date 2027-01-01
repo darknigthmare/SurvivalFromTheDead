@@ -1,3 +1,4 @@
+import { eyeLine } from './stance.mjs'
 import { clear, traceCover } from './sim-space.mjs'
 
 const names = {
@@ -32,7 +33,7 @@ export function acousticPath(game, source) {
   const dx = source.x - p.x,
     dz = source.z - p.z,
     y = source.y ?? 1.25,
-    ear = p.y + 1.6
+    ear = p.y + eyeLine(p)
   const r = Math.cos(p.yaw),
     s = Math.sin(p.yaw)
   const x = dx * r - dz * s,

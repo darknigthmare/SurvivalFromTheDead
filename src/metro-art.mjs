@@ -1,3 +1,4 @@
+import { pilotPlatform } from './pilot-art.mjs'
 import { emergencyCab, runArt } from './metro-tunnel-art.mjs'
 import { brakeTime } from './metro-tunnel.mjs'
 import { branchArt } from './metro-branch-art.mjs'
@@ -741,6 +742,7 @@ export function createMetro(root, maps, economy, signs) {
   const group = new T.Group()
   root.add(group)
   const run = runArt(root, { ...maps, wayfinding: signs }, plate)
+  const updatePilot = pilotPlatform(group, maps)
   const random = randomSource(2221)
   const b = batch(group, { ...maps, wayfinding: signs, tile: glaze(random) }, true)
   railHall(b)
@@ -772,6 +774,7 @@ export function createMetro(root, maps, economy, signs) {
       p = g.player
     if (!updateTrain && template) updateTrain = train(root, signs)
     group.visible = !run(m)
+    updatePilot(g)
     // Une fois monté, le repère du joueur est celui du wagon. Fermer les
     // portes même si un soin retarde la sortie au-delà de l'horaire.
     const journey = m.aboard

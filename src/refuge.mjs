@@ -1,3 +1,4 @@
+import { pilotDesk } from './pilot.mjs'
 import { defend, talk, watchShot } from './watch.mjs'
 import { weapons, tuned } from './armory.mjs'
 import { equipRange, paperRay, scoreTrial, target, train } from './range-trial.mjs'
@@ -65,6 +66,7 @@ export function createVisit(profile) {
     shots: 0,
     hits: 0,
   }
+  if (profile?.base) g.base = profile.base
   if (profile !== null) equipRange(g, profile)
   return g
 }
@@ -118,7 +120,10 @@ export function visitStep(g, input, dt) {
   g.prompt = null
   if (g.prep) hubStation(g, input)
   else if (g.watch) defend(g, dt)
-  else talk(g, input)
+  else if (g.base?.pilotLog?.length && Math.hypot(p.x - pilotDesk.x, p.z - pilotDesk.z) < 1.77) {
+    g.prompt = { action: 'use', text: 'Vol 07 · Consulter le témoignage' }
+    if (input.use) g.events.push({ type: 'station', page: 'journal' })
+  } else talk(g, input)
   if (!g.prep && !g.watch && !g.prompt)
     for (const [sx, sz, page, text] of stations) {
       if (Math.hypot(sx - p.x, sz - p.z) > 2.35) continue

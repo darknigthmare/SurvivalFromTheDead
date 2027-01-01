@@ -1,21 +1,26 @@
 import { cities, world, site } from './earth-space.mjs'
+import { trailSummary } from './earth-save.mjs'
+import extension from './art/earth-west.json' with { type: 'json' }
+import relief from './art/earth-relief.json' with { type: 'json' }
 import archive from './art/earth.json' with { type: 'json' }
 import land from './art/land.json' with { type: 'json' }
 import './earth.css'
 
 export function globeMenu(profile) {
+  const prior = trailSummary()
   return `<section class="atlas"><figure><canvas id="globe" width="640" height="510" tabindex="0" aria-label="Globe terrestre. Glissez ou utilisez les flèches pour le faire tourner."></canvas>
   <figcaption>WGS 84 <span>RÉSEAU / ${profile.uplinks.length} SUR 4</span></figcaption><div id="geo-fix"></div></figure>
   <div class="atlas-list"><small>TERRE  /  SECTEURS HORS LIGNE</small>
   <div id="geo-list">${Object.entries(cities)
     .map(
       ([id, c], i) =>
-        `<button data-geo="${id}" aria-pressed="false"><span>0${i + 1}</span><b>${c.city}<small>${c.place}</small></b><em>${profile.uplinks.includes(id) ? 'RELIÉ' : c.extent * 2 + ' m'}</em></button>`,
+        `<button data-geo="${id}" aria-pressed="false"><span>0${i + 1}</span><b>${c.city}<small>${c.place}</small></b><em>${id === 'utrecht' ? '5,2 km' : profile.uplinks.includes(id) ? 'RELIÉ' : c.extent * 2 + ' m'}</em></button>`,
     )
     .join('')}</div>
-  <p>Activez deux postes sur trois puis rejoignez X. Le dispensaire A offre des soins, B coupe la sirène et les archives C attirent les infectés.</p>
+  <p id="geo-desc">Activez deux postes sur trois puis rejoignez X.</p>
+  ${prior !== undefined ? ' <button class="geo-resume" data-action="resumetrail">Reprendre Utrecht · ' + prior + ' m parcourus</button>' : ''}
   <button class="primary" data-action="sector-${profile.sector}"></button>
-  </div></section><div class="geo-credit">Rues et emprises © OpenStreetMap contributors · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">ODbL 1.0</a> · <button type="button" id="database">Données de la carte (.json)</button><br>Globe Natural Earth · Projection Earth Centralisation · Hauteurs et décors estimés</div>`
+  </div></section><div class="geo-credit">Rues et emprises © OpenStreetMap contributors · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">ODbL 1.0</a> · <button type="button" id="database">Données de la carte (.json)</button><br>Globe Natural Earth · Projection Earth Centralisation · Relief SRTM NASA/NGA · Habillage fictif</div>`
 }
 let pixels
 function coastline() {
@@ -37,7 +42,9 @@ const rad = Math.PI / 180
 export function attachGlobe(p) {
   document.querySelector('#database').onclick = () => {
     const a = document.createElement('a')
-    a.href = URL.createObjectURL(new Blob([JSON.stringify(archive)], { type: 'application/json' }))
+    a.href = URL.createObjectURL(
+      new Blob([JSON.stringify({ ...archive, extension, relief })], { type: 'application/json' }),
+    )
     a.download = 'Massilia-OSM-ODbL-1.0.json'
     a.click()
     setTimeout(() => URL.revokeObjectURL(a.href), 30000)
@@ -146,6 +153,12 @@ export function attachGlobe(p) {
     phi = c.lat * rad
     lambda = c.lon * rad
     for (const e of actions) e.setAttribute('aria-pressed', String(e.dataset.geo === id))
+    document.querySelector('#geo-desc').textContent =
+      id === 'utrecht'
+        ? 'Une nouvelle traversée par T0 ou la sortie ouest remplace la précédente. Suivez les flèches orange sur 5,2 km et revenez au vert. Mission courte possible dans le quartier.'
+        : id === 'monaco'
+          ? 'Deux postes puis X. Escaliers et passage couvert sur les hauteurs de Monte-Carlo. Le relief provient du radar SRTM, les ouvrages de secours sont fictifs.'
+          : 'Activez deux postes sur trois puis rejoignez X. Le dispensaire A offre des soins, B coupe la sirène et les archives C attirent les infectés.'
     const button = document.querySelector('.atlas .primary')
     button.dataset.action = 'sector-' + id
     button.textContent = 'Choisir ' + c.city

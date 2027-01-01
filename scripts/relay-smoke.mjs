@@ -45,6 +45,7 @@ async function host(n) {
         MASSILIA_ORIGIN: origin,
         MASSILIA_KEY: keyFile,
         MASSILIA_CERT: cert,
+        MASSILIA_LEDGER: '',
         MASSILIA_DATA: name,
         MASSILIA_RELAY: relay,
         HOST: '127.0.0.1',

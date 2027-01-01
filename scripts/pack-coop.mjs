@@ -19,7 +19,7 @@ for (const path of ['dist-web', 'node_modules/ws']) {
 const windows = [
   '@echo off',
   'cd /d "%~dp0"',
-  'echo MASSILIA 0.11 - HEBERGER ET JOUER',
+  'echo MASSILIA 0.12 - HEBERGER ET JOUER',
   'choice /c 23468 /n /m "Nombre de joueurs [2,3,4 ou 6,8 en PvP] : "',
   'set /a N=%errorlevel%+1',
   'if "%N%"=="6" set N=8',
@@ -36,7 +36,7 @@ await writeFile(folder + '/Jouer.cmd', windows.join('\r\n'))
 const resumeWindows = [
   windows[0],
   windows[1],
-  'echo MASSILIA 0.11 - REPRISE',
+  'echo MASSILIA 0.12 - REPRISE',
   ...windows.slice(7).map((line) => line.replace('--listen %N%', '--resume')),
 ]
 await writeFile(folder + '/Reprendre.cmd', resumeWindows.join('\r\n'))
@@ -64,7 +64,12 @@ exec node scripts/serve.mjs --listen "$size"
 await writeFile(folder + '/Jouer.command', unix, { mode: 0o755 })
 await writeFile(
   folder + '/LIRE-MOI.txt',
-  `SURVIVAL FROM THE DEAD    /    MASSILIA 0.11    /    HÉBERGER ET JOUER
+  `SURVIVAL FROM THE DEAD    /    MASSILIA 0.12    /    HÉBERGER ET JOUER
+
+I déplie le terminal. E change la balise sur le terminal ouvert.
+Rabattez-le avec I puis utilisez E pour agir. L active la marche accroupie.
+À New York, récupérez A et B puis rejoignez X ou Y ensemble.
+M ouvre la carte, B ouvre le sac. En équipe, le temps continue dans les menus.
 
 Un seul ordinateur héberge la partie et peut aussi jouer. Les autres rejoignent
 le salon avec un navigateur compatible WebGL 2 sur le même réseau de confiance.
@@ -113,6 +118,9 @@ cercle pour gagner 1 point par seconde. Chaque adversaire abattu vaut 3 points.
 La réanimation reste possible pendant les 8 secondes avant le retour automatique.
 Dans Dernière vedette, deux cargos survolent le port. E au ponton nord réserve
 une place. Tenez 16 secondes, sans quitter le quai. Les places sont individuelles.
+Avant de réserver, E sur la radio du garde-corps propose ou accepte 22 secondes
+de trêve. Une double confirmation au même poste permet de rompre le pacte.
+Le manifeste final montre les numéros des personnes embarquées.
 En expédition depuis Aster 07, K permet de porter le patient puis de le charger
 ou de le décharger derrière l’ambulance. Escortez-le jusqu’au hall Saint-Roch.
 
@@ -121,7 +129,9 @@ Sur invitation, rapportez du butin dans le casier de cet hôte. Marché et compt
 permet de vendre un lot ou d’acheter avec les crédits gagnés sur le serveur.
 Pour associer un autre appareil, ouvrez la même invitation et entrez le code
 privé de douze caractères généré par le premier. Le code expire en 2 minutes.
-Ne l’envoyez à personne. La progression solo reste sur le navigateur.
+Ne l’envoyez à personne. Mes derniers reçus conserve les huit dernières actions.
+Sur deux hôtes associés au même registre, le code fonctionne aussi sur l’autre
+hôte. La progression solo reste sur le navigateur.
 
 Le menu ne met pas la simulation réseau en pause. Ctrl+C dans le terminal ferme
 le serveur. Une coupure courte réserve votre place pendant 12 s. Les bilans sont
@@ -132,7 +142,7 @@ L’équipement solo reste dans le navigateur.
 CHANGER DE PC HÔTE OU REPRENDRE
 Pendant la partie sur invitation, dans la fenêtre du serveur, tapez S puis Entrée.
 Le serveur s’arrête. Conservez le fichier Relais.massilia ou copiez-le à côté du
-lanceur sur le nouveau PC, dans une nouvelle extraction du paquet 0.11. Lancez
+lanceur sur le nouveau PC, dans une nouvelle extraction du paquet 0.12. Lancez
 Reprendre.cmd ou sh Reprendre.command et partagez la nouvelle invitation.
 Rejoignez dans le même ordre pour retrouver vos places. Il faut au moins deux
 joueurs. Le dernier point automatique date normalement de moins de 5 s de jeu.
@@ -147,7 +157,7 @@ un dossier vierge et ouvrez Secours.cmd ou sh Secours.command. Collez le lien
 dans les deux minutes. Attendez la confirmation « Partie synchronisée ».
 Si le premier hôte s’arrête brutalement, les navigateurs restés ouverts rejoignent
 le second automatiquement. Pour le faire volontairement, tapez B puis Entrée sur le
-premier. S arrête la partie pour une reprise manuelle. Les comptes restent locaux.
+premier. S arrête la partie pour une reprise manuelle. Sans registre partagé, les comptes restent locaux.
 
 Ce serveur HTTP écoute sur le réseau local, port 3000 par défaut. Gardez-le sur
 un réseau privé de confiance. Pour Internet, définissez MASSILIA_ORIGIN avec

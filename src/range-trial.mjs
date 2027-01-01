@@ -1,3 +1,4 @@
+import { eyeLine } from './stance.mjs'
 import { selectGun, readMods, tuned } from './armory.mjs'
 import { triggerStep, wantsShot, discharge, pattern } from './weapon-action.mjs'
 import { inAnnex } from './hangar.mjs'
@@ -44,7 +45,7 @@ export function target(lane, time, fixed = false) {
 export function paperRay(g, yaw, pitch, reach = Infinity) {
   const p = g.player
   const forward = Math.cos(yaw)
-  const eye = 1.6 + p.y,
+  const eye = p.y + eyeLine(p),
     slope = Math.tan(pitch)
   if (forward <= 0 || inAnnex(p)) return
   const origin = (p.z + 5.25) / forward

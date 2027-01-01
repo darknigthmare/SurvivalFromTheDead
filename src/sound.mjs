@@ -191,6 +191,12 @@ export class Sound {
         play('lowpass', 690 * jitter(), 130, 0.52, 0.18)
         play('bandpass', 2480 * jitter(), 590, 0.24, 0.12, 0.022)
         break
+      case 'departure':
+        play('lowpass', 94, 570, 0.68, 2.9)
+        play('triangle', 48, 147, 0.075, 2.82)
+        play('bandpass', 540, 1840, 0.15, 2.48, 0.24)
+        for (let i = 0; i < 6; i++) thud(0.48, 0.6 + Math.sqrt(i) * 0.83)
+        break
       case 'trainBrake':
         play('bandpass', 3000, 350, 0.75, 2.4)
         play('sine', 1160, 480, 0.09, 1.35)
@@ -297,6 +303,22 @@ export class Sound {
         play('lowpass', 210, 590, 0.42, 2.1, 0.14)
         snap(0.62)
         break
+      case 'beacon':
+        play('sine', 787, 608, 0.058, 0.17, 0.19)
+        break
+      case 'pulse':
+        thud(0.22)
+        thud(0.14, 0.125)
+        break
+      case 'tune':
+        snap(0, 0.35)
+        play('bandpass', 3920, 1040, 0.1, 0.095, 0.028)
+        play('sine', 1120, 1110, 0.047, 0.034, 0.105)
+        break
+      case 'latch':
+        thud(0.38)
+        snap(0.08, 0.56)
+        break
       case 'recorder':
       case 'radio':
         snap()
@@ -375,7 +397,7 @@ export class Sound {
         : game.extraction
           ? transport || 'evac'
           : phase
-    const raining = phase === 'ground' && game.weather?.rain > 0.2
+    const raining = phase === 'tokyo' || (phase === 'ground' && game.weather?.rain > 0.2)
     if (this.scene !== scene || this.raining !== raining) {
       this.raining = raining
       this.stop()
@@ -440,8 +462,9 @@ export class Sound {
       this.nextStep = time + Math.max(0.245, Math.min(0.49, 1.72 / player.speed))
       this.foot = !this.foot
       const pan = this.foot ? -0.22 : 0.22
-      this.voice('lowpass', 570 * jitter(), 120, 0.57, 0.22, 0, pan)
-      this.voice('bandpass', scene === 'plane' ? 880 : 2350, 580, 0.23, 0.17, 0.021, pan)
+      const gain = 1 - (player.crouch ?? 0) * 0.68
+      this.voice('lowpass', 570 * jitter(), 120, gain * 0.57, 0.22, 0, pan)
+      this.voice('bandpass', scene === 'plane' ? 880 : 2350, 580, gain * 0.23, 0.17, 0.021, pan)
     }
     if (time >= this.nextCue) {
       if (scene === 'plane') {

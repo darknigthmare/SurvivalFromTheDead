@@ -14,6 +14,7 @@ export function aimAt(source, target) {
 export function wound(g, source, target, amount, headshot = false, impact) {
   const p = g.player
   if (target.hp <= 0) return
+  if (source?.side && target.side && ['live', 'warning'].includes(g.duel?.pact?.state)) return
   if (g.duel && target.side && (source?.side === target.side || g.time < target.protection)) return
   if (g.war && source?.side && source.side === target.side) return
   if (target !== p && g.squad?.includes(target))

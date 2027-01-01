@@ -1,3 +1,4 @@
+import { eyeLine } from './stance.mjs'
 import { paperRay, target } from './range-trial.mjs'
 import * as T from 'three'
 import { traceShot } from './simulation.mjs'
@@ -61,7 +62,7 @@ export function laserCast(g, spec) {
   const p = g.player
   const yaw = p.yaw + (p.survival?.yaw || 0)
   const pitch = p.pitch + (p.survival?.pitch || 0)
-  const eye = new T.Vector3(p.x, p.y + 1.6, p.z)
+  const eye = new T.Vector3(p.x, p.y + eyeLine(p), p.z)
   if (g.phase === 'refuge') {
     // The stand only lights up a paper card through the open firing port.
     const pt = paperRay(g, yaw, pitch, spec.range)

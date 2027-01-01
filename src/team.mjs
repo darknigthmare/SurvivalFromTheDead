@@ -2,6 +2,7 @@ import { flyParis, parisUse, teamParisStep, parisView } from './paris.mjs'
 import { prepareJump, rollFilm } from './halo.mjs'
 import { cargoState, formationStep, splitFormation } from './team-launch.mjs'
 import { flyTeamAlps, teamLanded } from './alps-team.mjs'
+import { flyManhattan, manhattanUse, teamManhattanStep, manhattanLanded, nyFrame } from './manhattan.mjs'
 import { atCustoms, operationName } from './operations.mjs'
 import { inspect as inspectBunker } from './bunker.mjs'
 import { descendTogether, teamBunkerStep } from './bunker-team.mjs'
@@ -66,6 +67,7 @@ export function readCommand(input, prev = {}) {
     fire: input.fire === true,
     aim: input.aim === true,
     sprint: input.sprint === true,
+    crouch: input.crouch === true,
   }
   if (Number.isFinite(input.yaw)) clean.yaw = input.yaw % (2 * Math.PI)
   if (Number.isFinite(input.pitch)) clean.pitch = clamp(input.pitch, -1.47, 1.47)
@@ -83,6 +85,7 @@ export function createTeam(
   const g = createGame({ mode: 'coop', weapon: weapons[0], seed, hooks: fieldHooks() })
   g.assault = !!assault
   g.operation = assault || weapons.length > 4 ? 'port' : operationName(operation)
+  if (g.operation === 'nyc') g.sector = 'nyc'
   if (atCustoms(g)) {
     g.weather.rain = 1
     setStructures(g, true)
@@ -171,6 +174,7 @@ function onFoot(g, p, input, previousYaw) {
   if (!carried && revive(g, p, input, dt)) return
   if (!g.prompt || carried) {
     if (phase === 'bunker') inspectBunker(g, input, carried)
+    else if (phase === 'earth') manhattanUse(g, input, pickup, carried)
     else if (phase === 'paris') parisUse(g, input, pickup, carried)
     else if (phase === 'alps') alpineUse(g, input, carried)
     else if (phase === 'metro') subwayUse(g, input, carried)
@@ -215,12 +219,14 @@ function launch(g) {
       melee: 0,
       aim: 0,
       sprint: 0,
+      crouch: 0,
       recoil: 0,
       cooldown: 0,
       reviving: 0,
       prompt: null,
     })
   }
+  if (g.operation === 'nyc') flyManhattan(g)
   if (g.operation === 'paris') flyParis(g)
   if (g.operation === 'alps') flyTeamAlps(g)
   for (const p of g.squad) if (!p.left) prepareJump(g, p, p.x)
@@ -263,6 +269,7 @@ function descend(g, inputs, team) {
     for (const p of g.squad) Object.assign(p, { ...street(p.x, p.z, g), y: 0, vy: 0, pitch: 0, stamina: 100 })
     g.navigate = navigator(g)
   }
+  if (g.phase === 'earth') manhattanLanded(g)
   if (g.phase === 'alps') teamLanded(g)
   select(g, leader)
   if (g.assault && g.phase === 'ground') startVersus(g)
@@ -299,6 +306,7 @@ function markDown(g) {
       reviving: 0,
       prompt: null,
       sprint: 0,
+      crouch: 0,
       speed: 0,
       recoil: 0,
       melee: 0,
@@ -376,7 +384,8 @@ export function teamStep(g, commands = []) {
     team.sort((a, b) => Number(b.role === 'driver') - Number(a.role === 'driver'))
   }
   if (g.phase === 'metro') g.metro.clock += dt
-  if (['metro', 'ground', 'heights', 'bunker', 'alps', 'paris'].includes(g.phase)) handleCarries(g, inputs)
+  if (['metro', 'ground', 'heights', 'bunker', 'alps', 'paris', 'earth'].includes(g.phase))
+    handleCarries(g, inputs)
   // Faire jouer les survivants du début de la frame avant les délais de
   // secours. Une explosion peut toucher un autre joueur pendant cette boucle.
   for (const p of team) {
@@ -385,7 +394,8 @@ export function teamStep(g, commands = []) {
     select(g, p)
     const previousYaw = p.yaw
     look(g, p, input)
-    if (['metro', 'ground', 'heights', 'bunker', 'alps', 'paris'].includes(g.phase)) advanceTrauma(g, p, dt)
+    if (['metro', 'ground', 'heights', 'bunker', 'alps', 'paris', 'earth'].includes(g.phase))
+      advanceTrauma(g, p, dt)
     if (p.infection) infect(g, { seconds: dt })
     if (!p.hp) continue
     const personal = g.events.length
@@ -451,6 +461,7 @@ export function teamStep(g, commands = []) {
   }
   select(g, survivor)
   if (g.phase === 'bunker') return teamBunkerStep(g, dt)
+  if (g.phase === 'earth') return teamManhattanStep(g, dt)
   if (g.phase === 'paris') return teamParisStep(g, dt)
   if (g.phase === 'alps') return teamAlpsStep(g, dt)
   if (g.phase === 'heights') return heightsExit(g, dt)
@@ -471,7 +482,7 @@ export function teamStep(g, commands = []) {
 
 // État de rendu uniquement. Ne pas sérialiser le graphe de navigation ou les cibles IA.
 const actorKeys =
-  'id kind hp x y z floor yaw speed attack dead hit plates dash climb sleep scream height radius limp impact lost severAt sever'.split(
+  'id kind hp x y z floor yaw speed crouch attack dead hit plates dash climb sleep scream height radius limp impact lost severAt sever'.split(
     ' ',
   )
 const actorState = (a) => Object.fromEntries(actorKeys.map((k) => [k, a[k]]))
@@ -563,6 +574,7 @@ export function snapshot(g, slot, cache) {
     slabs: g.phase === 'ground' || g.phase === 'bunker' ? (g.slabs ?? null) : null,
     alps: alpineView(g, p),
     paris: parisView(g.paris),
+    ...nyFrame(g),
     flight: g.phase === 'plane' && g.flight ? { ...g.flight, crank: p.handle ?? 0 } : null,
     flightReport: p.manifest ?? g.flightReport,
     transport: g.transport,

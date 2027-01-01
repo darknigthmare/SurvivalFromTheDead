@@ -11,6 +11,11 @@ export const modes = {
     'Solo  ·  PvPvE',
     'Affrontez sept rivaux IA et les infectés. Partez avec le butin ou restez le dernier en vie.',
   ],
+  tokyo: [
+    'Neon Graveyard',
+    'Tokyo  ·  Nuit',
+    'Rallumez la gare. Choisissez le diesel ou le détour par la clinique. Rattrapez la dernière rame de la voie 3.',
+  ],
   earth: [
     'Terre 1:1',
     'Opération  ·  Monde',
@@ -158,6 +163,8 @@ export const contracts = [
     980,
   ],
   ['La ville reprend vie', 'Ouvrir les quatre dépôts de quartier', 'restored', 4, 680],
+  ['Dernier service', 'Quitter Tokyo par la voie 3', 'lastTrain', 1, 460],
+  ['Sans étincelles', 'Rallumer la gare de Tokyo au fusible puis partir', 'quietRail', 1, 550],
 ]
 export const upgrades = {
   vest: ['Plaques balistiques', '+25 d’armure au prochain départ', 80],
@@ -185,6 +192,8 @@ export const initialBindings = {
   bag: 'KeyB',
   decoy: 'KeyG',
   torch: 'KeyT',
+  inspect: 'KeyI',
+  crouch: 'KeyL',
   build: 'KeyX',
   antidote: 'KeyJ',
   carry: 'KeyK',
@@ -259,6 +268,8 @@ export function profile(data = {}) {
     alpineFile: 0,
     veterans: 0,
     restored: 0,
+    lastTrain: 0,
+    quietRail: 0,
     northBank: 0,
     riverTeam: 0,
     weapon: 'rifle',
@@ -279,6 +290,7 @@ export function profile(data = {}) {
       quality: 'auto',
       motion: true,
       flashes: true,
+      diegetic: true,
       radar: true,
       help: true,
       contrast: false,
@@ -320,7 +332,7 @@ export function profile(data = {}) {
   p.settings.fov = Math.max(55, p.settings.fov)
   const keys = Object.keys(initialBindings).map((k) => s.keys?.[k] ?? initialBindings[k])
   // Réserver d’abord les affectations existantes, puis choisir une touche libre pour chaque nouvelle action.
-  for (const action of ['torch', 'build', 'antidote', 'carry', 'speak', 'radio']) {
+  for (const action of ['torch', 'build', 'antidote', 'carry', 'speak', 'radio', 'inspect', 'crouch']) {
     const i = Object.keys(initialBindings).indexOf(action)
     if (!s.keys?.[action] && keys.some((v, j) => v === keys[i] && j !== i))
       keys[i] = Array.from('LJKNUIOXQWERTYASDFGHZCVB', (letter) => 'Key' + letter).find(
@@ -395,6 +407,10 @@ export function record(p, g) {
   if (evac && g.earth?.recovered.length >= 2 && !p.uplinks.includes(g.earth.id)) {
     p.uplinks.push(g.earth.id)
     p.network = p.uplinks.length
+  }
+  if (evac && g.tokyo?.called != null) {
+    p.lastTrain++
+    if (g.tokyo.power === 'B') p.quietRail++
   }
   if (evac && g.paris?.river && g.paris.relayed) {
     ++p.northBank

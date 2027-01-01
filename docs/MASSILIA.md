@@ -1,3 +1,45 @@
+# Massilia 0.12 — de l’interphone au dernier train
+
+Le prototype reste en développement. La branche comprend seize modes solo, trois formats d’équipe, 54 contrats, 24 armes et 42 accessoires. L'équipe a appliqué les parcours principal, alternatif et de repli de [Level Design Master](https://github.com/darknigthmare/Skills-LevelDesignMaster/tree/79c36483025a961090635b4f1e3490c8a5014390/.agents/skills/level-design-master) et les contrôles d’animation, de lisibilité et d’interaction de [GameFactory-3A](https://github.com/OpenDCAI/GameFactory-3A/tree/b185ac5bc627fb5ebd0d4588a3d39b9c056bd8c5). Les scènes et gestes ajoutés ici sont construits dans Three.js.
+
+## Parcours vérifiés
+
+| Demande | Réalisation et mesure | Limite |
+| --- | --- | --- |
+| 1. [Utrecht](TERRE.md) | 32 tuiles, 5 582 m vers l’ouest et retour à 11 168 m cumulés avec reprise à T3. En continu avec ennemis, 11 167 m en 32 min 23 s simulées et deux soins. | Archive embarquée chargée par colonnes, sur quatre secteurs distincts. |
+| 2. [Monaco](TERRE.md) | 399 échantillons radar et 77 tronçons d’escalier. Dix points de contrôle, trois itinéraires d’extraction, murets, viaduc et galerie. | La grille SRTM3 décrit la forme générale du terrain. Les deux ouvrages de secours sont fictifs. |
+| 3. [Manhattan](MANHATTAN.md) | Trois intérieurs, deux accès de repli. Quatre agents commandés par script, combat actif, 194,45 s vers X et 217,65 s vers Y, deux reprises par trajet. | Le groupe change de secteur ensemble. Les intérieurs sont inventés. |
+| 4. [Tokyo](TOKYO.md) | Poste I puis diesel ou fusible, raccourci de 208 m et détour de 310 m. Les volets changent réellement les collisions. Deux extractions avec combat, puis séquence en voiture. | Terminus fictif solo, séquence de départ locale après règlement. |
+| 5. [Gestes et instruments](DIEGESE.md) | Poignets, coudes et buste issus de deux autres extraits MIT. Contraintes des mains sur les 24 armes, le brancard et la prise des poignées. Projecteur d’écran lié au boîtier 3D. Posture basse pilotée par le serveur. | Les arcs capturés sont adaptés à la recharge et au transport. Une capture dédiée reste à réaliser. |
+| 6. [Vol 07](PILOTE.md) | Depuis le Fort, deux choix après les trois dossiers. Conséquences au refuge et entrées conservées dans le journal. | Dialogues écrits. |
+| 7. [Pacte du ponton](DERNIERE-VEDETTE.md) | Deux bornes, accord bilatéral, délai de révocation et affichage des occupants. | Trêve propre à Dernière vedette. |
+| 8. [Patrouilles](PATROUILLES.md) | Une heure simulée, 60 transitions, deux relèves et 79 identifiants conservés, avec montée des eaux et réactions aux engagements. | Les tirs hors champ font réagir les groupes sans infliger de blessures invisibles. |
+| 9. [Registre](REGISTRE.md) | Deux processus, transactions concurrentes, rattrapage après coupure et reprise d’un casier. | Les deux hôtes doivent faire confiance au même stockage POSIX privé. |
+| 10. [Service](HEBERGEMENT.md) | 602 088 réponses WSS reçues aux quatre paliers de 16, 32, 64 et 100 clients. Chacun représente 45 minutes de jeu accéléré. | Banc local sur une machine. Un domaine public, 45 minutes en temps réel et trois GPU physiques restent à tester. |
+
+## Reproduire les essais
+
+Les **510 tests** de simulation, stockage, géométrie, scénario et animation passent sous Node.js 22. Chromium avec SwiftShader a parcouru le stand, le cargo, le saut HALO, l’interphone, le changement de fréquence et le globe. Les deux clients du test coop ont rejoint le port après le refuge et la soute. Le rendu logiciel sous charge a demandé un délai plus long. Le test de Tokyo a exposé un conflit de lecture entre l’infection et la posture. Les deux lignes sont maintenant lisibles ensemble.
+
+```sh
+npm ci
+npm test
+npm run build
+npm run build:coop
+npm run smoke -- --field
+npm run smoke -- --earth
+npm run smoke -- --halo
+npm run smoke -- --web
+node scripts/earth-endurance.mjs
+COOP_PACKAGE=dist-coop npm run smoke:relay
+COOP_PACKAGE=dist-coop npm run smoke:standby
+COOP_PACKAGE=dist-coop npm run smoke:operations
+node scripts/ledger-smoke.mjs
+npm run routes
+```
+
+Le test de durée, ses cadences et les mesures de mémoire sont détaillés dans [Dernière vedette](DERNIERE-VEDETTE.md). Les captures vidéo utilisent des déplacements pilotés, des coupes et une cadence d’encodage distincte des performances réelles. Le serveur local reste lié à la boucle locale sur le port 3000. L’export Vercel est un site statique. La simulation réseau utilise un processus Node.js séparé.
+
 # Massilia 0.11 — vérifications du globe au retour au refuge
 
 La revue des trajets applique [Level Design Master, révision 79c36483025a961090635b4f1e3490c8a5014390](https://github.com/darknigthmare/Skills-LevelDesignMaster/tree/79c36483025a961090635b4f1e3490c8a5014390/.agents/skills/level-design-master). La revue des images et de la continuité reprend [GameFactory-3A, révision b185ac5bc627fb5ebd0d4588a3d39b9c056bd8c5](https://github.com/OpenDCAI/GameFactory-3A/tree/b185ac5bc627fb5ebd0d4588a3d39b9c056bd8c5). Les captures viennent du moteur WebGL dans Chromium avec SwiftShader. Les séquences ont été pilotées pour mettre les parcours en évidence. Ce sont des rendus de contrôle avec coupes, sans son. La cadence d’encodage vidéo ne mesure pas la fréquence d’affichage réelle.

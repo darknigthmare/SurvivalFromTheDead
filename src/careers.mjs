@@ -1,3 +1,4 @@
+import { endings, pilotJournal } from './pilot.mjs'
 import { add } from './scavenger-inventory.mjs'
 const roles = {
   medic: [
@@ -59,6 +60,13 @@ function integer(x, max) {
   return Number.isSafeInteger(x) ? Math.max(0, Math.min(x, max)) : 0
 }
 export function readProgress(b, raw) {
+  b.pilotLog = []
+  b.pilotReady = false
+  if (Array.isArray(raw?.pilotLog)) {
+    for (const id of raw.pilotLog)
+      if (typeof id === 'string' && Object.hasOwn(endings, id) && !b.pilotLog.includes(id))
+        b.pilotLog.push(id)
+  }
   b.training = {}
   b.routes = {}
   for (const id of Object.keys(roles))
@@ -67,6 +75,8 @@ export function readProgress(b, raw) {
 }
 export function recount(p) {
   p.alpineFile = integer(p.alpineFile, 3)
+  p.base.pilotReady = p.alpineFile === 3
+  if (!p.base.pilotReady) p.base.pilotLog = []
   p.veterans = Object.values(p.base.training).filter((v) => v >= 6).length
   p.restored = Object.values(p.base.routes).filter((v) => v >= 2).length
 }
@@ -74,6 +84,17 @@ export function promote(p, g) {
   const b = p.base,
     updates = []
   if (!['victory', 'extracted'].includes(g.outcome)) return updates
+  const choice = g.pilot?.choice
+  if (
+    b.pilotReady &&
+    g.outcome === 'extracted' &&
+    !g.squad &&
+    g.pilot?.played &&
+    Object.hasOwn(endings, choice)
+  ) {
+    b.pilotLog = [...b.pilotLog.filter((id) => id !== choice), choice]
+    updates.push('Vol 07 · ' + endings[choice].title + ' · Voir le refuge')
+  }
   const assign = g.duty
   if (!['coop', 'zero', 'hardcore', 'infected'].includes(g.mode)) {
     const visited = new Set(g.visited ?? [])
@@ -106,6 +127,8 @@ export function promote(p, g) {
   return updates
 }
 export function perks(g, b) {
+  if (b.pilotReady && !g.squad && ['classic', 'signal', 'horde', 'endless', 'rescue'].includes(g.mode))
+    g.pilot = { played: false, choice: null }
   const level = b.training?.[g.duty] ?? 0
   if (level < 2) return
   if (g.duty === 'medic') {
@@ -123,11 +146,12 @@ export function journal(p, button) {
   const b = p.base
   const medalsWon = medals.filter(([id, , , n = 1]) => p[id] >= n)
   return `<article class="recording"><small>L’AIGUILLE BLANCHE  /  ${p.alpineFile} SUR 3</small>
-    <h3>Le vol fantôme</h3><p>${instructions[p.alpineFile] ?? 'Enquête classée · Les trois archives sont au refuge.'}</p>
+    <h3>Le vol fantôme</h3><p>${instructions[p.alpineFile] ?? 'Enquête classée au refuge · Une piste reste à suivre sur la M2.'}</p>
     ${file
       .slice(0, p.alpineFile)
       .map(([name, text]) => `<h4>${name}</h4><p>${text}</p>`)
       .join('')}</article>
+    ${pilotJournal(b)}
     <h3>Carrières</h3><p>Un retour en vie rapporte un point au spécialiste de garde. Réussissez sa mission pour un second point. Les avantages s’additionnent aux rangs 2 et 6.</p>
     ${Object.entries(roles)
       .map(

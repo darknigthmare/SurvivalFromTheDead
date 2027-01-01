@@ -1,3 +1,4 @@
+import { low } from './stance.mjs'
 import { clamp, clear, walkingSpace } from './sim-space.mjs'
 import { weight } from './scavenger-inventory.mjs'
 import { braced, tuned } from './armory.mjs'
@@ -118,7 +119,9 @@ export function staminaRecovery(p) {
   return 1 - 0.44 * unit(((p.survival?.fatigue ?? 0) - 0.5) * 2)
 }
 export function concealment(g, p) {
-  return lightning(g) || p.vehicleId != null ? 0 : (p.survival?.camouflage ?? 0)
+  if (lightning(g) || p.vehicleId != null) return 0
+  const hidden = g.time < (p.survival?.revealedUntil ?? 0) || p.recoil > 0.17 ? 0 : low(p) * 0.21
+  return Math.max(p.survival?.camouflage ?? 0, hidden)
 }
 export function visibility(g, p, a) {
   const rain = weather(g)
@@ -130,7 +133,7 @@ export function audible(g, range) {
   return range * (1 - 0.33 * weather(g))
 }
 export function wakeRadius(g, p) {
-  return Math.max(2.35, audible(g, p.speed > 5 ? 10 : 5) * (1 - 0.52 * concealment(g, p)))
+  return Math.max(2.35, audible(g, p.speed > 5 ? 10 : 5 - 2.1 * low(p)) * (1 - 0.52 * concealment(g, p)))
 }
 
 // Analyse de la piste la plus fraîche sur un tick de décision de l'IA.

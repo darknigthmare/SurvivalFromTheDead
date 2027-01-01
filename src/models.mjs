@@ -27,24 +27,25 @@ const black = 0x1b2225,
 function buildCase(kind) {
   const { body, mark } = cases[kind]
   const g = new Surface(plate),
+    lid = new Surface(plate),
     beacon = new Assembly()
-  g.rail(black, 0, 0.196, 0, 0.811, 0.39, 0.455, 0.04)
+  g.rail(black, 0, 0.146, 0, 0.811, 0.29, 0.455, 0.04)
   g.rail(body, 0, 0.162, 0, 0.815, 0.243, 0.466, 0.03)
-  g.rail(tint(body, 1.3), 0, 0.353, 0, 0.821, 0.119, 0.468, 0.025)
-  g.rail(black, 0, 0.401, 0, 0.284, 0.037, 0.119)
-  g.box(metal, 0, 0.421, 0, 0.23, 0.015, 0.069)
+  lid.rail(tint(body, 1.3), 0, 0.353, 0, 0.821, 0.119, 0.468, 0.025)
+  lid.rail(black, 0, 0.401, 0, 0.284, 0.037, 0.119)
+  lid.box(metal, 0, 0.421, 0, 0.23, 0.015, 0.069)
   for (const s of [-1, 1]) {
     const x = s * 0.322
     g.tile = nylon
-    g.rail(black, x, 0.214, 0, 0.095, 0.428, 0.49, 0.014)
+    g.rail(black, x, 0.143, 0, 0.095, 0.286, 0.49, 0.014)
     g.tile = plate
-    g.rail(metal, x, 0.207, 0, 0.048, 0.436, 0.498, 0.009)
+    g.rail(metal, x, 0.144, 0, 0.048, 0.29, 0.498, 0.009)
     g.rail(body, x, 0.164, 0, 0.044, 0.197, 0.505)
-    g.rail(black, x, 0.308, 0, 0.071, 0.104, 0.528)
-    g.rail(metal, x, 0.311, 0, 0.054, 0.072, 0.539)
+    lid.rail(black, x, 0.308, 0, 0.071, 0.104, 0.528)
+    lid.rail(metal, x, 0.311, 0, 0.054, 0.072, 0.539)
     g.rail(black, s * 0.414, 0.23, 0, 0.019, 0.076, 0.246)
     g.rail(metal, s * 0.432, 0.23, 0, 0.031, 0.042, 0.208)
-    g.rail(mark, s * 0.236, 0.349, 0, 0.044, 0.133, 0.478)
+    lid.rail(mark, s * 0.236, 0.349, 0, 0.044, 0.133, 0.478)
     for (const z of [-1, 1]) {
       g.rail(black, s * 0.319, 0.295, z * 0.272, 0.037, 0.036, 0.012)
       g.tube(metal, [s * 0.319, 0.295, z * 0.275], [s * 0.319, 0.295, z * 0.282], 0.011)
@@ -74,23 +75,39 @@ function buildCase(kind) {
     g.box(ivory, 0, 0.208, 0, 0.09, 0.033, 0.486)
   }
   // The tracking strobe sits inside a protective ring on the lid.
-  g.tube(black, [0, 0.423, 0], [0, 0.451, 0], 0.062, 12)
-  g.tube(metal, [0, 0.451, 0], [0, 0.465, 0], 0.057, 12)
+  lid.tube(black, [0, 0.423, 0], [0, 0.451, 0], 0.062, 12)
+  lid.tube(metal, [0, 0.451, 0], [0, 0.465, 0], 0.057, 12)
   beacon.tube(tint(mark, 1.42), [0, 0.465, 0], [0, 0.505, 0], 0.048, 12, 0.04)
   beacon.box(tint(mark, 0.81), 0, 0.286, 0, 0.422, 0.009, 0.479)
-  return { shell: g.build(0.55), light: beacon.build() }
+  for (const s of [-1, 1]) {
+    lid.rail(black, s * 0.322, 0.359, 0, 0.084, 0.144, 0.49)
+    lid.rail(metal, s * 0.322, 0.362, 0, 0.036, 0.145, 0.49)
+    g.tube(metal, [s * 0.11, 0.286, -0.223], [s * 0.31, 0.286, -0.223], 0.023, 8)
+  }
+  g.rail(0x282926, 0, 0.287, 0, 0.76, 0.012, 0.409)
+  for (let i = 0; i < 5; i++) g.rail(0x434d42, (i - 2) * 0.14, 0.287, 0, 0.115, 0.029, 0.335, 0.01)
+  return { shell: g.build(0.55), cover: lid.build(0.55), light: beacon.build() }
 }
 
 export function createCrate(kind = 'supply') {
   if (!caseGeometry.has(kind)) caseGeometry.set(kind, buildCase(kind))
-  const { shell, light } = caseGeometry.get(kind)
+  const { shell, cover, light } = caseGeometry.get(kind)
   const group = new THREE.Group()
   const lit = new THREE.Mesh(light, indicator)
   const box = new THREE.Mesh(shell, laminate)
   box.castShadow = box.receiveShadow = true
-  group.add(box, lit, shadow(1.69, 1.17))
-  group.userData.animate = ({ time = 0 } = {}) => {
-    lit.visible = Math.sin(time * 4 + group.position.x) > -0.75
+  const hinge = new THREE.Group(),
+    panel = new THREE.Mesh(cover, laminate)
+  hinge.name = 'charnière'
+  hinge.position.set(0, 0.29, -0.23)
+  panel.position.copy(hinge.position).negate()
+  lit.position.copy(panel.position)
+  panel.castShadow = panel.receiveShadow = true
+  hinge.add(panel, lit)
+  group.add(box, hinge, shadow(1.69, 1.17))
+  group.userData.animate = ({ time = 0, opened = 0, focused = false } = {}) => {
+    hinge.rotation.x = -1.85 * (opened * opened * (3 - 2 * opened))
+    lit.visible = !opened && (focused || Math.sin(time * 4 + group.position.x) > -0.75)
   }
   return group
 }

@@ -1,3 +1,4 @@
+import { pilotSites } from './pilot.mjs'
 import {
   platform,
   rearOffset,
@@ -153,6 +154,11 @@ export function drawMetro(ctx, g, size, mini = false, palette = 'default') {
     dot(s.lift, teal, mini ? 4.7 : 3.3)
     name(s.lift.x, s.lift.z * y + 2, '↑', ink, 8, 7)
     if (!mini) name(s.lift.x, 26, 'SURFACE', teal, 32, 4)
+  }
+  for (const point of pilotSites(g)) {
+    if (point.code === 'ϟ') continue
+    dot(point, gold, mini ? 4.7 : 3.6)
+    name(point.x, point.z * y + 2, point.code, ink, 8, 6)
   }
   const ping = tracker(g)
   if (ping) {

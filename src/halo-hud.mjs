@@ -11,13 +11,17 @@ export function flightHud(g, { c, w, h, x, edge, small, label, rect, key, mobile
   if (g.phase === 'plane' && g.intro) {
     const op = g.operation ?? g.mode
     const dest =
-      op === 'earth'
-        ? 'TERRE  /  ' + cities[site(g.sector)].city.toUpperCase()
-        : op === 'alps'
-          ? 'HAUTES-ALPES'
-          : op === 'paris'
-            ? 'PARIS  /  RIVE GAUCHE'
-            : 'PORT DE MASSILIA'
+      op === 'tokyo'
+        ? 'TOKYO  /  VOIE 3'
+        : op === 'nyc'
+          ? 'NEW YORK  /  MANHATTAN'
+          : op === 'earth'
+            ? 'TERRE  /  ' + cities[site(g.sector)].city.toUpperCase()
+            : op === 'alps'
+              ? 'HAUTES-ALPES'
+              : op === 'paris'
+                ? 'PARIS  /  RIVE GAUCHE'
+                : 'PORT DE MASSILIA'
     const code = g.flight?.aid ? 'ASTER 07' : g.flight ? 'ML 218' : 'CARGO 07'
     const bar = Math.min(64, 0.091 * h),
       low = h - bar

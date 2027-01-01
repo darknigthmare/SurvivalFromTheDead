@@ -1,6 +1,23 @@
 # Feuille de route et critères de validation
 
-## Dix priorités après Massilia 0.11
+## Dix priorités après Massilia 0.12
+
+| Priorité | Étape | Critère de vérification |
+| --- | --- | --- |
+| 1. Prise en main | Ancrer les doigts aux poignées et aux leviers par cinématique inverse. | Vérifier les six pupitres de Tokyo et les quatre familles de caisses sous trois angles. Une interruption doit rendre la visée sans saut de poignet. |
+| 2. Couverture | Pouvoir jeter un regard à gauche ou à droite depuis une position basse. | Aucun tir à travers une cloison, caméra et laser avec le même point de sortie, silhouette visible par les autres joueurs. |
+| 3. Soins sous pression | Choisir le bras à comprimer et décider du moment où interrompre le pansement. | Une seule consommation au terme du soin. Tests avec tir, mouvement, relevage et reprise en équipe. |
+| 4. Orientation sonore | Donner une signature identifiable aux sirènes, ascenseurs et sources de secours. | Atteindre deux sorties de nuit en suivant les sons, puis refaire le parcours avec indicateurs visuels et son coupé. |
+| 5. Dernière rame | Prolonger la sortie X par un trajet jouable entre deux stations. | Embarquer, isoler une voiture contaminée, choisir une voie de repli et conserver un seul bilan. |
+| 6. Ville persistante | Rejouer Manhattan avec des accès affectés par le précédent sauvetage. | Deux équipes successives, deux accès de secours, journal de faction et reprise après déconnexion. |
+| 7. Relief et traversées | Étendre l’itinéraire d’Utrecht aux vélos et aux ponts mobiles. | Franchir deux canaux dans les deux sens et sauvegarder le moyen de transport sans doublon. |
+| 8. Vol 07 | Faire intervenir Samia ou Lina pendant le vol suivant selon le choix du joueur. | Deux séquences distinctes et un effet vérifiable à l’atterrissage après relecture du profil. |
+| 9. Capture et accessibilité | Enregistrer des gestes dédiés et proposer un terminal à grands caractères. | Comparer les contacts à 30, 60 et 120 Hz, les tailles 390 et 1 920 px et trois cartes graphiques physiques. |
+| 10. Exploitation réelle | Tester le domaine WSS, les profils et le registre sur deux machines distantes. | Tenir 45 minutes réelles par palier jusqu’à 100 clients, mesurer les pertes et effectuer une relève sans paiement en double. |
+
+## Bilan des demandes de la 0.11
+
+La [validation de la 0.12](MASSILIA.md) réunit les résultats des opérations ci-dessous. La capture spécifique à ces métiers, l’hébergement permanent sur Internet et les mesures sur trois cartes graphiques physiques restent ouverts.
 
 La [bible](GAME_BIBLE.md) sépare les fonctionnalités accessibles des travaux encore ouverts. Les seuils de cette liste sont des objectifs pour la prochaine campagne de tests.
 

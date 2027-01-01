@@ -1,0 +1,102 @@
+import { clear, distance } from './sim-space.mjs'
+import { breaker } from './metro-layout.mjs'
+
+export const tape = { code: 'P', name: 'Lire la bande du Fort', x: -46.5, z: 7.69 }
+export const pilotDesk = { x: -4.4, z: 2.95 }
+export const endings = {
+  relay: {
+    x: -22,
+    z: 38.1,
+    code: 'R',
+    name: 'Relayer le nom de Samia',
+    title: 'Une voix en clair',
+    reply: 'Noor · « Le groupe de Samia répond. Ils vont nous guider jusqu’au prochain convoi. »',
+    report:
+      'La fréquence du second appareil tourne sur le récepteur, à gauche du stand. Les familles peuvent enfin appeler Samia par son nom.',
+  },
+  seal: {
+    x: 22,
+    z: 38.1,
+    code: 'S',
+    name: 'Sceller le registre',
+    title: 'Le secret de la ligne 07',
+    reply: 'Lina · « La clinique a les coordonnées. Seul ton exemplaire porte encore son nom. »',
+    report:
+      'Saint-Roch connaît le trajet. Le registre original repose dans un coffret plombé, à gauche du stand. Samia reste anonyme sur les ondes.',
+  },
+}
+const power = { ...breaker, code: 'ϟ', name: 'Réarmer les pompes' }
+export function pilotSites(g) {
+  const q = g.pilot
+  if (!q || g.phase !== 'metro' || g.metro?.aboard || q.choice) return []
+  if (!q.played) return [tape]
+  return g.metro.power ? Object.values(endings) : [power]
+}
+export function pilotTarget(g) {
+  return pilotSites(g).sort((a, b) => distance(a, g.player) - distance(b, g.player))[0] ?? null
+}
+export function pilotAction(g, input) {
+  const q = g.pilot
+  if (!q) return false
+  const target = pilotTarget(g)
+  const p = g.player
+  if (!target || target === power || distance(p, target) > 2.35 || !clear(p, target, 1.46, 1.45, 0, g)) {
+    q.task = null
+    return false
+  }
+  if (input.use && !q.task) q.task = { code: target.code, start: g.time }
+  if (q.task?.code !== target.code) q.task = null
+  const progress = q.task ? Math.min(1, (g.time - q.task.start) / (q.played ? 2.1 : 1.55)) : 0
+  g.prompt = {
+    action: 'use',
+    text: target.name + (q.task ? ' · ' + Math.floor(progress * 100) + ' %' : ' · Rester ici'),
+  }
+  if (progress < 1) return true
+  const say = (text) => g.events.push({ type: 'radio', text })
+  q.task = g.prompt = null
+  if (!q.played) {
+    q.played = true
+    say('Samia · « J’ai guidé les ambulances. Mon nom aidera les familles, mais on écoute. »')
+    q.next = g.time + 4.8
+  } else {
+    q.choice = target.code === 'R' ? 'relay' : 'seal'
+    q.next = null
+    q.at = g.time
+    if (q.choice === 'relay') g.noise = { x: target.x, z: target.z, until: g.time + 6 }
+    say(target.reply)
+  }
+  return true
+}
+
+export function pilotRadio(g) {
+  const q = g.pilot
+  if (!q || q.choice || !q.next || g.time < q.next) return
+  q.next = null
+  g.events.push({
+    type: 'radio',
+    text:
+      (g.metro.power ? '' : 'Poste ϟ puis ') +
+      'Joliette-Basse · R diffuser son nom ou S le protéger. Revenez en vie.',
+  })
+}
+
+export function pilotJournal(base) {
+  if (!base.pilotReady) return ''
+  return (
+    '<article class="recording"><small>M2  /  LIGNE 07</small><h3>Le deuxième pilote</h3>' +
+    '<p>En Survie classique solo, descendez au Fort et lisez la bande P sur le meuble à 7,5 m à l’est de l’ascenseur. Réarmez le poste central. Au fond de Joliette-Basse, R relaie le nom de Samia et attire les infectés. S protège son identité. Évacuez. Une nouvelle sortie permet de conserver l’autre témoignage.</p>' +
+    base.pilotLog
+      .map(
+        (id) =>
+          '<h4>' +
+          endings[id].title +
+          '</h4><p>' +
+          endings[id].reply +
+          '</p><p>' +
+          endings[id].report +
+          '</p>',
+      )
+      .join('') +
+    '</article>'
+  )
+}

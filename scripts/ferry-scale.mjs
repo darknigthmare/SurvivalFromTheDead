@@ -32,6 +32,7 @@ async function measure(n, resume = false) {
       HOST: '127.0.0.1',
       PORT: String(port),
       MASSILIA_ORIGIN: origin,
+      MASSILIA_LEDGER: '',
       MASSILIA_DATA: dir,
       MASSILIA_RELAY: join(dir, 'Relais.massilia'),
       MASSILIA_CERT: cert,
