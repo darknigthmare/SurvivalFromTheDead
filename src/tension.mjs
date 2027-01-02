@@ -1,4 +1,5 @@
 import { infected } from './infected.mjs'
+import { weapons } from './weapon-catalog.mjs'
 
 // Rythme de la Survie classique en solo. La tension choisit quand et combien
 // d'infectés arrivent. Elle n'inflige jamais de dégâts et ne fait disparaître
@@ -11,7 +12,7 @@ export const RHYTHM = {
   surge: 42,
   interval: [13, 7],
   relief: [14, 8],
-  size: [3, 11],
+  size: [3, 13],
 }
 
 export const createTension = () => ({
@@ -23,10 +24,14 @@ export const createTension = () => ({
   since: 0,
   state: 'build',
   peaks: 0,
+  calmFrom: 0,
   low: 0,
 })
 
 export const paced = (g) => g.mode === 'classic' && !g.squad && !!g.tension
+
+// Les colonnes avancent toujours, mais aucun corps nouveau ne sort d'une rue.
+export const calm = (g) => paced(g) && g.tension.state === 'relief' && g.phaseTime >= g.tension.calmFrom
 
 // Ce que le joueur vit en ce moment, entre 0 et 1.
 function stress(g, t) {
@@ -37,7 +42,9 @@ function stress(g, t) {
     const d = Math.hypot(a.x - p.x, a.z - p.z)
     if (d < 14) near += 1 - d / 18
   }
-  const dry = (p.ammo ?? 0) + (p.reserve ?? 0) < 30 ? 0.16 : 0
+  // Un chargeur et demi, sac compris : un fusil à cinq coups n'est pas à sec d'office.
+  const rounds = (p.ammo ?? 0) + (p.reserve ?? 0) + (g.raid?.bag?.items?.ammo ?? 0)
+  const dry = rounds < 1.5 * (weapons[g.weapon]?.mag ?? 20) ? 0.16 : 0
   const weak = p.hp < 35 ? 0.16 : 0
   return clamp01((near / 6) * 0.72 + t.wound / 55 + dry + weak)
 }
@@ -83,11 +90,13 @@ export function nextWave(g) {
     if (t.value >= RHYTHM.peak) {
       t.state = 'relief'
       ++t.peaks
+      t.calmFrom = g.phaseTime
       return { amount: 0, wait: relief, radio: 'Accalmie · Rechargez, ils se regroupent' }
     }
     if (g.phaseTime - t.since >= RHYTHM.surge) {
       t.state = 'relief'
       ++t.peaks
+      t.calmFrom = g.phaseTime + 4
       return {
         amount: Math.max(2, Math.round(base * 1.5)),
         wait: relief + 4,

@@ -191,7 +191,8 @@ const canLift = (g, p) =>
   p.vehicleId == null &&
   !p.parkour?.busy
 export function carryAllowed(g, p, c) {
-  return canLift(g, p) && c && !c.identity && !c.fallen && !c.flight && c.bearer == null
+  // Une cache de piste est scellée au sol, sous son jalon.
+  return canLift(g, p) && c && !c.trail && !c.identity && !c.fallen && !c.flight && c.bearer == null
 }
 export function obstruction(g, p = g.player) {
   return (

@@ -41,9 +41,9 @@ Règles de la **Survie classique en solo**. Les autres modes gardent leurs propr
 
 | Phase | Déclencheur | Effet |
 | --- | --- | --- |
-| Montée | Par défaut | Un groupe toutes les 13 à 7 s, de 3 à 11 infectés. |
+| Montée | Par défaut | Un groupe toutes les 13 à 7 s, de 3 à 13 infectés. |
 | Poussée | 42 s sans accalmie | Un groupe une fois et demie plus gros, annoncé à la radio. |
-| Accalmie | Tension élevée ou après une poussée | 14 à 8 s sans nouvel arrivant, rallongées de 4 s après une poussée. |
+| Accalmie | Tension élevée ou après une poussée | 14 à 8 s sans nouvel arrivant. Après une poussée, le groupe a d’abord 4 s pour arriver. |
 
 Garanties, chacune couverte par un test :
 
@@ -101,7 +101,7 @@ Le jeu n’affiche que des valeurs exactes. Il ne conseille pas de partir et n�
 
 Chaque infecté se reconnaît à sa silhouette et à son geste avant de frapper : marcheur, coureur, brute, blindé, dormeur, hurleur, grimpeur, nocturne. Leurs [règles complètes](INFECTES.md) donnent une réponse à chacun. Un nouveau type n’entre que s’il demande une réponse différente.
 
-Les sept **rivaux** cherchent le même butin. Ils s’usent lentement entre eux et face aux infectés, afin qu’une victoire se gagne au lieu de s’attendre. Les tirs du joueur leur infligent leurs dégâts entiers. Les caches des pistes leur sont fermées.
+Les sept **rivaux** cherchent le même butin. Ils s’usent lentement entre eux et face aux infectés, afin qu’une victoire se gagne au lieu de s’attendre. Les tirs du joueur leur infligent leurs dégâts entiers. Les caches des pistes leur sont fermées, et personne ne peut les déplacer.
 
 ## 9. Image et son
 
@@ -120,8 +120,8 @@ Le photoréalisme est une direction de travail. Massilia est un **prototype joua
 | Critère | Cible | Mesure 0.20 (40 parties par ligne) |
 | --- | --- | --- |
 | Quai Nord | Plus de 95 % de survie, petit gain | 100 %, 50 CR |
-| Une piste | 70 à 90 % de survie | 80 à 82,5 %, environ 365 CR |
-| Les trois pistes | 50 à 70 % de survie, meilleur gain | 60 %, 553 CR |
+| Une piste | 70 à 90 % de survie | 70 à 80 %, environ 365 CR |
+| Les trois pistes | 50 à 70 % de survie, meilleur gain | 62,5 %, 543 CR |
 
 Un robot ne ressent ni peur ni hésitation. Ces chiffres comparent deux réglages entre eux. Ils ne prédisent pas le résultat d’un joueur.
 

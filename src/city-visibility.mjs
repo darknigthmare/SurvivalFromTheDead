@@ -68,6 +68,7 @@ export function citySelector() {
     planes.setFromProjectionMatrix(
       matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse),
     )
-    root.traverse((o) => o.userData.selectDetails?.(planes, camera.position, economy))
+    // Un lieu caché garde ses volumes complets jusqu'à sa prochaine visite.
+    root.traverseVisible((o) => o.userData.selectDetails?.(planes, camera.position, economy))
   }
 }

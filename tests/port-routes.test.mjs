@@ -7,6 +7,7 @@ import { clear, navigator, street } from '../src/sim-space.mjs'
 import { pickup, salvage } from '../src/salvage.mjs'
 import { readWager } from '../src/wager.mjs'
 import { profile, record } from '../src/profile.mjs'
+import { carryAllowed } from '../src/field-actions.mjs'
 import { catalog } from '../src/scavenger-inventory.mjs'
 
 const ids = Object.keys(catalog)
@@ -128,4 +129,24 @@ test('Récepteur · sac, prime et menace suivent la partie, rien hors du mode cl
   g.extraction = { exit: exits.find((e) => e.name === 'Quai Nord'), progress: 0 }
   assert.equal(readWager(g).bonus, 0)
   assert.equal(readWager(ground('horde')), null)
+})
+
+test('Pistes · une cache reste sous son jalon, une caisse ordinaire se porte encore', () => {
+  const g = ground()
+  assert.equal(
+    carryAllowed(
+      g,
+      g.player,
+      g.crates.find((c) => c.trail),
+    ),
+    false,
+  )
+  assert.equal(
+    carryAllowed(
+      g,
+      g.player,
+      g.crates.find((c) => !c.trail),
+    ),
+    true,
+  )
 })

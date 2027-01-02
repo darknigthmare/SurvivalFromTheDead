@@ -110,3 +110,17 @@ test('Ville · chaque objet est dessiné une seule fois, arrondi de près et sim
   assert.equal(soft.count + plain.count, 20)
   assert.ok(soft.instanceMatrix.array[(soft.count - 1) * 16 + 14] < -30)
 })
+
+test('Chanfrein · l’éclairage du soir sur Terre garde l’arête adoucie', async () => {
+  const { MeshLambertMaterial } = await import('three')
+  const { readFileSync } = await import('node:fs')
+  const { bevelled } = await import('../src/smoothing.mjs')
+  const shader = { vertexShader: '#include <common>\n#include <begin_vertex>', fragmentShader: '', uniforms: {} }
+  const mat = bevelled(new MeshLambertMaterial())
+  mat.onBeforeCompile(shader)
+  assert.match(shader.vertexShader, /transformed -= inset/)
+  assert.match(mat.customProgramCacheKey(), /chanfrein/)
+  // receive() n'est pas exporté : contrôler qu'il enchaîne le shader précédent.
+  const source = readFileSync(new URL('../src/earth-evening.mjs', import.meta.url), 'utf8')
+  assert.match(source, /prior\[0\]\.call\(mat, shader, renderer\)/)
+})

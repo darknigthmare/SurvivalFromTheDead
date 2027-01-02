@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createGame, deploy, land, step } from '../src/simulation.mjs'
-import { nextWave, stepTension, threat, createTension } from '../src/tension.mjs'
+import { calm, nextWave, stepTension, threat, createTension } from '../src/tension.mjs'
 import { spawn } from '../src/sim-actors.mjs'
 
 const idle = { forward: 0, right: 0 }
@@ -125,4 +125,36 @@ test('Rythme · la menace affichée ne clignote pas autour d’un seuil', () => 
   g.tension.value = 1
   assert.equal(threat(g).text, 'CRITIQUE')
   spawn(g, 'walker', { x: 1, z: 1 })
+})
+
+test('Rythme · aucun infecté ne sort d’une rue pendant l’accalmie annoncée', () => {
+  for (const seed of [3, 42, 1000]) {
+    const g = ground('classic', seed)
+    const known = new Set()
+    let quiet = 0
+    for (let i = 0; i < 200 * 60 && g.phase === 'ground'; i++) {
+      Object.assign(g.player, { hp: 100, armor: 100, infection: 0 })
+      const before = calm(g)
+      step(g, { forward: Math.sin(i / 400) > 0 ? 1 : 0, right: 0 }, 1 / 60)
+      if (g.phase !== 'ground') break
+      const during = before && calm(g)
+      if (during) quiet++
+      for (const a of g.actors) {
+        if (during) assert.ok(known.has(a.id), `graine ${seed}, ${g.phaseTime.toFixed(1)} s, ${a.kind}`)
+        known.add(a.id)
+      }
+    }
+    assert.ok(quiet > 60 * 8, 'accalmies vécues : ' + quiet)
+  }
+})
+
+test('Rythme · une arme à petit chargeur n’est pas à court de munitions d’office', () => {
+  for (const weapon of ['rifle', 'belvedere', 'narval']) {
+    const g = createGame({ mode: 'classic', seed: 7, weapon })
+    deploy(g)
+    land(g)
+    g.actors.length = 0
+    for (let i = 0; i < 600; i++) stepTension(g, 1 / 60)
+    assert.ok(g.tension.value < 0.01, weapon)
+  }
 })
