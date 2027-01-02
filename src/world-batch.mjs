@@ -1,7 +1,7 @@
 import { surfaceChannels } from './surface-channels.mjs'
 import { cityDetail } from './city-visibility.mjs'
 import * as T from 'three'
-import { bevelBox, bevelCylinder, bevelled, creaseNormals, detail, ROUND, visibleEdge } from './smoothing.mjs'
+import { bevelBox, bevelCylinder, bevelled, creaseNormals, detail, ROUND, simpleShadow, visibleEdge } from './smoothing.mjs'
 
 // Bâtiments et accessoires statiques. Un seul lot par couple forme / matériau.
 // Les grandes surfaces partagent leurs textures, avec leurs propres UV en mètres.
@@ -132,7 +132,7 @@ export function batch(parent, textures, split = false) {
     })
     mesh.castShadow = mesh.receiveShadow = key !== 'lit' && key !== 'skyline'
     parent.add(mesh)
-    return mesh
+    return simpleShadow(mesh)
   }
   function flush() {
     for (const { shape, key, items } of pools.values()) {

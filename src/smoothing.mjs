@@ -128,7 +128,9 @@ export function bevelBox() {
     if (!corners.has(key)) corners.set(key, [])
     corners.get(key)[axis] = i
   }
+  // Les six faces d'abord : ce préfixe suffit à la passe d'ombre.
   const index = [...geometry.index.array]
+  geometry.userData.solid = index.length
   for (const triple of corners.values()) outward(positions, inset, index, triple.slice())
   for (let along = 0; along < 3; along++) {
     const [u, v] = [0, 1, 2].filter((k) => k !== along)
@@ -158,7 +160,8 @@ export function bevelCylinder(segments) {
     normals = [],
     uv = [],
     inset = [],
-    index = []
+    index = [],
+    rims = []
   const add = (x, y, z, n, t, i) => {
     positions.push(x, y, z)
     normals.push(...n)
@@ -180,8 +183,8 @@ export function bevelCylinder(segments) {
     const centre = add(0, y, 0, [0, up, 0], [0.5, 0.5], [0, 0, 0])
     for (let i = 0; i < segments; i++) {
       outward(positions, inset, index, [centre, cap[e][i], cap[e][i + 1]])
-      outward(positions, inset, index, [side[e][i], side[e][i + 1], cap[e][i + 1]])
-      outward(positions, inset, index, [side[e][i], cap[e][i + 1], cap[e][i]])
+      outward(positions, inset, rims, [side[e][i], side[e][i + 1], cap[e][i + 1]])
+      outward(positions, inset, rims, [side[e][i], cap[e][i + 1], cap[e][i]])
     }
   }
   for (let i = 0; i < segments; i++) {
@@ -189,12 +192,24 @@ export function bevelCylinder(segments) {
     outward(positions, inset, index, [side[0][i], side[1][i + 1], side[1][i]])
   }
   const geometry = new T.BufferGeometry()
+  geometry.userData.solid = index.length
+  index.push(...rims)
   geometry.setAttribute('position', new T.Float32BufferAttribute(positions, 3))
   geometry.setAttribute('normal', new T.Float32BufferAttribute(normals, 3))
   geometry.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
   geometry.setAttribute('inset', new T.Float32BufferAttribute(inset, 3))
   geometry.setIndex(index)
   return geometry
+}
+
+// Dans la passe d'ombre, l'arête chanfreinée est plate : elle ne projette rien.
+// Le maillage n'y dessine que son volume simple, sans appel ni tampon de plus.
+export function simpleShadow(mesh) {
+  const solid = mesh.geometry.userData.solid
+  if (!solid) return mesh
+  mesh.onBeforeShadow = (r, o, c, s, geometry) => geometry.setDrawRange(0, solid)
+  mesh.onAfterShadow = (r, o, c, s, geometry) => geometry.setDrawRange(0, Infinity)
+  return mesh
 }
 
 // Un câble reste léger. Un bidon ou une roue montrent leur contour.

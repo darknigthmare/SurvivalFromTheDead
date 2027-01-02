@@ -2,6 +2,7 @@ import { safetyDeck } from './terrace-art.mjs'
 import { terraces } from './terraces.mjs'
 import { bunker } from './world-layout.mjs'
 import { decal, face } from './city-detail.mjs'
+import { carved, genoise, relief } from './city-facade.mjs'
 
 const ink = 0x20262a,
   stone = 0xbdb9aa,
@@ -113,7 +114,8 @@ export function building(b, obstacle, random) {
   const plaster = [0xf1d1b3, 0xeccba3, 0xf6ebdf, 0xe5b098][style]
   const awning = [0x944f41, 0x345551, 0x47535d, 0x95764e][style]
   b.box(x, h / 2, z, w, h, d, plaster, 0, 0, 0, 'rough')
-  if (!terrace) b.box(x, h + 0.03, z, w + 0.52, 0.16, d + 0.52, 0xc0ad94)
+  const eave = carved() ? 1.1 : 0.52
+  if (!terrace) b.box(x, h + 0.03, z, w + eave, 0.16, d + eave, 0xc0ad94)
   b.box(x, h - 0.16, z, w + 0.28, 0.23, d + 0.28, 0x88755e)
   b.box(x, 0.26, z, w + 0.1, 0.49, d + 0.1, 0x736d63)
   for (let side = 0; side < 4; side++) {
@@ -123,7 +125,15 @@ export function building(b, obstacle, random) {
     const bay = width / columns
     const shop = side === 0 || side === 1
     pavement(b, wall, random)
-    b.wall(...at(0, (h + 3) / 2, 0.019), width, h - 3, yaw, plaster, 'facade', columns / 2, (h - 3) / 6)
+    const deep = carved() && (h - 3) % 3 === 0
+    if (deep) {
+      relief(b, at, { width, height: h, base: 3, columns, tint: plaster })
+      // Chaînes d'angle : elles ferment le relief entre deux façades.
+      for (const s of [-1, 1])
+        for (let y = 3.24; y < h - 0.7; y += 0.46)
+          box(s * (width / 2 - (Math.round(y / 0.46) % 2 ? 0.13 : 0.2)), y + 0.2, 0.085, Math.round(y / 0.46) % 2 ? 0.66 : 0.52, 0.4, 0.2, 0xcbbd9f, 0, 0, 'rough')
+      if (!terrace) genoise(b, at, width, h)
+    } else b.wall(...at(0, (h + 3) / 2, 0.019), width, h - 3, yaw, plaster, 'facade', columns / 2, (h - 3) / 6)
     b.wall(...at(0, 1.56, 0.022), width, 3.06, yaw, plaster, 'rough', width / 3, 1)
     box(0, 3.04, 0.07, width + 0.31, 0.23, 0.29, 0xcdbea5)
     box(0, 2.88, 0.074, width + 0.28, 0.08, 0.23, 0x8e7c6a)
@@ -166,7 +176,7 @@ export function building(b, obstacle, random) {
         // Des moulures en relief doublent le pourtour des ouvertures photographiées.
         box(along, y + 0.415, 0.103, bay * 0.531, 0.085, 0.206, stone)
         if (shade < 0.17)
-          mark('rag', along, y + 1.835, 0.042, bay * 0.274, 1.29, shade < 0.095 ? 0xa29580 : 0x687470)
+          mark('rag', along, y + 1.835, deep ? 0.165 : 0.042, bay * 0.274, 1.29, shade < 0.095 ? 0xa29580 : 0x687470)
         if (shade > 0.87) {
           const u = along + bay * 0.39
           box(u, y + 0.82, 0.197, 0.62, 0.49, 0.35, 0xc8bfab, 0, 0, 'rough')

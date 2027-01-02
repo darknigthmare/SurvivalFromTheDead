@@ -50,7 +50,7 @@ export function car(b, { x, z, w, d, style }, random) {
     [1.84, 0.93, 0.97],
     [2.18, 0.78, 0.9],
   ]
-  const stations = detail.fine ? 32 : 14
+  const stations = detail.fine ? 44 : 14
   const wheelbase = 1.445,
     hub = burnt ? 0.3 : 0.335
   // Contour continu du bas de caisse au capot. Le passage de roue suit le
@@ -111,6 +111,53 @@ export function car(b, { x, z, w, d, style }, random) {
         b.quad(s === 1 ? quad : quad.reverse(), color)
       }
   }
+  // Pneu bombé, jante creusée, cinq branches et moyeu : rien n'est peint.
+  const wheel = (s, v, y) => {
+    const n = 22,
+      alloy = burnt ? 0x5b5148 : 0xa9adad
+    const ring = (i, r, u) => {
+      const a = (i / n) * 2 * Math.PI
+      const sag = Math.sin(a) < -0.9 && !burnt ? 0.985 : 1
+      return point(s * u, y + Math.sin(a) * r * sag, v + Math.cos(a) * r)
+    }
+    const profile = [
+      [0.3, 0.72, 0x17191a],
+      [0.325, 0.755, 0x1d1f20],
+      [0.337, 0.8, 0x232526],
+      [0.337, 0.93, 0x232526],
+      [0.325, 0.975, 0x1b1d1e],
+      [0.285, 0.995, 0x242627],
+      [0.222, 0.985, 0x1a1c1d],
+      [0.216, 0.995, alloy],
+      [0.2, 0.985, alloy],
+      [0.192, 0.9, 0x2d3031],
+      [0.04, 0.885, 0x232627],
+    ]
+    for (let k = 1; k < profile.length; k++)
+      for (let i = 0; i < n; i++) {
+        const [r0, u0] = profile[k - 1],
+          [r1, u1, color] = profile[k]
+        const quad = [ring(i, r0, u0), ring(i + 1, r0, u0), ring(i + 1, r1, u1), ring(i, r1, u1)]
+        b.quad(s === 1 ? quad.reverse() : quad, color)
+      }
+    const disc = (r, u, color) => {
+      for (let i = 0; i < n; i += 2) {
+        const quad = [point(s * u, y, v), ring(i, r, u), ring(i + 1, r, u), ring(i + 2, r, u)]
+        b.quad(s === 1 ? quad.reverse() : quad, color)
+      }
+    }
+    for (let i = 0; i < 5; i++) {
+      const a = (i / 5) * 2 * Math.PI + v
+      const at = (r, w, u) => point(s * u, y + Math.sin(a) * r + Math.cos(a) * w, v + Math.cos(a) * r - Math.sin(a) * w)
+      const spoke = [at(0.04, -0.034, 0.975), at(0.2, -0.024, 0.965), at(0.2, 0.024, 0.965), at(0.04, 0.034, 0.975)]
+      b.quad(s === 1 ? spoke : spoke.slice().reverse(), alloy)
+      for (const w of [-1, 1]) {
+        const wall = [at(0.04, 0.034 * w, 0.975), at(0.2, 0.024 * w, 0.965), at(0.2, 0.024 * w, 0.9), at(0.04, 0.034 * w, 0.9)]
+        b.quad(s * w === 1 ? wall.reverse() : wall, 0x6c7072)
+      }
+    }
+    disc(0.056, 0.985, burnt ? 0x40392f : 0x7b8082)
+  }
   let before = rib(-2.2)
   for (let i = 1; i <= stations; i++) {
     const v0 = -2.2 + (4.38 * (i - 1)) / stations,
@@ -158,7 +205,7 @@ export function car(b, { x, z, w, d, style }, random) {
       ]
       const corner = local.map((c) => point(...c))
       pane(s, local, [s * 0.022, 0])
-      pillar(corner[0], corner[1], 0.03, steel)
+      pillar(corner[0], corner[1], 0.022, ink)
       pillar(corner[1], corner[2], 0.054, tint)
       pillar(corner[3], corner[0], 0.056, tint)
     }
@@ -184,16 +231,11 @@ export function car(b, { x, z, w, d, style }, random) {
     for (const k of [-1, 1]) {
       const v = k * 1.445
       const wheelY = burnt ? 0.3 : 0.335
-      beam(...point(s * 0.74, wheelY, v), ...point(s * 1.013, wheelY, v), 0.675, ink, 0.675, '', true)
-      decal(
-        b,
-        'wheel',
-        ...point(s * 1.015, wheelY, v),
-        0.68,
-        0.68,
-        yaw + (s * Math.PI) / 2,
-        burnt ? 0x998e7c : 0xe9e5e0,
-      )
+      if (detail.fine) wheel(s, v, wheelY)
+      else {
+        beam(...point(s * 0.74, wheelY, v), ...point(s * 1.013, wheelY, v), 0.675, ink, 0.675, '', true)
+        decal(b, 'wheel', ...point(s * 1.015, wheelY, v), 0.68, 0.68, yaw + (s * Math.PI) / 2, burnt ? 0x998e7c : 0xe9e5e0)
+      }
       const steps = detail.fine ? 18 : 7
       for (let j = 0; j < steps; j++) {
         const a = (j * Math.PI) / steps,

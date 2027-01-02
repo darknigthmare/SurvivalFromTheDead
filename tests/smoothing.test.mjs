@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { BoxGeometry, Group, PerspectiveCamera, Vector3 } from 'three'
-import { bevelBox, bevelCylinder, bevelWidth, creaseNormals, detail } from '../src/smoothing.mjs'
+import { BoxGeometry, Group, Mesh, PerspectiveCamera, Vector3 } from 'three'
+import { bevelBox, bevelCylinder, bevelWidth, creaseNormals, detail, simpleShadow } from '../src/smoothing.mjs'
 import { batch } from '../src/world-batch.mjs'
 import { citySelector, softReach } from '../src/city-visibility.mjs'
 
@@ -123,4 +123,26 @@ test('Chanfrein · l’éclairage du soir sur Terre garde l’arête adoucie', a
   // receive() n'est pas exporté : contrôler qu'il enchaîne le shader précédent.
   const source = readFileSync(new URL('../src/earth-evening.mjs', import.meta.url), 'utf8')
   assert.match(source, /prior\[0\]\.call\(mat, shader, renderer\)/)
+})
+
+test('La passe d’ombre ne dessine que le volume simple, fermé et de même taille', () => {
+  for (const geometry of [bevelBox(), bevelCylinder(18)]) {
+    const mesh = simpleShadow(new Mesh(geometry))
+    const total = geometry.index.count
+    mesh.onBeforeShadow(null, mesh, null, null, geometry)
+    const count = geometry.drawRange.count
+    assert.ok(count < total / 1.9, count + ' / ' + total)
+    // Chaque arête du volume simple est partagée par deux faces.
+    const p = geometry.attributes.position
+    const key = (i) => [p.getX(i), p.getY(i), p.getZ(i)].map((n) => n.toFixed(4)).join()
+    const edges = new Map()
+    for (let i = 0; i < count; i += 3)
+      for (let k = 0; k < 3; k++) {
+        const pair = [i + k, i + ((k + 1) % 3)].map((n) => key(geometry.index.getX(n))).sort().join('|')
+        edges.set(pair, (edges.get(pair) ?? 0) + 1)
+      }
+    assert.ok([...edges.values()].every((n) => n === 2))
+    mesh.onAfterShadow(null, mesh, null, null, geometry)
+    assert.equal(geometry.drawRange.count, Infinity)
+  }
 })
