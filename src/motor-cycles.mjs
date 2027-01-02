@@ -11,6 +11,7 @@ const arc = (y, z, r, a, b, n) => steps(a, b, n).map((t) => [y + sin(t) * r, z -
 
 // Roue à moyeu. style : 'cast' branches coulées, 'wire' rayons, 'steel' voile.
 function wheel(f, z, r, w, { x = 0, style = 'cast', tread = 'road', rim = M.black, ratio = 0.7, rotor = 0, both = true, arms = 5, hub = 0.045, cog = 0, seg = f.fine ? 26 : 22, spokes = 32 } = {}) {
+  const first = f.work.length
   const thin = w < 0.07
   const base = r - w * (thin ? 0.86 : ratio)
   f.at(x, r, z, () => {
@@ -84,6 +85,7 @@ function wheel(f, z, r, w, { x = 0, style = 'cast', tread = 'road', rim = M.blac
     if (cog && f.fine) coin(f, -side - 0.018, 0, 0, cog, 0.006, M.steel, 26)
     rod(f, [[-side - 0.03, 0, 0], [side + 0.03, 0, 0]], 0.011, M.steel, 6, true)
   })
+  f.hubs.push({ x, y: r, z, r, first, last: f.work.length })
 }
 
 // Tout ce qui tourne avec le guidon, dessiné droit devant.

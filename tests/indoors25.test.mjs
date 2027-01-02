@@ -15,7 +15,7 @@ import { objectives } from '../src/landmarks.mjs'
 import { move } from '../src/sim-space.mjs'
 
 const base = (seed = 5) => {
-  const g = createGame(seed)
+  const g = createGame({ seed })
   g.phase = 'ground'
   Object.assign(g.player, { hp: 100, y: 0 })
   g.actors = []
@@ -72,9 +72,10 @@ test('Intérieurs · chaque lieu meublé a des places atteignables, sur un meubl
 
 test('Intérieurs · tout ce qui est posé se prend vraiment, une seule fois', () => {
   for (const kind of Object.keys(inside)) {
-    const g = open(kind)
+    // Huit parties fixes : un petit lieu peut n'avoir que deux objets dans l'une.
+    const games = [1, 2, 3, 4, 5, 6, 7, 8]
     let items = 0
-    for (const s of furnished(g)) {
+    for (const g of games.map((seed) => open(kind, seed * 7919))) for (const s of furnished(g)) {
       const floor = kind === 'heights' ? Math.floor((s.y + 0.01) / rise) : 0
       Object.assign(g.player, { ...s.stand, y: floor * rise, floor, yaw: Math.atan2(s.stand.x - s.x, s.stand.z - s.z) })
       const o = looseView(g).items.find((v) => v.key === s.key)
@@ -86,7 +87,7 @@ test('Intérieurs · tout ce qui est posé se prend vraiment, une seule fois', (
       assert.ok(take(g, g.player, near))
       assert.ok(!looseView(g).items.some((v) => v.key === s.key))
     }
-    assert.ok(items >= 3, kind + ' ' + items)
+    assert.ok(items >= 3 * games.length, kind + ' ' + items)
   }
 })
 

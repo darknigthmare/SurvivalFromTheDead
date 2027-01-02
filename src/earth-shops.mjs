@@ -4,8 +4,8 @@ const types = ['medical', 'ammo', 'supply']
 // Match an opposing wall or a perpendicular return in the *same* ring.
 // Only carve when the room lies inside the footprint and a second open
 // street is already reachable from the original district's road graph.
-function rearRoom(room, points, inspect, road) {
-  const { x, z, tx, tz, depth, local, kind, side } = room
+export function rearRoom(room, points, inspect, road) {
+  const { x, z, tx, tz, depth, local } = room
   const loop = points.map(([a, b]) => [(a - x) * tx + (b - z) * tz, (a - x) * tz - (b - z) * tx])
   const half = 2.95
   for (const turn of [false, true]) {
@@ -36,44 +36,51 @@ function rearRoom(room, points, inspect, road) {
           const p = local(u + (turn ? h : k), d + (turn ? k : h))
           if (inspect(p.x, p.z)) continue edge
         }
-      const fixtures = []
-      if (turn) {
-        fixtures.push([-2.41, depth + 2.41, 0.71, 3.54, 1.22], [u * 0.64, end - 0.43, u * 0.49, 0.67, 1.93])
+      return rearPlan(room, { j, turn, u, d, end, left, right, offset: (t - 0.5) * len })
+    }
+  }
+}
+
+// Le plan de la réserve se déduit du passage retenu : une archive peut ne
+// garder que celui-ci.
+export function rearPlan(room, { j, turn, u, d, end, left, right, offset }) {
+  const { depth, local, kind, side } = room
+  const fixtures = []
+  if (turn) {
+    fixtures.push([-2.41, depth + 2.41, 0.71, 3.54, 1.22], [u * 0.64, end - 0.43, u * 0.49, 0.67, 1.93])
+  } else {
+    const bays = Math.floor((end - depth - 1.6) / 4.2)
+    for (let i = 0; i < bays; i++) {
+      const s = i % 2 ? -side : side
+      const a = depth + 2.64 + ((end - depth - 3.8) * i) / bays
+      if (kind === 'medical') {
+        fixtures.push([s * 2.03, a, 1.29, 2.18, 0.79])
+        if (i % 2 === 0) fixtures.push([s * 1.95, a + 1.25, 1.82, 0.18, 2.09])
       } else {
-        const bays = Math.floor((end - depth - 1.6) / 4.2)
-        for (let i = 0; i < bays; i++) {
-          const s = i % 2 ? -side : side
-          const a = depth + 2.64 + ((end - depth - 3.8) * i) / bays
-          if (kind === 'medical') {
-            fixtures.push([s * 2.03, a, 1.29, 2.18, 0.79])
-            if (i % 2 === 0) fixtures.push([s * 1.95, a + 1.25, 1.82, 0.18, 2.09])
-          } else {
-            fixtures.push([s * 1.97, a, 1.71, 0.91, 2.3])
-            fixtures.push([-s * 2.55, a, 0.45, 2.74, 1.32])
-          }
-        }
-      }
-      const lamps = turn ? 2 : Math.ceil((end - depth) / 4.3)
-      const lights = Array.from({ length: lamps }, (_, k) => ({
-        u: turn ? (u - 1.52) * k : 0,
-        d: turn ? d : depth + ((k + 0.5) * (end - depth)) / lamps,
-        color: kind === 'medical' ? 0xc3ebff : kind === 'ammo' ? 0xffbf79 : 0xffe6b9,
-      }))
-      return {
-        j,
-        turn,
-        u,
-        d,
-        end,
-        left,
-        right,
-        fixtures,
-        lights,
-        out,
-        offset: (t - 0.5) * len,
-        cache: local(turn ? u - 1.59 : 0, turn ? d : end - 1.96),
+        fixtures.push([s * 1.97, a, 1.71, 0.91, 2.3])
+        fixtures.push([-s * 2.55, a, 0.45, 2.74, 1.32])
       }
     }
+  }
+  const lamps = turn ? 2 : Math.ceil((end - depth) / 4.3)
+  const lights = Array.from({ length: lamps }, (_, k) => ({
+    u: turn ? (u - 1.52) * k : 0,
+    d: turn ? d : depth + ((k + 0.5) * (end - depth)) / lamps,
+    color: kind === 'medical' ? 0xc3ebff : kind === 'ammo' ? 0xffbf79 : 0xffe6b9,
+  }))
+  return {
+    j,
+    turn,
+    u,
+    d,
+    end,
+    left,
+    right,
+    fixtures,
+    lights,
+    out: local(turn ? u + 1.79 : u, turn ? d : d + 1.79),
+    offset,
+    cache: local(turn ? u - 1.59 : 0, turn ? d : end - 1.96),
   }
 }
 

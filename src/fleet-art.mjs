@@ -201,10 +201,102 @@ export function forgedCasualty(v, economy) {
   return root
 }
 
+// Véhicule du catalogue que l'on conduit : la caisse, puis chaque roue sur son
+// propre moyeu, découpée dans la même forme sans copier un sommet.
+function rideModel(v, economy) {
+  const root = new T.Group()
+  const material = forgeMaterial(economy, true)
+  // Faces arrière dans l'ombre portée : le pare-brise ne s'ombre pas lui-même.
+  material.shadowSide = T.BackSide
+  const { key, make } = maker('vehicle', v.model)
+  const whole = shape(key, make, !economy)
+  const { hubs } = whole.userData
+  const faces = whole.index.array
+  const piece = (ranges) => {
+    const g = new T.BufferGeometry()
+    for (const [name, a] of Object.entries(whole.attributes)) g.setAttribute(name, a)
+    g.setIndex(ranges.flatMap(([a, b]) => Array.from(faces.subarray(a, b))))
+    g.boundingSphere = (whole.boundingSphere ?? (whole.computeBoundingSphere(), whole.boundingSphere)).clone()
+    return g
+  }
+  const shell = new T.Group()
+  const cuts = hubs.slice().sort((a, b) => a.start - b.start)
+  const rest = []
+  let from = 0
+  for (const h of cuts) {
+    rest.push([from, h.start])
+    from = h.end
+  }
+  rest.push([from, faces.length])
+  const body = new T.Mesh(piece(rest), material)
+  shell.add(body)
+  const wheels = cuts.map((h) => {
+    const pivot = new T.Group(), mesh = new T.Mesh(piece([[h.start, h.end]]), material)
+    pivot.position.set(h.x, h.y, h.z)
+    mesh.position.set(-h.x, -h.y, -h.z)
+    const axle = new T.Group()
+    axle.add(mesh)
+    pivot.add(axle)
+    root.add(pivot)
+    return { pivot, axle, ...h, index: v.kind === 'bike' ? +(h.z > 0) : (h.z > 0 ? 2 : 0) + +(h.x > 0) }
+  })
+  root.add(shell, shadow(v.radius * 3, v.length * 1.3))
+  root.traverse((m) => {
+    if (m.isMesh && m.material === material) m.castShadow = m.receiveShadow = !economy
+  })
+  const effects = vehicleEffects(root, v, economy)
+  const { scorch, panes, hit, paint } = material.userData
+  paint.value.setHex(v.tint)
+  root.userData.dispose = () => {
+    effects.dispose()
+    body.geometry.dispose()
+    for (const w of wheels) w.axle.children[0].geometry.dispose()
+    material.dispose()
+  }
+  root.userData.update = (g, settings, camera) => {
+    const bike = v.kind === 'bike'
+    root.position.set(v.x, v.y + 0.02, v.z)
+    // À l'arrêt, la moto repose sur sa béquille.
+    const lean = bike ? (v.seats[0] == null ? 0.1 : -v.turning * clamp(v.v / 36, -0.22, 0.22)) : 0
+    root.rotation.set(Math.atan(v.slope), v.yaw, lean, 'YXZ')
+    for (const w of wheels) {
+      const flat = 1 - v.wheels[w.index] / 100
+      w.pivot.position.y = w.y * (1 - 0.3 * flat)
+      w.pivot.scale.y = 1 - 0.3 * flat
+      w.pivot.rotation.y = w.z < 0 && !bike ? -v.turning * 0.39 : 0
+      w.axle.rotation.x = -v.travel / w.r || 0
+    }
+    const age = v.contact ? g.time - v.contact.at : 1
+    const bounce = settings.motion !== false && age <= 0.38 ? Math.sin(31 * age) * Math.exp(-age * 10) * 0.03 : 0
+    shell.rotation.x = bounce + (v.braking && !bike ? 0.014 * clamp(v.v / 6, -1, 1) : 0)
+    shell.rotation.z = bike ? 0 : v.turning * clamp(v.v * 0.0016, -0.03, 0.03)
+    scorch.value.set(v.wreck ? 1 : 0, 1 - v.engine / 100, 1 - v.tank / 100, v.length / 2)
+    panes.value = v.panes || 0
+    if (v.contact) hit.value.set(v.contact.x, v.contact.y, v.contact.z, Math.min(1, 0.34 + (100 - v.hp) * 0.016))
+    effects.update(g, settings, camera)
+  }
+  return root
+}
+function renderRides(client, g, active) {
+  for (const v of g.vehicles ?? []) {
+    if (!v.ride || (v !== g.vehicle && distance(g.player, v) > (client.economy ? 70 : 120))) continue
+    active.add(v)
+    let obj = client.models.get(v)
+    if (!obj) {
+      obj = rideModel(v, client.economy)
+      client.scene.add(obj)
+      client.models.set(v, obj)
+    }
+    obj.visible = !(g.vehicle === v && interior(g, client.settings))
+    obj.userData.update(g, client.settings, client.camera)
+  }
+}
+
 export function renderFleet(client, g, active) {
   if (cache && g.phase === 'earth') {
     if (g.manhattan && g.manhattan.room !== 'street') return
     renderParking(client, g, active)
+    renderRides(client, g, active)
     if (!g.earth?.damage) return
     for (const v of Object.values(g.earth.damage)) {
       if (distance(g.player, v) > (client.economy ? 83 : 135)) continue
@@ -255,7 +347,8 @@ export function chaseCamera(g, camera) {
   const yaw = observer ? p.yaw : pose.yaw
   const s = Math.sin(yaw),
     c = Math.cos(yaw)
-  const roof = v.clinic ? 2.98 : v.kind === 'truck' ? 2.86 : 1.88
+  const base = v.y ?? 0
+  const roof = base + (v.clinic ? 2.98 : v.kind === 'truck' ? 2.86 : v.ride && v.kind !== 'bike' ? 2.2 : 1.88)
   const dist = v.kind === 'bike' ? 4.2 : v.clinic ? 8.6 : v.kind === 'truck' ? 7.8 : 6.4
   const slope = observer ? clamp(0.24 - p.pitch * 0.8, 0.08, 1.15) : 0.36
   let d = dist

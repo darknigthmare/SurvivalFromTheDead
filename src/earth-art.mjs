@@ -2,6 +2,10 @@ import { portHercule } from './earth-harbor-art.mjs'
 import { marine } from './earth-coast.mjs'
 import { horizon } from './horizon-art.mjs'
 import { openShop, rearExit } from './earth-shops-art.mjs'
+import { loftScenes } from './earth-lofts-art.mjs'
+import { loftsOf } from './earth-lofts.mjs'
+import { openRoom } from './earth-rooms-art.mjs'
+import { tongues } from './earth-program.mjs'
 import * as T from 'three'
 import { canals } from './earth-cycle-art.mjs'
 import { approaches } from './earth-cycle.mjs'
@@ -83,6 +87,36 @@ function block(parent, b, textures, key, economy, map, city, lighting, posts) {
             )
       }
     }
+  function plain(x0, z0, x1, z1, w, yaw, i, j, h, tint) {
+    const x = (x0 + x1) / 2,
+      z = (z0 + z1) / 2
+    if (grass) {
+      b.wall(
+        x,
+        h / 2,
+        z,
+        w,
+        h,
+        yaw,
+        i ? 0xc7b394 : 0xb68d6e,
+        i ? 'facade' : 'rough',
+        Math.max(1, w / 6),
+        Math.max(1, h / 6),
+      )
+      if (w > 2) b.box(x, h * 0.16, z, w, h * 0.32, 0.16, 0x6a5441, yaw)
+    } else if (map.ground) {
+      const n = Math.max(1, Math.floor(w / 5))
+      for (let k = 0; k < n; k++) {
+        const u = x0 + ((x1 - x0) * (k + 0.5)) / n,
+          v = z0 + ((z1 - z0) * (k + 0.5)) / n
+        const level = terrain(u, v)
+        b.wall(u, level - 1.6, v, w / n, 3.2, yaw, 0x948378, 'rough', 1.17, 0.71)
+        fronts.wall(u, v, yaw, w / n, Math.max(1, h - level), i, j + k, tint, level)
+      }
+    } else fronts.wall(x, z, yaw, w, h, i, j, tint)
+  }
+  const tall = []
+  const homes = new Map((map.shops ?? []).map((s) => [s.i, s]))
   // Pieds, murs et couvertures utilisent le même anneau ENU que les collisions.
   city.houses.forEach(([levels, points, code], i) => {
     i = code ?? i
@@ -91,7 +125,7 @@ function block(parent, b, textures, key, economy, map, city, lighting, posts) {
     const ring = points.slice(0, -1).map(([x, z]) => new T.Vector2(x, z))
     if (T.ShapeUtils.area(ring) > 0) ring.reverse()
     const tint = paints[key][i % 4]
-    const shop = map.shops?.find((shop) => shop.i === i)
+    const shop = homes.get(i)
     for (let j = 0; j < ring.length; j++) {
       const a = ring[j],
         c = ring[(j + 1) % ring.length],
@@ -100,38 +134,28 @@ function block(parent, b, textures, key, economy, map, city, lighting, posts) {
       const x = (a.x + c.x) / 2,
         z = (a.y + c.y) / 2,
         yaw = Math.atan2(a.y - c.y, c.x - a.x)
-      if (shop?.j === j) {
+      if (shop?.j === j && !shop.drawn) {
         openShop(parent, b, shop, w, h, yaw, tint, economy)
         continue
       }
       if (shop?.rear?.j === j) {
-        rearExit(parent, b, shop, x, z, w, h, yaw, tint)
+        rearExit(parent, b, shop, x, z, w, h, yaw, tint, tongues[key])
         continue
       }
-      if (grass) {
-        b.wall(
-          x,
-          h / 2,
-          z,
-          w,
-          h,
-          yaw,
-          i ? 0xc7b394 : 0xb68d6e,
-          i ? 'facade' : 'rough',
-          Math.max(1, w / 6),
-          Math.max(1, h / 6),
-        )
-        if (w > 2) b.box(x, h * 0.16, z, w, h * 0.32, 0.16, 0x6a5441, yaw)
-      } else if (map.ground) {
-        const n = Math.max(1, Math.floor(w / 5))
-        for (let k = 0; k < n; k++) {
-          const u = a.x + ((c.x - a.x) * (k + 0.5)) / n,
-            v = a.y + ((c.y - a.y) * (k + 0.5)) / n
-          const level = terrain(u, v)
-          b.wall(u, level - 1.6, v, w / n, 3.2, yaw, 0x948378, 'rough', 1.17, 0.71)
-          fronts.wall(u, v, yaw, w / n, Math.max(1, h - level), i, j + k, tint, level)
-        }
-      } else fronts.wall(x, z, yaw, w, h, i, j, tint)
+      // Une façade ouverte se partage : mur, devanture, mur.
+      const open = shop?.drawn && shop.j === j
+      const face = open ? Math.min(shop.width + 1.1, 2 * (w / 2 - Math.abs(shop.off))) : 0
+      const from = open ? w / 2 + shop.off - face / 2 : w
+      if (open) {
+        const lofts = loftsOf(map, shop)
+        openRoom(parent, b, shop, face, h, yaw, tint, economy, key, lofts)
+        if (lofts) tall.push({ room: shop, lofts, yaw })
+      }
+      for (const [start, end] of open ? [[0, from], [from + face, w]] : [[0, w]]) {
+        if (end - start < 0.05) continue
+        const along = (d) => [a.x + ((c.x - a.x) * d) / w, a.y + ((c.y - a.y) * d) / w]
+        plain(...along(start), ...along(end), end - start, yaw, i, j + (start ? 5 : 0), h, tint)
+      }
     }
     for (const tri of T.ShapeUtils.triangulateShape(ring, [])) {
       const [a, c, d] = tri.map((k) => [ring[k].x, h, ring[k].y])
@@ -160,7 +184,9 @@ function block(parent, b, textures, key, economy, map, city, lighting, posts) {
   }
   streets.finish()
   lighting.section(parent, streets.sources)
+  const upstairs = loftScenes(parent, textures, tall, lighting, key, economy)
   return (g) => {
+    upstairs(g)
     select(g)
     streets.update(g)
   }

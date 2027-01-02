@@ -20,7 +20,7 @@ export function batch(parent, textures, split = false) {
       const options = { vertexColors: true, map: textures[key] || null }
       const physical =
         options.map &&
-        (['steel', 'rough', 'deck', 'facade', 'tile'].includes(key) ||
+        (['steel', 'rough', 'deck', 'facade', 'masonry', 'tile'].includes(key) ||
           (options.map.userData.resolveSurface && ['panel', 'fabric'].includes(key)))
       let material
       if (basic) material = new T.MeshBasicMaterial(options)

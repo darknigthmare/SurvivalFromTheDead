@@ -26,13 +26,16 @@ export function parkedVehicles(map) {
 export function shotInStreet(g, p, end, eye, h) {
   const prop = serviceRay(g, p, end, eye, h)
   if (g.phase !== 'earth' || (g.manhattan && g.manhattan.room !== 'street')) return prop
-  const cars = parkedVehicles(g.baseSpace)
-  if (!cars.length) return prop
+  const lot = g.baseSpace?.parking
+  const all = parkedVehicles(g.baseSpace)
+  const cars = lot?.away ? all.filter((v) => !lot.away.has(v.id)) : all
+  const fleet = g.vehicles ?? []
+  if (!cars.length && !fleet.length) return prop
   // Broad phase before testing the four wheel boxes and the cabin.
   const dx = end.x - p.x,
     dz = end.z - p.z,
     sq = dx * dx + dz * dz
-  const vehicles = cars.filter((c) => {
+  const vehicles = [...cars, ...fleet].filter((c) => {
     const t = Math.max(0, Math.min(1, ((c.x - p.x) * dx + (c.z - p.z) * dz) / (sq || 1)))
     return (p.x + t * dx - c.x) ** 2 + (p.z + t * dz - c.z) ** 2 < 12
   })
@@ -91,7 +94,7 @@ function detonate(g, v) {
 export function streetTick(g, dt) {
   const outdoor = g.phase === 'earth'
   if (outdoor ? g.manhattan && g.manhattan.room !== 'street' : g.phase !== 'ground') return
-  const vehicles = outdoor ? (g.earth?.damage ? Object.values(g.earth.damage) : null) : g.vehicles
+  const vehicles = outdoor ? Object.values(g.earth?.damage ?? {}).concat(g.vehicles ?? []) : g.vehicles
   if (!vehicles?.length) return
   const net = supply(g)
   for (const v of vehicles) {
@@ -141,7 +144,7 @@ export function validStreetState(q) {
         !Number.isInteger(c.id) ||
         String(c.id) !== key ||
         c.id < 0 ||
-        c.id >= 160 ||
+        c.id >= 256 ||
         !['car', 'truck'].includes(c.kind) ||
         !Array.isArray(c.wheels) ||
         c.wheels.length !== 4 ||

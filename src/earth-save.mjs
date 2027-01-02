@@ -1,6 +1,9 @@
 import { validStreetState } from './street-damage.mjs'
 import { localLife } from './earth-locals.mjs'
 import { rosters, codes } from './earth-records.mjs'
+import { packRides, restoreRides } from './earth-rides.mjs'
+import { useLot } from './earth-garage.mjs'
+import { loftMap, useLevel, validLoft } from './earth-lofts.mjs'
 import { attachCycle, validCycle } from './earth-cycle.mjs'
 import { earthSpace } from './earth-space.mjs'
 import { navigator } from './sim-space.mjs'
@@ -44,6 +47,7 @@ const transient = new Set(['target', 'navigate', 'waypoint', 'obstruction'])
 function snapshot(g) {
   const state = {}
   for (const name of fields) if (g[name] !== undefined) state[name] = g[name]
+  if (g.vehicles?.some((v) => v.ride)) state.earth = { ...state.earth, rides: packRides(g) }
   return state
 }
 function contents(storage) {
@@ -98,8 +102,8 @@ function read(storage) {
   if (
     q?.boots !== undefined &&
     (!Array.isArray(q.boots) ||
-      q.boots.length > 128 ||
-      !q.boots.every((n) => Number.isSafeInteger(n) && n >= 0 && n < 128))
+      q.boots.length > 256 ||
+      !q.boots.every((n) => Number.isSafeInteger(n) && n >= 0 && n < 256))
   )
     return
   if (
@@ -177,16 +181,26 @@ export function resumeTrails(g, storage) {
     const { id, revision, state } = data
     const map = earthSpace('utrecht')
     const p = state.player
+    useLot({ baseSpace: map, earth: { away: (state.earth.rides ?? []).map?.((r) => r?.lot) } })
     // Older checkpoints predate parked vehicles. Rejoin the nearest
     // accessible pavement only when the added shell caused the conflict.
     const rehome = (a, r) => {
+      // Un étage appartient au même plan que la ville : code revérifié.
+      if (a.loft !== undefined) {
+        if (validLoft(map, a.loft) && !loftMap(map, a.loft).solid(a.x, a.z, Math.min(r, 0.2))) return
+        delete a.loft
+        Object.assign(a, map.street(a.x, a.z), { y: 0 })
+        return
+      }
       if (map.parking?.carAt(a.x, a.z, r)) Object.assign(a, map.street(a.x, a.z))
     }
     rehome(p, 0.32)
     for (const a of state.actors) rehome(a, a.radius ?? 0.32)
     for (const c of state.crates) rehome(c, 0.4)
     if (state.earth.bike) rehome(state.earth.bike, 0.42)
-    if (map.solid(p.x, p.z, 0.32)) return false
+    if (!p.loft && map.solid(p.x, p.z, 0.32)) return false
+    const seen = state.earth.lofts
+    if (!Array.isArray(seen) || seen.length > 1024 || !seen.every((n) => Number.isSafeInteger(n) && n >= 0)) delete state.earth.lofts
     p.mods = readMods(p.mods)
     p.trigger = false
     restoreGear(p)
@@ -208,11 +222,13 @@ export function resumeTrails(g, storage) {
       events: [{ type: 'radio', text: 'Traversée reprise · Suivez les balises T' }],
       checkpoint: { id, revision },
     })
+    restoreRides(g)
     attachCycle(g)
     g.navigate = navigator(g)
     if (g.decoy) g.decoy.navigate = navigator(g)
     if (!g.earth.locals) localLife(g, g.dispatches, true)
     for (const a of g.actors) if (a.rally) a.rally.navigate = g.navigate
+    useLevel(g, g.player)
     return true
   } catch {
     return false

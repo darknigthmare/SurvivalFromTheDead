@@ -4,6 +4,7 @@ import { add } from './scavenger-inventory.mjs'
 import { consume } from './scavenger-raid.mjs'
 export function rearCompartment(g, p, v, input) {
   if (
+    v.lot !== undefined ||
     !['car', 'truck'].includes(v.kind) ||
     !g.raid?.bag ||
     Math.abs(v.v) > 0.15 ||

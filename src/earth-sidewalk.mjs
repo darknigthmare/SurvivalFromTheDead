@@ -2,6 +2,7 @@ import * as T from 'three'
 import { batch } from './world-batch.mjs'
 import { streetPlan } from './earth-light-plan.mjs'
 import { dress, regions } from './street-fleet.mjs'
+import { streetContext } from './street-context.mjs'
 import { gallery } from './earth-altitude.mjs'
 
 const sides = [-1, 1]
@@ -129,8 +130,10 @@ export function roadside(parent, b, map, key, economy, rows, posts, column) {
   parent.add(lights)
   const lit = batch(lights, {})
   for (const p of plan) standard(b, lit, p, key)
+  const rooms = (map.shops ?? []).filter((s) => !column || s.column === undefined || map.stream.at(s.column) === column)
+  const here = column ? streetContext(column.roads, rooms, { rural: column.right < -2600 }) : map.context
   // Le mobilier rejoint le stock commun de la rue, rendu en un seul lot.
-  ;(map.dressing ??= new Map()).set(column?.left ?? 0, dress(map, plan, regions[key]))
+  ;(map.dressing ??= new Map()).set(column?.left ?? 0, dress(map, plan, regions[key], here, key, rooms))
   const flock = birds(parent, plan, map, economy, key)
   if (map.ground) {
     const len = (gallery.length - 3.6) / 22
@@ -147,23 +150,24 @@ export function roadside(parent, b, map, key, economy, rows, posts, column) {
       })
     }
   }
-  for (const room of map.shops ?? []) {
+  for (const room of rooms) {
+    const lift = room.y ?? 0
     for (const s of sides) {
       const p = room.local(s * 1.45, room.depth / 2)
-      sources.push({ ...p, y: 3.03, color: 0xffe6af, radius: 4.71, power: 0.86, kind: 'interior' })
+      sources.push({ ...p, y: lift + 3.03, color: 0xffe6af, radius: 4.71, power: 0.86, kind: 'interior' })
     }
     if (room.rear) {
       const r = room.rear
       for (const l of r.lights) {
         const p = room.local(l.u, l.d)
-        sources.push({ ...p, y: 2.989, color: l.color, radius: 4.39, power: 0.86, kind: 'rear' })
+        sources.push({ ...p, y: lift + 2.989, color: l.color, radius: 4.39, power: 0.86, kind: 'rear' })
       }
       const gate = room.local(r.u + (r.turn ? 0.58 : 0), r.d + (r.turn ? 0 : 0.58))
-      sources.push({ ...gate, y: 2.807, color: 0xe6ca8b, radius: 4.1, power: 0.84, kind: 'exit' })
+      sources.push({ ...gate, y: lift + 2.807, color: 0xe6ca8b, radius: 4.1, power: 0.84, kind: 'exit' })
     }
     const p = room.local(0, -0.619)
-    lit.box(p.x, 2.426, p.z, 1.97, 0.048, 0.174, 0xffe4ad, -Math.atan2(room.tz, room.tx))
-    sources.push({ ...p, y: 2.387, color: 0xffe4ad, radius: 3.8, power: 0.79, kind: 'entrance' })
+    lit.box(p.x, lift + 2.426, p.z, 1.97, 0.048, 0.174, 0xffe4ad, -Math.atan2(room.tz, room.tx))
+    sources.push({ ...p, y: lift + 2.387, color: 0xffe4ad, radius: 3.8, power: 0.79, kind: 'entrance' })
   }
   return {
     sources,

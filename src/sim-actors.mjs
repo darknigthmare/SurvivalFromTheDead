@@ -1,5 +1,6 @@
 import { remainsExpired, rising } from './combat-remains.mjs'
 import { wander } from './earth-roam.mjs'
+import { chase, climb, loftable, useLevel } from './earth-lofts.mjs'
 import { rivalShot } from './shot-path.mjs'
 import { gripLoss, recoverFooting, crossPane } from './infected-injury.mjs'
 import { cargoFloor } from './air-contact.mjs'
@@ -118,6 +119,16 @@ function decide(g, a) {
   const rival = a.kind === 'rival'
   const inFlight = g.phase === 'plane'
   const d = distance(p, a)
+  if (!rival && (a.loft || p.loft) && chase(g, a, p, d)) return
+  if (a.landed) {
+    if (a.landed.until > g.time && !a.loft && !p.loft && d > 1.7 && distance(a, a.landed) > 0.2) {
+      a.target = null
+      a.waypoint = a.landed
+      a.think = 0.15
+      return
+    }
+    delete a.landed
+  }
   if (!rival && a.inquiry && investigate(g, a, p, d)) return
   if (inFlight) {
     // The cabin has one continuous aisle. Reach the nearest cross-aisle
@@ -322,6 +333,7 @@ function avoid(a, other, stiffness) {
   const dx = a.x - other.x,
     dz = a.z - other.z
   const min = a.radius + other.radius + 0.12
+  if ((a.loft || other.loft) && Math.abs(a.y - other.y) > 1.5) return
   const squared = dx * dx + dz * dz
   if (squared >= min * min) return
   const d = Math.sqrt(squared)
@@ -375,8 +387,10 @@ export function updateActors(g, dt) {
   assignBreaches(g)
   const grid = g.actors.length > 40 && !g.earth && !g.tokyo?.ward ? neighbors(g) : null
   const cabin = g.phase === 'plane'
+  const storeys = loftable(g)
   for (let i = g.actors.length - 1; i >= 0; --i) {
     const a = g.actors[i]
+    if (storeys) useLevel(g, a)
     a.hit = Math.max(0, a.hit - dt * 5)
     a.attack = Math.max(0, a.attack - dt * 3)
     if (a.dead) {
@@ -464,10 +478,12 @@ export function updateActors(g, dt) {
     if (scenes.length && !a.rest) skirt(g, a, scenes, dt)
     if (cabin && !g.flight) a.y = cargoFloor(g, a.z)
     if (g.alps) a.y = grade(a.z)
+    if (storeys) climb(g, a)
     if (g.earth && g.baseSpace.ground) a.y = g.baseSpace.ground(a.x, a.z)
     a.speed = Math.hypot(a.x - beforeX, a.z - beforeZ) / dt
     if (panes?.length) crossPane(g, a, panes, beforeX, beforeZ)
   }
+  if (storeys) useLevel(g, g.player)
 }
 
 export { wound }

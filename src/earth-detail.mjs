@@ -138,6 +138,18 @@ export function earthMaterials(textures, key) {
       c.restore()
     }
   })
+  // La même maçonnerie sans baies, pour les façades réellement percées.
+  const masonry = surface(512, 512, (c, rect) => {
+    rect(stone ? '#e7dacc' : '#bfa899', 0, 0, 512, 512)
+    const bh = stone ? 32 : 8, bw = stone ? 128 : 512 / 24
+    for (let row = 0; row < 512 / bh; row++)
+      for (let i = 0; i <= Math.ceil(512 / bw); i++) {
+        const x = (i - (row % 2) * 0.5) * bw
+        const v = stone ? 236 : 166 + (((i % Math.round(512 / bw)) * 37 + row * 53) % 64)
+        rect(`rgb(${v},${v - 6},${v - 13})`, x, row * bh, bw - 0.75, bh - 0.84)
+        if (!stone) rect('#64372343', x, row * bh + 1, bw - 0.8, 0.8)
+      }
+  })
   const store = surface(
     2048,
     1024,
@@ -210,7 +222,6 @@ export function earthMaterials(textures, key) {
     },
     29,
   )
-  if (key !== 'nyc') return { ...textures, facade, store, paving }
   const tile = surface(
     512,
     512,
@@ -234,7 +245,7 @@ export function earthMaterials(textures, key) {
     },
     26,
   )
-  return { ...textures, facade, store, paving, tile }
+  return { ...textures, facade, masonry, store, paving, tile }
 }
 
 // Preserve each projected wall exactly. Recesses, window frames, cornices

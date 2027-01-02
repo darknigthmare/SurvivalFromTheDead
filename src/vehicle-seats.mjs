@@ -28,7 +28,7 @@ function sync(v, p) {
   p.z = v.z
   // Les pieds restent au plancher. Un infecté au contact peut toujours
   // s'en prendre à la coque, même s'il cible le tireur du blindé.
-  p.y = 0
+  p.y = v.y ?? 0
   p.speed = p.role === 'driver' ? Math.abs(v.v) : 0
   if (p.role === 'driver') {
     p.yaw = v.yaw
@@ -69,6 +69,13 @@ function occupy(g, v, p, seat) {
   g.parkingVersion++
 }
 
+// Prendre le volant d'une voiture que l'on vient de démarrer.
+export function seatDriver(g, v) {
+  occupy(g, v, g.player, 0)
+  g.noise = { x: v.x, z: v.z, until: g.time + 3, radius: 0.7 }
+  notify(g, v.name + ' · Frein au clic droit', 'motor')
+}
+
 function dismount(v) {
   v.v = 0
   v.turning = 0
@@ -83,7 +90,7 @@ function vacate(g, v, p) {
   initRider(p)
   if (p === g.player) g.vehicle = null
   if (driving) dismount(v)
-  Object.assign(p, { speed: 0, y: 0, vy: 0, aim: 0, recoil: 0, reload: 0, pitch: 0, prompt: null })
+  Object.assign(p, { speed: 0, y: v.y ?? 0, vy: 0, aim: 0, recoil: 0, reload: 0, pitch: 0, prompt: null })
   g.parkingVersion++
 }
 
@@ -100,7 +107,7 @@ function exitPoint(g, v, p, emergency = false) {
   let fallback
   for (const a of points) {
     if (
-      Math.max(Math.abs(a.x), Math.abs(a.z)) > bounds - 0.5 ||
+      (g.phase === 'earth' ? g.baseSpace.solid(a.x, a.z, 0.37) : Math.max(Math.abs(a.x), Math.abs(a.z)) > bounds - 0.5) ||
       !clear(v, a, 0, 0, 0.37, g) ||
       g.vehicles.some((car) => overlaps(car, a, 0.35))
     )
@@ -121,6 +128,7 @@ export function exitCar(g, v) {
   if (!spot) return notify(g, 'Sorties bloquées · Reculez')
   vacate(g, v, p)
   Object.assign(p, spot)
+  if (g.baseSpace?.ground) p.y = g.baseSpace.ground(p.x, p.z)
   g.prompt = null
   notify(g, 'À pied', 'door')
 }
@@ -128,11 +136,11 @@ export function exitCar(g, v) {
 export function enter(g, input) {
   const p = g.player
   if (
-    p.y > 0.2 ||
+    p.y - (g.baseSpace?.ground?.(p.x, p.z) ?? 0) > 0.2 ||
     p.parkour ||
     p.vehicleId != null ||
-    g.mission.transmitting ||
-    (g.phase === 'heights' ? p.floor || p.stairs : exits.some((e) => distance(p, e) <= 5))
+    g.mission?.transmitting ||
+    (g.phase === 'earth' ? false : g.phase === 'heights' ? p.floor || p.stairs : exits.some((e) => distance(p, e) <= 5))
   )
     return false
   let v
@@ -141,7 +149,7 @@ export function enter(g, input) {
       Math.abs(vehicle.v) > 2 ||
       !vehicle.seats.includes(null) ||
       !overlaps(vehicle, p, 1.5) ||
-      !clear(p, vehicle, 0.9, 0.9, 0, g)
+      !clear(p, vehicle, (vehicle.y ?? 0) + 0.9, (vehicle.y ?? 0) + 0.9, 0, g)
     )
       continue
     if (!v || distance(p, vehicle) < distance(p, v)) v = vehicle

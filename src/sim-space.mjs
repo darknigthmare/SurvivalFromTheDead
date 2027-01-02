@@ -95,6 +95,21 @@ export function move(body, dx, dz, cabin, g) {
   const r = body.radius
   if (map.solid) {
     const n = Math.max(1, Math.ceil(Math.max(Math.abs(dx), Math.abs(dz)) / 0.19))
+    // Une pièce de biais : glisser le long de ses murs, pas des axes du monde.
+    if (map.room) {
+      const { tx, tz } = map.room
+      const s = (dx * tx + dz * tz) / n, t = (dx * tz - dz * tx) / n
+      const go = (x, z) => {
+        if (map.solid(body.x + x, body.z + z, r)) return
+        body.x += x
+        body.z += z
+      }
+      for (let i = 0; i < n; i++) {
+        go(s * tx, s * tz)
+        go(t * tz, -t * tx)
+      }
+      return
+    }
     for (let i = 0; i < n; i++) {
       if (!map.solid(body.x + dx / n, body.z, r)) body.x += dx / n
       if (!map.solid(body.x, body.z + dz / n, r)) body.z += dz / n
@@ -262,7 +277,8 @@ export function street(x, z, g) {
 // physical colliders so the active vehicle can drive and the driver can exit.
 const walkingMaps = new WeakMap()
 export function walkingSpace(g) {
-  if (!g?.vehicles?.length || (g.phase === 'heights' && g.heights.floor)) return g
+  // Une ville réelle porte ses propres murs : jamais ceux du port.
+  if (!g?.vehicles?.length || g.phase === 'earth' || (g.phase === 'heights' && g.heights.floor)) return g
   const baseSpace = g.phase === 'heights' ? g.heights.space : null
   const cached = walkingMaps.get(g)
   if (

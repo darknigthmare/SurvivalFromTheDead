@@ -1,4 +1,8 @@
 import { parkStreets, rejoinRoad } from './earth-parking.mjs'
+import { programs } from './earth-program.mjs'
+import { carveRoom, makeRoom } from './earth-rooms.mjs'
+import { rearPlan } from './earth-shops.mjs'
+import { streetContext } from './street-context.mjs'
 // The archive is bundled for offline play. Each SDK column keeps its own
 // encoded geometry and 50 cm collision raster, unpacked as the player moves.
 const water = 255
@@ -16,7 +20,15 @@ function unpack(rows) {
   })
 }
 
-function decode(chunk, r) {
+// Une ligne d'archive redevient une pièce meublée par les règles communes.
+export const readRooms = (archive) =>
+  (archive.rooms ?? []).map(([column, i, j, x, z, tx, tz, len, off, width, depth, id, back]) => {
+    const room = { ...makeRoom({ i, j, x, z, tx, tz, len, off }, programs[id], width, depth), column }
+    if (back) room.rear = rearPlan(room, { j: back[0], turn: false, u: 0, d: back[1], end: back[2], left: -2.95, right: 2.95, offset: back[3] })
+    return room
+  })
+
+function decode(chunk, r, rooms = []) {
   const { left, right } = chunk
   const w = (right - left) * 2 + 1
   const mask = new Uint8Array((4 * r + 1) * w)
@@ -91,18 +103,24 @@ function decode(chunk, r) {
       }
     out[name] = name === 'water' || name === 'green' ? rows : rows.filter(([, , i]) => i >= 0)
   }
+  const covers = (x, z) => x >= left && x <= right && Math.abs(z) <= r
+  const roofs = new Map()
+  for (const room of rooms) for (const [k, h] of carveRoom(room, { mask, cell, covers })) roofs.set(k, h)
   return {
     ...out,
     left,
     right,
+    rooms,
     at(x, z) {
       return mask[cell(x, z)]
     },
+    roof: (x, z) => roofs.get(cell(x, z)) ?? 0,
   }
 }
 
 export function corridorCache(archive) {
   const { columns, r, west } = archive
+  const rooms = archive.list ?? readRooms(archive)
   const cache = new Map()
   const capacity = 6
   let last
@@ -113,7 +131,7 @@ export function corridorCache(archive) {
       cache.set(i, hit)
       return hit
     }
-    const result = decode(columns[i], r)
+    const result = decode(columns[i], r, rooms.filter((s) => s.column === i))
     cache.set(i, result)
     if (cache.size > capacity) cache.delete(cache.keys().next().value)
     return result
@@ -129,12 +147,12 @@ export function corridorCache(archive) {
     if (x - pad <= west || x + pad >= r || Math.abs(z) + pad >= r) return true
     if (!pad) {
       const value = height(x, z)
-      return value === water ? h <= 0 : value > h
+      return value === water ? h <= 0 : value > h || (h >= 3.2 && last.roof(x, z) > h)
     }
     for (const dx of [-pad, 0, pad])
       for (const dz of [-pad, 0, pad]) {
         const v = height(x + dx, z + dz)
-        if (v === water ? h <= 0 : v > h) return true
+        if (v === water ? h <= 0 : v > h || (h >= 3.2 && last.roof(x + dx, z + dz) > h)) return true
       }
     return false
   }
@@ -151,6 +169,7 @@ export function corridorCache(archive) {
 
 // One bit per walkable metre, shared across every leg. It is the only
 // coast-to-coast layer needed before the first scene has been decoded.
+export const gridOf = (archive) => grid(archive)
 function grid(archive) {
   const { west, r } = archive,
     w = r - west + 1,
@@ -199,14 +218,17 @@ export function compileRoad(archive) {
 }
 
 export function corridorSpace(city, archive) {
-  const stream = corridorCache(archive)
+  const shops = readRooms(archive)
+  const stream = corridorCache({ ...archive, list: shops })
   const { n } = grid(archive)
   const bits = atob(archive.mask)
   const road = new Uint8Array(n)
   for (let i = 0; i < n; i++) road[i] = (bits.charCodeAt(i >> 3) >> (i & 7)) & 1
-  const parking = parkStreets(city, road, grid(archive).index, null, archive.path)
+  const parking = parkStreets(city, road, grid(archive).index, null, archive.path, [], 'eu', streetContext(city.roads, shops))
+  const away = streetContext([[6, [[-9999, 0], [-9998, 0]]]], shops, { rural: true }), town = streetContext([], shops)
+  parking.add(archive.lots ?? [], (x, z) => ({ ...(x < -2600 ? away : town)(x, z), width: 6 }))
   const solid = (x, z, pad = 0, h = 0) => !!parking.carAt(x, z, pad, h) || stream.solid(x, z, pad, h)
-  return { ...metricSpace(archive, road, solid), city, stream, parking }
+  return { ...metricSpace(archive, road, solid), city, stream, parking, shops, context: streetContext(city.roads, shops) }
 }
 
 export function metricSpace({ r, west }, road, solid) {

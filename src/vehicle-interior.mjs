@@ -15,9 +15,9 @@ export function eyes(g, camera) {
   const v = g.vehicle
   const pose = vehiclePose(v)
   const loc = point(pose, -0.35, -0.46)
-  const height = v.kind === 'car' ? 1.31 : v.clinic ? 1.95 : 2.08
+  const height = (v.y ?? 0) + (v.eye ? v.eye : v.kind === 'car' ? 1.31 : v.clinic ? 1.95 : 2.08)
   camera.position.set(loc.x, height, loc.z)
-  camera.rotation.set(-0.07, pose.yaw, 0, 'YXZ')
+  camera.rotation.set(-0.07 + Math.atan(v.slope ?? 0), pose.yaw, 0, 'YXZ')
 }
 function parts(node) {
   const cube = new T.BoxGeometry()
@@ -50,7 +50,7 @@ function parts(node) {
 // A hinged maintenance case belongs to each vehicle, including after a
 // sector transfer. Reopening an empty case reads the server's real stock.
 export function luggage(root, v) {
-  if (!['truck', 'car'].includes(v.kind)) return
+  if (!['truck', 'car'].includes(v.kind) || v.ride) return
   const rack = new T.Group()
   root.add(rack)
   const y = v.kind === 'car' ? 0.73 : 1

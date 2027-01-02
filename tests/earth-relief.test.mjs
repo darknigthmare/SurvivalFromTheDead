@@ -72,7 +72,8 @@ test('Monaco · montée et descente de cinq escaliers OSM, traversée du viaduc 
 test('Monaco · départ, saut et réception, caisses et infectés suivent le sol', () => {
   const g = start(),
     p = g.player
-  const verify = (o) => close(o.y, ground(o.x, o.z))
+  // Une pièce ouverte a sa dalle de plain-pied dans la pente.
+  const verify = (o) => close(o.y, g.baseSpace.ground(o.x, o.z))
   verify(p)
   assert.ok(g.crates.length > 5 && g.actors.length > 3)
   for (const o of [...g.crates, ...g.actors]) verify(o)

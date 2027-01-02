@@ -1,3 +1,4 @@
+import { floorUnder } from './earth-lofts.mjs'
 import { grade } from './alps-layout.mjs'
 import { alpineSight } from './alps.mjs'
 import { advanceFires, ignite } from './hazards.mjs'
@@ -191,7 +192,7 @@ function ground(g, item) {
     return at.y
   }
   if (g.phase === 'alps') return grade(item.z)
-  return g.baseSpace?.ground?.(item.x, item.z) ?? 0
+  return g.phase === 'earth' ? floorUnder(g, item.x, item.z, item.y) : g.baseSpace?.ground?.(item.x, item.z) ?? 0
 }
 
 // Vol balistique à pas fixe. Chaque axe est balayé par les collisions du

@@ -85,7 +85,9 @@ export function parked(map, economy) {
     for (const body of bodies) {
       const { v, item } = body
       // Un véhicule touché devient un modèle animé, du même type.
-      item.hidden = !v.bulk && !!g.earth.damage?.[v.id]
+      const gone = !v.bulk && !!lot.away?.has(v.id)
+      item.hidden = !v.bulk && (gone || !!g.earth.damage?.[v.id])
+      if (gone) continue
       body.d = (eye.x - v.x) ** 2 + (eye.z - v.z) ** 2
       if (body.d < radius * radius) near.push(body)
     }

@@ -99,7 +99,7 @@ export function traceVehicle(g, p, end, eye, to) {
           0.048 +
           v.slope * ((q.x - v.x) * v.dx + (q.z - v.z) * v.dz) +
           v.bank * ((q.z - v.z) * v.dx - (q.x - v.x) * v.dz)
-      : () => 0
+      : () => v.y ?? 0
     const origin = local(v, p),
       target = local(v, end)
     // Le parc civil a les cotes de son modèle : on ramène le tir au gabarit.

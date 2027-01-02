@@ -39,10 +39,12 @@ export function projectile(g, trace, gun, yaw, pitch, aim, p = g.player) {
     if (!contact) return
     const { hit, headshot, cover, vehicle, impact } = contact
     const damage = Math.max(1, Math.round(power * gun.damage))
+    // Un étal ou un établi absorbe la balle sans rien y perdre.
+    if (contact.scene) return contact
     if(contact.fixture){strikeService(g,contact.fixture);return contact}
     if (vehicle) {
       if(vehicle.parked) parkedImpact(g,vehicle,impact,damage)
-      else g.hooks.impact(g, vehicle, impact, damage, 'shot')
+      else g.hooks.impact(g, vehicle, vehicle.y ? { ...impact, y: impact.y - vehicle.y } : impact, damage, 'shot')
       return contact
     }
     if (!cover) {

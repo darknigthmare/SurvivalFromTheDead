@@ -11,11 +11,11 @@ Le réglage **Départ au crépuscule** se mémorise avec le profil solo. Décoch
 | New York | June, Dev, Carmen | 108 |
 | Monaco | Lou, Karim, Chiara | 90 |
 | Berlin | Anja, Emil, Yusuf | 29 |
-| Utrecht | Lotte, Sem, Sanne | 31 |
+| Utrecht | Lotte, Sem, Sanne | 129 |
 
 En solo, cherchez **R** sur **M** et approchez-vous à moins de 2,55 m, sans mur entre vous. **E** accepte le pli. Passez au poste A, B ou C demandé. Si le poste est déjà rétabli, le pli part aussitôt. Les 35 crédits et la confiance du contact s’acquièrent à l’extraction. Au retour, le repère devient vert. Les relais connus offrent respectivement un soin, douze cartouches ou quinze points de protection dans la limite de 100.
 
-Un coffre s’ouvre par l’arrière avec **E**. Les breaks contiennent six cartouches et 14 crédits, les fourgons un soin et 26 crédits. Un véhicule sur quatre a une alarme. Le voyant rouge et le texte **Alarme active** préviennent avant la fouille. Coupez la sirène au poste B ou profitez des six secondes de bruit pour détourner les infectés. La carcasse sert de couvert. Les voitures stationnées ne sont pas pilotables.
+Un coffre s’ouvre par l’arrière avec **E**. Son contenu correspond au véhicule : soins dans une ambulance, outils chez un artisan. Un véhicule sur quatre a une alarme. Le voyant rouge et le texte **Alarme active** préviennent avant la fouille. Coupez la sirène au poste B ou profitez des six secondes de bruit pour détourner les infectés. La carcasse sert de couvert. Les voitures stationnées ne sont pas pilotables. En solo, une moto et une fourgonnette attendent près de l’arrivée et se conduisent.
 
 Les groupes de pigeons décollent quand vous courez vers eux, quand une menace passe ou quand ils entendent du bruit. Les marcheurs empruntent des tronçons de rue et contournent les véhicules. En découvrant un nouvel îlot, d’autres infectés peuvent arriver loin derrière vous ou à couvert. Leur nombre reste plafonné. Les coursiers et les plis sont réservés aux secteurs solo. Les pigeons de Manhattan en escouade suivent une animation locale. Une ancienne sauvegarde d’Utrecht récupère les contacts à la reprise sans recréer les infectés existants.
 
@@ -32,9 +32,17 @@ Le globe utilise les positions cartésiennes des centres de déploiement sur l�
 
 Les nombres de bâtiments et de voies comprennent une marge de décor au-delà des limites. La voirie compte les lignes OSM entières à New York, Monaco et Berlin. À Utrecht, chaque tronçon entre deux sommets est compté une seule fois dans sa colonne de rattachement. Les distances viennent des commandes de déplacement simulées, départ Express et extraction incluse, sans ennemis. Les essais ne prédisent ni la durée en découverte ni la difficulté avec combat. Ils comparent le dispensaire, la sirène et le détour par les archives à vitesse de course avec épuisement. À New York, la tournée des trois postes coûte cinq mètres de plus que B C X et 279 m de plus que A B X. Berlin offre un départ court et plus exposé au milieu des voies du parc.
 
+## Pièces, véhicules et objets par règles
+
+Chaque secteur ouvre des pièces au rez-de-chaussée des bâtiments relevés : 16 à New York en plus des magasins ci-dessous, 42 à Monaco, 94 à Utrecht et 3 à Berlin. L’usage dépend de la façade, de la rue et du voisinage. Les règles sont dans `src/earth-program.mjs`, le placement dans `src/earth-rooms.mjs`. `node scripts/earth-rooms.mjs` recalcule le corridor d’Utrecht et `tests/world26.test.mjs` vérifie qu’il est identique. Les [notes de la 0.26](MASSILIA26.md) donnent le détail et les limites.
+
+## Étages et voitures garées
+
+En solo, 40 immeubles ouvrent 98 étages : 16 à New York, 27 à Monaco, 54 à Utrecht et 1 à Berlin. Un étage n’existe que si la hauteur du bâtiment relevé le contient, avec trois étages au plus. Le plan est dans `src/loft-plan.mjs`, les collisions et l’escalier dans `src/earth-lofts.mjs`, le dessin dans `src/earth-lofts-art.mjs`. Les 356 véhicules stationnés se conduisent par les règles de `src/earth-garage.mjs`. `tests/world27.test.mjs` monte et redescend chaque escalier. Les [notes de la 0.27](MASSILIA27.md) donnent le détail et les limites.
+
 ## West Village, rez-de-chaussée et rendez-vous
 
-**Douze croix vertes** marquent des commerces accessibles à pied depuis la rue, y compris dans l’opération Manhattan. Une façade suffisamment large, un trottoir relié au réseau piéton et un volume libre à l’intérieur de l’emprise sont nécessaires. Le test d’accès écarte les cours fermées avant de percer les portes. Chacun possède une caisse, des étagères et un comptoir. Six réserves ajoutent une seconde caisse et une sortie. Le plafond rétablit l’obstacle au-dessus du magasin. Les pièces, enseignes, usages et stocks sont imaginaires. Seule l’emprise extérieure vient du relevé OSM.
+À New York, **douze croix vertes** marquent des commerces accessibles à pied depuis la rue, y compris dans l’opération Manhattan. Une façade suffisamment large, un trottoir relié au réseau piéton et un volume libre à l’intérieur de l’emprise sont nécessaires. Le test d’accès écarte les cours fermées avant de percer les portes. Chacun possède une caisse, des étagères et un comptoir. Six réserves ajoutent une seconde caisse et une sortie. Le plafond rétablit l’obstacle au-dessus du magasin. Les pièces, enseignes, usages et stocks sont imaginaires. Seule l’emprise extérieure vient du relevé OSM.
 
 Depuis la rue en escouade, ouvrez **M** et proposez un point en cliquant ou via sa latitude et sa longitude. Chaque équipier décide s’il veut le suivre. Les membres qui le suivent retrouvent le canal **G**. Une nouvelle proposition exige un nouvel accord. L’hôte recalcule la rue depuis les coordonnées, conserve le numéro de proposition et rejette les anciennes réponses. L’auteur peut effacer le repère. Un coéquipier peut le faire si l’auteur quitte ou perd la connexion. Les itinéraires d’intérieur continuent d’indiquer les sorties.
 

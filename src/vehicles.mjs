@@ -15,6 +15,7 @@ import { floodAt } from './hazards.mjs'
 import { blast, impact, traceVehicle, point, local, overlaps, touches } from './vehicle-impact.mjs'
 import { enter, exitCar, switchSeat, syncCrew, notify, initRider } from './vehicle-seats.mjs'
 import { advanceCare } from './ambulance.mjs'
+import { blockedWheels } from './earth-rides.mjs'
 
 export const fleet = {
   ambulance: {
@@ -146,7 +147,7 @@ function traction(g, v, input, dt) {
   return travel
 }
 
-function collision(g, v, speed) {
+function collision(g, v, speed, from) {
   for (const other of g.vehicles) {
     if (other !== v && touches(v, other)) return { at: other, other }
   }
@@ -162,7 +163,9 @@ function collision(g, v, speed) {
       damageCover(g, cover, Math.ceil(speed * (v.kind === 'truck' ? 23 : 11)), g.player)
       impact(g, v, cover, v.kind === 'truck' ? 2 : 7, 'crash')
     }
-    if (
+    if (g.phase === 'earth') {
+      if (blockedWheels(g, v, at, from)) return { at }
+    } else if (
       Math.abs(at.x) > bounds - v.radius ||
       Math.abs(at.z) > bounds - v.radius ||
       !clear(at, at, 0, 0, v.radius, g)
@@ -182,7 +185,7 @@ function drive(g, v, input, dt) {
   const travel = traction(g, v, input, dt)
   const speed = Math.abs(v.v)
   if (speed <= 1e-6) return
-  const hit = collision(g, v, speed)
+  const hit = collision(g, v, speed, previous)
   if (hit) {
     Object.assign(v, previous)
     if (speed > 4 && !hit.ally) {
@@ -196,11 +199,12 @@ function drive(g, v, input, dt) {
   const moved = Math.abs(travel)
   g.driven += moved
   if (g.squad) p.driven += moved
+  if (v.ride) v.travel = (v.travel ?? 0) + travel
   v.spin += travel / (v.kind === 'bike' ? 0.32 : v.kind === 'truck' ? 0.43 : 0.37)
-  v.fuel = Math.max(0, v.fuel - moved * (g.duty === 'mechanic' ? 0.18 : 0.27))
+  v.fuel = Math.max(0, v.fuel - moved * (g.duty === 'mechanic' ? 0.18 : 0.27) * (v.ride ? 0.07 : 1))
   if (speed > 2 && (g.noise?.until ?? 0) <= g.time + 3) g.noise = { x: v.x, z: v.z, until: g.time + 3 }
   for (const a of g.actors) {
-    if (!a.hp || Math.abs(a.y) > 1.3 || !overlaps(v, a, a.radius) || a.rammedUntil > g.time || speed < 4)
+    if (!a.hp || Math.abs(a.y - (v.y ?? 0)) > 1.3 || !overlaps(v, a, a.radius) || a.rammedUntil > g.time || speed < 4)
       continue
     a.rammedUntil = g.time + 0.75
     wound(g, p, a, Math.round(speed * (v.kind === 'bike' ? 6 : 14)))
@@ -248,7 +252,7 @@ function control(g, input, dt) {
 function keepOutside(body, v, g) {
   if (
     !overlaps(v, body, body.radius) ||
-    Math.abs(body.y) > 1.25 ||
+    Math.abs(body.y - (v.y ?? 0)) > 1.25 ||
     (g.phase === 'heights' && (body.floor || body.stairs || body.flight))
   )
     return
@@ -271,7 +275,7 @@ function simulate(g, input, dt) {
   for (const p of g.squad ?? [g.player]) {
     if (!p.hp || p.left || p.vehicleId != null || p.parkour?.busy) continue
     for (const v of g.vehicles) keepOutside(p, v, g)
-    if (g.phase === 'heights') continue
+    if (g.phase === 'heights' || g.phase === 'earth') continue
     const visited = g.squad ? p.visited : g.visited
     for (const d of districts) {
       if (Math.abs(d.x - p.x) >= d.w / 2 || Math.abs(d.z - p.z) >= d.d / 2 || visited.includes(d.id)) continue

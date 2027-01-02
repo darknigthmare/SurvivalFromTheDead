@@ -236,7 +236,7 @@ export function drawEarth(c, g, size, mini, colors, sector) {
       continue
     dot(a, a.known ? colors.mint : '#ffd182', mini ? 7 : 12, a.courier ? 'R' + a.code : 'R')
   }
-  if (!mini) for (const shop of map.shops ?? []) dot(shop.cache, '#b3ff96', 9, '+')
+  if (!mini) for (const shop of map.shops ?? []) if (!shop.drawn || shop.crate) dot(shop.cache, '#b3ff96', 9, '+')
   const mark = ownMark(g)
   if (mark && p) {
     c.save()

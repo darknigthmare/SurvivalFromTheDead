@@ -22,8 +22,9 @@ test('New York · douze commerces franchissables, rayonnages, plafonds et caisse
   deploy(g)
   land(g)
   const m = g.baseSpace
-  assert.equal(m.shops.length, 12)
-  for (const shop of m.shops) {
+  const original = m.shops.filter((s) => !s.drawn)
+  assert.equal(original.length, 12)
+  for (const shop of original) {
     const at = shop.local(0, -2.5),
       inside = shop.local(0, 2.4)
     assert.ok(m.visible(at, shop.cache, 1, 1, 0.34), shop.i + ' seuil')
@@ -49,8 +50,9 @@ test('Escouade · G reste facultatif, horodaté, autorisé et répliqué après 
   for (let k = 0; k < 2000 && g.phase === 'drop'; k++) teamStep(g)
   g.actors = []
   assert.equal(g.phase, 'earth')
-  assert.equal(g.baseSpace.shops.length, 12)
-  for (const s of g.baseSpace.shops)
+  const original = g.baseSpace.shops.filter((s) => !s.drawn)
+  assert.equal(original.length, 12)
+  for (const s of original)
     assert.ok(g.crates.some((c) => Math.hypot(c.x - s.cache.x, c.z - s.cache.z) < 1.02))
   assert.equal(readBeacon({ act: 'pin', seq: 0, lat: Infinity, lon: 2 }), undefined)
   const cmd = { act: 'pin', seq: 0, ...survey(g.baseSpace.city, 50, -40) }
@@ -153,7 +155,7 @@ test('Cordon · ancrage, contact et amortissement à 60 Hz', () => {
   for (let i = 1; i < c.length; i++) assert.ok(Math.abs(c[i].now.distanceTo(c[i - 1].now) - 0.185) < 0.008)
 })
 test('Dead Identity · itinéraire borné aux derniers mètres et entrées falsifiées ignorées', () => {
-  const g = createGame()
+  const g = createGame({ seed: 5 })
   deploy(g)
   land(g)
   g.actors = []

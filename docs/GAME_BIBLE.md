@@ -168,7 +168,7 @@ Un robot ne ressent ni peur ni hésitation. Ces chiffres comparent deux réglage
 ## 13. Ce qui n’est pas acquis
 
 - Les pistes concernent la Survie classique en solo et l’Escouade au port, de deux à quatre. À Manhattan, Monaco et Tokyo, le rythme suit les alarmes des missions. Il ne couvre ni Paris, ni les Alpes, ni Utrecht, ni les salons de plus de quatre.
-- La Terre compte quatre secteurs jouables. Le catalogue couvre huit régions du monde, mais les autres villes restent à construire.
+- La Terre compte quatre secteurs jouables. Pièces, véhicules et objets y naissent de règles appliquées aux vraies rues : même adresse, même résultat, usage crédible, passage toujours libre. Le catalogue couvre huit régions du monde, mais les autres villes restent à construire.
 - Le butin sur les meubles ne couvre ni Paris, ni Tokyo, ni les Alpes. Les scènes arrêtent le joueur, pas les balles.
 - Aucune mesure sur carte graphique physique n’accompagne cette version.
 - Les parties de 25 à 45 minutes et les 100 joueurs sur Internet restent des objectifs.

@@ -51,7 +51,7 @@ test('Dead Identity, le matériel est récupérable une seule fois après une mo
   assert.equal(readIdentity({ x: 500, z: 2, cash: 4 }), null)
 })
 test('Signal sonore localisé et vitre brisée, la perte et la direction suivent le monde', () => {
-  const g = createGame()
+  const g = createGame({ seed: 5 })
   g.phase = 'ground'
   Object.assign(g.player, { x: 7, z: 1, yaw: 0 })
   const source = { type: 'enemyShot', x: 10, z: 1 }

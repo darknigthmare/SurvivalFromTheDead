@@ -167,6 +167,7 @@ export class Forge {
     // Le dessin s'inscrit d'abord, le calcul suit : il peut donc s'étaler sur
     // plusieurs images sans changer le résultat.
     this.work = []
+    this.hubs = []
     this.stack = []
   }
   // Repère local d'un module. `fn` y dessine, puis le repère revient.
@@ -195,6 +196,7 @@ export class Forge {
     while (this.done < this.work.length) {
       const [matrix, job] = this.work[this.done++]
       this.matrix = matrix
+      ;(this.marks ??= []).push(this.index.length)
       job()
       if (until < Infinity && performance.now() > until) break
     }
@@ -590,6 +592,8 @@ export class Forge {
   }
   // Roue complète, axe X. `dual` ajoute la jumelée d'un essieu de camion.
   wheel(x, y, z, r, w, style = 'alloy', out = Math.sign(x) || 1, dual = false) {
+    const first = this.work.length,
+      hub = new T.Vector3(x, y, z).applyMatrix4(this.matrix)
     this.at(
       x,
       y,
@@ -676,6 +680,7 @@ export class Forge {
       },
       { yaw: out > 0 ? 0 : Math.PI },
     )
+    this.hubs.push({ x: hub.x, y: hub.y, z: hub.z, r, first, last: this.work.length })
     if (dual) this.wheel(x - out * w * 1.08, y, z, r, w, 'steel', out)
   }
   geometry() {
@@ -686,6 +691,10 @@ export class Forge {
     g.setAttribute('color', new T.Float32BufferAttribute(this.color, 3))
     g.setAttribute('finish', new T.Float32BufferAttribute(this.finish, 4))
     g.setIndex(this.index)
+    // Triangles de chaque roue au sol, pour les véhicules que l'on conduit.
+    g.userData.hubs = this.hubs.filter((h) => h.y < h.r * 1.2).map(({ first, last, ...h }) => ({
+      ...h, start: this.marks[first], end: this.marks[last] ?? this.index.length,
+    }))
     return g
   }
 }
