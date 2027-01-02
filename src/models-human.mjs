@@ -315,10 +315,13 @@ export class Figure {
   depth(x, y, sign = -1) {
     let best = 0
     const { index, kind } = this.mesh,
-      p = this.position
+      p = this.position,
+      { trunk } = this.region
     for (let f = 0; f < index.length; f += 3) {
       const [a, b, c] = [3 * index[f], 3 * index[f + 1], 3 * index[f + 2]]
       if (kind[index[f]] !== kinds.top && kind[index[f]] !== kinds.bottom) continue
+      // En garde, les manches passent devant la poitrine : elles ne comptent pas.
+      if (Math.min(trunk[index[f]], trunk[index[f + 1]], trunk[index[f + 2]]) < 0.55) continue
       const det = (p[b] - p[a]) * (p[c + 1] - p[a + 1]) - (p[c] - p[a]) * (p[b + 1] - p[a + 1])
       if (Math.abs(det) < 1e-9) continue
       const u = ((x - p[a]) * (p[c + 1] - p[a + 1]) - (p[c] - p[a]) * (y - p[a + 1])) / det

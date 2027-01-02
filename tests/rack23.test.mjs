@@ -96,6 +96,7 @@ test('Râtelier · pas d’incident de culasse sur barillet, bascule et corde', 
 test('Râtelier · accessoires sans objet refusés, même par un ancien code court', () => {
   for (const id of added) assert.ok(!compatible(id, 7, 1), id)
   assert.ok(!compatible('sirocco', 1, 1) && !compatible('bartavelle', 2, 1))
+  assert.ok(!compatible('garrigue', 3, 1) && compatible('bartavelle', 3, 1))
   assert.ok(compatible('camargue', 0, 1) && compatible('sirocco', 0, 3))
   assert.deepEqual(readMods({ sirocco: '01000', camargue: '01000' }), { camargue: '01000' })
 })
@@ -129,4 +130,23 @@ test('Mécanismes · barillet sorti, levier tenu par la main, canons basculés, 
   bow.userData.animate({ time: 2, ammo: 1 })
   assert.ok(!at(bow, 'slack-cord').visible && at(bow, 'bolt').visible && at(bow, 'pump').visible)
   for (const gun of [revolver, lever, twin, bow]) gun.userData.dispose()
+})
+
+test('Équipement · radio et sangles restent plaquées au torse, bras en garde ou non', async () => {
+  const { Figure } = await import('../src/models-human.mjs')
+  const proto = Figure.prototype.depth
+  const seen = []
+  Figure.prototype.depth = function (...args) {
+    const z = proto.apply(this, args)
+    seen.push([args[0], args[1], z])
+    return z
+  }
+  try {
+    const { rig } = await import('../src/models-body.mjs')
+    for (let i = 0; i < 4; i++) rig('rival', i, false, true)
+  } finally {
+    Figure.prototype.depth = proto
+  }
+  assert.ok(seen.length >= 4 * 8)
+  for (const [x, y, z] of seen) assert.ok(z < -0.05 && z > -0.24, [x, y, z].join())
 })

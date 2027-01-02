@@ -117,6 +117,8 @@ export const selectGun = (id) => (typeof id === 'string' && Object.hasOwn(weapon
 
 // Un seul endroit décide de la tenue et du mode d'approvisionnement.
 export const isHandgun = (spec) => spec?.family === 'pistol' || spec?.family === 'revolver'
+// Canon scié et petite arbalète : une poignée, pas de crosse à épauler.
+export const isStockless = (spec) => ['twin', 'crossbow'].includes(spec?.family) && spec.variant === 1
 // Cartouches une à une : l'animation répète le geste, sans chargeur à garder.
 export const isLoose = (spec) => ['scatter', 'lever', 'twin', 'crossbow'].includes(spec?.family)
 export const isBuck = (spec) => spec?.family === 'scatter' || spec?.family === 'twin'

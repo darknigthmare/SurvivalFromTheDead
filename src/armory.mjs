@@ -1,5 +1,5 @@
-import { weapons, selectGun, gunIds, isHandgun } from './weapon-catalog.mjs'
-export { weapons, selectGun, gunIds, isHandgun, isLoose, allotment, spare } from './weapon-catalog.mjs'
+import { weapons, selectGun, gunIds, isHandgun, isStockless } from './weapon-catalog.mjs'
+export { weapons, selectGun, gunIds, isHandgun, isLoose, isStockless, allotment, spare } from './weapon-catalog.mjs'
 
 // Five-character saves stay byte-for-byte compatible. Extended codes append
 // foregrip, rail device, optic mounting and barrel. Wire input contains no stats.
@@ -27,6 +27,7 @@ export function compatible(id, index, part) {
   const family = weapons[selectGun(id)].family
   // Emplacements sans objet sur ces mécanismes : ni canon fileté, ni chargeur.
   if (closed[family]?.includes(index)) return false
+  if (index === 3 && isStockless(weapons[selectGun(id)])) return false
   if (Object.hasOwn(closed, family)) {
     if (index === 0 && part === 7) return false
     if (index === 5 && part < 5) return false

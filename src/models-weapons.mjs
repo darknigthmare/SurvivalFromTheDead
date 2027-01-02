@@ -1,4 +1,4 @@
-import { isHandgun, isLoose } from './weapon-catalog.mjs'
+import { isHandgun, isLoose, isStockless } from './weapon-catalog.mjs'
 import { frontOf, mechanism, rack, racked, shellOf } from './models-rack.mjs'
 import { supportDigits, firingDigits, animateIndex, fieldGloveMaterial } from './models-gloves.mjs'
 import { fitHandgun } from './weapon-scale.mjs'
@@ -849,7 +849,7 @@ export function equipModel(bones, spec) {
   // Seat the butt against the shoulder instead of shrinking the entire
   // assembly to hide it inside the chest. Keep a little bend at the elbow.
   const rear = new THREE.Box3().setFromObject(gun).max.z
-  bones.receiver.position.z = isHandgun(spec) ? -0.411 : 0.09 - rear - 0.046
+  bones.receiver.position.z = isHandgun(spec) || isStockless(spec) ? -0.411 : 0.09 - rear - 0.046
   gun.name = 'field-weapon'
   gun.position.set(0, 0.067, -0.09)
   bones.receiver.add(gun)
