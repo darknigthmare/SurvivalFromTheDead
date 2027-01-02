@@ -1,395 +1,256 @@
-// Port uniforms. The same textile, skin and brushed steel islands are sampled
-// across every role, including the silhouettes kept for the distance mesh.
-import { faceA, faceB, faceC, nylon, skin, metal, shirt } from './models-surface.mjs'
+// Tenues du port. Chaque rôle se reconnaît à sa silhouette et à sa couleur,
+// de près comme de loin : les équipements sont découpés dans la surface du
+// corps, puis complétés par quelques pièces rigides.
+import { matter } from './models-human.mjs'
+import { kinds } from './humans.mjs'
+import { band, dome } from './models-clothing.mjs'
+import { metal, nylon } from './models-surface.mjs'
 
 const sides = [-1, 1]
 const coal = 0x333539,
-  slate = 0x566270,
+  slate = 0x65727f,
   nickel = 0xb6b8ad,
-  chalk = 0xe6e1d3
-const rescue = 0xf5a041,
-  canvas = 0x70695c
+  chalk = 0xe6e1d3,
+  rescue = 0xee8f33
+const trunk = (w, k = 0.6) => (w.trunk - k) * 0.22
+
+// Largeur des épaules par rôle. Le corps cuit porte déjà sa carrure.
 export const identities = {
-  screamer: { face: faceB, shirt: 0xe8c294, pants: 0x939597, width: 0.91 },
-  armored: { face: faceC, shirt: 0x6a7180, pants: 0x656f7a, width: 1.13 },
-  sleeper: { face: faceA, shirt: 0xb6c4ac, pants: 0x8e9c9b, width: 0.96 },
-  nocturnal: { face: faceB, shirt: 0x39464e, pants: 0x636b71, width: 0.93 },
-  climber: { face: faceA, shirt: 0x768c98, pants: 0xc2a188, width: 0.96 },
+  screamer: { width: 0.97 },
+  armored: { width: 1.06 },
+  sleeper: { width: 0.99 },
+  nocturnal: { width: 0.95 },
+  climber: { width: 0.97 },
 }
 
-function buckle(g, x, y, z, w = 0.043) {
+// Sangle : tranche du corps comprise entre deux plans parallèles.
+const strap = (a, normal, width) => {
+  const l = Math.hypot(...normal)
+  return (p) => width - Math.abs(((p[0] - a[0]) * normal[0] + (p[1] - a[1]) * normal[1] + (p[2] - a[2]) * normal[2]) / l)
+}
+// Fraction le long d'un segment, pour les manchons de bras et de jambe.
+function limb(g, bones, from, to) {
+  const a = g.joints[bones[from]],
+    b = g.joints[bones[to]]
+  const d = [b.x - a.x, b.y - a.y, b.z - a.z],
+    l = d[0] ** 2 + d[1] ** 2 + d[2] ** 2
+  return ([x, y, z]) => ((x - a.x) * d[0] + (y - a.y) * d[1] + (z - a.z) * d[2]) / l
+}
+
+// Gilet haute visibilité ouvert, bandes claires et radio de secours.
+function rescuer(g, body, bones) {
+  const open = ([x, y, z], n, w) =>
+    Math.min(band(y, 0.985, 1.45), trunk(w), 0.19 - Math.abs(x), z < 0 ? Math.abs(x) - 0.03 : 1, Math.hypot(x, z + 0.02) - 0.072)
+  body.shell({ color: rescue, lift: 0.013, puff: 0.006, field: open })
+  body.shell({ color: chalk, lift: 0.022, field: (p, n, w) => Math.min(open(p, n, w), band(p[1], 1.085, 1.127)) })
+  body.shell({
+    color: chalk,
+    lift: 0.022,
+    field: (p, n, w) => Math.min(open(p, n, w), band(Math.abs(p[0]), 0.088, 0.117), p[1] - 1.127),
+  })
+  if (g.distant) return
+  const z = body.depth(-0.1, 1.33) - 0.04
   g.tile = metal
-  g.rail(nickel, x, y, z, w, 0.032, 0.011, 0.004)
-  g.rail(coal, x, y, z, w * 0.65, 0.017, 0.013, 0.003)
+  g.rail(coal, -0.1, 1.32, z, 0.052, 0.1, 0.034)
+  g.tube(coal, [-0.117, 1.365, z], [-0.125, 1.48, z + 0.01], 0.004, 6)
+  for (let i = 0; i < 4; i++) g.rail(nickel, -0.1, 1.3 + i * 0.011, z - 0.018, 0.034, 0.003, 0.003, 0.001)
 }
 
-// Open high-visibility rescue vest and a damaged handheld radio.
-function rescuer(g) {
+// Tenue anti-émeute. La coque avant a son propre os : elle se décroche.
+// Les zones suivent combat-armor : casque, plaque avant, plaque arrière.
+function riot(g, body, bones) {
+  body.shell({ color: 0x3b4046, lift: 0.012, puff: 0.008, cover: true, field: ([x, y, z], n, w) => Math.min(band(y, 0.99, 1.46), trunk(w, 0.4)) })
+  const plate = (sign, y0, y1, width) => ([x, y], n) =>
+    Math.min(width - Math.abs(x), band(y, y0, y1), (sign * n[2] - 0.12) * 0.25)
+  body.shell({ color: slate, kind: matter.metal, lift: 0.036, puff: 0.014, bone: bones.plates, field: plate(-1, 1.185, 1.425, 0.16) })
+  for (let i = 0; i < 3; i++)
+    body.shell({
+      color: 0x59646f,
+      kind: matter.metal,
+      lift: 0.03 + i * 0.003,
+      bone: bones.plates,
+      field: plate(-1, 1.01 + i * 0.056, 1.062 + i * 0.056, 0.15),
+    })
+  for (let i = 0; i < 4; i++)
+    body.shell({
+      color: i % 2 ? 0x59646f : slate,
+      kind: matter.metal,
+      lift: 0.03 + i * 0.003,
+      field: plate(1, 1.05 + i * 0.09, 1.138 + i * 0.09, 0.155),
+    })
+  for (const s of sides) {
+    const upper = limb(g, bones, 'arm' + s, 'elbow' + s),
+      fore = limb(g, bones, 'elbow' + s, 'hand' + s),
+      shin = limb(g, bones, 'knee' + s, 'ankle' + s),
+      thigh = limb(g, bones, 'leg' + s, 'knee' + s)
+    const mine = (p) => (p[0] * s > 0 ? 1 : -1)
+    const guard = (color, lift, field) => body.shell({ color, kind: matter.metal, lift, puff: 0.008, field: (p, n, w) => Math.min(mine(p), field(p, n, w)) })
+    guard(slate, 0.022, (p, n, w) => Math.min(band(upper(p), -0.2, 0.36) * 0.3, (w.arm - 0.3) * 0.2, n[0] * s + 0.35))
+    guard(0x59646f, 0.017, (p, n, w) => Math.min(band(upper(p), 0.4, 0.66) * 0.3, (w.arm - 0.6) * 0.2, n[0] * s + 0.4))
+    guard(slate, 0.014, (p, n, w) => Math.min(band(fore(p), 0.1, 0.84) * 0.25, (w.arm - 0.5) * 0.2, n[0] * s + n[2] * 0.3 + 0.45))
+    guard(slate, 0.018, (p, n, w) => Math.min(band(shin(p), 0.1, 0.86) * 0.35, (w.leg - 0.5) * 0.2, -n[2] - 0.1))
+    guard(0x59646f, 0.026, (p, n, w) => Math.min(band(shin(p), -0.16, 0.13) * 0.35, -n[2] - 0.15))
+    guard(0x59646f, 0.016, (p, n, w) => Math.min(band(thigh(p), 0.22, 0.72) * 0.4, (w.leg - 0.6) * 0.2, -n[2] - 0.1))
+  }
+  body.hide((part, x, y) => (part === kinds.face || part === kinds.hair) && y > 1.725)
+  g.bone = bones.head
+  // Visière brisée relevée : le visage reste exposé et vulnérable.
+  dome(g, 0x77828c, { rx: 0.121, rz: 0.147, ry: 0.13, tile: metal, rim: (f) => (f > 0.35 ? 1.694 : 1.6 - 0.02 * f) })
+  if (g.distant) return
   g.tile = nylon
   for (const s of sides) {
-    // Sewn plackets follow the front of the ribs.
-    g.sleeve(
-      rescue,
-      [s * 0.104, 1.451, -0.052],
-      [s * 0.105, 1.017, -0.09],
-      [
-        [0, 0.047],
-        [0.215, 0.084, 0.013],
-        [0.42, 0.09, 0.024],
-        [0.71, 0.075, 0.031],
-        [1, 0.083, 0.045],
-      ],
-    )
-    g.sleeve(
-      rescue,
-      [s * 0.117, 1.437, 0.072],
-      [s * 0.102, 1.01, 0.087],
-      [
-        [0, 0.049],
-        [0.32, 0.081],
-        [1, 0.079],
-      ],
-      8,
-    )
-    g.tube(chalk, [s * 0.118, 1.421, -0.135], [s * 0.122, 1.271, -0.172], 0.013, 5)
-    g.tube(chalk, [s * 0.122, 1.271, -0.172], [s * 0.111, 1.055, -0.166], 0.013, 5)
-    g.tube(chalk, [s * 0.13, 1.42, 0.118], [s * 0.1, 1.06, 0.165], 0.012, 5)
+    g.tube(coal, [s * 0.1, 1.62, -0.06], [s * 0.056, 1.53, -0.1], 0.006, 6)
+    g.tile = metal
+    g.tube(nickel, [s * 0.118, 1.7, -0.06], [s * 0.132, 1.7, -0.06], 0.014, 12)
+    g.tile = nylon
   }
-  g.loft(chalk, [
-    [0, 1.106, 0, 0.39, 0.359],
-    [0, 1.144, 0, 0.392, 0.359],
-  ])
-  g.tile = skin
-  // Exposed larynx and branching tendons under the jaw.
-  g.loft(0xcd8977, [
-    [0, 1.45, -0.099, 0.059, 0.046],
-    [0, 1.487, -0.107, 0.079, 0.066],
-    [0, 1.505, -0.103, 0.073, 0.064],
-    [0, 1.525, -0.092, 0.06, 0.053],
-    [0, 1.543, -0.081, 0.039, 0.037],
-  ])
-  for (const s of sides)
-    g.tube(0xd99584, [s * 0.012, 1.444, -0.117], [s * 0.061, 1.558, -0.074], 0.009, 6, 0.004)
+  g.tile = metal
+  const shard = [-0.095, -0.06, -0.022, 0.015, 0.05, 0.095]
+  for (let i = 1; i < shard.length; i++) {
+    const at = (x, h) => [x, 1.752 + h, -0.062 - 0.142 * Math.sqrt(Math.max(0.05, 1 - (x / 0.13) ** 2)) - h * 0.25]
+    const low = [0.03, 0.062, 0.04, 0.07, 0.048, 0.033]
+    g.face(0x90a2aa, at(shard[i - 1], 0), at(shard[i - 1], low[i - 1]), at(shard[i], low[i]), at(shard[i], 0))
+  }
+}
+
+// Docker massif : plaques de tôle sanglées sur la salopette et casque lourd.
+function docker(g, body, bones) {
+  const field = (sign, y0, y1, w) => ([x, y], n) => Math.min(w - Math.abs(x), band(y, y0, y1), (sign * n[2] - 0.1) * 0.25)
+  for (const sign of sides) {
+    body.shell({ color: 0x7d6650, kind: matter.metal, lift: 0.03, puff: 0.016, field: field(sign, 1.03, 1.4, 0.165) })
+    body.shell({ color: 0x4c4a48, lift: 0.05, field: field(sign, 1.3, 1.335, 0.165) })
+    body.shell({ color: 0x4c4a48, lift: 0.05, field: field(sign, 1.1, 1.135, 0.165) })
+  }
+  body.shell({ color: 0x4a4038, lift: 0.016, field: ([x, y, z], n, w) => Math.min(band(y, 1.02, 1.44), trunk(w), 0.2 - Math.abs(x), band(Math.abs(x), 0.06, 0.13)) })
+  for (const s of sides) {
+    const fore = limb(g, bones, 'elbow' + s, 'hand' + s)
+    body.shell({ color: 0x6b5a48, lift: 0.01, on: [kinds.skin], field: (p, n, w) => Math.min(p[0] * s, (w.arm - 0.2) * 0.2, band(fore(p), 0.55, 1.02) * 0.25) })
+  }
+  body.hide((part, x, y) => (part === kinds.face || part === kinds.hair) && y > 1.725)
+  g.bone = bones.head
+  dome(g, 0xb28a34, { rx: 0.122, rz: 0.15, ry: 0.118, y: 1.7, tile: metal, rim: (f) => 1.69 - 0.012 * Math.abs(f) })
   if (g.distant) return
   g.tile = metal
-  g.rail(coal, -0.113, 1.309, -0.183, 0.074, 0.109, 0.043)
-  g.tube(coal, [-0.134, 1.354, -0.178], [-0.145, 1.489, -0.157], 0.005, 5)
-  for (let i = 0; i < 4; i++) g.box(nickel, -0.11, 1.288 + i * 0.012, -0.207, 0.047, 0.003, 0.004)
+  g.rail(0x8f6f2c, 0, 1.7, -0.2, 0.15, 0.012, 0.07)
+  g.rail(0x8f6f2c, 0, 1.816, -0.045, 0.03, 0.016, 0.2)
+  g.tile = nylon
+  for (const s of sides) g.tube(coal, [s * 0.1, 1.68, -0.06], [s * 0.045, 1.517, -0.1], 0.006, 6)
 }
 
-// A close fitting padded layer stays attached when the protective shell
-// tears loose at its left shoulder catch. The plate has its own bone.
-function riot(g, chest) {
-  g.tile = nylon
-  g.loft(
-    coal,
-    [
-      [0, 0.988, 0, 0.398, 0.303],
-      [0, 1.234, 0, 0.454, 0.352],
-      [0, 1.379, 0, 0.461, 0.353],
-      [0, 1.448, 0, 0.31, 0.272],
-    ],
-    14,
-  )
-  g.loft(
-    slate,
-    [
-      [0, 1.393, 0, 0.302, 0.276],
-      [0, 1.493, 0, 0.313, 0.252],
-    ],
-    14,
-  )
-  for (let i = 0; i < 4; i++) g.rail(slate, 0, 1.11 + i * 0.079, 0.132, 0.332, 0.093, 0.13, 0.04)
-  g.joint('plates', chest, -0.141, 1.376, -0.169)
-  g.tile = metal
-  g.rail(0x505962, 0, 1.292, -0.166, 0.377, 0.269, 0.094, 0.059)
-  g.rail(0x78828a, 0, 1.31, -0.207, 0.32, 0.196, 0.053, 0.041)
-  g.rail(chalk, 0, 1.334, -0.233, 0.15, 0.025, 0.005)
-  for (let i = 0; i < 3; i++)
-    g.rail(slate, 0, 1.055 + i * 0.051, -0.169, 0.317 + i * 0.014, 0.068, 0.071, 0.019)
-  if (!g.distant) {
-    for (const s of sides) {
-      buckle(g, s * 0.138, 1.393, -0.218)
-      for (let j = 0; j < 3; j++)
-        g.tube(nickel, [s * 0.136, 1.244 + j * 0.04, -0.23], [s * 0.136, 1.244 + j * 0.04, -0.24], 0.005, 5)
-    }
-    for (let i = 0; i < 4; i++)
-      g.tube(coal, [0.013 * i, 1.308, -0.237], [0.084 + 0.008 * i, 1.373, -0.237], 0.0025, 4)
-  }
-  g.bone = chest
-}
-
-function harness(g) {
-  g.tile = nylon
+function climber(g, body, bones) {
+  const band_ = (color, lift, plane, limit) => body.shell({ color, lift, field: (p, n, w) => Math.min(plane(p), limit(p, n, w)) })
   for (const s of sides) {
-    g.tube(coal, [s * 0.122, 1.445, -0.071], [s * 0.149, 1.307, -0.107], 0.024, 6)
-    g.tube(coal, [s * 0.149, 1.307, -0.107], [s * 0.08, 1.016, -0.109], 0.023, 6)
-    g.tube(rescue, [s * 0.018, 1.234, -0.145], [s * 0.155, 1.327, -0.121], 0.016, 6)
-    g.tube(rescue, [s * 0.117, 1.438, 0.066], [s * 0.095, 0.988, 0.109], 0.022, 5)
+    const over = (p, n, w) => Math.min(trunk(w, 0.5), p[1] - 0.95)
+    band_(coal, 0.009, strap([s * 0.105, 1.3, 0], [1, s * 0.12, 0], 0.016), (p, n, w) => Math.min(over(p, n, w), p[0] * s))
+    const thigh = limb(g, bones, 'leg' + s, 'knee' + s)
+    body.shell({ color: coal, lift: 0.009, field: (p, n, w) => Math.min(p[0] * s, band(thigh(p), 0.2, 0.3) * 0.4) })
+    const fore = limb(g, bones, 'elbow' + s, 'hand' + s)
+    body.shell({ color: chalk, lift: 0.006, field: (p, n, w) => Math.min(p[0] * s, (w.arm - 0.4) * 0.2, band(fore(p), 0.6, 0.95) * 0.25) })
   }
-  g.loft(canvas, [
-    [0, 0.946, 0.005, 0.395, 0.294],
-    [0, 1.009, 0, 0.379, 0.298],
-  ])
-  buckle(g, 0, 0.975, -0.153, 0.076)
-  // Coil of abseiling rope tied high over one shoulder.
+  band_(rescue, 0.012, strap([0, 1.26, 0], [0.5, 1, 0], 0.013), (p, n, w) => Math.min(trunk(w, 0.5), 1.42 - p[1]))
+  body.shell({ color: 0x50483c, lift: 0.014, puff: 0.005, field: ([, y], n, w) => Math.min(band(y, 0.945, 1.0), (w.trunk + w.leg - 0.6) * 0.2) })
+  // Corde de rappel lovée dans le dos.
+  g.bone = bones.chest
   g.tile = nylon
-  const sections = g.distant ? 8 : 16
+  const back = body.depth(0, 1.25, 1) + 0.03
+  const sections = g.distant ? 8 : 15
   for (let j = 0; j < (g.distant ? 1 : 3); j++) {
-    function point(i) {
-      const theta = (2 * Math.PI * i) / sections
-      return [0.102 + 0.148 * Math.sin(theta), 1.209 + 0.259 * Math.cos(theta), 0.143 + j * 0.02]
+    const at = (i) => {
+      const a = (2 * Math.PI * i) / sections
+      return [0.02 + (0.115 + 0.006 * j) * Math.sin(a), 1.235 + (0.175 - 0.008 * j) * Math.cos(a), back + j * 0.017]
     }
-    for (let i = 0; i < sections; i++) g.tube(j === 1 ? 0x774524 : 0xcd7133, point(i), point(i + 1), 0.015, 5)
+    for (let i = 0; i < sections; i++) g.tube(j === 1 ? 0x774524 : 0xcd7133, at(i), at(i + 1), 0.011, 5)
   }
   if (!g.distant) {
-    g.rail(coal, 0.098, 1.453, 0.165, 0.08, 0.063, 0.078)
     g.tile = metal
-    for (const x of [-0.123, -0.079]) {
-      g.tube(nickel, [x, 1.002, -0.131], [x + 0.014, 0.917, -0.143], 0.006, 5)
-      g.tube(nickel, [x + 0.014, 0.917, -0.143], [x + 0.038, 0.978, -0.143], 0.005, 5)
-      g.tube(nickel, [x + 0.038, 0.978, -0.143], [x, 1.002, -0.131], 0.005, 5)
+    for (const x of [-0.12, -0.08]) {
+      const z = body.depth(x, 0.96) - 0.022
+      for (const [a, b] of [
+        [[0, 0], [0.013, -0.075]],
+        [[0.013, -0.075], [0.03, -0.02]],
+        [[0.03, -0.02], [0, 0]],
+      ])
+        g.tube(nickel, [x + a[0], 0.97 + a[1], z], [x + b[0], 0.97 + b[1], z], 0.004, 7)
     }
   }
+  body.hide((part, x, y) => (part === kinds.face || part === kinds.hair) && y > 1.725)
+  g.bone = bones.head
+  dome(g, rescue, { tile: metal, rim: (f) => 1.692 - 0.02 * Math.max(0, -f) })
+  if (g.distant) return
+  g.tile = nylon
+  g.rail(coal, 0, 1.712, -0.186, 0.055, 0.036, 0.024)
+  g.tile = metal
+  g.tube(nickel, [0, 1.712, -0.197], [0, 1.712, -0.206], 0.013, 12)
+  g.tile = nylon
+  for (const s of sides) g.tube(coal, [s * 0.095, 1.684, -0.05], [s * 0.05, 1.522, -0.1], 0.005, 6)
 }
 
-function rainShell(g) {
+// Ciré sombre à capuche. Le visage pâle reste seul visible dans l'ombre.
+function rainShell(g, body, bones) {
+  const tone = 0x41535a
+  body.shell({
+    color: tone,
+    lift: 0.016,
+    puff: 0.012,
+    cover: true,
+    field: ([x, y, z], n, w) => Math.min(y - 0.79 - 0.012 * Math.sin(x * 40), 1.475 - y, (w.trunk + w.arm + (y > 0.79 ? w.leg : 0) - 0.3) * 0.2),
+  })
+  body.shell({ color: 0x8b9a8f, lift: 0.031, field: ([x, y], n, w) => Math.min(band(y, 1.13, 1.15), trunk(w)) })
+  body.hide((part, x, y) => (part === kinds.face || part === kinds.hair) && y > 1.725)
+  g.bone = bones.head
   g.tile = nylon
-  g.loft(
-    0x38494f,
-    [
-      [0, 0.767, 0.034, 0.443, 0.324, 0.082],
-      [0, 0.933, 0.018, 0.396, 0.291, 0.045],
-      [0, 1.145, 0.021, 0.401, 0.289, 0.048],
-      [0, 1.291, 0.031, 0.459, 0.321, 0.032],
-      [0, 1.394, 0.006, 0.492, 0.315, 0.054],
-      [0, 1.474, 0.018, 0.337, 0.289, 0.018],
-      [0, 1.512, 0.017, 0.304, 0.278, 0.023],
-    ],
-    16,
+  g.sweep(
+    tone,
+    [0, 0.07, 0.18, 0.3, 0.42, 0.54, 0.66, 0.77, 0.86, 0.93, 0.98, 1],
+    g.distant ? 11 : 30,
+    (t, u) => {
+      const a = Math.PI * 2 * (u - 0.5),
+        f = Math.cos(a),
+        wave = Math.sin(a * 5 + t * 4)
+      const low = 1.445 + 0.25 * Math.max(0, f) ** 0.6
+      const y = low + (1.812 - low) * t + 0.003 * wave
+      const fall = Math.max(0, y - 1.665) / 0.15
+      const r = Math.sqrt(Math.max(0.01, 1 - fall * fall)) + 0.016 * wave * (1 - t)
+      const p = [Math.sin(a) * (0.138 - 0.014 * t) * r, y, -0.038 - (0.148 + 0.012 * f) * f * r]
+      p.uv = [Math.abs(((u * 3) % 2) - 1), 1 - t]
+      p.shade = 0.7 + 0.2 * t + 0.08 * wave
+      return p
+    },
+    false,
   )
-  g.loft(0x6b7974, [
-    [0, 1.387, 0.013, 0.502, 0.338, 0.025],
-    [0, 1.425, 0.012, 0.443, 0.313, 0.038],
-  ])
-  for (const s of sides) g.tube(coal, [s * 0.036, 1.456, -0.131], [s * 0.061, 1.2, -0.157], 0.009, 6)
 }
 
-function bandage(g) {
-  g.tile = shirt
-  g.loft(chalk, [
-    [0, 0.871, 0.002, 0.401, 0.31, 0.051],
-    [0, 1.107, 0, 0.372, 0.296, 0.027],
-    [0, 1.35, 0.006, 0.439, 0.321, 0.036],
-    [0, 1.439, 0, 0.348, 0.227, 0.03],
-  ])
-  g.tile = nylon
-  // Hospital sling.
-  g.tube(0xe4ddbb, [0.135, 1.427, -0.092], [0.047, 1.338, -0.158], 0.033, 6)
-  g.tube(0xe4ddbb, [0.047, 1.338, -0.158], [-0.14, 1.136, -0.134], 0.033, 6)
-  g.tube(0xe4ddbb, [-0.14, 1.136, -0.134], [-0.182, 1.097, -0.085], 0.033, 6)
-  g.tube(0xe4ddbb, [0.135, 1.428, 0.09], [-0.17, 1.067, 0.129], 0.035, 6)
-  g.tube(0xc9be98, [0.137, 1.427, -0.104], [0.135, 1.428, 0.09], 0.037, 6)
-  if (!g.distant) {
-    g.rail(0x4e6d70, -0.121, 1.339, -0.146, 0.092, 0.055, 0.018)
-    g.box(chalk, -0.121, 1.339, -0.157, 0.054, 0.013, 0.005)
-    g.box(chalk, -0.121, 1.339, -0.157, 0.012, 0.042, 0.006)
+// Bandages d'hôpital du dormeur, enroulés sur le torse, le bras et la tête.
+function bandage(g, body, bones) {
+  const wrap = (y, slope) => strap([0, y, 0], [slope, 1, 0.1], 0.021)
+  for (const [i, [y, slope]] of [
+    [1.1, 0.16],
+    [1.165, -0.2],
+    [1.23, 0.24],
+    [1.31, -0.42],
+  ].entries()) {
+    const plane = wrap(y, slope)
+    body.shell({ color: i % 2 ? 0xd2c9b2 : chalk, kind: matter.knit, lift: 0.006 + i * 0.0015, field: (p, n, w) => Math.min(plane(p), trunk(w, 0.5)) })
   }
+  const fore = limb(g, bones, 'elbow1', 'hand1')
+  for (let i = 0; i < 4; i++)
+    body.shell({
+      color: i % 2 ? 0xd2c9b2 : chalk,
+      kind: matter.knit,
+      lift: 0.005 + (i % 2) * 0.002,
+      on: [kinds.top, kinds.skin],
+      field: (p, n, w) => Math.min(p[0], (w.arm - 0.4) * 0.2, band(fore(p) + n[2] * 0.02, 0.08 + i * 0.2, 0.3 + i * 0.2) * 0.25),
+    })
+  const head = strap([0, 1.69, -0.05], [0.16, 1, 0.22], 0.019)
+  body.shell({ color: chalk, kind: matter.knit, lift: 0.006, on: [kinds.face, kinds.hair], field: (p) => Math.min(head(p), 1) })
 }
 
-export function outfit(g, kind, chest) {
-  if (kind === 'screamer') rescuer(g)
-  if (kind === 'armored') riot(g, chest)
-  if (kind === 'climber') harness(g)
-  if (kind === 'nocturnal') rainShell(g)
-  if (kind === 'sleeper') bandage(g)
-}
-
-export function headgear(g, kind) {
-  if (kind === 'climber') {
-    g.tile = metal
-    g.loft(
-      rescue,
-      [
-        [0, 1.658, -0.053, 0.212, 0.242],
-        [0, 1.684, -0.056, 0.228, 0.255],
-        [0, 1.737, -0.054, 0.211, 0.242],
-        [0, 1.775, -0.05, 0.159, 0.18],
-        [0, 1.79, -0.05, 0.09, 0.112],
-      ],
-      16,
-    )
-    g.loft(
-      coal,
-      [
-        [0, 1.679, -0.054, 0.232, 0.264],
-        [0, 1.702, -0.054, 0.23, 0.262],
-      ],
-      16,
-    )
-    g.rail(coal, 0, 1.692, -0.182, 0.082, 0.046, 0.039)
-    g.tube(nickel, [0, 1.692, -0.2], [0, 1.692, -0.214], 0.018)
-    for (const s of sides) g.tube(canvas, [s * 0.093, 1.68, -0.042], [s * 0.062, 1.528, -0.077], 0.007, 5)
-  }
-  if (kind === 'nocturnal') {
-    g.tile = nylon
-    // Open hood, cut back around the face. The top projects over the brow.
-    g.sweep(
-      0x46535a,
-      [0, 0.075, 0.29, 0.45, 0.56, 0.67, 0.78, 0.87, 0.94, 0.986, 1],
-      24,
-      (t, u) => {
-        const a = Math.PI * 2 * (u - 0.5),
-          f = Math.cos(a),
-          wave = Math.sin(a * 7 + t)
-        const hem = 1.439 + 0.246 * Math.max(0, f) ** 0.55
-        const y = hem + (1.795 - hem) * t + 0.005 * wave
-        const fall = Math.max(0, y - 1.662) / 0.143
-        const r = Math.sqrt(1 - 0.99 * fall * fall) + 0.029 * wave
-        const p = [Math.sin(a) * (0.149 - 0.026 * t) * r, y, -0.04 - (0.159 + 0.008 * f) * f * r]
-        p.uv = [u, 1 - t]
-        p.shade = 0.67 + 0.26 * t + 0.1 * wave
-        return p
-      },
-      false,
-    )
-  }
-  if (kind === 'armored') {
-    g.tile = metal
-    // A broken visor is raised above the eyebrows, leaving the face exposed.
-    g.rail(slate, 0, 1.741, -0.175, 0.244, 0.106, 0.049, 0.021)
-    for (const s of sides) {
-      g.rail(coal, s * 0.112, 1.686, -0.111, 0.026, 0.072, 0.149)
-      g.tube(nickel, [0.104 * s, 1.68, -0.069], [0.132 * s, 1.68, -0.069], 0.017, 8)
-    }
-    g.box(nickel, 0, 1.691, -0.201, 0.212, 0.008, 0.005)
-  }
-}
-
-export function shoulderKit(g, kind, s, shoulder, elbow) {
-  g.tile = nylon
-  if (kind === 'armored') {
-    g.tile = metal
-    g.oval(slate, ...shoulder, 0.218, 0.221, 0.261, 10)
-    g.sleeve(
-      0x616d77,
-      shoulder,
-      elbow,
-      [
-        [0.18, 0.106],
-        [0.39, 0.101],
-        [0.51, 0.091],
-      ],
-      10,
-    )
-    g.sleeve(
-      nickel,
-      shoulder,
-      elbow,
-      [
-        [0.39, 0.104],
-        [0.437, 0.102],
-      ],
-      10,
-    )
-  }
-  if (kind === 'screamer')
-    g.sleeve(
-      rescue,
-      shoulder,
-      elbow,
-      [
-        [0.255, 0.087],
-        [0.495, 0.082],
-      ],
-      10,
-    )
-  if (kind === 'sleeper' && s === 1)
-    g.sleeve(
-      chalk,
-      shoulder,
-      elbow,
-      [
-        [0.21, 0.087],
-        [0.418, 0.085],
-      ],
-      10,
-    )
-  if (kind === 'nocturnal')
-    g.sleeve(
-      0x45565a,
-      shoulder,
-      elbow,
-      [
-        [0, 0.094],
-        [0.19, 0.107, 0.04],
-        [0.54, 0.088, 0.061],
-        [0.8, 0.076, 0.036],
-        [1, 0.06],
-      ],
-      12,
-    )
-}
-
-export function forearmKit(g, kind, s, elbow, wrist) {
-  g.tile = nylon
-  if (kind === 'climber' || kind === 'sleeper') {
-    g.sleeve(
-      kind === 'climber' ? chalk : 0x639697,
-      elbow,
-      wrist,
-      [
-        [0.709, 0.042],
-        [0.778, 0.044],
-        [0.914, 0.037],
-      ],
-      10,
-    )
-    if (kind === 'climber')
-      g.sleeve(
-        coal,
-        elbow,
-        wrist,
-        [
-          [0.83, 0.043],
-          [0.865, 0.042],
-        ],
-        10,
-      )
-  }
-  if (kind === 'armored') {
-    g.tile = metal
-    g.sleeve(
-      slate,
-      elbow,
-      wrist,
-      [
-        [0.121, 0.072],
-        [0.38, 0.074],
-        [0.87, 0.054],
-      ],
-      10,
-    )
-    g.sleeve(
-      coal,
-      elbow,
-      wrist,
-      [
-        [0.641, 0.068],
-        [0.77, 0.063],
-      ],
-      10,
-    )
-  }
-  if (kind === 'screamer' && s === -1)
-    g.sleeve(
-      canvas,
-      elbow,
-      wrist,
-      [
-        [0.59, 0.05],
-        [0.75, 0.043],
-      ],
-      10,
-    )
+export function equipment(g, body, bones, kind) {
+  g.bone = bones.chest
+  if (kind === 'screamer') rescuer(g, body, bones)
+  if (kind === 'armored') riot(g, body, bones)
+  if (kind === 'climber') climber(g, body, bones)
+  if (kind === 'nocturnal') rainShell(g, body, bones)
+  if (kind === 'sleeper') bandage(g, body, bones)
+  if (kind === 'brute') docker(g, body, bones)
 }

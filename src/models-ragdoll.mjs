@@ -14,6 +14,7 @@ const rotation = new Quaternion(),
   trunk = new Quaternion(),
   parent = new Quaternion()
 const matrix = new Matrix4()
+const still = new Quaternion()
 const hipTilt = new Quaternion().setFromAxisAngle(right, Math.atan2(0.051, 0.529))
 const thighTilt = new Quaternion().setFromAxisAngle(right, -thighRest)
 const temp = new Vector3()
@@ -30,6 +31,22 @@ function orient(bone, rest, start, end, basis) {
   axis.subVectors(end, start).normalize().applyQuaternion(rotation.copy(basis).invert())
   bone.quaternion.setFromUnitVectors(temp.copy(rest).normalize(), axis)
   basis.multiply(bone.quaternion)
+}
+
+// Une main qui touche le sol s'y couche : la paume ne porte pas le corps.
+// Le poignet garde l'orientation de l'avant-bras quand il pointe ailleurs.
+function rest(bone, s, basis, amount) {
+  axis.set(-0.1 * s, -1, -0.24).normalize().applyQuaternion(basis)
+  temp.copy(axis)
+  temp.y = Math.max(-0.03, temp.y)
+  if (temp.x * temp.x + temp.z * temp.z < 0.02) temp.set(0, 0, -1).applyQuaternion(basis).setY(0)
+  rotation.setFromUnitVectors(axis, temp.normalize())
+  bone.quaternion
+    .copy(basis)
+    .invert()
+    .multiply(rotation)
+    .multiply(basis)
+    .slerp(still, 1 - amount)
 }
 
 // Build one knee plane from the three simulated points. Solving each
@@ -116,7 +133,7 @@ export function createRagdoll(
       parent.copy(trunk)
       orient(b[a], b[e].position, n[a].at, n[e].at, parent)
       orient(b[e], b[h].position, n[e].at, n[h].at, parent)
-      b[h].rotation.z = s * 0.251 * ramp(t)
+      rest(b[h], s, parent, ramp(t, 0.1, 0.7))
     }
     if (human) {
       const flatten = ramp(t, 0.19, 0.68)

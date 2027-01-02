@@ -23,7 +23,8 @@ export const faceA = 0,
   camo = 5,
   metal = 6,
   nylon = 7,
-  skin = 8
+  skin = 8,
+  glass = 9
 
 let atlas
 export function surfaceMap() {
@@ -50,7 +51,31 @@ export class Surface extends Assembly {
   }
   rail(c, x, y, z, w, h, d, bevel) {
     if (this.distant) super.box(c, x, y, z, w, h, d)
+    else if (this.figure && Math.min(w, h) > 0.029) this.pad(c, x, y, z, w, h, d)
     else super.rail(c, x, y, z, w, h, d, bevel)
+  }
+  // Poche ou boîtier rembourré : section en superellipse, bouts fondus.
+  pad(c, x, y, z, w, h, d) {
+    const r = Math.min(w, h, d) * 0.3
+    const rows = [
+      [0.5 * d, 0.78],
+      [0.5 * d - 0.3 * r, 0.94],
+      [0.5 * d - r, 1],
+      [r - 0.5 * d, 1],
+      [0.3 * r - 0.5 * d, 0.94],
+      [-0.5 * d, 0.78],
+    ]
+    const bend = (t) => Math.sign(t) * Math.abs(t) ** 0.42
+    this.sweep(c, rows, 16, ([t, k], u) => {
+      const a = (u - 0.5) * 2 * Math.PI
+      const inset = (1 - k) * r * 2.2
+      const px = bend(Math.sin(a)) * (w / 2 - inset),
+        py = -bend(Math.cos(a)) * (h / 2 - inset)
+      const p = [x + px, y + py, z + t]
+      p.uv = [oscillate((px + t) * 4), oscillate((py + t * 0.3) * 4)]
+      p.shade = 0.92 + 0.08 * k
+      return p
+    })
   }
   tube(c, a, b, r, n, tip) {
     super.tube(c, a, b, r, this.distant ? 4 : n, tip)
@@ -160,7 +185,7 @@ export class Surface extends Assembly {
         p.index = undefined
         normal.setXYZ(i, p.normal.x, p.normal.y, p.normal.z)
       }
-      const [x, y, x2, y2] = islands[p.tile]
+      const [x, y, x2, y2] = islands[p.tile === glass ? metal : p.tile]
       const u = p.uv?.[0] ?? oscillate(uv.getX(i) + 0.51)
       const v = p.uv?.[1] ?? oscillate(uv.getY(i) + 0.47)
       const border = p.tile < 3 ? 0.004 : 0.037
@@ -175,12 +200,14 @@ export class Surface extends Assembly {
     // Reuse vertices across adjacent faces with continuous normals and UVs.
     // The renderer only has to skin each shared point once per cache line.
     const remap = new Uint32Array(this.vertices.length)
+    const glassy = []
     let count = 0
     geometry.setIndex(
       this.vertices.map((p, i) => {
         if (p.normal && p.index !== undefined) return p.index
         if (p.normal) p.index = count
         remap[count] = i
+        if (p.tile === glass) glassy[count] = 13
         return count++
       }),
     )
@@ -196,6 +223,7 @@ export class Surface extends Assembly {
         }
         geometry.setAttribute(name, new T.BufferAttribute(compact, itemSize, attr.normalized))
       }
+    geometry.userData.kinds = glassy
     return geometry
   }
 }

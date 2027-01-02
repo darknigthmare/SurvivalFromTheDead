@@ -9,7 +9,7 @@ import { attackPose, attackDrop } from './models-infected.mjs'
 import { patientSupport, transport } from './models-carry.mjs'
 import { fragments, compensate } from './models-fragments.mjs'
 import { anatomy } from './models-anatomy.mjs'
-import { skinResponse } from './models-face.mjs'
+import { dressMaterial, skinResponse } from './models-face.mjs'
 import { createRagdoll } from './models-ragdoll.mjs'
 import { walkCapture, jumpCapture } from './models-capture.mjs'
 import { equipModel } from './models-weapons.mjs'
@@ -28,6 +28,7 @@ import { finishes, fibreNormals } from './models-finish.mjs'
 import * as THREE from 'three'
 import { articulate, falloff, shadow } from './models-geometry.mjs'
 import { rig } from './models-body.mjs'
+import { bodyOf, dyeOf } from './models-human.mjs'
 import { identities } from './models-fieldkit.mjs'
 import { surfaceMap } from './models-surface.mjs'
 
@@ -46,17 +47,15 @@ export function createActor(kind, variant = 0, weapon, airborne = false) {
   const serial = Number.isFinite(variant) ? variant : parseInt(String(variant).split('-').at(-1), 10) || 0
   const civilian = kind === 'passenger'
   const passenger = civilian
-  const v =
-    serial &
-    (kind === 'walker' || passenger
-      ? 3
-      : ['rival', 'climber', 'nocturnal', 'sleeper', 'runner', 'screamer'].includes(kind)
-        ? 1
-        : 0)
   const equipped = weapon && (kind === 'player' || kind === 'rival')
-  const key = kind + v + (airborne ? '-jump' : '') + (equipped ? '-socket' : '')
-  if (!rigs.has(key)) rigs.set(key, rig(kind, v, false, equipped || airborne, airborne))
-  const farKey = 'far-' + kind + v + (airborne ? '-jump' : '')
+  // Une géométrie par corps et par rôle, jamais par acteur. Les variantes
+  // d'un même corps se distinguent par la teinte, l'usure et l'asymétrie.
+  const person = bodyOf(kind, serial)
+  const v = kind === 'rival' ? serial & 1 : serial
+  const key = kind + '-' + person + (kind === 'rival' ? v : '') + (airborne ? '-jump' : '')
+  const near = key + (equipped ? '-socket' : '')
+  if (!rigs.has(near)) rigs.set(near, rig(kind, v, false, equipped || airborne, airborne))
+  const farKey = 'far-' + key
   if (!rigs.has(farKey)) rigs.set(farKey, rig(kind, v, true, airborne, airborne))
   const atlas = surfaceMap()
   const material = new THREE.MeshStandardMaterial({
@@ -69,24 +68,31 @@ export function createActor(kind, variant = 0, weapon, airborne = false) {
     metalnessMap: finishes,
     roughness: 1,
     metalness: 1,
+    // Cols, manches et mèches montrent leur envers.
+    side: THREE.DoubleSide,
+    shadowSide: THREE.BackSide,
   })
   const distantMaterial = new THREE.MeshPhongMaterial({
     vertexColors: true,
     map: atlas,
     specular: 0x101212,
     shininess: 12,
+    side: THREE.DoubleSide,
+    shadowSide: THREE.BackSide,
   })
-  const [mesh, b] = articulate(rigs.get(key), material)
+  dressMaterial(distantMaterial, dyeOf(kind, serial, person))
+  const [mesh, b] = articulate(rigs.get(near), material)
   mesh.castShadow = mesh.receiveShadow = true
   const actor = new THREE.Group()
   const human = kind === 'rival' || kind === 'player',
     fast = kind === 'runner' || kind === 'nocturnal' || kind === 'climber',
     brute = kind === 'brute'
   const updateSkin = skinResponse(material, human, passenger, serial, kind)
+  dressMaterial(material, dyeOf(kind, serial, person))
   const dents = brute || kind === 'armored' ? plateFinish(material) : null
   const size = brute ? 1.17 : fast ? 0.968 : 1
   const shade = shadow(1.37, 1.11)
-  actor.scale.set(identities[kind]?.width ?? (brute ? 1.37 : fast ? 0.91 : 1), size, size)
+  actor.scale.set(identities[kind]?.width ?? (brute ? 1.22 : fast ? 0.96 : 1), size, size)
   const vitals = human ? null : proportions(b, serial, brute || kind === 'armored')
   const strainPose = newSupport()
   // Distant models share the pose and skeleton texture with their

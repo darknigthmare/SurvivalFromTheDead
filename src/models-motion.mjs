@@ -284,11 +284,12 @@ export function contactHeight(mesh, skipArms = false) {
   let min = Infinity
   for (let i = 0, k = 0; i < p.length; i += 3, k += 4) {
     if (idx[k] >= firstArm || geometry.userData.omit?.[idx[k]]) continue
-    const j = 4 * idx[k],
-      l = 4 * idx[k + 1]
-    let y = p[i] * rows[j] + p[i + 1] * rows[j + 1] + p[i + 2] * rows[j + 2] + rows[j + 3]
-    if (w[k + 1])
-      y += w[k + 1] * (p[i] * rows[l] + p[i + 1] * rows[l + 1] + p[i + 2] * rows[l + 2] + rows[l + 3] - y)
+    let y = 0
+    for (let n = k; n < k + 4; n++) {
+      if (!w[n]) break
+      const j = 4 * idx[n]
+      y += w[n] * (p[i] * rows[j] + p[i + 1] * rows[j + 1] + p[i + 2] * rows[j + 2] + rows[j + 3])
+    }
     if (y < min) min = y
   }
   return min

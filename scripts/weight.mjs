@@ -4,7 +4,9 @@ import { readFileSync } from 'node:fs'
 import { gzipSync } from 'node:zlib'
 import { pathToFileURL } from 'node:url'
 
-export const budget = { raw: 20_600_000, gzip: 8_450_000 }
+// 0.21 : +1,45 Mo bruts et +1,2 Mo compressés de corps, de vêtements et de
+// peaux. C'est le prix de vrais humains à la place des volumes modelés.
+export const budget = { raw: 22_600_000, gzip: 9_950_000 }
 export function weigh(bytes, limits = budget) {
   const size = { raw: bytes.length, gzip: gzipSync(bytes).length }
   return { ...size, over: Object.keys(limits).filter((key) => size[key] > limits[key]) }

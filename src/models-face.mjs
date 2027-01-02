@@ -1,85 +1,47 @@
 import { optics, reflections } from './models-optics.mjs'
 import { limbBit } from './combat-limbs.mjs'
-import { Vector2, Vector3, Vector4 } from 'three'
-import { skin } from './models-surface.mjs'
+import { Color, ShaderChunk, Vector2, Vector4 } from 'three'
+import { humanMap, wardrobe } from './models-human.mjs'
 import { pulse, ramp } from './models-motion.mjs'
 
 const sides = [-1, 1]
-const sq = (x) => x * x
 
-// Lip, eyelid and glabella controllers are registered on both LODs. Fine
-// geometry is restricted to the near mesh. The distant mesh uses the painted eyes. Nearby,
-// the iris shader and lid bones share the same closure coefficient.
-export function features(g, skull) {
-  for (const s of sides) {
-    g.joint('brow' + s, skull, s * 0.031, 1.654, -0.144)
-    g.joint('cheek' + s, skull, s * 0.029, 1.581, -0.14)
-    g.joint('lid' + s, skull, s * 0.033, 1.649, -0.135)
-    if (g.distant) continue
-    g.tile = skin
-    let previous
-    const n = 12
-    for (let i = 0; i <= n; i++) {
-      const u = (i / n) * 2 - 1,
-        arch = Math.max(0, 1 - u * u)
-      const x = 0.033 + 0.015 * u
-      const socket = -0.058 - 0.092 * Math.sqrt(1 - sq(x / 0.078))
-      const front = socket + 0.006 - 0.0013 * arch
-      const y = 1.638 + 0.0051 * arch + 0.0007 * u
-      const point = (dy, dz, t) => {
-        const p = [s * x, y + dy, front + dz]
-        p.uv = [0.52 + 0.079 * u, 0.145 + 0.046 * t]
-        p.shade = 0.47 + 0.37 * t
-        p.normal = new Vector3(s * x * 7, t * 0.56 - 0.36, -1).normalize()
-        return p
-      }
-      const row = [
-        point(0, -0.00075, 0.08),
-        point(0.0026, -0.003, 0.39),
-        point(0.0051, -0.0052, 0.75),
-        point(0.008, 0.002, 1),
-      ]
-      if (previous)
-        for (let k = 0; k < 3; k++) {
-          const quad = [previous[k], previous[k + 1], row[k + 1], row[k]]
-          g.face(k === 0 ? 0x9a7466 : 0xcbac99, ...(s === 1 ? quad : quad.reverse()))
-        }
-      previous = row
-    }
-    g.bone = skull
-    // Broken capillaries run from the outer corner towards the orbital rim.
-    for (let k = 0; k < 2; k++) {
-      const edge = 0.048 + 0.005 * k
-      g.tube(
-        0x9e7664,
-        [s * edge, 1.636 - 0.003 * k, -0.127 + 0.004 * k],
-        [s * (edge + 0.007), 1.632 - 0.006 * k, -0.121 + 0.007 * k],
-        0.00086,
-        4,
-        0.0002,
-      )
-    }
-    // Alar crease at the nostril. Embedded in the bridge relief.
-    g.oval(0x856151, 0.0113 * s, 1.586, -0.161, 0.0079, 0.0042, 0.0038, 6)
-  }
-  g.bone = skull
+// Les cartes de relief et de rugosité suivent la trame propre à chaque
+// matière (`fine`), pas les coordonnées de l'atlas des corps.
+const chunk = (name, from, ...swaps) =>
+  swaps.reduce((text, [a, b]) => text.replaceAll(a, b), ShaderChunk[name].replaceAll(from, 'fine'))
+const detail = {
+  '#include <roughnessmap_fragment>': chunk('roughnessmap_fragment', 'vRoughnessMapUv'),
+  '#include <aomap_fragment>': chunk('aomap_fragment', 'vAoMapUv'),
+  '#include <normal_fragment_begin>': chunk('normal_fragment_begin', 'vNormalMapUv'),
+  '#include <normal_fragment_maps>': chunk('normal_fragment_maps', 'vNormalMapUv', [
+    'mapN.xy *= normalScale;',
+    'mapN.xy *= normalScale*weaveDepth;',
+  ]),
 }
-
-// Fold the facial tissues into the extra bones without adding skinning
-// influences. Mandible and cheekbone weights are mutually exclusive.
-export function expressionWeights(bones) {
-  const brow = [-1, 1].map((s) => bones.findIndex((b) => b.name === 'brow' + s))
-  const cheek = [-1, 1].map((s) => bones.findIndex((b) => b.name === 'cheek' + s))
-  return (i, x, y, z, blend) => {
-    if (z > -0.093 || Math.abs(x) > 0.069) return
-    const s = x > 0 ? 1 : 0
-    if (y >= 1.64 && y <= 1.684) {
-      const amount = Math.exp(-sq((Math.abs(x) - 0.03) / 0.029) - sq((y - 1.656) / 0.012))
-      blend(i, brow[s], amount * 0.954)
-    } else if (y >= 1.574 && y <= 1.626) {
-      const amount = Math.exp(-sq((Math.abs(x) - 0.03) / 0.015) - sq((y - 1.583) / 0.019))
-      blend(i, cheek[s], 0.88 * amount)
-    }
+export function dressMaterial(material, dye) {
+  const map = { value: null },
+    tone = { value: new Color(dye) }
+  const before = material.onBeforeCompile
+  material.onBeforeCompile = (shader) => {
+    before?.call(material, shader)
+    map.value = humanMap()
+    shader.uniforms.humanMap = map
+    shader.uniforms.dye = tone
+    const rest = shader.vertexShader.includes('restPosition')
+    shader.vertexShader =
+      (rest ? '' : 'varying vec3 restPosition;\n') +
+      wardrobe.vertex +
+      shader.vertexShader.replace(
+        '#include <begin_vertex>',
+        '#include <begin_vertex>\n' + (rest ? '' : 'restPosition=position;\n') + wardrobe.assign,
+      )
+    shader.fragmentShader =
+      (rest ? '' : 'varying vec3 restPosition;\n') +
+      wardrobe.fragment +
+      shader.fragmentShader.replace('#include <map_fragment>', wardrobe.map)
+    for (const [name, text] of Object.entries(detail))
+      shader.fragmentShader = shader.fragmentShader.replace(name, text)
   }
 }
 
@@ -144,18 +106,11 @@ export function skinResponse(material, human, passenger = false, serial = 0, kin
         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.11,.009,.006)*(1.+thread),rim);
         roughnessFactor=mix(roughnessFactor,.38,rim);
       }
-      float faceZone=exposedFace*smoothstep(1.48,1.54,tissue.y)*(1.-smoothstep(1.671,1.71,tissue.y))
-        *(1.-smoothstep(-.116,-.057,tissue.z));
-      if(faceZone>.01){
-        float radius=abs(tissue.x);
-        float line=tissue.y-1.655-.0046*sin((radius-.014)*83.);
-        float hair=1.-smoothstep(.0012,.0048,abs(line+.0007*sin(radius*1776.+tissue.y*1520.)));
-        hair*=smoothstep(.009,.021,radius)*(1.-smoothstep(.04,.058,radius));
-        diffuseColor.rgb*=1.-faceZone*.68*hair;
-      }
+      float faceZone=body==4.?exposedFace*smoothstep(1.48,1.54,tissue.y)*(1.-smoothstep(1.671,1.71,tissue.y))
+        *(1.-smoothstep(-.116,-.057,tissue.z)):0.;
       float moist=1.-smoothstep(.004,.012,abs(tissue.y-1.638));
       moist*=1.-smoothstep(.007,.017,abs(abs(tissue.x)-.033));
-      roughnessFactor=mix(roughnessFactor,.481-.099*moist+.24*thread,faceZone);
+      if(body==3.||body==4.)roughnessFactor=mix(.62+.3*thread,.44-.1*moist+.24*thread,faceZone);
       ${optics}
       if(contactMark.w>.001){
         vec3 delta=(tissue-contactMark.xyz)*vec3(1.,.8,.557);

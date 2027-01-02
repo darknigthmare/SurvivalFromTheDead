@@ -1,6 +1,6 @@
 import { Mesh, MeshStandardMaterial } from 'three'
 import { Surface, nylon, camo, metal, surfaceMap } from './models-surface.mjs'
-import { finishes } from './models-tailoring.mjs'
+import { finishes } from './models-finish.mjs'
 import { transfer } from './models-reach.mjs'
 import { liftWrist } from './models-motion.mjs'
 

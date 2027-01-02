@@ -48,7 +48,7 @@ test('les acteurs proches et lointains partagent une pose et des coordonnées de
     assert.equal(far.skeleton, near.skeleton)
     assert.ok(near.material.isMeshStandardMaterial)
     assert.equal(near.material.roughnessMap, near.material.metalnessMap)
-    assert.ok(near.geometry.index.count / 3 < 15000)
+    assert.ok(near.geometry.index.count / 3 < 24000)
     assert.ok(far.geometry.index.count / 3 < 4200)
     assert.ok(far.geometry.attributes.position.count < near.geometry.attributes.position.count)
     for (const mesh of [near, far]) {
