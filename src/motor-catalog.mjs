@@ -8,8 +8,9 @@ import { M } from './forge.mjs'
 // Asie as, Afrique af, Proche-Orient me, Océanie oc, partout w.
 // `use` : rue, route, port, chantier, champ, piste, secours, militaire.
 const P = {
-  common: [0x8f9497, 0xd9dad7, 0x2a2d31, 0x6b7076, 0x35506e, 0x7d2420, 0xbab4a5, 0x3d4a40],
-  bright: [0xb33a25, 0x2f6c9c, 0xd8a126, 0x4e8a63, 0xe2e0d8, 0x6c3f78],
+  // Parc réel : blanc, gris, noir et argent dominent, puis bleu et rouge sombres.
+  common: [0x8d9193, 0xe3e4e1, 0x1f2225, 0x56595c, 0x263a55, 0x64201d, 0xb5b8b8, 0xdcdcd6, 0x33373b, 0x74787a, 0x15181b, 0x7f7a6c],
+  bright: [0x8e2419, 0x25527e, 0xe2e1da, 0x1e2124, 0xa8acae, 0xc8952b, 0x2d5444],
   dark: [0x1f2226, 0x30343a, 0x4a2023, 0x22344a],
   pastel: [0xbcd0c4, 0xe6d6b0, 0xa9c3d4, 0xd9a89b, 0xe8e4d6],
   work: [0xe2e1dc, 0xe2e1dc, 0xcfc9ba, 0x8fa2b0, 0xb9a06a],
@@ -21,8 +22,9 @@ const P = {
   farm: [0x3f6b35, 0xa52d20, 0x2d5c8a],
   olive: [0x565c41, 0x6d6a4c, 0x7f7350],
   sand: [0xb29a6c, 0x9d8a63],
-  truck: [0xb3362a, 0x2f5f8c, 0xe2e1dc, 0x3f6a4a, 0xd28a2a, 0x62686d],
-  transit: [0xdedfda, 0x2f7f8f, 0xc64a32, 0x3f7a55],
+  truck: [0xe2e1dc, 0x2a5078, 0x8e2a21, 0xd9dad6, 0x62686d, 0x365a42],
+  transit: [0xdedfda, 0x2c6a80, 0xa83626, 0xd5d3c8],
+  waste: [0xdfe0da, 0x3f6b41, 0xe2e1dc, 0xc46a24],
   school: [0xe0991c],
   orange: [0xcf5f1e],
 }
@@ -84,9 +86,9 @@ car('taxi-jaune', 'Taxi jaune', [4.9, 1.88, 1.48, 2.85], 'na', 'street', 'taxi',
 car('taxi-parisien', 'Taxi européen', [4.75, 1.84, 1.46, 2.8], 'eu', 'street', 'dark', { shape: 'sedan', extra: 'taxi' })
 car('taxi-noir', 'Taxi noir à toit haut', [4.58, 1.78, 1.76, 2.89], 'eu', 'street', 'black', { shape: 'classic', extra: 'taxi', lamps: 'round', grille: 'tall', chrome: true, form: { front: 0.36, back: 0.74, rear: 0.86 } })
 car('taxi-tokyo', 'Taxi japonais', [4.4, 1.69, 1.75, 2.75], 'jp', 'street', 'dark', { shape: 'mpv', extra: 'taxi', narrow: true })
-car('police', 'Voiture de patrouille', [4.7, 1.84, 1.47, 2.8], 'eu sa as af', 'street rescue', 'white', { shape: 'estate', extra: 'siren', stripe: M.blue })
-car('police-us', 'Patrouilleur américain', [5.0, 1.9, 1.5, 2.9], 'na', 'street rescue', 'black', { shape: 'sedan', extra: 'siren bull', stripe: M.white, beacon: M.red, beacon2: M.blue, rim: 'steel' })
-car('police-jp', 'Patrouilleur japonais', [4.75, 1.8, 1.47, 2.78], 'jp', 'street rescue', 'black', { shape: 'sedan', extra: 'siren', roof: M.white, beacon: M.red, narrow: true })
+car('police', 'Voiture de patrouille', [4.7, 1.84, 1.47, 2.8], 'eu sa as af', 'street rescue', 'white', { shape: 'estate', extra: 'siren', stripe: M.blue, word: 'POLICE' })
+car('police-us', 'Patrouilleur américain', [5.0, 1.9, 1.5, 2.9], 'na', 'street rescue', 'black', { shape: 'sedan', extra: 'siren bull', word: 'POLICE', ink: M.white, beacon: M.red, beacon2: M.blue, rim: 'steel' })
+car('police-jp', 'Patrouilleur japonais', [4.75, 1.8, 1.47, 2.78], 'jp', 'street rescue', 'black', { shape: 'sedan', extra: 'siren', word: 'POLICE', ink: M.white, roof: M.white, beacon: M.red, narrow: true })
 car('commandement', 'Véhicule de commandement des secours', [4.85, 1.9, 1.8, 2.85], 'w', 'street rescue', 'red', { shape: 'suv', extra: 'siren rack', R: 0.38, stripe: M.yellow })
 car('corbillard', 'Corbillard', [5.6, 1.88, 1.66, 3.5], 'eu na', 'street', 'black', { shape: 'estate', chrome: true, grille: 'tall', panes: [0.3], form: { front: 0.38, back: 0.93 } })
 car('patrouille-mil', 'Véhicule léger blindé', [4.9, 2.2, 1.95, 3.3], 'w', 'military', 'olive', { shape: 'offroad', R: 0.47, tyre: 0.32, rim: 'steel', lamps: 'round', grille: 'tall', clear: 0.42, trim: M.olive, extra: 'gun', form: { hood: 0.56, belt: 0.58 } })
@@ -103,8 +105,8 @@ van('taxi-brousse', 'Minibus de brousse chargé', [4.9, 1.8, 2.05, 2.7], 'af as 
 van('combi', 'Combi des années 60', [4.3, 1.75, 1.95, 2.4], 'eu na sa oc', 'street road', 'pastel', { flat: true, panes: 3, rearGlass: true, lamps: 'round', waist: 1.08, R: 0.32, trim: M.chrome, bumper: M.white, corner: 0.22 })
 van('camping-car', 'Camping-car intégral', [6.0, 2.2, 2.75, 3.5], 'eu na oc', 'road', 'white', { snub: 0.55, waist: 1.25, high: 0.66, panes: 2, extra: 'pop', stripe: M.blue, stripe2: M.orange })
 van('van-amenage', 'Van aménagé', [5.0, 1.95, 2.05, 3.1], 'eu oc na', 'road', 'pastel', { panes: 2, rearGlass: true, extra: 'pop rack spare' })
-van('ambulance-fourgon', 'Ambulance', [5.9, 2.05, 2.6, 3.7], 'w', 'street rescue', 'white', { high: 0.72, rearGlass: true, stripe: M.red, stripe2: M.yellow, extra: 'siren medic', solid: true })
-van('police-fourgon', 'Fourgon de police', [5.4, 2.0, 2.4, 3.3], 'eu sa as', 'street rescue', 'white', { high: 0.52, panes: 2, stripe: M.blue, extra: 'siren' })
+van('ambulance-fourgon', 'Ambulance', [5.9, 2.05, 2.6, 3.7], 'w', 'street rescue', 'white', { high: 0.72, rearGlass: true, stripe: M.red, stripe2: M.yellow, extra: 'siren medic', solid: true, word: 'AMBULANCE', ink: M.red })
+van('police-fourgon', 'Fourgon de police', [5.4, 2.0, 2.4, 3.3], 'eu sa as', 'street rescue', 'white', { high: 0.52, panes: 2, stripe: M.blue, extra: 'siren', word: 'POLICE' })
 van('fourgon-blinde', 'Fourgon de transport de fonds', [5.8, 2.15, 2.55, 3.4], 'w', 'street', 'dark', { snub: 0.7, waist: 1.35, high: 0.66, solid: true, R: 0.41, cab: 0.6 })
 van('food-truck', 'Camion-comptoir', [5.8, 2.1, 2.75, 3.5], 'w', 'street', 'bright', { flat: true, high: 0.6, solid: true, extra: 'hatch', waist: 1.15, lamps: 'round' })
 van('tv', 'Car de télévision', [5.9, 2.05, 2.6, 3.6], 'w', 'street', 'white', { high: 0.72, solid: true, stripe: M.red, extra: 'dish' })
@@ -120,10 +122,10 @@ truck('benne-legere', 'Petite benne de chantier', [5.3, 2.05, 2.3, 2.9], 'eu as 
 truck('betonniere', 'Camion malaxeur', [8.6, 2.5, 3.8, 4.4], 'w', 'work', 'truck', { body: 'mixer', axles: 3 })
 truck('citerne', 'Porteur citerne', [8.6, 2.5, 3.2, 4.9], 'w', 'road port', 'truck', { body: 'tank' })
 truck('citerne-eau', 'Camion-citerne d’eau', [6.6, 2.3, 2.7, 3.6], 'af me as sa', 'street work', 'truck', { R: 0.42, body: 'tank', tank: M.blue, cab: 1.8, cabH: 2.5 })
-truck('ordures', 'Benne à ordures', [8.3, 2.5, 3.4, 4.4], 'w', 'street', 'transit', { body: 'garbage', axles: 3, beacon: M.orange })
-truck('pompiers', 'Fourgon-pompe', [7.6, 2.5, 3.1, 4.3], 'eu as af sa', 'rescue street', 'red', { body: 'fire', siren: true })
-truck('grande-echelle', 'Grande échelle', [9.8, 2.5, 3.2, 5.2], 'w', 'rescue', 'red', { body: 'fire', ladder: true, siren: true })
-truck('pompiers-us', 'Autopompe américaine', [9.2, 2.5, 3.1, 5.0], 'na', 'rescue', 'red', { body: 'fire', siren: true, beacon: M.red, cab: 2.7 })
+truck('ordures', 'Benne à ordures', [8.3, 2.5, 3.4, 4.4], 'w', 'street', 'waste', { body: 'garbage', axles: 3, beacon: M.orange })
+truck('pompiers', 'Fourgon-pompe', [7.6, 2.5, 3.1, 4.3], 'eu as af sa', 'rescue street', 'red', { body: 'fire', siren: true, word: '112' })
+truck('grande-echelle', 'Grande échelle', [9.8, 2.5, 3.2, 5.2], 'w', 'rescue', 'red', { body: 'fire', ladder: true, siren: true, word: '112' })
+truck('pompiers-us', 'Autopompe américaine', [9.2, 2.5, 3.1, 5.0], 'na', 'rescue', 'red', { body: 'fire', siren: true, beacon: M.red, cab: 2.7, word: 'FIRE' })
 truck('depanneuse', 'Dépanneuse à potence', [6.6, 2.25, 2.5, 3.8], 'w', 'street road', 'truck', { R: 0.42, cab: 1.9, cabH: 2.4, body: 'tow', beacon: M.orange })
 truck('porte-voiture', 'Plateau porte-voiture', [7.4, 2.3, 2.5, 4.3], 'eu na', 'street road', 'truck', { R: 0.4, cab: 1.9, cabH: 2.45, body: 'carrier', beacon: M.orange })
 truck('grue-mobile', 'Grue mobile', [10.4, 2.55, 3.6, 5.6], 'w', 'work port', 'site', { body: 'crane', axles: 4, cabH: 2.7 })
@@ -143,7 +145,7 @@ bus('bus-articule', 'Autobus articulé', [18.0, 2.55, 3.1, 5.9], 'eu sa', 'stree
 bus('trolley', 'Trolleybus', [12.0, 2.55, 3.15, 5.9], 'eu na sa', 'street', 'transit', { pole: true, stripe: M.cream })
 bus('bus-imperiale', 'Autobus à impériale', [10.9, 2.55, 4.35, 5.6], 'eu as', 'street', 'red', { deck2: true, ac: false })
 bus('autocar', 'Autocar de tourisme', [12.3, 2.55, 3.6, 6.1], 'w', 'road', 'work', { waist: 1.65, axles: 3, stripe: M.blue, dark: true })
-bus('bus-scolaire', 'Autobus scolaire', [10.6, 2.45, 3.1, 5.6], 'na', 'street road', 'school', { bonnet: 1.3, lamps: 'round', stripe: M.black, ac: false, doors: [-3.3] })
+bus('bus-scolaire', 'Autobus scolaire', [10.6, 2.45, 3.1, 5.6], 'na', 'street road', 'school', { bonnet: 1.3, lamps: 'round', stripe: M.black, ac: false, doors: [-3.3], word: 'SCHOOL BUS' })
 
 // Deux et trois roues
 bike('scooter-50', 'Scooter urbain', [1.85, 0.7, 1.12, 1.3], 'w', 'street', 'bright', { kind: 'scooter', R: 0.235, seat: 0.78, head: 0.84, bar: 1.0, rake: 0.3, tyre: 0.11, wide: 0.33 })

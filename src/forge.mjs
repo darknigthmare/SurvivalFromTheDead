@@ -15,15 +15,20 @@ export function matter(hex, rough = 0.7, metal = 0, paint = 0, glow = 0) {
 export const M = {
   paint: matter(0xffffff, 0.28, 0.12, 1),
   glass: matter(0x10171b, 0.06, 0.3),
+  // Vitre mince isolée, vraiment ajourée : métal négatif, lu par la matière.
+  film: matter(0x56646a, 0.06, -1),
   chrome: matter(0xc9cdd0, 0.18, 0.9),
   steel: matter(0x8a8f92, 0.42, 0.7),
-  alloy: matter(0xa9adb0, 0.68, 0.1),
+  alloy: matter(0xb4b8ba, 0.5, 0.15),
   rim: matter(0x777b7d, 0.74, 0.08),
   iron: matter(0x3b3f42, 0.55, 0.55),
   black: matter(0x17181a, 0.62),
   seal: matter(0x0a0b0c, 0.8),
   rubber: matter(0x151515, 0.93),
-  lamp: matter(0xb9c2c6, 0.07, 0.55),
+  lamp: matter(0xd3dadd, 0.08, 0.55),
+  // Optique : boîtier sombre, réflecteurs et lentilles posés dedans.
+  housing: matter(0x3a4146, 0.1, 0.55),
+  ruby: matter(0x4a0908, 0.12, 0.1),
   tail: matter(0x9b1410, 0.16, 0.1),
   amber: matter(0xd9791a, 0.18, 0.1),
   white: matter(0xe8e6df, 0.4, 0.05),
@@ -47,8 +52,17 @@ export const M = {
   soil: matter(0x3a2d22, 0.97),
   cloth: matter(0xb04a35, 0.95),
   screen: matter(0x8fd8d0, 0.3, 0, 0, 0.8),
+  sign: matter(0xf0d98c, 0.45, 0, 0, 0.18),
   bulb: matter(0xffd9a0, 0.3, 0, 0, 1),
 }
+
+// Caractères tracés au trait sur une grille de 4 sur 6 : plaques, enseignes.
+const ROUND = '103041453616050110'
+const GLYPHS = Object.fromEntries(
+  `A:0004264440,0242 B:00063645443303,3342413000 C:4130100105163645 D:00062644422000 E:40000646,0333 F:000646,0333 G:45361605011030414323 H:0006,4046,0343 I:2026 J:0110304146 K:0006,4602,1340 L:060040 M:0006234640 N:00064046 O:${ROUND} P:00063645443303 Q:${ROUND},2240 R:00063645443303,2340 S:011030414233130405163645 T:2026,0646 U:060110304146 V:062046 W:0610233046 X:0046,0640 Y:0623,4623,2320 Z:06460040 0:${ROUND} 1:052620 2:05163645440040 3:0516364544334241301001,1333 4:30360242 5:460603334241301001 6:4536160501103041423303 7:064610 8:10304142331304051636454433,13020110 9:0110304145361605041343 -:1333`
+    .split(' ')
+    .map((v) => [v[0], v.slice(2).split(',').map((line) => line.match(/../g).map(([x, y]) => [+x, +y]))]),
+)
 
 const ease = (t) => t * t * (3 - 2 * t)
 export function along(points, x) {
@@ -66,6 +80,71 @@ export function along(points, x) {
 export const steps = (a, b, n) => Array.from({ length: n + 1 }, (_, i) => a + ((b - a) * i) / n)
 
 const V = new T.Vector3()
+// Retire d'une liste de triangles la part couverte par un polygone convexe.
+function pierce(p, n, index, { a, s, poly, depth }) {
+  const [u, v] = a === 0 ? [2, 1] : a === 2 ? [0, 1] : [0, 2]
+  let area = 0
+  poly.forEach((q, i) => {
+    const r = poly[(i + 1) % poly.length]
+    area += q[0] * r[1] - r[0] * q[1]
+  })
+  const ring = area < 0 ? poly.slice().reverse() : poly
+  const low = [0, 1].map((k) => Math.min(...ring.map((q) => q[k]))),
+    high = [0, 1].map((k) => Math.max(...ring.map((q) => q[k])))
+  const kept = []
+  const vertex = (i) => [p[i * 3], p[i * 3 + 1], p[i * 3 + 2], n[i * 3], n[i * 3 + 1], n[i * 3 + 2]]
+  for (let i = 0; i < index.length; i += 3) {
+    const tri = [index[i], index[i + 1], index[i + 2]]
+    const q = tri.map(vertex)
+    if (
+      ((q[0][a] + q[1][a] + q[2][a]) / 3) * s < depth ||
+      Math.max(...q.map((w) => w[u])) <= low[0] ||
+      Math.min(...q.map((w) => w[u])) >= high[0] ||
+      Math.max(...q.map((w) => w[v])) <= low[1] ||
+      Math.min(...q.map((w) => w[v])) >= high[1]
+    ) {
+      kept.push(...tri)
+      continue
+    }
+    let inside = q
+    const out = []
+    for (let k = 0; k < ring.length && inside.length; k++) {
+      const [g, h] = [ring[k], ring[(k + 1) % ring.length]]
+      const side = (w) => (h[0] - g[0]) * (w[v] - g[1]) - (h[1] - g[1]) * (w[u] - g[0])
+      const next = [],
+        away = []
+      for (let j = 0; j < inside.length; j++) {
+        const from = inside[j],
+          to = inside[(j + 1) % inside.length]
+        const d = side(from),
+          e = side(to)
+        if (d >= 0) next.push(from)
+        if (d <= 0) away.push(from)
+        if (d * e < 0) {
+          const mid = from.map((value, m) => value + (to[m] - value) * (d / (d - e)))
+          next.push(mid)
+          away.push(mid)
+        }
+      }
+      if (away.length > 2) out.push(away)
+      inside = next
+    }
+    if (inside.length < 3) {
+      kept.push(...tri)
+      continue
+    }
+    for (const shape of out) {
+      const base = p.length / 3
+      for (const w of shape) {
+        p.push(w[0], w[1], w[2])
+        n.push(w[3], w[4], w[5])
+      }
+      for (let k = 2; k < shape.length; k++) kept.push(base, base + k - 1, base + k)
+    }
+  }
+  index.length = 0
+  for (const i of kept) index.push(i)
+}
 export class Forge {
   constructor(fine = true) {
     this.fine = fine
@@ -126,13 +205,25 @@ export class Forge {
     for (let i = 0; i < I.length; i += 3)
       this.index.push(base + I[i], base + I[i + (flip ? 2 : 1)], base + I[i + (flip ? 1 : 2)])
   }
+  // Nappe libre : chaque triangle est tourné du côté de ses normales.
+  sheet(P, N, I, mat) {
+    const J = []
+    for (let i = 0; i < I.length; i += 3) {
+      const [a, b, c] = [I[i] * 3, I[i + 1] * 3, I[i + 2] * 3]
+      const u = [0, 1, 2].map((k) => P[b + k] - P[a + k]),
+        v = [0, 1, 2].map((k) => P[c + k] - P[a + k])
+      const face = (u[1] * v[2] - u[2] * v[1]) * N[a] + (u[2] * v[0] - u[0] * v[2]) * N[a + 1] + (u[0] * v[1] - u[1] * v[0]) * N[a + 2]
+      J.push(I[i], I[i + (face < 0 ? 2 : 1)], I[i + (face < 0 ? 1 : 2)])
+    }
+    this.emit(P, N, J, mat)
+  }
   // Volume fermé : orienté vers l'extérieur, puis lissé sous l'angle de pli.
   solid(P, I, mat, crease = 40, smooth = true) {
-    const shell = {}
-    this.work.push([this.matrix, () => Object.assign(shell, this.weld(P, I, mat, crease, smooth))])
+    const shell = { holes: [] }
+    this.work.push([this.matrix, () => Object.assign(shell, this.weld(P, I, mat, crease, smooth, shell.holes))])
     return shell
   }
-  weld(P, I, mat, crease, smooth) {
+  weld(P, I, mat, crease, smooth, holes = []) {
     let volume = 0
     for (let i = 0; i < I.length; i += 3) {
       const [a, b, c] = [I[i] * 3, I[i + 1] * 3, I[i + 2] * 3]
@@ -179,8 +270,44 @@ export class Forge {
       }
       index.push(at)
     }
+    for (const hole of holes) pierce(p, n, index, hole)
     this.write(p, n, index, mat)
     return { p, n, index }
+  }
+  // Ouverture réelle dans une coque : tout ce qui se trouve dans le polygone
+  // convexe, au-delà de `depth` sur l'axe, est retiré avant l'écriture.
+  cut(hull, axis, poly, depth = 0) {
+    hull.holes.push({ a: 'xyz'.indexOf(axis[0]), s: axis[1] === '-' ? -1 : 1, poly, depth })
+  }
+  // Texte plan, lisible depuis +z. `h` : hauteur des capitales.
+  text(string, x, y, z, h, mat, { yaw = 0, pitch = 0, bold = 0.15, slim = 1 } = {}) {
+    if (!this.fine) return
+    const u = h / 6,
+      t = (h * bold) / 2
+    let width = 0
+    const wide = (c) => (c === ' ' || c === '-' ? 3 : c === 'I' ? 2 : 5.4) * u * slim
+    for (const c of string) width += wide(c)
+    const P = [],
+      N = [],
+      I = []
+    let pen = -width / 2
+    for (const c of string) {
+      const left = pen + (wide(c) - 4 * u * slim) / 2
+      for (const line of GLYPHS[c] ?? [])
+        for (let i = 1; i < line.length; i++) {
+          const [[ax, ay], [bx, by]] = [line[i - 1], line[i]].map(([p, q]) => [left + p * u * slim, (q - 3) * u])
+          const d = Math.hypot(bx - ax, by - ay),
+            dx = ((bx - ax) / d) * t,
+            dy = ((by - ay) / d) * t
+          const k = P.length / 3
+          P.push(ax - dx * 0.7 - dy, ay - dy * 0.7 + dx, 0, ax - dx * 0.7 + dy, ay - dy * 0.7 - dx, 0)
+          P.push(bx + dx * 0.7 + dy, by + dy * 0.7 - dx, 0, bx + dx * 0.7 - dy, by + dy * 0.7 + dx, 0)
+          N.push(0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1)
+          I.push(k, k + 1, k + 2, k, k + 2, k + 3)
+        }
+      pen += wide(c)
+    }
+    this.at(x, y, z, () => this.emit(P, N, I, mat), { yaw, pitch })
   }
   // Anneaux successifs, même nombre de points, extrémités bouchées.
   loft(rings, mat, { crease = 40, hollow = false } = {}) {
@@ -212,12 +339,12 @@ export class Forge {
   hull(stations, mat, options) {
     return this.loft(
       stations.map(([z, half]) => [
-        ...half.map(([x, y]) => [x, y, z]),
+        ...half.map(([x, y, d = 0]) => [x, y, z + d]),
         ...half
           .slice()
           .reverse()
           .filter(([x]) => x > 1e-6)
-          .map(([x, y]) => [-x, y, z]),
+          .map(([x, y, d = 0]) => [-x, y, z + d]),
       ]),
       mat,
       options,
@@ -351,10 +478,12 @@ export class Forge {
   }
   // Découpe un polygone convexe dans la coque, vu depuis un axe. Les points
   // sont (z, y) depuis ±x, (x, y) depuis ±z et (x, z) depuis le dessus.
-  decal(hull, axis, poly, mat, lift = 0.004) {
-    this.work.push([this.matrix, () => this.carve(hull, axis, poly, mat, lift)])
+  // `steep` : cosinus minimal entre la face et l'axe, pour ne pas déborder
+  // sur une face presque parallèle au regard.
+  decal(hull, axis, poly, mat, lift = 0.004, steep = 0) {
+    this.work.push([this.matrix, () => this.carve(hull, axis, poly, mat, lift, steep)])
   }
-  carve(hull, axis, poly, mat, lift) {
+  carve(hull, axis, poly, mat, lift, steep) {
     const a = 'xyz'.indexOf(axis[0]),
       s = axis[1] === '-' ? -1 : 1
     const [u, v] = a === 0 ? [2, 1] : a === 2 ? [0, 1] : [0, 2]
@@ -387,6 +516,10 @@ export class Forge {
         continue
       const face = (p[B + b] - p[A + b]) * (p[C + c] - p[A + c]) - (p[B + c] - p[A + c]) * (p[C + b] - p[A + b])
       if (face * s <= 1e-7) continue
+      if (steep) {
+        const tilt = (q, r) => (p[B + q] - p[A + q]) * (p[C + r] - p[A + r]) - (p[B + r] - p[A + r]) * (p[C + q] - p[A + q])
+        if (face * s < steep * Math.hypot(face, tilt(c, a), tilt(a, b))) continue
+      }
       let shape = [A, B, C].map((j) => [p[j], p[j + 1], p[j + 2], n[j], n[j + 1], n[j + 2]])
       for (let k = 0; k < ring.length && shape.length; k++) {
         const q = ring[k],
@@ -442,7 +575,6 @@ export class Forge {
       () => {
         const h = w / 2,
           rim = r * (style === 'truck' ? 0.6 : style === 'wire' ? 0.84 : style === 'fat' ? 0.5 : 0.66)
-        const wire = style === 'wire' ? [[rim, -h * 0.9]] : []
         this.spin(
           this.fine
             ? [
@@ -453,14 +585,14 @@ export class Forge {
                 [r * 0.93, h],
                 [rim, h * 0.9],
                 [rim * 0.97, h * 0.55],
-                ...wire,
+                [rim, -h * 0.9],
               ]
             : [
                 [rim, -h],
                 [r, -h * 0.8],
                 [r, h * 0.8],
                 [rim, h],
-                ...(wire.length ? [[rim, -h]] : []),
+                ...(style === 'wire' ? [[rim, -h]] : []),
               ],
           M.rubber,
           style === 'wire' ? 24 : 20,
@@ -479,20 +611,44 @@ export class Forge {
           this.spin([[rim, h * 0.3], [rim * 0.5, h * 0.96]], metal, 16)
           return
         }
-        this.spin([[rim * 0.98, h * 0.3], [rim * 0.98, h * 0.42], [rim * 0.2, h * 0.3]], M.iron, 18)
+        // Fond de jante sombre, disque de frein, puis le voile ou les branches.
+        // Une roue de deux-roues reste ajourée et se voit des deux côtés.
+        const thin = x === 0 && w < 0.24
+        if (!thin) this.spin([[rim * 0.98, h * 0.1], [rim * 0.98, h * 0.42], [rim * 0.2, h * 0.1]], M.black, 18)
         if (style === 'alloy' || style === 'sport') {
-          const k = style === 'sport' ? 10 : 5
-          for (let i = 0; i < k; i++)
-            this.at(0, 0, 0, () => this.box(h * 0.62, rim * 0.53, 0, h * 0.3, rim * 0.9, rim * (style === 'sport' ? 0.11 : 0.27), metal, { r: 0.02, roll: 0.1 }), {
-              pitch: (i / k) * 2 * Math.PI,
-            })
-          this.spin([[rim, h * 0.82], [rim * 0.92, h * 0.9], [rim * 0.9, h * 0.6], [rim, h * 0.82]], metal, 20)
-          this.spin([[rim * 0.24, h * 0.5], [rim * 0.2, h * 0.86], [0.01, h * 0.88]], metal, 10)
+          this.spin([[rim * 0.72, h * 0.14], [rim * 0.72, h * 0.3], [rim * 0.3, h * 0.34]], M.steel, 16)
+          const back = thin ? 1.5 : 0.24
+          const k = style === 'sport' ? 10 : 5,
+            wide = rim * (style === 'sport' ? 0.055 : 0.12)
+          // Chaque branche est bombée et s'affine vers le bord.
+          const P = [],
+            I = []
+          for (let i = 0; i < k; i++) {
+            const a = (i / k) * 2 * Math.PI,
+              c = Math.cos(a),
+              q = Math.sin(a)
+            const put = (x, r, w) => P.push(x, c * r - q * w, q * r + c * w)
+            const o = P.length / 3
+            for (const [r, x, w] of [[0.12, 0.8, 1.15], [0.55, 0.84, 1], [0.95, 0.72, style === 'sport' ? 1 : 1.5]])
+              for (const e of [-1, 1]) {
+                put(h * (x - back), rim * r, wide * w * e * 1.1)
+                put(h * x, rim * r, wide * w * e)
+              }
+            for (const b of [0, 4])
+              for (const [l, m, n, r] of [[1, 3, 7, 5], [0, 1, 5, 4], [3, 2, 6, 7], ...(thin ? [[2, 0, 4, 6]] : [])]) I.push(o + b + l, o + b + m, o + b + n, o + b + l, o + b + n, o + b + r)
+          }
+          this.solid(P, I, metal, 30)
+          this.spin([[rim * 1.01, h * 0.86], [rim * 0.93, h * 0.9], [rim * 0.9, h * 0.5], [rim * 1.01, h * 0.86]], metal, 20)
+          if (thin) {
+            this.spin([[rim * 1.01, -h * 0.86], [rim * 0.9, -h * 0.5], [rim * 0.93, -h * 0.9], [rim * 1.01, -h * 0.86]], metal, 20)
+            this.spin([[0.01, -h * 0.88], [rim * 0.2, -h * 0.86], [rim * 0.24, -h * 0.3]], metal, 10)
+          }
+          this.spin([[rim * 0.24, h * 0.62], [rim * 0.2, h * 0.86], [0.01, h * 0.88]], metal, 10)
         } else {
           this.spin([[rim, h * 0.86], [rim * 0.86, h * 0.5], [rim * 0.5, h * 0.66], [rim * 0.42, h * 0.95], [rim * 0.2, h * 0.98], [0.01, h * 1.02]], metal, 20)
-          for (let i = 0; i < 6; i++) {
-            const a = (i / 6) * 2 * Math.PI
-            this.box(h * 0.64, Math.cos(a) * rim * 0.68, Math.sin(a) * rim * 0.68, h * 0.14, rim * 0.14, rim * 0.14, M.black, { r: 0.01 })
+          for (let i = 0; i < 8; i++) {
+            const a = (i / 8) * 2 * Math.PI
+            this.box(h * 0.58, Math.cos(a) * rim * 0.69, Math.sin(a) * rim * 0.69, h * 0.1, rim * 0.17, rim * 0.17, M.seal, { r: 0, pitch: -a })
           }
         }
       },

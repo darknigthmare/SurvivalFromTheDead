@@ -9,6 +9,30 @@ const prop = (id, label, size, where, use, draw, options = {}) =>
   list.push({ id, label, size, where: where.split(' '), use: use.split(' '), draw, ...options })
 const PI = Math.PI
 
+// Bac roulant de 240 litres : 1,08 m de haut, 0,58 de large, 0,74 de profondeur.
+// Cuve conique à nervures, collerette, couvercle bombé, poignée et deux roues.
+const wheelie = (f, x, z, yaw, mat, lid = mat) =>
+  f.at(x, 0, z, () => {
+    const ring = (y, w, a, b) => {
+      const r = 0.05
+      return [[-w + r, y, a], [w - r, y, a], [w, y, a + r], [w, y, b - r], [w - r, y, b], [-w + r, y, b], [-w, y, b - r], [-w, y, a + r]]
+    }
+    f.loft([ring(0.04, 0.2, -0.22, 0.2), ring(0.1, 0.21, -0.24, 0.22), ring(0.95, 0.262, -0.335, 0.29)], mat, { crease: 50 })
+    f.loft([ring(0.94, 0.285, -0.365, 0.315), ring(0.995, 0.29, -0.37, 0.32)], mat, { crease: 30 })
+    f.loft([ring(0.998, 0.285, -0.37, 0.34), ring(1.03, 0.275, -0.355, 0.33), ring(1.055, 0.2, -0.26, 0.27)], lid, { crease: 60 })
+    f.sides((s) => {
+      f.at(s * 0.25, 0.1, 0.25, () => f.spin([[0.055, -0.03], [0.1, -0.025], [0.1, 0.025], [0.055, 0.03]], M.rubber, 14))
+      f.box(s * 0.16, 1.0, 0.345, 0.04, 0.06, 0.06, mat)
+      if (f.fine) f.at(s * 0.13, 0.52, -0.297, () => f.box(0, 0, 0, 0.022, 0.72, 0.016, mat, { r: 0.005 }), { pitch: 0.112 })
+    })
+    f.tube([[-0.2, 1.01, 0.365], [0.2, 1.01, 0.365]], 0.014, mat, 7)
+    f.tube([[-0.23, 0.1, 0.25], [0.23, 0.1, 0.25]], 0.012, M.steel, 5)
+    f.at(0, 0.7, -0.322, () => {
+      f.box(0, 0, 0, 0.2, 0.15, 0.006, M.white, { r: 0 })
+      f.box(0, 0.03, -0.004, 0.13, 0.03, 0.004, M.black, { r: 0 })
+      f.box(0, -0.03, -0.004, 0.13, 0.014, 0.004, M.black, { r: 0 })
+    }, { pitch: 0.112 })
+  }, { yaw })
 const legs = (f, w, d, h, mat, t = 0.05) => {
   for (const a of [-1, 1]) for (const b of [-1, 1]) f.box((a * w) / 2, h / 2, (b * d) / 2, t, h, t, mat)
 }
@@ -120,13 +144,7 @@ prop('corbeille', 'Corbeille de rue', 0.55, 'w', 'street park', (f) => {
   bag(f, 0.36, 0, 0.1, 0.34, M.black, 1)
 })
 prop('poubelles', 'Bacs roulants', 0.9, 'eu oc na', 'street', (f) => {
-  for (const [x, m, y] of [[-0.55, M.green, 0.1], [0.08, M.yellow, -0.06], [0.68, M.black, 0.16]])
-    f.at(x, 0, 0, () => {
-      f.loft([[0.1, 0.2, 0.22], [0.9, 0.27, 0.3], [0.96, 0.29, 0.33]].map(([h, w, d]) => [[-w, h, -d], [w, h, -d], [w, h, d], [-w, h, d]]), m, { crease: 20 })
-      f.box(0, 0.99, 0.02, 0.58, 0.06, 0.66, m, { r: 0.03, pitch: y })
-      f.sides((s) => f.at(s * 0.24, 0.1, 0.24, () => f.spin([[0.1, -0.03], [0.1, 0.03]], M.rubber, 12)))
-      f.tube([[-0.2, 0.96, 0.38], [0.2, 0.96, 0.38]], 0.016, M.black, 6)
-    }, { yaw: y })
+  for (const [x, m, y] of [[-0.64, M.green, 0.07], [0.02, M.yellow, -0.05], [0.67, M.black, 0.1]]) wheelie(f, x, 0, y, m)
 }, { wall: true })
 prop('benne', 'Conteneur à déchets', 1.1, 'na w', 'street', (f) => {
   f.loft([[0.15, 0.85, 0.5], [0.5, 0.9, 0.62], [1.15, 0.9, 0.68]].map(([h, w, d]) => [[-w, h, -d * 0.8], [w, h, -d * 0.8], [w, h, d], [-w, h, d]]), M.green, { crease: 20 })
@@ -198,10 +216,25 @@ prop('cabine', 'Cabine téléphonique', 0.6, 'w', 'street', (f) => {
 prop('abribus', 'Abribus', 2.1, 'w', 'street', (f) => {
   for (const [x, z] of [[-1.8, 0.55], [0, 0.55], [1.8, 0.55], [-1.8, -0.55], [1.8, -0.55]]) f.box(x, 1.2, z, 0.07, 2.4, 0.07, M.iron)
   f.box(0, 2.45, 0, 3.9, 0.1, 1.5, M.iron, { r: 0.03 })
-  f.sides((s) => f.box(s * 0.9, 1.25, 0.55, 1.7, 1.9, 0.014, M.glass))
-  f.box(-1.8, 1.25, 0, 0.014, 1.9, 1, M.glass)
-  f.box(1.8, 1.2, 0, 0.12, 1.9, 1, M.black, { r: 0.03 })
-  f.box(1.87, 1.2, 0, 0.01, 1.66, 0.82, M.screen)
+  f.sides((s) => f.box(s * 0.9, 1.25, 0.55, 1.7, 1.9, 0.014, M.film))
+  f.box(-1.8, 1.25, 0, 0.014, 1.9, 1, M.film)
+  // Cadres, traverses et bande de repérage : un vitrage ne tient jamais seul.
+  for (const y of [0.28, 2.2]) {
+    f.sides((s) => f.box(s * 0.9, y, 0.55, 1.73, 0.05, 0.05, M.iron))
+    f.box(-1.8, y, 0, 0.05, 0.05, 1.04, M.iron)
+  }
+  f.sides((s) => f.box(s * 0.9, 1.45, 0.54, 1.7, 0.06, 0.006, M.white, { r: 0 }))
+  f.box(-1.807, 1.45, 0, 0.006, 0.06, 1, M.white, { r: 0 })
+  // Caisson d'affichage double face au format abribus, 1,20 × 1,76 m.
+  f.box(1.8, 1.22, 0, 0.12, 1.98, 1.36, M.black, { r: 0.03 })
+  f.sides((s) => f.at(1.8 + s * 0.062, 1.22, 0, () => {
+    f.box(0, 0, 0, 0.008, 1.76, 1.2, M.paper, { r: 0 })
+    f.box(s * 0.003, 0.2, 0, 0.008, 0.9, 1.2, M.blue, { r: 0 })
+    f.box(s * 0.005, -0.16, 0, 0.008, 0.05, 1.2, M.orange, { r: 0 })
+    f.text('EVACUATION', s * 0.01, 0.42, 0, 0.13, M.white, { yaw: (s * PI) / 2, bold: 0.2 })
+    f.text('QUAI 6', s * 0.01, 0.12, 0, 0.24, M.white, { yaw: (s * PI) / 2, bold: 0.2 })
+    for (let i = 0; i < 4; i++) f.box(s * 0.005, -0.34 - i * 0.1, s * 0.1, 0.008, 0.035, 0.9 - (i % 3) * 0.14, M.black, { r: 0 })
+  }))
   f.box(-0.3, 0.46, 0.3, 2.2, 0.05, 0.36, M.wood)
   for (const x of [-1.2, 0.6]) f.box(x, 0.23, 0.3, 0.05, 0.44, 0.3, M.iron)
 }, { wall: true })
@@ -233,7 +266,8 @@ prop('parcmetre', 'Parcmètres jumeaux', 0.35, 'na', 'street', (f) => {
 })
 prop('feu', 'Feu tricolore', 0.35, 'w', 'street road', (f) => {
   f.turn(0, 0, 0, [[0.13, 0], [0.1, 0.25], [0.055, 0.32], [0.05, 3.3]], M.iron, 12)
-  f.box(0, 2.85, -0.14, 0.3, 0.9, 0.2, M.black, { r: 0.04 })
+  f.box(0, 2.85, -0.14, 0.3, 0.9, 0.18, M.black, { r: 0.04 })
+  f.box(0, 2.85, -0.06, 0.46, 1.06, 0.015, M.black, { r: 0.007 })
   ;[M.tail, M.amber, M.green].forEach((m, i) => {
     f.ball(0, 3.13 - i * 0.28, -0.25, 0.09, 0.09, 0.03, m, 10)
     f.at(0, 3.13 - i * 0.28 + 0.1, -0.3, () => f.box(0, 0, 0, 0.22, 0.02, 0.16, M.black))
@@ -323,12 +357,12 @@ prop('etal', 'Étal de marché', 1.6, 'w', 'market street', (f) => {
 prop('caddie', 'Chariot de courses', 0.6, 'w', 'street market', (f) => {
   f.loft([[0.5, 0.2, 0.36], [0.98, 0.28, 0.48]].map(([y, w, d]) => [[-w, y, -d], [w, y, -d], [w, y, d], [-w, y, d]]), M.steel, { crease: 20 })
   f.box(0, 0.97, 0, 0.48, 0.03, 0.86, M.seal)
-  f.ball(0.05, 1.0, -0.1, 0.2, 0.14, 0.26, M.paper, 8)
+  f.ball(0.05, 0.9, -0.1, 0.2, 0.13, 0.26, M.paper, 8)
   f.sides((s) => {
     f.tube([[s * 0.2, 0.5, 0.36], [s * 0.24, 0.15, 0.34], [s * 0.2, 0.14, -0.42]], 0.015, M.steel, 6)
     for (const z of [-0.4, 0.34]) f.at(s * 0.21, 0.06, z, () => f.spin([[0.06, -0.015], [0.06, 0.015]], M.rubber, 10))
   })
-  f.tube([[-0.28, 1.06, 0.56], [0.28, 1.06, 0.56]], 0.02, M.red, 7)
+  f.tube([[-0.28, 1.02, 0.5], [0.28, 1.02, 0.5]], 0.016, M.red, 7)
 })
 prop('poussette', 'Poussette abandonnée', 0.5, 'w', 'street', (f) => {
   f.sides((s) => {
@@ -447,7 +481,8 @@ prop('barriere-police', 'Barrière de police', 1.2, 'w', 'street rescue', (f) =>
   f.tube([[-1.05, 0.26, 0], [1.05, 0.26, 0]], 0.016, M.steel, 6)
   for (let i = 1; i < 15; i++) f.tube([[-1.05 + i * 0.14, 0.26, 0], [-1.05 + i * 0.14, 1.1, 0]], 0.008, M.steel, 4)
   f.sides((s) => f.box(s * 0.85, 0.05, 0, 0.05, 0.03, 0.62, M.steel))
-  f.box(0, 0.78, -0.025, 0.9, 0.2, 0.01, M.blue)
+  f.box(0, 0.72, -0.022, 1.0, 0.24, 0.008, M.blue, { r: 0 })
+  f.text('POLICE', 0, 0.72, -0.029, 0.14, M.white, { yaw: PI })
 })
 prop('barriere-route', 'Barrière de chantier lumineuse', 1.1, 'w', 'road street work', (f) => {
   f.sides((s) => {
@@ -462,6 +497,11 @@ prop('barriere-route', 'Barrière de chantier lumineuse', 1.1, 'w', 'road street
 })
 prop('glissiere-beton', 'Séparateur en béton', 1.5, 'w', 'road street work', (f) => {
   f.loft(steps(-1.45, 1.45, 1).map((x) => [[x, 0, -0.3], [x, 0, 0.3], [x, 0.16, 0.3], [x, 0.36, 0.17], [x, 0.88, 0.1], [x, 0.88, -0.1], [x, 0.36, -0.17], [x, 0.16, -0.3]]), M.concrete, { crease: 20 })
+  f.sides((s) => {
+    f.box(s * 1.44, 0.46, 0, 0.03, 0.5, 0.09, M.seal)
+    for (const z of [-0.301, 0.301]) f.box(s * 0.75, 0.06, z, 0.5, 0.1, 0.012, M.black, { r: 0 })
+    f.tube([[s * 0.9 - 0.08, 0.87, 0], [s * 0.9 - 0.05, 0.93, 0], [s * 0.9 + 0.05, 0.93, 0], [s * 0.9 + 0.08, 0.87, 0]], 0.012, M.rust, 5)
+  })
   f.sides((s) => f.box(s * 0.8, 0.5, -0.155, 0.16, 0.08, 0.02, M.amber, { pitch: 0.13 }))
 })
 prop('baliseur-plastique', 'Séparateurs plastiques', 1.5, 'w', 'road street work', (f) => {
@@ -560,21 +600,24 @@ prop('palette-eau', 'Palette de bouteilles d’eau', 0.8, 'w', 'rescue market po
   for (let y = 0; y < 3; y++) for (let x = 0; x < 3; x++) for (let z = 0; z < 2; z++) if (y < 2 || x + z < 3) f.box(-0.38 + x * 0.38, 0.3 + y * 0.28, -0.24 + z * 0.48, 0.36, 0.27, 0.46, x % 2 ? matter(0x9db8c6, 0.2, 0.05) : matter(0xaec3cc, 0.2, 0.05), { r: 0.05 })
 })
 prop('panneau-stop', 'Panneau stop', 0.4, 'w', 'street road', (f) =>
-  signpost(f, 2.35, () => f.at(0, 2.1, -0.04, () => {
-    f.at(0, 0, 0, () => f.spin([[0.36, -0.01], [0.36, 0.01]], M.white, 8, 10), { yaw: PI / 2, roll: 0 })
-    f.at(0, 0, -0.012, () => f.spin([[0.33, -0.01], [0.33, 0.01]], M.red, 8, 10), { yaw: PI / 2 })
-    f.box(0, 0, -0.026, 0.44, 0.12, 0.004, M.white, { r: 0 })
-  }, { roll: 0.05 })))
+  signpost(f, 2.95, () => f.at(0, 2.6, -0.045, () => {
+    const q = 0.4 / Math.cos(PI / 8)
+    for (const [r, z, m] of [[q, 0, M.white], [q - 0.022, -0.008, M.red]]) f.at(0, 0, z, () => f.at(0, 0, 0, () => f.spin([[0.001, -0.006], [r, -0.006], [r, 0.006], [0.001, 0.006]], m, 8, 10), { yaw: PI / 2 }), { roll: PI / 8 })
+    f.text('STOP', 0, 0, -0.017, 0.27, M.white, { yaw: PI, bold: 0.17, slim: 0.62 })
+    f.box(0, 0.12, 0.03, 0.09, 0.05, 0.05, M.steel)
+  }, { roll: 0.03 })))
 prop('panneau-sens', 'Panneau sens interdit', 0.35, 'eu af jp', 'street', (f) =>
-  signpost(f, 2.4, () => f.at(0, 2.12, -0.04, () => {
+  signpost(f, 2.75, () => f.at(0, 2.42, -0.04, () => {
     f.at(0, 0, 0, () => f.spin([[0.32, -0.01], [0.32, 0.01]], M.red, 22), { yaw: PI / 2 })
     f.box(0, 0, -0.014, 0.44, 0.1, 0.008, M.white)
   })))
 prop('panneau-route', 'Panneau directionnel', 0.9, 'w', 'road', (f) => {
   f.sides((s) => f.tube([[s * 0.7, 0, 0], [s * 0.7, 2.6, 0]], 0.04, M.steel, 8))
   f.box(0, 2.1, -0.05, 2.0, 0.95, 0.03, M.green, { r: 0.02 })
-  for (const [y, w] of [[2.35, 1.1], [2.1, 1.4], [1.85, 0.8]]) f.box(-0.3 + w * 0.2, y, -0.068, w, 0.09, 0.004, M.white, { r: 0 })
-  f.sides((s) => f.box(0.72, 2.1 + s * 0.06, -0.068, 0.24, 0.04, 0.004, M.white, { roll: s * 0.7, r: 0 }))
+  f.box(0, 2.1, -0.064, 1.94, 0.89, 0.006, M.white, { r: 0.02 })
+  f.box(0, 2.1, -0.067, 1.9, 0.85, 0.006, M.green, { r: 0.02 })
+  for (const [t, y] of [['CENTRE', 2.36], ['PORT', 2.1], ['GARE', 1.84]]) f.text(t, 0.28, y, -0.072, 0.15, M.white, { yaw: PI })
+  f.sides((s) => f.box(-0.72, 2.1 + s * 0.06, -0.072, 0.24, 0.04, 0.004, M.white, { roll: s * 0.7, r: 0 }))
 })
 prop('borne-km', 'Borne kilométrique', 0.25, 'eu af as', 'road', (f) => {
   f.hull([[-0.1, 1], [0.1, 1]].map(([z]) => [z, [[0, 0], [0.19, 0], [0.19, 0.45], [0.15, 0.58], [0.08, 0.66], [0, 0.68]]]), M.white, { crease: 50 })
@@ -732,7 +775,7 @@ prop('brouette', 'Brouette', 0.85, 'w', 'work farm', (f) => {
   f.loft([[0.36, 0.2, 0.3], [0.64, 0.33, 0.48]].map(([y, w, d]) => [[-w, y, -d], [w, y, -d], [w, y, d], [-w, y, d]]), M.green, { crease: 20 })
   f.box(0, 0.62, 0, 0.58, 0.05, 0.86, M.soil)
   f.at(0, 0.19, -0.58, () => f.spin([[0.19, -0.04], [0.19, 0.04]], M.rubber, 14))
-  f.sides((s) => f.tube([[s * 0.06, 0.19, -0.58], [s * 0.2, 0.34, -0.1], [s * 0.28, 0.6, 0.85]], 0.018, M.iron, 6))
+  f.sides((s) => f.tube([[s * 0.06, 0.19, -0.58], [s * 0.2, 0.34, -0.1], [s * 0.28, 0.6, 0.68]], 0.018, M.iron, 6))
   f.sides((s) => f.tube([[s * 0.22, 0.36, 0.25], [s * 0.24, 0, 0.34]], 0.016, M.iron, 6))
 })
 prop('conteneur', 'Conteneur de vingt pieds', 3.2, 'w', 'port', (f) => container(f, 0, 0, 0, 2.44, 2.59, 6.06, M.rust))
@@ -921,18 +964,67 @@ export function forgeProp(p, fine = true) {
 }
 // Formes réglées sur l'empreinte exacte d'un obstacle de carte.
 const coat = matter(0xffffff, 0.62, 0.12, 1)
+// Un gros volume de fret n'est pas un cube de bois : rangée de palettes au
+// format 1,2 × 0,8, chargées de caisses clouées, de cartons filmés ou d'une
+// caisse d'export à skis. L'empreinte reste exactement celle demandée.
+function freight(f, x, y, z, w, h, d, seed) {
+  if (w < 1.05 || h < 0.75 || d < 0.7) return crate(f, x, y, z, w, h, d)
+  const nx = Math.max(1, Math.round(w / 1.25)),
+    nz = Math.max(1, Math.round(d / 1.05)),
+    cw = w / nx,
+    cd = d / nz
+  for (let i = 0; i < nx; i++)
+    for (let j = 0; j < nz; j++) {
+      const cx = x + ((i + 0.5) / nx - 0.5) * w,
+        cz = z + ((j + 0.5) / nz - 0.5) * d,
+        kind = (seed + i * 2 + j) % 3
+      const a = cw - 0.02,
+        b = cd - 0.02
+      // Palette aux cotes de la case.
+      f.sides((s) => f.box(cx, y + 0.061, cz + s * (b / 2 - 0.05), a, 0.078, 0.1, M.wood))
+      f.box(cx, y + 0.061, cz, a, 0.078, 0.1, M.wood)
+      const m = f.fine ? 5 : 1
+      for (let k = 0; k < m; k++) f.box(cx + ((k + 0.5) / m - 0.5) * a, y + 0.122, cz, (a / m) * (f.fine ? 0.76 : 1), 0.022, b, M.plank, { r: 0 })
+      const base = y + 0.134,
+        room = h - 0.134
+      if (kind === 0) {
+        // Caisses clouées, deux ou trois niveaux.
+        const n = Math.max(1, Math.round(room / 0.8))
+        for (let k = 0; k < n; k++) crate(f, cx + (k % 2) * 0.02, base + (k * room) / n, cz, a - 0.04 - (k % 2) * 0.05, room / n, b - 0.04, k % 2 ? M.wood : M.plank)
+      } else if (kind === 1) {
+        // Cartons croisés sous film, cerclage et coin de carton.
+        const n = Math.max(2, Math.round(room / 0.4)),
+          t = room / n
+        for (let k = 0; k < n; k++)
+          for (const [p, q] of f.fine ? [[-1, -1], [1, -1], [-1, 1], [1, 1]] : [[0, 0]]) {
+            const u = f.fine ? a / 2 - 0.02 : a - 0.03,
+              v = f.fine ? b / 2 - 0.02 : b - 0.03
+            f.box(cx + (p * (a - 0.03)) / 4, base + (k + 0.5) * t, cz + (q * (b - 0.03)) / 4, u, t - 0.008, v, (k + p + q) % 4 ? CARTON : KRAFT, { r: 0.008 })
+            if (f.fine && q) f.box(cx + (p * (a - 0.03)) / 4, base + (k + 0.5) * t, cz + q * (b / 2 - 0.012), 0.055, t - 0.02, 0.004, M.cream, { r: 0 })
+          }
+        f.sides((s) => {
+          f.box(cx + s * a * 0.28, base + room / 2, cz, 0.018, room + 0.004, b + 0.006, M.black, { r: 0 })
+          for (const q of [-1, 1]) f.box(cx + s * (a / 2 - 0.02), base + room / 2, cz + q * (b / 2 - 0.02), 0.045, room, 0.045, KRAFT, { r: 0 })
+        })
+      } else {
+        // Bâche tendue sur la charge, sangles à cliquet.
+        const r = Math.min(0.12, room * 0.15)
+        f.at(cx, 0, 0, () => f.hull([[cz - b / 2, 0.97], [cz - b / 2 + 0.05, 1], [cz + b / 2 - 0.05, 1], [cz + b / 2, 0.97]].map(([q, k]) => [q, [[0, base], [(a / 2) * k, base], [(a / 2 - 0.03) * k, base + room * 0.5], [(a / 2 - 0.02) * k, base + room - r], [(a / 2 - r) * k, base + room - 0.01], [0, base + room]]]), seed % 2 ? M.olive : M.canvas, { crease: 40 }))
+        for (const t of [-0.28, 0.28]) {
+          f.sides((s) => f.box(cx + s * (a / 2 - 0.006), base + room * 0.48, cz + t * b, 0.014, room * 0.94, 0.05, M.orange, { r: 0 }))
+          f.box(cx, base + room + 0.001, cz + t * b, a - r, 0.012, 0.05, M.orange, { r: 0 })
+        }
+      }
+    }
+}
+const CARTON = matter(0xa07a4e, 0.88)
+const KRAFT = matter(0x8a6840, 0.9)
 const shapes = {
   cargo: (f, [w, h, d]) => container(f, 0, 0, 0, w, h, d, coat),
-  crate: (f, [w, h, d]) => crate(f, 0, 0, 0, w, h, d),
-  // Charge bâchée et cerclée, sur palettes.
+  crate: (f, [w, h, d]) => freight(f, 0, 0, 0, w, h, d, Math.round(w * 7 + d * 3 + h)),
   boxes(f, [w, h, d]) {
     const n = Math.max(1, Math.round(w / 1.25))
-    for (let i = 0; i < n; i++) {
-      const x = ((i + 0.5) / n - 0.5) * w,
-        low = h * (i % 2 ? 0.58 : 1)
-      crate(f, x, 0, 0, w / n - 0.05, low, d - 0.04)
-      if (low < h) crate(f, x, low, 0, w / n - 0.12, h - low, d * 0.72)
-    }
+    for (let i = 0; i < n; i++) freight(f, ((i + 0.5) / n - 0.5) * w, 0, 0, w / n - 0.04, i % 2 ? h * 0.86 : h, d, i + 1)
   },
   // Séparateur en béton du port, avec bande et anneaux de levage.
   divider(f, [w, h, d]) {

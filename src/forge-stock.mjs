@@ -4,6 +4,59 @@ import { forgeVehicle } from './motor-bodies.mjs'
 import { vehicleById } from './motor-catalog.mjs'
 import { forgeProp, forgeShape, propById } from './prop-catalog.mjs'
 
+// Habitacle calculé derrière chaque vitre de véhicule : le rayon du regard
+// traverse la vitre, rencontre sièges, volant, planche de bord ou montants,
+// sinon ressort par la vitre d'en face. Aucun triangle, aucun appel de rendu.
+// c : dossier avant en z, ceinture de caisse, pavillon. q : demi-largeur
+// (négative si cloison pleine derrière), fond, pas des rangées (signe : volant).
+const CABIN = `
+float hitBox(vec3 p,vec3 d,vec3 c,vec3 h,out vec3 n){
+  vec3 m=1./d,k=abs(m)*h,q=m*(p-c),a=-q-k,b=k-q;
+  float s=max(max(a.x,a.y),a.z),e=min(min(b.x,b.y),b.z);
+  n=-sign(d)*step(a.yzx,a)*step(a.zxy,a);
+  return s>e||e<0.?1e4:max(s,0.);
+}
+vec3 cabin(vec3 p,vec3 d,vec3 c,vec3 q,float seed){
+  d+=vec3(1e-5);
+  float hw=abs(q.x),pitch=abs(q.z),big=step(.95,hw);
+  vec3 lo=vec3(-hw,c.y-.8,c.x-1.3),hi=vec3(hw,c.z-.05,q.y);
+  p=clamp(p,lo,hi);
+  vec3 w=(mix(lo,hi,step(0.,d))-p)/d,n;
+  float t=min(w.x,min(w.y,w.z)),k;
+  vec3 h=p+d*t,col;
+  vec3 sky=mix(vec3(.10,.10,.095),vec3(.27,.31,.35),smoothstep(-.12,.3,d.y));
+  bool above=h.y>c.y+.03&&h.y<c.z-.13;
+  if(t==w.y)col=d.y>0.?vec3(.17,.165,.15):vec3(.012);
+  else if(t==w.x){
+    float post=min(abs(h.z-c.x+.08),abs(h.z-c.x-pitch+.05));
+    col=above&&post>.06?sky:vec3(.03,.029,.027);
+  }else col=d.z>0.&&q.x<0.?vec3(.05,.05,.048):above?sky:vec3(.022);
+  k=hitBox(p,d,vec3(0.,c.y-.34,c.x-1.12),vec3(hw,.37,.34),n);
+  if(k<t){t=k;col=vec3(.022+.03*max(n.y,0.)+.012*max(n.z,0.));}
+  float across=big>0.?hw*.56:hw-.35,wide=big>0.&&q.x>0.?.42:.25;
+  vec3 cloth=mix(vec3(.045,.045,.048),mix(vec3(.088,.078,.063),vec3(.055,.06,.07),step(.5,fract(seed*17.))),step(.45,seed));
+  float first=(p.z-c.x)/pitch;
+  float row=clamp(d.z>0.?ceil(first):floor(first),0.,40.);
+  for(int i=0;i<4;i++){
+    float z=c.x+row*pitch;
+    if(z>q.y-.06||row<0.)break;
+    for(float s=-1.;s<2.;s+=2.){
+      k=hitBox(p,d,vec3(s*across,c.y-.24,z),vec3(wide,.33,.065),n);
+      if(k<t){t=k;col=cloth*(.55+.5*max(n.y,0.)+.35*abs(n.z)+.35*smoothstep(-.4,.1,p.y+d.y*k-c.y));}
+      k=hitBox(p,d,vec3(s*across,c.y+.19,z+.02),vec3(wide*.46,.07,.04),n);
+      if(k<t){t=k;col=cloth*(.8+.5*max(n.y,0.)+.2*abs(n.z));}
+    }
+    row+=d.z>0.?1.:-1.;
+  }
+  // Volant : un anneau et deux branches dans un plan incliné.
+  vec3 o=vec3(-sign(q.z)*across,c.y+.02,c.x-.62),a=vec3(0.,.42,.907);
+  k=dot(o-p,a)/dot(d,a);
+  vec3 g=p+d*k-o;
+  float r=length(g);
+  if(k>0.&&k<t&&(abs(r-.172)<.017||(r<.17&&(abs(g.y+.02)<.016||r<.05))))col=vec3(.012);
+  return col;
+}
+`
 // Un seul matériau pour tout ce qui sort de la forge. Couleur, rugosité,
 // métal, peinture et lueur viennent des sommets ; saleté, rouille, coulures
 // et poussière viennent du bruit, décalé pour chaque exemplaire.
@@ -26,12 +79,13 @@ export function forgeMaterial(economy = false, hurt = false) {
     if (hurt) Object.assign(shader.uniforms, { scorch, panes, hit, paint })
     shader.vertexShader =
       (hurt ? 'uniform vec4 hit;\nuniform vec4 scorch;\nuniform vec3 paint;\n' : '') +
-      'attribute vec4 finish;\nvarying vec4 vFinish;\nvarying vec3 vSpot;\nvarying vec3 vUp;\nvarying float vSeed;\n' +
+      'attribute vec4 finish;\nvarying vec3 vEye;\nvarying vec4 vFinish;\nvarying vec3 vSpot;\nvarying vec3 vUp;\nvarying float vSeed;\n' +
       shader.vertexShader
         .replace(
           '#include <color_vertex>',
           `#include <color_vertex>
           vColor.rgb=mix(color.rgb,vColor.rgb${hurt ? '*paint' : ''},finish.z);
+          if(finish.x<.045)vColor.rgb=color.rgb;
           vFinish=finish;
           vUp=normal;
           vSpot=position;
@@ -42,7 +96,15 @@ export function forgeMaterial(economy = false, hurt = false) {
           `#include <begin_vertex>
           #ifdef USE_BATCHING
             vSeed=fract(dot(batchingMatrix[3].xz,vec2(.137,.291)));
-          #endif${
+          #endif
+          vEye=vec3(0.);
+          if(finish.x<.045){
+            mat4 pose=modelMatrix;
+            #ifdef USE_BATCHING
+              pose=modelMatrix*batchingMatrix;
+            #endif
+            vEye=(inverse(pose)*vec4(cameraPosition,1.)).xyz;
+          }${
             hurt
               ? `
           float dent=1.-smoothstep(0.,.44,distance(position,hit.xyz));
@@ -53,22 +115,30 @@ export function forgeMaterial(economy = false, hurt = false) {
         )
     shader.fragmentShader =
       (hurt ? 'uniform vec4 hit;\nuniform vec4 scorch;\nuniform float panes;\n' : '') +
-      'uniform sampler2D grime;\nuniform float wear;\nvarying vec4 vFinish;\nvarying vec3 vSpot;\nvarying vec3 vUp;\nvarying float vSeed;\n' +
+      'uniform sampler2D grime;\nuniform float wear;\nvarying vec3 vEye;\nvarying vec4 vFinish;\nvarying vec3 vSpot;\nvarying vec3 vUp;\nvarying float vSeed;\n' +
+      (economy ? '' : CABIN) +
       shader.fragmentShader
         .replace(
           '#include <color_fragment>',
           `#include <color_fragment>
+          // Une vitre d'habitacle range ses cotes dans la couleur et la finition.
+          // Vitre mince : trois points sur quatre laissent voir derrière, sans tri ni second lot.
+          if(vFinish.y<-.5&&vFinish.x>.045&&mod(floor(gl_FragCoord.x),2.)+mod(floor(gl_FragCoord.y),2.)>.5)discard;
+          bool cab=vFinish.x<.045;
+          vec4 fin=cab?vec4(.05,0.,0.,0.):max(vFinish,0.);
+          vec3 inside=${economy ? 'vec3(.018,.022,.026)' : 'cab?cabin(vSpot,normalize(vSpot-vEye),vColor.rgb,vFinish.yzw,vSeed):vec3(0.)'};
+          if(cab)diffuseColor.rgb=inside*vec3(.66,.74,.72);
           vec3 face=abs(normalize(vUp));
           vec2 flatSpot=face.y>.6?vSpot.xz:(face.x>face.z?vSpot.zy:vSpot.xy);
           vec3 broad=texture2D(grime,flatSpot*.17+vSeed).rgb;
           vec3 fineGrain=texture2D(grime,flatSpot*vec2(.9,.55)+vSeed*3.).rgb;
-          float glassy=step(vFinish.x,.07);
+          float glassy=step(fin.x,.07);
           // Boue en bas de caisse, poussière sur les dessus, coulures sur les flancs.
-          float mud=(1.-smoothstep(.05,.85,vSpot.y+broad.r*.7-.15))*(.15+.75*fineGrain.g)*(1.-.45*vFinish.y);
+          float mud=(1.-smoothstep(.05,.85,vSpot.y+broad.r*.7-.15))*(.15+.75*fineGrain.g)*(1.-.45*fin.y);
           float dust=smoothstep(.55,1.,vUp.y)*(.25+.55*broad.g)*(1.-glassy*.65);
           float runs=texture2D(grime,vec2(flatSpot.x*1.7+vSeed,flatSpot.y*.09)).g*(1.-face.y);
           float age=wear*(.45+.75*fract(vSeed*7.31));
-          float rust=vFinish.z*smoothstep(.63,.74,broad.r*.55+fineGrain.b*.35+(.25-.25*smoothstep(.1,.8,vSpot.y)))*age;
+          float rust=fin.z*smoothstep(.67,.8,broad.r*.55+fineGrain.b*.35+(.25-.25*smoothstep(.1,.8,vSpot.y)))*age;
           diffuseColor.rgb*=1.-.28*smoothstep(.45,.8,runs)*age*(1.-glassy*.5);
           diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.13,.052,.021)*(.6+fineGrain.r),clamp(rust,0.,.9));
           diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.19,.165,.13),dust*.5*age);
@@ -79,8 +149,13 @@ export function forgeMaterial(economy = false, hurt = false) {
           // Mêmes vitres que le calcul des tirs : quatre côtés, pare-brise, lunette.
           float pane=abs(vUp.x)>.6?step(0.,vSpot.x)+2.*step(.47,vSpot.z):4.+step(0.,vSpot.z);
           if(glassy>.5&&vSpot.y>.9&&mod(floor(panes/exp2(pane)),2.)>.5){
-            if(fineGrain.b+broad.g*.5>.55)discard;
-            diffuseColor.rgb=vec3(.39,.55,.6);
+            // Vitre brisée : on voit l'intérieur sans reflet, des éclats restent.
+            if(fineGrain.b+broad.g*.5>.5){
+              if(!cab)discard;
+              diffuseColor.rgb=inside*1.15;
+              glassy=0.;
+              fin.x=.95;
+            }else{diffuseColor.rgb=vec3(.17,.21,.21)+.1*fineGrain.r;fin.x=.5;glassy=0.;}
           }
           float heat=max(scorch.x,max(scorch.y*smoothstep(scorch.w*.3,scorch.w,-vSpot.z),scorch.z*smoothstep(scorch.w*.35,scorch.w,vSpot.z)));
           heat*=.72+.5*broad.r;
@@ -93,13 +168,13 @@ export function forgeMaterial(economy = false, hurt = false) {
         )
         .replace(
           '#include <emissivemap_fragment>',
-          '#include <emissivemap_fragment>\ntotalEmissiveRadiance+=diffuseColor.rgb*vFinish.w*1.6;',
+          '#include <emissivemap_fragment>\ntotalEmissiveRadiance+=diffuseColor.rgb*fin.w*1.6;',
         )
-        .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=mix(vFinish.x,.94,soiled);')
-        .replace('#include <metalnessmap_fragment>', 'float metalnessFactor=vFinish.y*(1.-soiled);')
+        .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=mix(fin.x,.94,soiled);')
+        .replace('#include <metalnessmap_fragment>', 'float metalnessFactor=fin.y*(1.-soiled);')
         .replace(
           '#include <aomap_fragment>',
-          '#include <aomap_fragment>\nreflectedLight.indirectSpecular*=1.+(glassy*3.4+vFinish.z*.8)*(1.-soiled);',
+          '#include <aomap_fragment>\nreflectedLight.indirectSpecular*=1.+(glassy*3.4+fin.z*.8)*(1.-soiled);',
         )
   }
   material.customProgramCacheKey = () => 'forge' + economy + hurt

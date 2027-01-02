@@ -19,6 +19,79 @@ const SHAPES = {
   bubble: { cowl: 0.22, front: 0.37, back: 0.68, rear: 0.965, hood: 0.6, belt: 0.58, nose: 0.44 },
 }
 
+// Vitre d'habitacle : ses sept nombres sont les cotes de l'intérieur, lues par
+// le matériau de forge-stock. `wall` : cloison pleine derrière les sièges.
+const pane = (seat, belt, roof, half, rear, pitch, { wall, right } = {}) => [seat, belt, roof, 0.03, wall ? -half : half, rear, right ? -pitch : pitch]
+const righty = (o) => o.narrow || ['jp', 'oc'].includes(o.where?.[0]) || o.deck2 || o.id === 'taxi-noir'
+// Cuve ouverte vers le ciel : benne de pick-up, habitacle décapoté.
+function tub(f, hull, x, z0, z1, top, floor, mat) {
+  const plan = [[-x, z0], [x, z0], [x, z1], [-x, z1]]
+  f.cut(hull, 'y+', plan, floor + (top - floor) * 0.6)
+  const P = [],
+    N = [],
+    I = []
+  plan.forEach(([a, b], i) => {
+    const [c, d] = plan[(i + 1) % 4],
+      k = P.length / 3
+    P.push(a, top, b, c, top, d, c, floor, d, a, floor, b)
+    for (let j = 0; j < 4; j++) N.push([0, -1, 0, 1][i], 0, [1, 0, -1, 0][i])
+    I.push(k, k + 1, k + 2, k, k + 2, k + 3)
+  })
+  const k = P.length / 3
+  for (const [a, b] of plan) {
+    P.push(a, floor, b)
+    N.push(0, 1, 0)
+  }
+  I.push(k, k + 1, k + 2, k, k + 2, k + 3)
+  f.sheet(P, N, I, mat)
+}
+// Abscisse du flanc à une hauteur donnée, lue sur une demi-section.
+const flankOf = (half, y) => {
+  for (let i = 3; i < half.length; i++)
+    if (half[i][1] >= y) {
+      const [[x, a], [u, b]] = [half[i - 1], half[i]]
+      return x + (u - x) * Math.max(0, (y - a) / (b - a || 1))
+    }
+  return half.at(-3)[0]
+}
+// Passage de roue : la coque est vraiment ouverte, doublée d'une joue sombre et
+// bordée d'une lèvre. La roue y tourne au lieu de traverser la tôle.
+function well(f, hull, z, y, r, flank, half, lip, sill = 0.2) {
+  const n = f.fine ? 12 : 6,
+    deep = half - 0.4
+  const arc = steps(0, Math.PI, n).map((a) => [z + Math.cos(a) * r, y + Math.sin(a) * r, -Math.cos(a), -Math.sin(a)])
+  const rim = [[z + r, sill, -1, 0], ...arc.filter(([, v]) => v > sill), [z - r, sill, 1, 0]]
+  both((axis, s) => {
+    f.cut(hull, axis, rim.map(([u, v]) => [u, v === sill ? -0.2 : v]), half * 0.5)
+    const P = [],
+      N = [],
+      I = []
+    rim.forEach(([u, v, a, b], i) => {
+      P.push(s * (flank(u, v) - 0.004), v, u, s * deep, v, u)
+      N.push(0, b, a, 0, b, a)
+      if (i) I.push(i * 2 - 2, i * 2 - 1, i * 2 + 1, i * 2 - 2, i * 2 + 1, i * 2)
+    })
+    const k = P.length / 3
+    for (const [u, v] of rim) {
+      P.push(s * deep, v, u)
+      N.push(s, 0, 0)
+    }
+    for (let i = 2; i < rim.length; i++) I.push(k, k + i - 1, k + i)
+    f.sheet(P, N, I, M.seal)
+    if (!f.fine) return
+    const Q = [],
+      O = [],
+      J = []
+    const wide = lip ? 0.055 : 0.022
+    arc.forEach(([u, v, a, b], i) => {
+      const [uu, vv] = [u - a * wide, v - b * wide]
+      Q.push(s * (flank(u, v) - 0.01), v, u, s * (flank(u, v) + 0.014), v, u, s * (flank(uu, vv) + (lip ? 0.012 : 0.003)), vv, uu)
+      O.push(s * 0.3, b, a, s, 0, 0, s * 0.8, -b * 0.6, -a * 0.6)
+      if (i) for (const c of [0, 1]) J.push(i * 3 - 3 + c, i * 3 - 2 + c, i * 3 + 1 + c, i * 3 - 3 + c, i * 3 + 1 + c, i * 3 + c)
+    })
+    f.sheet(Q, O, J, lip ?? M.paint)
+  })
+}
 const glass = (f, hull, axis, poly, seal = 0.018) => {
   const c = poly.reduce((a, p) => [a[0] + p[0] / poly.length, a[1] + p[1] / poly.length], [0, 0])
   if (f.fine)
@@ -32,26 +105,36 @@ const glass = (f, hull, axis, poly, seal = 0.018) => {
       M.seal,
       0.003,
     )
-  f.decal(hull, axis, poly, M.glass, f.fine ? 0.006 : 0.01)
+  f.decal(hull, axis, poly, f.pane ?? M.glass, f.fine ? 0.006 : 0.01)
 }
 const both = (fn) => {
   fn('x+', 1)
   fn('x-', -1)
 }
-function arches(f, hull, z, y, r, trim) {
-  both((axis) => {
-    f.disc(hull, axis, z, y, r * 1.13, M.seal, 0.0055, 22)
-    if (!f.fine || !trim) return
-    const n = 12
-    for (let i = 0; i < n; i++) {
-      const [a, b] = [(i / n) * Math.PI, ((i + 1) / n) * Math.PI]
-      const at = (k, q) => [z + Math.cos(q) * r * k, y + Math.sin(q) * r * k]
-      f.decal(hull, axis, [at(1.1, a), at(1.24, a), at(1.24, b), at(1.1, b)], trim, 0.014)
-    }
-  })
+// Inscription peinte sur les deux flancs.
+function badge(f, o, flank, z, y, h) {
+  f.sides((s) => f.text(o.word, s * (Math.max(flank(z, y), flank(z, y + h / 2), flank(z, y - h / 2)) + 0.008), y, z, h, o.ink ?? M.black, { yaw: (s * Math.PI) / 2, bold: 0.2 }))
 }
-function plate(f, hull, axis, y, w = 0.5, h = 0.11, mat = M.plate) {
-  f.rect(hull, axis, -w / 2, y - h / 2, w / 2, y + h / 2, mat, 0.01)
+// Immatriculations fictives, propres à chaque modèle, au format de sa région.
+const PLATE = 'ABCDEFGHJKLMNPRSTVWXYZ'
+function serial(o) {
+  let n = 7
+  for (const c of o.id ?? '') n = (Math.imul(n, 31) + c.charCodeAt(0)) >>> 0
+  const L = (k) => PLATE[(n >>> k) % PLATE.length],
+    d = String(100 + (n % 900))
+  return o.narrow ? `${d.slice(1)}-${10 + ((n >>> 9) % 90)}` : o.where?.[0] === 'na' ? L(3) + L(8) + L(13) + ' ' + d + ((n >>> 7) % 10) : L(3) + L(8) + '-' + d + '-' + L(13) + L(18)
+}
+// `z` : face de la coque au droit de la plaque, tournée vers l'avant (-1) ou l'arrière.
+function plate(f, y, z, s, o = {}, pitch = 0) {
+  const na = o.where?.[0] === 'na',
+    [w, h] = o.narrow ? [0.33, 0.165] : na ? [0.305, 0.152] : [0.52, 0.11]
+  f.at(0, y, z + s * 0.012, () => {
+    f.box(0, 0, -0.008, w + 0.02, h + 0.02, 0.012, M.black, { r: 0 })
+    f.box(0, 0, 0, w, h, 0.008, M.plate, { r: 0 })
+    if (!f.fine) return
+    if (!na && !o.narrow) for (const k of [-1, 1]) f.box(k * 0.24, 0, 0.0005, 0.038, h, 0.009, M.blue, { r: 0 })
+    f.text(serial(o), 0, o.narrow ? -0.02 : 0, 0.0062, o.narrow ? 0.085 : na ? 0.07 : 0.074, M.black, { slim: na ? 0.68 : 0.72 })
+  }, { yaw: s < 0 ? Math.PI : 0, pitch })
 }
 function handles(f, x, y, zs, mat) {
   if (!f.fine) return
@@ -68,8 +151,8 @@ function mirror(f, x, y, z, big = 1, mat = M.paint) {
       if (f.fine) f.box(s * u, y + 0.1, z + 0.048, 0.16, 0.36, 0.008, M.chrome)
       return
     }
-    f.ball(s * u, y, z, 0.1 * big, 0.068 * big, 0.06 * big, mat, 10)
-    if (f.fine) f.box(s * u, y, z + 0.05 * big, 0.15 * big, 0.09 * big, 0.014, M.chrome)
+    f.box(s * u, y, z, 0.19 * big, 0.125 * big, 0.085 * big, mat, { r: 0.034, yaw: -s * 0.12 })
+    if (f.fine) f.box(s * u, y, z + 0.043 * big, 0.155 * big, 0.092 * big, 0.008, M.chrome, { r: 0, yaw: -s * 0.12 })
   })
 }
 function lightbar(f, y, z, w, left = M.blue, right = left) {
@@ -109,7 +192,9 @@ export function car(f, o) {
     [at(Math.min(s.rear, 0.97)), deck],
     [at(1), deck - (s.rear < 0.95 && !bed ? 0.06 : 0.01)],
   ]
-  const round = 0.17 * (1 - square * 0.55)
+  const round = 0.27 * (1 - square * 0.5)
+  // Arête du bouclier : au-dessus, calandre et malle sont en retrait.
+  const ledge = lo + (nose - lo) * 0.56
   const plan = (z) => {
     const t = Math.min(z - front, L / 2 - z)
     const u = Math.max(0, 1 - t / (L * 0.2))
@@ -119,28 +204,38 @@ export function car(f, o) {
   const ring = (z) => {
     const t = Math.min(z - front, L / 2 - z)
     const k = t < round ? Math.sqrt(Math.max(0, 1 - (1 - t / round) ** 2)) : 1
-    const w = plan(z) - 0.1 * (1 - k)
+    const w = plan(z) - 0.16 * (1 - square * 0.5) * (1 - k)
     const h = along(top, z) - 0.13 * (1 - k)
     const b = lo + 0.1 * (1 - k) + (t < 0.5 ? 0.05 * (1 - t / 0.5) : 0)
     const g = h - b
     const flare = (o.flare ?? 0.022) * bulge(z)
     const e = square * 0.03
+    const fore = Math.max(0, 1 - (z - front) / 0.5),
+      aft = Math.max(0, 1 - (L / 2 - z) / 0.5)
+    const cut = Math.min(Math.max(ledge, b + g * 0.42), b + g * 0.5)
+    const lean = ([x, y]) => {
+      const up = y > cut + 0.01 ? 0.026 + 0.075 * (1 - square * 0.8) * Math.min(1, (y - cut) / (nose - lo)) : y < b + 0.05 ? 0.03 : 0
+      return [x, y, up * fore - up * 0.8 * aft]
+    }
     return [
       [0, b],
-      [w * 0.82, b],
+      [w * 0.62, b],
       [w - 0.06 + e, b + 0.02],
       [w - 0.026 + flare, b + g * 0.16],
-      [w - 0.016 + flare, b + g * 0.36],
-      [w - 0.02 + e * 0.5 + flare * 0.8, b + g * 0.56],
+      [w - 0.014 + flare, b + g * 0.36],
+      [w - 0.016 + flare * 0.9, cut],
+      ...(f.fine ? [[w - 0.02 + flare * 0.9, cut + 0.022]] : []),
+      [w - 0.022 + e * 0.5 + flare * 0.8, b + g * 0.58],
       [w - 0.004 + flare * 0.4, b + g * 0.74],
       [w - 0.008, b + g * 0.82],
       [w - 0.045 + e, b + g * 0.94],
       [w - 0.11 + e * 2, h],
       [w * 0.55, h + 0.022 * k],
       [0, h + 0.034 * k],
-    ]
+    ].map(lean)
   }
-  const ends = f.fine ? [0, 0.012, 0.04, 0.085, round] : [0, 0.05, round]
+  const flank = (z, y) => flankOf(ring(z), y)
+  const ends = f.fine ? [0, 0.008, 0.03, 0.07, 0.13, 0.195, round] : [0, 0.07, round]
   const stations = [
     ...ends.map((d) => front + d),
     ...steps(front + round, L / 2 - round, f.fine ? 24 : 7).slice(1, -1),
@@ -151,11 +246,6 @@ export function car(f, o) {
     M.paint,
     { crease: 38 },
   )
-  const side = (z, y) => {
-    const r = ring(z)
-    for (let i = 2; i < r.length; i++) if (r[i][1] >= y) return r[i][0]
-    return r.at(-3)[0]
-  }
 
   // Habitacle
   const roofW = half * (0.72 + square * 0.13)
@@ -172,6 +262,8 @@ export function car(f, o) {
     z1 = at(s.rear)
   const waist = (z) => Math.min(plan(z) - 0.05 + square * 0.02, half - 0.05)
   let cabin
+  const seat = at(s.front) + 0.46
+  f.pane = pane(seat, belt + 0.02, open ? H + 3 : H, waist(0) - 0.05, o.blind ? seat + 0.3 : at((s.back + s.rear) / 2), 0.86, { wall: o.blind, right: righty(o) })
   if (!open) {
     const n = f.fine ? 5 : 2,
       m = f.fine ? 7 : 3
@@ -214,6 +306,9 @@ export function car(f, o) {
       b = reach(z1, -1) - (s.rear > 0.95 ? 0.1 : 0.05)
     const posts = o.panes ?? (s.back - s.front > 0.42 ? [0.36, 0.72] : s.back - s.front > 0.2 ? [0.47] : [])
     const edges = [a, ...posts.map((t) => a + (b - a) * t), b]
+    // Montants noirs : un seul bandeau sombre court derrière toutes les glaces.
+    if (f.fine && !o.chrome && !o.blind && !['classic', 'bubble', 'offroad'].includes(o.shape))
+      both((axis) => f.decal(cabin, axis, [[a, low - 0.012], [b, low - 0.012], ...steps(a, b, 6).reverse().map((z) => [z, Math.max(low + 0.03, Math.min(H - 0.1, line(z) + 0.012))])], M.seal, 0.0028))
     both((axis) => {
       for (let i = 1; i < edges.length; i++) {
         if (o.blind && i > o.blind) break
@@ -240,22 +335,30 @@ export function car(f, o) {
       zf = at(s.front),
       w = waist(z0) - 0.03
     f.tube([[-w, hood, z0], [-w * 0.86, y - 0.05, zf], [w * 0.86, y - 0.05, zf], [w, hood, z0]], 0.024, M.paint, 8)
-    const pane = f.loft(
+    f.loft(
       [
         [[-w, hood, z0], [w, hood, z0], [w, hood, z0 + 0.012], [-w, hood, z0 + 0.012]],
         [[-w * 0.86, y - 0.06, zf], [w * 0.86, y - 0.06, zf], [w * 0.86, y - 0.06, zf + 0.012], [-w * 0.86, y - 0.06, zf + 0.012]],
       ],
-      M.glass,
+      f.pane,
     )
-    void pane
-    const seat = (x, z) => {
-      f.box(x, deck + 0.02, z, 0.5, 0.14, 0.5, o.seat ?? M.leather, { r: 0.05 })
-      f.box(x, deck + 0.26, z + 0.27, 0.48, 0.5, 0.14, o.seat ?? M.leather, { r: 0.05, pitch: 0.2 })
+    const cloth = o.seat ?? M.leather,
+      tail = at(s.front) + (o.back ? 1.75 : 0.95),
+      base = belt - 0.42
+    tub(f, body, half - 0.17, z0 + 0.34, tail, deck + 0.03, base, M.black)
+    const place = (x, z) => {
+      f.box(x, base + 0.1, z - 0.3, 0.48, 0.16, 0.5, cloth, { r: 0.05 })
+      f.box(x, base + 0.36, z, 0.46, 0.5, 0.12, cloth, { r: 0.05, pitch: 0.2 })
+      f.box(x, base + 0.68, z + 0.07, 0.24, 0.13, 0.08, cloth, { r: 0.03, pitch: 0.2 })
     }
-    f.rect(body, 'y+', -half + 0.16, zf - 0.06, half - 0.16, at(s.rear) - 0.3, M.seal, 0.006)
-    f.sides((k) => seat(k * W * 0.21, at(s.front) + 0.55))
-    if (o.back) f.sides((k) => seat(k * W * 0.21, at(s.front) + 1.35))
-    f.tube([[-0.5, deck + 0.05, zf + 0.16], [-0.38, deck + 0.24, zf + 0.22]], 0.018, M.black, 6)
+    f.sides((k) => place(k * W * 0.2, seat))
+    if (o.back) f.sides((k) => place(k * W * 0.2, seat + 0.8))
+    f.box(0, belt - 0.1, z0 + 0.45, half * 1.6, 0.2, 0.26, M.black, { r: 0.05 })
+    f.at((righty(o) ? 1 : -1) * W * 0.2, belt + 0.02, seat - 0.6, () => {
+      f.tube(steps(0, 2 * Math.PI, 14).map((a) => [Math.cos(a) * 0.175, Math.sin(a) * 0.175, 0]), 0.014, M.seal, 5)
+      f.box(0, 0, 0, 0.34, 0.03, 0.02, M.seal)
+      f.tube([[0, 0, 0], [0, -0.02, -0.25]], 0.025, M.seal, 6)
+    }, { pitch: -0.42 })
     if (open === 'roll')
       for (const z of [at(s.front) + 0.95, L / 2 - 0.5])
         f.tube([[-w, deck, z], [-w * 0.92, y, z], [w * 0.92, y, z], [w, deck, z]], 0.03, M.black, 8)
@@ -265,18 +368,25 @@ export function car(f, o) {
     const a = at(s.rear) + 0.06,
       b = L / 2 - 0.05,
       w = half - 0.13
-    f.rect(body, 'y+', -w, a, w, b - 0.05, M.iron, 0.004)
-    f.sides((k) => f.box(k * (half - 0.07), deck + 0.1, (a + b) / 2, 0.08, 0.22, b - a, M.paint, { r: 0.02 }))
-    f.box(0, deck + 0.1, b - 0.02, W - 0.16, 0.22, 0.06, M.paint)
-    f.box(0, deck + 0.1, a, W - 0.16, 0.22, 0.06, M.paint)
-    if (bed === 'cover') f.box(0, deck + 0.23, (a + b) / 2, W - 0.12, 0.05, b - a, M.black, { r: 0.02 })
+    const floor = Math.max(R * 2 - 0.02, deck - 0.46)
+    if (bed === 'cover') f.box(0, deck + 0.05, (a + b) / 2, W - 0.14, 0.05, b - a, M.black, { r: 0.02 })
+    else {
+      tub(f, body, w - 0.02, a + 0.03, b - 0.05, deck + 0.015, floor, M.iron)
+      f.sides((k) => {
+        f.box(k * (w - 0.03), floor + 0.13, axles[1], 0.3, 0.26, R * 2, M.iron, { r: 0.05 })
+        f.box(k * (half - 0.1), deck + 0.03, (a + b) / 2, 0.07, 0.025, b - a, M.black)
+      })
+      if (f.fine) for (let i = -3; i <= 3; i++) f.box(i * w * 0.2, floor + 0.008, (a + b) / 2, 0.05, 0.014, b - a - 0.12, M.black, { r: 0 })
+    }
     if (bed === 'load')
-      for (const [x, z, h] of [[-0.35, a + 0.5, 0.42], [0.32, a + 0.42, 0.3], [0.1, b - 0.5, 0.36]])
-        f.box(x, deck + h / 2, z, 0.55, h, 0.5, M.plank, { yaw: x })
+      for (const [x, z, h] of [[-0.3, a + 0.5, 0.5], [0.3, a + 0.45, 0.36], [0.08, b - 0.55, 0.42]])
+        f.box(x, floor + 0.02 + h / 2, z, 0.52, h, 0.5, M.plank, { yaw: x * 0.4 })
   }
 
-  for (const z of axles) arches(f, body, z, R, R, o.trim)
-  for (const z of axles) f.sides((k) => f.wheel(k * (plan(z) - 0.002 + (o.flare ?? 0.022) - (o.tyre ?? 0.21) / 2), R, z, R, o.tyre ?? 0.21, o.rim ?? 'alloy'))
+  const tyre = o.tyre ?? 0.21
+  // Sur une caisse basse, l'arche s'arrête sous le galbe de l'aile.
+  for (const z of axles) well(f, body, z, R + 0.01, Math.min(R * 1.14, along(top, z) - R - 0.05), flank, half, o.trim, lo + 0.06)
+  for (const z of axles) f.sides((k) => f.wheel(k * (flank(z, R) - 0.018 - tyre / 2), R, z, R, tyre, o.rim ?? 'alloy'))
 
   // Face avant
   const noseY = along(top, front + 0.06)
@@ -284,41 +394,101 @@ export function car(f, o) {
   const grille = o.grille ?? 'wide'
   const w = plan(front) - 0.04
   const ly = lo + (noseY - lo) * 0.72
-  f.decal(body, 'z-', [[-w * 0.62, lo + 0.05], [w * 0.62, lo + 0.05], [w * 0.52, lo + 0.19], [-w * 0.52, lo + 0.19]], M.seal, 0.005)
+  // Prise d'air basse, grille et antibrouillards
+  f.decal(body, 'z-', [[-w * 0.6, lo + 0.06], [w * 0.6, lo + 0.06], [w * 0.5, lo + 0.16], [-w * 0.5, lo + 0.16]], M.seal, 0.005)
+  const wrap = front + 0.3 * (1 - square * 0.4)
   f.sides((k) => {
+    const dz = (y0, y1, x0, x1, m, l) => f.decal(body, 'z-', [[k * w * x0, y0[0]], [k * w * x1, y1[0]], [k * w * x1, y1[1]], [k * w * x0, y0[1]]], m, l)
+    if (f.fine) {
+      f.rect(body, 'z-', -w * 0.55, lo + (k > 0 ? 0.085 : 0.12), w * 0.55, lo + (k > 0 ? 0.093 : 0.128), M.iron, 0.01)
+      dz([lo + 0.06, lo + 0.17], [lo + 0.07, lo + 0.17], 0.68, 0.96, M.seal, 0.005)
+      if (!o.bumper) f.disc(body, 'z-', k * w * 0.82, lo + 0.118, 0.036, M.lamp, 0.01, 10)
+    }
     if (lamps === 'round') {
-      f.disc(body, 'z-', k * w * 0.72, ly, 0.115, M.chrome, 0.006)
-      f.disc(body, 'z-', k * w * 0.72, ly, 0.095, M.lamp, 0.014)
+      f.disc(body, 'z-', k * w * 0.74, ly, 0.118, M.chrome, 0.006)
+      f.disc(body, 'z-', k * w * 0.74, ly, 0.1, M.housing, 0.01)
+      f.disc(body, 'z-', k * w * 0.74, ly, 0.084, M.lamp, 0.014)
+      if (f.fine) f.disc(body, 'z-', k * w * 0.74, ly, 0.03, M.chrome, 0.018, 8)
     } else if (lamps === 'square') {
-      f.rect(body, 'z-', k * w * 0.5, ly - 0.08, k * w * 0.94, ly + 0.07, M.seal, 0.005)
-      f.rect(body, 'z-', k * w * 0.53, ly - 0.06, k * w * 0.84, ly + 0.05, M.lamp, 0.01)
-      f.rect(body, 'z-', k * w * 0.86, ly - 0.06, k * w * 0.93, ly + 0.05, M.amber, 0.01)
+      dz([ly - 0.08, ly + 0.07], [ly - 0.08, ly + 0.07], 0.5, 1, M.seal, 0.005)
+      dz([ly - 0.062, ly + 0.052], [ly - 0.062, ly + 0.052], 0.53, 0.84, M.lamp, 0.01)
+      dz([ly - 0.062, ly + 0.052], [ly - 0.062, ly + 0.052], 0.86, 0.99, M.amber, 0.01)
+      if (f.fine) for (const q of [0.6, 0.68, 0.76]) dz([ly - 0.055, ly + 0.045], [ly - 0.055, ly + 0.045], q, q + 0.006, M.steel, 0.013)
     } else {
-      const d = lamps === 'angry' ? 0.05 : 0.02
-      f.decal(body, 'z-', [[k * w * 0.46, ly - 0.035 - d], [k * w * 1.02, ly - 0.05 + d], [k * w * 1.02, ly + 0.09 + d], [k * w * 0.5, ly + 0.035]], M.seal, 0.005)
-      f.decal(body, 'z-', [[k * w * 0.5, ly - 0.025 - d], [k * w * 0.98, ly - 0.035 + d], [k * w * 0.98, ly + 0.07 + d], [k * w * 0.54, ly + 0.025]], M.lamp, 0.01)
-      if (f.fine) for (const q of [0.66, 0.84]) f.disc(body, 'z-', k * w * q, ly + 0.01 + d * (q - 0.7), 0.034, M.chrome, 0.014, 10)
+      // Optique : boîtier sombre qui tourne sur l'aile, deux réflecteurs, un jonc.
+      const d = lamps === 'angry' ? 0.045 : 0.012
+      const u = [ly - 0.03 - d, ly + 0.038],
+        v = [ly - 0.045 + d * 1.6, ly + 0.085 + d]
+      dz([u[0] - 0.01, u[1] + 0.01], [v[0] - 0.01, v[1] + 0.01], 0.45, 1.04, M.seal, 0.005)
+      dz(u, v, 0.48, 1.04, M.housing, 0.009)
+      const side = [[front - 0.02, v[0] + 0.004], [wrap, v[0] + 0.05], [wrap - 0.05, v[1] + 0.012], [front - 0.02, v[1]]]
+      f.decal(body, k > 0 ? 'x+' : 'x-', side, M.housing, 0.0085, 0.55)
+      if (!f.fine) return dz([u[0] + 0.02, u[1] - 0.01], [v[0] + 0.02, v[1] - 0.02], 0.52, 0.96, M.lamp, 0.014)
+      for (const [q, r] of [[0.625, 0.036], [0.83, 0.042]]) {
+        const y = ly + 0.006 + d * (q - 0.62) * 1.6
+        f.disc(body, 'z-', k * w * q, y, r, M.chrome, 0.012, 14)
+        f.disc(body, 'z-', k * w * q, y, r * 0.72, M.lamp, 0.015, 12)
+      }
+      dz([u[0] + 0.003, u[0] + 0.014], [v[0] + 0.003, v[0] + 0.016], 0.5, 1.02, M.white, 0.014)
+      f.decal(body, k > 0 ? 'x+' : 'x-', [[front + 0.2, v[0] + 0.05], [wrap - 0.03, v[0] + 0.062], [wrap - 0.06, v[1] - 0.005], [front + 0.2, v[1] - 0.012]], M.amber, 0.011, 0.55)
     }
   })
-  if (grille === 'wide') f.decal(body, 'z-', [[-w * 0.44, ly - 0.07], [w * 0.44, ly - 0.07], [w * 0.47, ly + 0.045], [-w * 0.47, ly + 0.045]], M.seal, 0.005)
+  if (grille === 'wide') f.decal(body, 'z-', [[-w * 0.43, ly - 0.06], [w * 0.43, ly - 0.06], [w * 0.45, ly + 0.05], [-w * 0.45, ly + 0.05]], M.seal, 0.005)
   if (grille === 'tall') f.decal(body, 'z-', [[-w * 0.3, lo + 0.2], [w * 0.3, lo + 0.2], [w * 0.36, ly + 0.06], [-w * 0.36, ly + 0.06]], M.seal, 0.005)
-  if (grille !== 'none' && f.fine)
-    for (let i = 0; i < 4; i++) {
-      const y = (grille === 'tall' ? lo + 0.25 : ly - 0.05) + i * (grille === 'tall' ? (ly - lo - 0.2) / 3.6 : 0.026)
-      f.rect(body, 'z-', -w * (grille === 'tall' ? 0.29 : 0.43), y, w * (grille === 'tall' ? 0.29 : 0.43), y + 0.009, o.chrome ? M.chrome : M.iron, 0.011)
+  if (grille !== 'none' && f.fine) {
+    const tall = grille === 'tall'
+    const [g0, g1, gw] = tall ? [lo + 0.21, ly + 0.05, 0.3] : [ly - 0.055, ly + 0.045, 0.43]
+    const bars = tall ? 7 : 5
+    for (let i = 0; i < bars; i++) {
+      const y = g0 + ((g1 - g0) * (i + 0.5)) / bars
+      f.rect(body, 'z-', -w * gw, y - 0.004, w * gw, y + 0.004, o.chrome ? M.chrome : M.iron, 0.011)
     }
-  plate(f, body, 'z-', lo + 0.24, o.narrow ? 0.33 : 0.5, o.narrow ? 0.16 : 0.11)
+    if (o.chrome) for (const y of [g0 - 0.012, g1]) f.rect(body, 'z-', -w * (gw + 0.02), y, w * (gw + 0.02), y + 0.014, M.chrome, 0.012)
+  }
+  plate(f, lo + 0.24, front + (f.fine ? 0.004 : 0), -1, o)
 
   // Face arrière
   const ry = lo + (along(top, L / 2 - 0.05) - lo) * 0.74
+  const upright = s.rear > 0.95 && !bed && !open
+  const back = L / 2
   f.sides((k) => {
-    if (o.tailStyle === 'bar') f.rect(body, 'z+', 0, ry + 0.01, k * w * 1.02, ry + 0.06, M.tail, 0.008)
-    else if (s.rear > 0.95 && !bed && !open) f.decal(body, 'z+', [[k * w * 0.72, ry - 0.16], [k * w * 1.02, ry - 0.12], [k * w * 1.02, ry + 0.16], [k * w * 0.78, ry + 0.16]], M.tail, 0.008)
-    else f.decal(body, 'z+', [[k * w * 0.52, ry - 0.06], [k * w * 1.02, ry - 0.07], [k * w * 1.02, ry + 0.08], [k * w * 0.56, ry + 0.07]], M.tail, 0.008)
-    if (f.fine) f.rect(body, 'z+', k * w * 0.84, ry - 0.05, k * w * 1, ry - 0.005, M.amber, 0.012)
+    const X = k > 0 ? 'x+' : 'x-'
+    const quad = (x0, x1, y0, y1, m, l) => f.decal(body, 'z+', [[k * w * x0, y0], [k * w * x1, y0], [k * w * x1, y1], [k * w * x0, y1]], m, l)
+    // Feu enveloppant : cabochon rubis, blocs rouges, clignotant et recul.
+    if (o.tailStyle === 'bar') {
+      quad(0, 1.04, ry - 0.005, ry + 0.065, M.ruby, 0.006)
+      quad(0, 1.02, ry + 0.02, ry + 0.045, M.tail, 0.01)
+    } else if (upright) {
+      quad(0.72, 1.04, ry - 0.17, ry + 0.17, M.ruby, 0.006)
+      quad(0.77, 1.02, ry + 0.03, ry + 0.15, M.tail, 0.01)
+      quad(0.77, 1.02, ry - 0.035, ry + 0.008, M.amber, 0.01)
+      if (f.fine) quad(0.77, 1.02, ry - 0.085, ry - 0.055, M.lamp, 0.01)
+      quad(0.77, 1.02, ry - 0.155, ry - 0.115, M.tail, 0.01)
+    } else {
+      quad(0.48, 1.04, ry - 0.07, ry + 0.08, M.ruby, 0.006)
+      quad(0.68, 1.03, ry - 0.005, ry + 0.065, M.tail, 0.01)
+      quad(0.68, 1.03, ry - 0.055, ry - 0.018, M.amber, 0.01)
+      if (f.fine) quad(0.51, 0.65, ry - 0.055, ry - 0.018, M.lamp, 0.01)
+      if (f.fine) quad(0.51, 0.65, ry - 0.005, ry + 0.065, M.tail, 0.01)
+    }
+    if (o.tailStyle !== 'bar') f.decal(body, X, [[back + 0.02, ry - (upright ? 0.15 : 0.06)], [back - 0.2, ry - (upright ? 0.1 : 0.02)], [back - 0.16, ry + (upright ? 0.16 : 0.07)], [back + 0.02, ry + (upright ? 0.17 : 0.08)]], M.ruby, 0.006, 0.55)
+    if (!f.fine) return
+    // Catadioptre du bouclier et découpe du hayon ou de la malle.
+    quad(0.62, 0.9, lo + 0.19, lo + 0.215, M.tail, 0.008)
+    const edge = upright ? 0.69 : 0.46
+    quad(edge, edge + 0.009, ledge + 0.02, upright ? belt : ry + 0.1, M.seal, 0.003)
+    if (!upright && !bed) f.decal(body, 'y+', [[k * w * 0.78, at(s.rear) + 0.02], [k * w * 0.78 + k * 0.009, at(s.rear) + 0.02], [k * w * 0.72 + k * 0.009, back - 0.1], [k * w * 0.72, back - 0.1]], M.seal, 0.003)
   })
-  plate(f, body, 'z+', lo + (ry - lo) * 0.56, o.narrow ? 0.33 : 0.5, o.narrow ? 0.16 : 0.11)
-  f.decal(body, 'z+', [[-w * 0.9, lo + 0.03], [w * 0.9, lo + 0.03], [w * 0.84, lo + 0.13], [-w * 0.84, lo + 0.13]], M.black, 0.005)
+  const py = bed ? ledge - 0.06 : upright ? ry - 0.09 : ry
+  f.rect(body, 'z+', -0.31, py - 0.075, 0.31, py + 0.085, M.seal, 0.003)
+  if (f.fine) f.rect(body, 'z+', -0.27, py + 0.066, 0.27, py + 0.088, o.chrome ? M.chrome : M.iron, 0.01)
+  {
+    const probe = ring(back - 0.004)
+    let d = 0
+    for (let i = 1; i < probe.length; i++) if (probe[i][1] >= py) { d = probe[i][2] ?? 0; break }
+    plate(f, py, back + d, 1, o)
+  }
+  f.decal(body, 'z+', [[-w * 0.9, lo + 0.03], [w * 0.9, lo + 0.03], [w * 0.8, lo + 0.14], [-w * 0.8, lo + 0.14]], M.black, 0.005)
   if (o.bumper)
     for (const k of [-1, 1]) {
       f.box(0, lo + 0.17, k * (L / 2 - 0.015), W * 0.96, 0.11, 0.1, o.bumper, { r: 0.03 })
@@ -348,7 +518,7 @@ export function car(f, o) {
     const first = Math.max(axles[0] + R * 1.3, z0 + 0.04),
       last = Math.min(axles[1] - R * 0.9, z1 - 0.1)
     const mid = (o.doors ?? 4) === 4 ? first + (last - first) * 0.54 : last - 0.1
-    handles(f, (z) => side(z, belt - 0.12) + 0.005, belt - 0.11, (o.doors ?? 4) === 4 ? [mid - 0.14, last - 0.1] : [mid - 0.14], o.chrome ? M.chrome : M.paint)
+    handles(f, (z) => flank(z, belt - 0.12) + 0.005, belt - 0.11, (o.doors ?? 4) === 4 ? [mid - 0.14, last - 0.1] : [mid - 0.14], o.chrome ? M.chrome : M.paint)
   }
   if (f.fine) {
     const a = front + Math.max(0.1, L * 0.035)
@@ -369,9 +539,12 @@ export function car(f, o) {
   const e = o.extra ?? ''
   const roofZ = (at(s.front) + at(s.back)) / 2
   if (e.includes('taxi')) {
-    f.box(0, H + 0.08, at(s.front) + 0.3, 0.5, 0.13, 0.16, M.bulb, { r: 0.03 })
-    f.box(0, H + 0.01, at(s.front) + 0.3, 0.4, 0.04, 0.12, M.black)
+    const z = at(s.front) + 0.32
+    f.box(0, H + 0.015, z, 0.44, 0.03, 0.15, M.black)
+    f.box(0, H + 0.085, z, 0.4, 0.115, 0.13, M.sign, { r: 0.035 })
+    for (const k of [-1, 1]) f.text('TAXI', 0, H + 0.085, z + k * 0.067, 0.068, M.black, { yaw: k < 0 ? Math.PI : 0, bold: 0.2 })
   }
+  if (o.word) badge(f, o, flank, (axles[0] + axles[1]) / 2 + 0.1, lo + (belt - lo) * (o.stripe ? 0.5 : 0.62), 0.16)
   if (e.includes('siren')) lightbar(f, H - 0.01, at(s.front) + 0.35, W * 0.62, o.beacon ?? M.blue, o.beacon2 ?? o.beacon ?? M.blue)
   if (e.includes('rack')) rack(f, H - 0.03, at(s.front) + 0.15, at(s.back) - 0.05, roofW - 0.06)
   if (e.includes('box')) f.ball(0, H + 0.19, roofZ, 0.38, 0.17, 0.85, M.black, 12)
@@ -455,7 +628,8 @@ export function monocoque(f, { L, W, H, lo, z = 0, nose, rear = 0.12, tuck = 0.0
     mat,
     { crease: 36 },
   )
-  return { hull, section, front, end, half, line }
+  const flank = (at, y) => flankOf(section(at), y)
+  return { hull, section, flank, front, end, half, line }
 }
 const windows = (f, hull, zs, y0, y1, slant = 0) =>
   both((axis) => {
@@ -465,11 +639,19 @@ function face(f, hull, w, y, { shape = 'square', size = 0.13, grille } = {}) {
   f.sides((k) => {
     if (shape === 'round') {
       f.disc(hull, 'z-', k * w * 0.74, y, size, M.chrome, 0.006)
-      f.disc(hull, 'z-', k * w * 0.74, y, size * 0.82, M.lamp, 0.014)
+      f.disc(hull, 'z-', k * w * 0.74, y, size * 0.86, M.housing, 0.01)
+      f.disc(hull, 'z-', k * w * 0.74, y, size * 0.74, M.lamp, 0.014)
+      if (f.fine) f.disc(hull, 'z-', k * w * 0.74, y, size * 0.26, M.chrome, 0.018, 8)
     } else {
-      f.rect(hull, 'z-', k * w * 0.54, y - size * 0.75, k * w * 0.98, y + size * 0.75, M.seal, 0.005)
-      f.rect(hull, 'z-', k * w * 0.57, y - size * 0.58, k * w * 0.86, y + size * 0.58, M.lamp, 0.01)
-      f.rect(hull, 'z-', k * w * 0.88, y - size * 0.58, k * w * 0.96, y + size * 0.58, M.amber, 0.01)
+      const quad = (x0, x1, y0, y1, m, l) => f.rect(hull, 'z-', k * w * x0, y + size * y0, k * w * x1, y + size * y1, m, l)
+      quad(0.52, 1.02, -0.8, 0.8, M.seal, 0.005)
+      quad(0.55, 0.93, -0.64, 0.64, M.housing, 0.009)
+      quad(0.945, 1.01, -0.64, 0.5, M.amber, 0.01)
+      if (!f.fine) return quad(0.58, 0.85, -0.5, 0.5, M.lamp, 0.012)
+      for (const q of [0.645, 0.825]) {
+        f.disc(hull, 'z-', k * w * q, y, size * 0.5, M.chrome, 0.012, 14)
+        f.disc(hull, 'z-', k * w * q, y, size * 0.38, M.lamp, 0.015, 12)
+      }
     }
   })
   if (grille) {
@@ -483,8 +665,12 @@ function face(f, hull, w, y, { shape = 'square', size = 0.13, grille } = {}) {
 }
 const tails = (f, hull, w, y0, y1, wide = 0.13) =>
   f.sides((k) => {
-    f.rect(hull, 'z+', k * (w - wide - 0.03), y0, k * (w - 0.03), y1, M.tail, 0.01)
-    f.rect(hull, 'z+', k * (w - wide - 0.03), y0 + (y1 - y0) * 0.62, k * (w - 0.03), y0 + (y1 - y0) * 0.82, M.amber, 0.014)
+    const band = (a, b, m, l) => f.rect(hull, 'z+', k * (w - wide - 0.03), y0 + (y1 - y0) * a, k * (w - 0.03), y0 + (y1 - y0) * b, m, l)
+    band(-0.03, 1.03, M.ruby, 0.007)
+    band(0.66, 0.97, M.tail, 0.012)
+    band(0.42, 0.62, M.amber, 0.012)
+    if (f.fine) band(0.26, 0.38, M.lamp, 0.012)
+    band(0.03, 0.22, M.tail, 0.012)
   })
 
 export function van(f, o) {
@@ -496,7 +682,7 @@ export function van(f, o) {
   const nose = o.flat
     ? [[0, waist], [0.1, waist + 0.06], [0.34, H - 0.16], [0.75, H]]
     : [[0, waist - 0.36], [snub * 0.45, waist - 0.16], [snub, waist], [snub + (H - waist) * 0.72, H - 0.1], [snub + (H - waist) * 0.72 + 0.6, H]]
-  const { hull, front, end, half } = monocoque(f, { L, W, H, lo, nose, floor: waist, tuck: o.tuck ?? 0.08, corner: o.corner ?? 0.14 })
+  const { hull, flank, front, end, half } = monocoque(f, { L, W, H, lo, nose, floor: waist, tuck: o.tuck ?? 0.08, corner: o.corner ?? 0.14 })
   const over = o.over ?? (o.flat ? 0.62 : Math.min(0.95, (L - E) * 0.45))
   const axles = [front + over, front + over + E]
   const y0 = waist + 0.05,
@@ -505,11 +691,11 @@ export function van(f, o) {
     b = a + (o.cab ?? 0.82)
   const w = half - 0.07
   const slant = o.flat ? 0.1 : 0.36
+  const closed = !o.panes && !o.rearGlass
+  f.pane = pane(b + 0.06, waist + 0.03, H - 0.06, half - 0.13, closed ? b + 0.35 : end - 0.2, 0.92, { wall: closed, right: righty(o) })
   both((axis) => {
     glass(f, hull, axis, [[a - (o.flat ? 0.05 : 0.14), y0], [b, y0], [b, y1], [a + slant, y1]])
   })
-  const g = front + (o.flat ? 0.1 : snub)
-  void g
   glass(f, hull, 'z-', [[-w + 0.05, waist + 0.05], [w - 0.05, waist + 0.05], [w - 0.15, H - (o.high ?? 0.26)], [-w + 0.15, H - (o.high ?? 0.26)]])
   if (o.panes) {
     const s = b + 0.1,
@@ -520,10 +706,10 @@ export function van(f, o) {
   f.rect(hull, 'z-', -w, lo + 0.03, w, lo + 0.2, o.bumper ?? M.black, 0.02)
   f.rect(hull, 'z+', -w, lo + 0.02, w, lo + 0.17, o.bumper ?? M.black, 0.02)
   tails(f, hull, half, lo + 0.4, lo + 0.86)
-  plate(f, hull, 'z-', lo + 0.13, 0.5, 0.11)
-  plate(f, hull, 'z+', lo + 0.28, 0.5, 0.11)
-  for (const z of axles) arches(f, hull, z, R, R, o.trim)
-  for (const z of axles) f.sides((k) => f.wheel(k * (half - 0.095), R, z, R, 0.22, o.rim ?? 'steel'))
+  plate(f, lo + 0.24, front + 0.012, -1, o)
+  plate(f, lo + 0.3, end, 1, o)
+  for (const z of axles) well(f, hull, z, R + 0.02, R * 1.16, flank, half, o.trim, lo + 0.05)
+  for (const z of axles) f.sides((k) => f.wheel(k * (flank(z, R) - 0.135), R, z, R, 0.23, o.rim ?? 'steel'))
   if (o.glazed !== false) {
     const top = o.panes || o.rearGlass ? y1 : 0
     if (top) f.sides((k) => glass(f, hull, 'z+', [[k * 0.05, y0], [k * (w - 0.1), y0], [k * (w - 0.14), top], [k * 0.05, top]]))
@@ -532,7 +718,7 @@ export function van(f, o) {
     f.rect(hull, 'z+', -0.006, lo + 0.18, 0.006, H - 0.16, M.seal, 0.003)
     both((axis) => {
       for (const z of [a - 0.16, b + 0.06, b + 1.15]) if (z < end - 0.3 && (z < b + 1 || !o.solid)) f.rect(hull, axis, z - 0.006, lo + 0.12, z + 0.006, z < b ? y0 : H - 0.2, M.seal, 0.003)
-      if (!o.panes) f.rect(hull, axis, b + 0.1, waist + 0.02, end - 0.2, waist + 0.045, M.seal, 0.003)
+      if (!o.panes) f.rect(hull, axis, b + 0.1, waist + 0.025, end - 0.2, waist + 0.037, M.seal, 0.003)
       f.rect(hull, axis, axles[0] + R * 1.3, lo + 0.16, axles[1] - R * 1.3, lo + 0.24, o.trim ?? M.black, 0.008)
       if (o.stripe) f.rect(hull, axis, front + 0.25, waist - 0.32, end - 0.05, waist - 0.16, o.stripe, 0.004)
       if (o.stripe2) f.rect(hull, axis, front + 0.25, waist - 0.42, end - 0.05, waist - 0.34, o.stripe2, 0.004)
@@ -541,6 +727,7 @@ export function van(f, o) {
   }
   mirror(f, half - 0.03, waist + 0.18, a + 0.02, 1.25, M.black)
   const e = o.extra ?? ''
+  if (o.word) badge(f, o, flank, (b + end) / 2 - 0.45, o.panes ? waist - 0.52 : waist + 0.42, 0.19)
   if (e.includes('siren')) {
     lightbar(f, H, front + snub + 1.1, W * 0.66, o.beacon ?? M.blue)
     if (e.includes('medic')) {
@@ -584,6 +771,7 @@ function tractor(f, o, z, length, cabW, H) {
     const waist = lo + 1.0
     const m = monocoque(f, { L: length, W: cabW, H, lo, z, floor: waist, tuck: 0.08, corner: 0.12, nose: [[0, waist - 0.1], [0.2, waist], [o.bonnet, waist + 0.1], [o.bonnet + 0.35, H - 0.16], [o.bonnet + 0.7, H]] })
     const a = m.front + o.bonnet + 0.2
+    f.pane = pane(a + 0.85, waist + 0.14, H - 0.06, cabW / 2 - 0.12, m.end - 0.1, 9, { wall: true, right: righty(o) })
     windows(f, m.hull, [[a, a + 0.85]], waist + 0.16, H - 0.28, 0.14)
     glass(f, m.hull, 'z-', [[-cabW * 0.42, waist + 0.2], [cabW * 0.42, waist + 0.2], [cabW * 0.39, H - 0.24], [-cabW * 0.39, H - 0.24]])
     face(f, m.hull, cabW / 2 - 0.06, lo + 0.42, { shape: 'round', size: 0.12, grille: [0.4, lo + 0.2, waist - 0.16, 6] })
@@ -594,12 +782,13 @@ function tractor(f, o, z, length, cabW, H) {
   const waist = lo + (H - lo) * 0.47
   const m = monocoque(f, { L: length, W: cabW, H, lo, z, floor: waist, tuck: 0.05, corner: 0.16, nose: [[0, waist], [0.07, waist + 0.15], [0.2, H - 0.25], [0.5, H]] })
   const a = m.front + 0.24
+  f.pane = pane(a + 0.92, waist + 0.03, H - 0.1, cabW / 2 - 0.12, Math.max(a + 1.05, m.end - 0.1), 9, { wall: true, right: righty(o) })
   windows(f, m.hull, [[a, a + Math.min(0.85, length - 0.6)]], waist + 0.04, H - 0.36, 0.1)
   glass(f, m.hull, 'z-', [[-cabW * 0.44, waist], [cabW * 0.44, waist], [cabW * 0.41, H - 0.34], [-cabW * 0.41, H - 0.34]])
   face(f, m.hull, cabW / 2 - 0.05, lo + 0.2, { size: 0.13, grille: [0.62, lo + 0.38, waist - 0.14, 5] })
   f.box(0, lo + 0.02, m.front - 0.02, cabW * 0.98, 0.24, 0.16, M.iron, { r: 0.05 })
-  plate(f, m.hull, 'z-', lo + 0.16, 0.5, 0.11)
-  mirror(f, cabW / 2, waist + 0.45, a - 0.1, 1.6, M.black)
+  plate(f, lo + 0.02, m.front - 0.1, -1, o)
+  mirror(f, cabW / 2, waist + (cabW < 2 ? 0.25 : 0.45), a - 0.1, cabW < 2 ? 0.85 : 1.6, M.black)
   if (f.fine) {
     both((axis) => {
       f.rect(m.hull, axis, a - 0.05, lo + 0.1, a - 0.038, waist + 0.02, M.seal, 0.003)
@@ -617,6 +806,7 @@ function tractor(f, o, z, length, cabW, H) {
   }
   return m
 }
+const PI2 = Math.PI * 2
 const BOXES = {
   // Caisses et outils posés sur un châssis : (f, o, avant, arrière, plancher, largeur)
   box(f, o, a, b, y, w) {
@@ -636,17 +826,22 @@ const BOXES = {
     f.box(0, y + h / 2, (a + b) / 2, w - 0.05, h, b - a, M.paint, { r: 0.03 })
     const n = Math.round((b - a) / 0.55)
     f.sides((s) => {
-      for (let i = 0; i <= n; i++) f.box(s * (w / 2 - 0.01), y + h / 2, a + ((b - a) * i) / n, 0.03, h - 0.1, 0.05, M.black, { r: 0 })
+      for (let i = 0; i <= n; i++) {
+        const z = a + 0.04 + ((b - a - 0.08) * i) / n
+        f.box(s * (w / 2 - 0.022), y + h / 2, z, 0.012, h - 0.12, 0.045, M.iron, { r: 0 })
+        if (f.fine) f.box(s * (w / 2 - 0.012), y + 0.2, z, 0.02, 0.14, 0.055, M.steel, { r: 0 })
+      }
+      f.box(s * (w / 2 - 0.015), y + h - 0.07, (a + b) / 2, 0.05, 0.14, b - a, M.white)
       f.box(s * (w / 2 - 0.02), y + 0.05, (a + b) / 2, 0.07, 0.12, b - a, M.steel)
     })
     f.box(0, y + h / 2, b + 0.01, w * 0.94, h - 0.1, 0.03, M.white)
   },
   flat(f, o, a, b, y, w) {
     f.box(0, y + 0.05, (a + b) / 2, w, 0.12, b - a, M.plank)
-    f.box(0, y + 0.6, a + 0.04, w, 1.05, 0.08, M.steel)
+    f.box(0, y + 0.3 + w * 0.11, a + 0.04, w, 0.4 + w * 0.22, 0.08, M.steel)
     f.sides((s) => f.box(s * (w / 2 - 0.02), y + 0.05, (a + b) / 2, 0.06, 0.16, b - a, M.iron))
     if (o.load === 'pipes') for (let i = 0; i < 9; i++) f.tube([[-0.8 + (i % 5) * 0.38 + (i > 4 ? 0.19 : 0), y + 0.29 + (i > 4 ? 0.33 : 0), a + 0.3], [-0.8 + (i % 5) * 0.38 + (i > 4 ? 0.19 : 0), y + 0.29 + (i > 4 ? 0.33 : 0), b - 0.1]], 0.18, M.concrete, 12)
-    if (o.load === 'crates') for (let i = 0; i < 4; i++) f.box((i % 2 ? 1 : -1) * w * 0.23, y + 0.55, a + 0.9 + (i >> 1) * 1.5, w * 0.42, 0.9, 1.2, i % 3 ? M.plank : M.olive)
+    if (o.load === 'crates') for (let i = 0; i < 4; i++) f.box((i % 2 ? 1 : -1) * w * 0.23, y + 0.11 + (b - a) * (i ? 0.11 : 0.15), a + (b - a) * (0.3 + (i >> 1) * 0.42), w * 0.38, (b - a) * (i ? 0.22 : 0.3), (b - a) * 0.34, i % 3 ? M.plank : M.olive)
     if (o.load === 'logs') for (let i = 0; i < 10; i++) f.tube([[-0.78 + (i % 5) * 0.39 + (i > 4 ? 0.2 : 0), y + 0.3 + (i > 4 ? 0.34 : 0), a + 0.25], [-0.78 + (i % 5) * 0.39 + (i > 4 ? 0.2 : 0), y + 0.3 + (i > 4 ? 0.34 : 0), b + 0.2]], 0.19, M.wood, 10)
   },
   tipper(f, o, a, b, y, w) {
@@ -657,7 +852,8 @@ const BOXES = {
       { crease: 20 },
     )
     f.box(0, y + h - 0.03, (a + b) / 2, w * 0.9, 0.1, b - a - 0.16, M.soil, { r: 0.03 })
-    for (let i = 0; i < 7; i++) f.ball(Math.sin(i * 2.4) * w * 0.28, y + h + 0.02, a + 0.5 + ((b - a - 1) * i) / 6, 0.45, 0.2, 0.5, M.soil, 8)
+    f.ball(0, y + h - 0.03, (a + b) / 2, w * 0.42, 0.26, (b - a) * 0.45, M.soil, 14)
+    for (let i = 0; i < 9; i++) f.ball(Math.sin(i * 2.4) * w * 0.24, y + h + 0.12 - Math.abs(i - 4) * 0.02, (a + b) / 2 + (b - a) * (i - 4) * 0.075, 0.12 + (i % 3) * 0.05, 0.08, 0.13 + (i % 2) * 0.05, M.soil, 7)
     f.sides((s) => {
       for (const t of [0.15, 0.4, 0.65, 0.9]) f.box(s * (w / 2 + 0.01), y + h * 0.72, a + (b - a) * t, 0.06, h * 0.5, 0.09, M.paint)
     })
@@ -677,40 +873,64 @@ const BOXES = {
     f.at(0, y + 1.25, (a + b) / 2, () => f.at(0, 0, 0, () => f.spin([[0.3, -2.0], [0.72, -1.75], [1.12, -0.75], [1.14, 0.25], [0.86, 1.2], [0.5, 1.85], [0.5, 1.95]].map(([r, z]) => [r * 0.97, (z * (b - a)) / 4.2]), M.paint, 22), { yaw: -Math.PI / 2 }), { pitch: 0.2 })
     f.box(0, y + 0.5, a + 0.25, 0.7, 1.1, 0.35, M.iron)
     f.box(0, y + 1, b - 0.35, 0.5, 2, 0.3, M.iron)
-    f.at(0, y + 1.35, b + 0.05, () => f.box(0, 0, 0.2, 0.5, 0.06, 0.9, M.steel), { pitch: 0.7 })
+    f.at(0, y + 1.2, b - 0.12, () => f.box(0, 0, 0.1, 0.5, 0.06, 0.7, M.steel), { pitch: 0.9 })
   },
   garbage(f, o, a, b, y, w) {
-    const h = o.H - y
-    f.hull([[a, 0.97], [a + 0.1, 1], [b - 1.2, 1], [b - 0.1, 0.96]].map(([z, k]) => [z, [[0, y], [w / 2 - 0.1, y], [(w / 2) * k, y + h * 0.3], [(w / 2) * k, y + h * 0.75], [w / 2 - 0.22, y + h], [0, y + h + 0.03]]]), M.paint, { crease: 25 })
-    f.hull([[b - 1.1, 1], [b - 0.5, 1], [b + 0.12, 0.72]].map(([z, k]) => [z, [[0, y - 0.25], [w / 2 - 0.02, y - 0.25], [w / 2 + 0.02, y + h * 0.5 * k], [w / 2 - 0.05, y + h * k], [0, y + h * k]]]), M.green, { crease: 25 })
-    f.box(0, y + 0.42, b + 0.06, w * 0.78, 1, 0.2, M.seal)
+    // Caisse de compaction nervurée, puis trémie relevable aux flancs sombres.
+    const h = o.H - y,
+      c = b - 1.15
+    f.hull([[a, 0.97], [a + 0.08, 1], [c, 1]].map(([z, k]) => [z, [[0, y], [w / 2 - 0.1, y], [(w / 2 - 0.04) * k, y + h * 0.25], [(w / 2 - 0.03) * k, y + h * 0.8], [w / 2 - 0.2, y + h], [0, y + h + 0.03]]]), M.paint, { crease: 25 })
     f.sides((s) => {
-      for (let i = 0; i < 4; i++) f.box(s * (w / 2 + 0.01), y + h * 0.5, a + 0.5 + i * 0.8, 0.05, h * 0.82, 0.07, M.paint)
-      f.box(s * (w / 2 - 0.1), y - 0.2, b + 0.18, 0.35, 0.05, 0.35, M.steel)
+      const n = f.fine ? 6 : 3
+      for (let i = 0; i < n; i++) f.box(s * (w / 2 - 0.02), y + h * 0.48, a + 0.35 + (i * (c - a - 0.6)) / (n - 1), 0.05, h * 0.8, 0.09, M.paint)
+      for (const t of [0.05, 0.86]) f.box(s * (w / 2 - 0.02), y + h * t, (a + c) / 2, 0.05, 0.1, c - a, M.paint)
+      // Joues de la trémie, feux et marchepied des ripeurs.
+      f.at(s * (w / 2 - 0.05), 0, 0, () => f.loft([-0.045, 0.045].map((x) => [[x, y - 0.3, c + 0.05], [x, y + h, c + 0.05], [x, y + h, c + 0.55], [x, y + h * 0.72, b + 0.1], [x, y + 0.2, b + 0.18], [x, y - 0.3, b - 0.15]]), M.paint, { crease: 20 }))
+      f.box(s * (w / 2 - 0.13), y + h * 0.5, b + 0.16, 0.12, 0.42, 0.05, M.ruby)
+      f.box(s * (w / 2 - 0.13), y + h * 0.58, b + 0.19, 0.09, 0.11, 0.02, M.tail)
+      f.box(s * (w / 2 - 0.13), y + h * 0.44, b + 0.19, 0.09, 0.11, 0.02, M.amber)
+      f.tube([[s * (w / 2 + 0.03), y + 0.4, b + 0.1], [s * (w / 2 + 0.05), y + 0.9, b + 0.16], [s * (w / 2 + 0.03), y + 1.3, b + 0.05]], 0.018, M.yellow, 6)
+      f.box(s * (w / 2 - 0.16), y - 0.42, b + 0.14, 0.3, 0.04, 0.34, M.iron)
+      for (let i = 0; i < 4; i++) f.box(s * (w / 2 - 0.27 - i * 0.16), y + 0.12, b + 0.195, 0.08, 0.16, 0.01, i % 2 ? M.white : M.red, { r: 0, roll: s * 0.5 })
     })
+    f.box(0, y + h - 0.06, c + 0.3, w - 0.14, 0.12, 0.5, M.paint)
+    f.at(0, y + h * 0.83, c + 0.86, () => f.box(0, 0, 0, w - 0.14, h * 0.4, 0.07, M.paint), { pitch: -0.72 })
+    f.box(0, y + h * 0.36, c + 0.32, w - 0.14, h * 0.78, 0.1, M.seal)
+    f.box(0, y + 0.1, b + 0.12, w - 0.14, 0.34, 0.14, M.iron)
+    f.at(0, y + 0.02, c + 0.75, () => f.box(0, 0, 0, w - 0.14, 0.06, 0.85, M.iron), { pitch: 0.2 })
+    f.box(0, y + 0.95, b - 0.05, w - 0.14, 0.09, 0.09, M.yellow)
+    f.sides((s) => f.tube([[s * 0.7, y + h - 0.1, c - 0.3], [s * 0.7, y + h * 0.75, b - 0.1]], 0.045, M.steel, 8))
   },
   fire(f, o, a, b, y, w) {
-    const h = o.H - y - 0.2
+    const h = o.H - y - (o.ladder ? 0.6 : 0.2)
     f.box(0, y + h / 2, (a + b) / 2, w, h, b - a, M.paint, { r: 0.04 })
     f.sides((s) => {
       for (let i = 0; i < 3; i++) {
         const z = a + 0.2 + ((b - a - 0.4) * (i + 0.5)) / 3
-        f.box(s * (w / 2 + 0.005), y + h * 0.46, z, 0.02, h * 0.72, (b - a) / 3 - 0.2, M.steel)
-        if (f.fine) for (let j = 1; j < 7; j++) f.box(s * (w / 2 + 0.018), y + h * (0.1 + j * 0.105), z, 0.008, 0.014, (b - a) / 3 - 0.24, M.iron, { r: 0 })
+        f.box(s * (w / 2 + 0.005), y + h * 0.46, z, 0.02, h * 0.72, (b - a) / 3 - 0.2, M.alloy)
+        if (f.fine) for (let j = 1; j < 9; j++) f.box(s * (w / 2 + 0.016), y + h * (0.1 + j * 0.08), z, 0.006, 0.009, (b - a) / 3 - 0.2, M.steel, { r: 0 })
+        f.box(s * (w / 2 + 0.022), y + h * 0.14, z, 0.02, 0.035, (b - a) / 3 - 0.5, M.black)
       }
       f.box(s * (w / 2 + 0.006), y + h * 0.9, (a + b) / 2, 0.02, 0.1, b - a, M.yellow, { r: 0 })
     })
+    if (o.word) f.sides((s) => f.text(o.word, s * 1.25, o.cabH ? 1.3 : 1.28, -o.L / 2 + 1.2, 0.2, M.white, { yaw: (s * PI2) / 4, bold: 0.2 }))
     if (o.ladder) {
       f.turn(0, y + h, b - 0.9, [[0.7, 0], [0.7, 0.2], [0.55, 0.32]], M.iron, 18)
-      f.at(0, y + h + 0.45, (a + b) / 2 - 0.8, () => {
+      f.at(0, y + h + 0.34, (a + b) / 2 - 0.45, () => {
         f.sides((s) => {
-          f.box(s * 0.36, 0.14, 0, 0.05, 0.06, b - a + 3, M.steel)
-          f.box(s * 0.36, -0.08, 0, 0.06, 0.07, b - a + 3, M.steel)
+          f.box(s * 0.36, 0.14, 0, 0.05, 0.06, b - a + 1.5, M.steel)
+          f.box(s * 0.36, -0.08, 0, 0.06, 0.07, b - a + 1.5, M.steel)
         })
         const n = f.fine ? 20 : 8
-        for (let i = 0; i < n; i++) f.box(0, -0.08, (i / (n - 1) - 0.5) * (b - a + 2.8), 0.7, 0.035, 0.035, M.steel, { r: 0 })
-        f.box(0, 0.1, -(b - a + 3) / 2 - 0.35, 1.3, 0.75, 0.7, M.steel)
-      }, { pitch: -0.03 })
+        for (let i = 0; i < n; i++) f.box(0, -0.08, (i / (n - 1) - 0.5) * (b - a + 1.3), 0.7, 0.035, 0.035, M.steel, { r: 0 })
+        // Nacelle repliée : plancher, garde-corps et montants.
+        const q = -(b - a + 1.5) / 2 - 0.3
+        f.box(0, -0.08, q, 1.3, 0.05, 0.7, M.iron)
+        for (const t of [-1, 1]) {
+          f.box(0, 0.32, q + t * 0.33, 1.3, 0.04, 0.04, M.steel)
+          f.sides((s) => f.box(s * 0.63, 0.12, q + t * 0.33, 0.04, 0.42, 0.04, M.steel))
+        }
+      })
     } else {
       f.box(0.3, y + h + 0.14, (a + b) / 2, 0.45, 0.16, b - a - 0.5, M.steel)
       for (let i = 0; i < 2; i++) f.at(-0.55, y + h + 0.2, a + 0.9 + i * 1.1, () => f.spin([[0.16, -0.3], [0.16, 0.3]], M.red, 14))
@@ -732,12 +952,14 @@ const BOXES = {
     f.box(0, y + 0.1, (a + b) / 2, w, 0.22, b - a, M.iron)
     f.turn(0, y + 0.2, a + 1.2, [[0.7, 0], [0.7, 0.22], [0.6, 0.3]], M.iron, 18)
     f.box(0, y + 1, a + 1.5, 1.5, 1.1, 1.8, M.paint, { r: 0.08 })
-    f.box(-0.72, y + 1.2, a + 0.6, 0.75, 1.3, 1.1, M.glass, { r: 0.08 })
-    const len = b - a + 4
-    f.at(0.1, y + 1.7, a + 2 - len * 0.38, () => {
+    f.box(-0.72, y + 1.2, a + 0.6, 0.75, 1.3, 1.1, pane(a + 0.9, y + 1.05, y + 1.85, 1.09, a + 1.14, 9), { r: 0.08 })
+    // Flèche télescopique repliée au-dessus de la cabine, comme sur route.
+    const len = b - a + 1.9
+    f.at(0.1, y + 1.42, b - 0.2 - len / 2, () => {
       f.box(0, 0, 0, 0.62, 0.66, len, M.paint, { r: 0.05 })
-      f.box(0, 0, -len * 0.5 - 0.25, 0.45, 0.48, 0.7, M.steel)
-    }, { pitch: 0.06 })
+      for (const q of [0.06, 0.13]) f.box(0, 0, -len * 0.5 - q * 1.4, 0.56 - q, 0.58 - q, 0.2, M.steel)
+      f.box(0, -0.1, -len * 0.5 - 0.3, 0.3, 0.7, 0.16, M.iron)
+    })
     f.sides((s) => {
       for (const z of [a + 0.15, b - 0.2]) f.box(s * (w / 2 + 0.1), y - 0.28, z, 0.3, 0.7, 0.26, M.yellow)
     })
@@ -810,7 +1032,7 @@ export function truck(f, o) {
   const over = o.over ?? (o.bonnet ? 0.95 : R > 0.45 ? 1.35 : 1.05)
   const axles = [front + over, front + over + E]
   for (let i = 1; i < (o.axles ?? 2) - 1; i++) axles.push(front + over + E + i * (R * 2 + 0.25) * (o.axles === 3 && E > 5 ? -1 : 1))
-  arches(f, m.hull, axles[0], R, R * 1.04)
+  well(f, m.hull, axles[0], R, R * 1.14, m.flank, cabW / 2, null, clear + 0.05)
   axles.forEach((z, i) => {
     f.sides((s) => f.wheel(s * (cabW / 2 - 0.16), R, z, R, i ? 0.26 : 0.3, 'truck', s, i > 0 && !o.single))
     f.tube([[-cabW / 2 + 0.3, R, z], [cabW / 2 - 0.3, R, z]], 0.07, M.iron, 6)
@@ -833,10 +1055,10 @@ export function truck(f, o) {
   if (o.body) BOXES[o.body](f, { ...o }, a, b, deck, W)
   f.sides((s) => {
     f.box(s * (cabW / 2 - 0.3), R + 0.1, a + 0.75, 0.5, 0.5, 0.9, s > 0 ? M.chrome : M.iron, { r: 0.1 })
-    f.box(s * (W / 2 - 0.3), deck - 0.2, b - 0.02, 0.34, 0.12, 0.06, M.tail)
+    f.box(s * (W / 2 - 0.3), deck - 0.2, b - 0.02, W * 0.136, 0.12, 0.06, M.tail)
   })
-  f.box(0, deck - 0.42, b - 0.06, W * 0.9, 0.12, 0.1, M.iron)
-  f.box(0, deck - 0.24, b + 0.01, 0.5, 0.11, 0.02, M.plate)
+  f.box(0, deck - (o.single ? 0.34 : 0.42), b - 0.06, W * 0.9, 0.12, 0.1, M.iron)
+  plate(f, deck - 0.24, b + 0.01, 1, o)
   if (o.siren) lightbar(f, cabH, m.front + 0.7, cabW * 0.7, o.beacon ?? M.blue)
   if (o.beacon === M.orange) f.turn(0.6, cabH, m.front + 0.7, [[0.1, 0], [0.1, 0.14], [0.05, 0.19]], M.orange, 12)
   if (o.trailer) {
@@ -854,8 +1076,8 @@ export function semi(f, o) {
   const front = -L / 2,
     R = 0.5
   const length = o.cab ?? 2.3
-  const m = tractor(f, { ...o, clear: 0.5, fairing: !o.bonnet }, front + length / 2, length, 2.48, o.cabH ?? 3.3)
-  arches(f, m.hull, front + (o.bonnet ? 1 : 1.4), R, R * 1.04)
+  const m = tractor(f, { ...o, clear: 0.5, fairing: !o.bonnet && H > 3.7 }, front + length / 2, length, 2.48, o.cabH ?? 3.3)
+  well(f, m.hull, front + (o.bonnet ? 1 : 1.4), R, R * 1.14, m.flank, 1.24, null, 0.55)
   const ta = m.end + 0.55,
     b = L / 2
   const drive = ta + 0.9
@@ -888,9 +1110,12 @@ export function bus(f, o) {
     y1 = (o.deck2 ? H * 0.5 : H) - 0.42
   const a = front + (o.bonnet ? o.bonnet + 0.4 : 0.32),
     n = o.panes ?? Math.max(4, Math.round((end - a) / 1.35))
-  const pane = (end - 0.35 - a) / n
+  f.pane = pane(a + 1, waist + 0.06, (o.deck2 ? H * 0.52 : H) - 0.14, half - 0.1, end - 0.2, 0.84, { right: righty(o) })
+  const bay = (end - 0.35 - a) / n
   for (const [u, v] of o.deck2 ? [[y0, y1], [H * 0.56, H - 0.4]] : [[y0, y1]])
-    windows(f, hull, Array.from({ length: n }, (_, i) => [a + i * pane + 0.035, a + (i + 1) * pane - 0.035]), u, v)
+    windows(f, hull, Array.from({ length: n }, (_, i) => [a + i * bay + 0.035, a + (i + 1) * bay - 0.035]), u, v)
+  // Bande vitrée continue : les trumeaux sont noirs, pas peints.
+  if (f.fine && !o.bonnet) for (const [u, v] of o.deck2 ? [[y0, y1], [H * 0.56, H - 0.4]] : [[y0, y1]]) both((axis) => f.rect(hull, axis, a, u - 0.02, end - 0.32, v + 0.03, M.seal, 0.0028))
   const top = o.bonnet ? lo + 1.12 : waist - 0.1
   glass(f, hull, 'z-', [[-w + 0.06, top], [w - 0.06, top], [w - 0.12, y1 + 0.02], [-w + 0.12, y1 + 0.02]])
   if (o.deck2) glass(f, hull, 'z-', [[-w + 0.1, H * 0.56], [w - 0.1, H * 0.56], [w - 0.14, H - 0.4], [-w + 0.14, H - 0.4]])
@@ -901,23 +1126,23 @@ export function bus(f, o) {
   f.rect(hull, 'z-', -w, lo, w, lo + 0.16, M.black, 0.02)
   tails(f, hull, half, lo + 0.35, lo + 0.95, 0.16)
   f.rect(hull, 'z+', -w * 0.55, lo + 0.2, w * 0.55, lo + 0.62, M.seal, 0.006)
-  plate(f, hull, 'z-', lo + 0.2)
-  plate(f, hull, 'z+', lo + 0.12)
+  plate(f, lo + 0.1, front - 0.012, -1, o)
+  plate(f, lo + 0.12, end, 1, o)
   const over = o.over ?? (o.bonnet ? 1 : 2.5)
   const axles = [front + over, front + over + E, ...(o.axles === 3 ? [front + over + E + 1.35] : [])]
-  for (const z of axles) arches(f, hull, z, R, R)
-  axles.forEach((z, i) => f.sides((s) => f.wheel(s * (half - 0.122), R, z, R, 0.28, 'truck', s, i > 0)))
+  for (const z of axles) well(f, hull, z, R, R * 1.14, m.flank, half, null, lo + 0.05)
+  axles.forEach((z, i) => f.sides((s) => f.wheel(s * (m.flank(z, R) - 0.16), R, z, R, 0.28, 'truck', s, i > 0)))
   // Portes sur le côté du trottoir
   const side = o.left ? 'x-' : 'x+'
   for (const z of o.doors ?? [front + 0.95, front + over + E * 0.5])
     for (const k of [-1, 1]) {
       f.rect(hull, side, z + k * 0.33 - 0.31, lo + 0.06, z + k * 0.33 + 0.31, y1 + 0.03, M.seal, 0.01)
-      f.rect(hull, side, z + k * 0.33 - 0.25, lo + 0.14, z + k * 0.33 + 0.25, y1 - 0.02, M.glass, 0.015)
+      f.rect(hull, side, z + k * 0.33 - 0.25, lo + 0.14, z + k * 0.33 + 0.25, y1 - 0.02, f.pane, 0.015)
     }
   if (f.fine)
     both((axis) => {
       if (o.stripe) f.rect(hull, axis, front + 0.3, lo + 0.35, end - 0.1, lo + 0.6, o.stripe, 0.004)
-      for (let i = 1; i < n; i++) f.rect(hull, axis, a + i * pane - 0.005, lo + 0.05, a + i * pane + 0.005, waist, M.seal, 0.003)
+      for (let i = 1; i < n; i++) f.rect(hull, axis, a + i * bay - 0.005, lo + 0.05, a + i * bay + 0.005, waist, M.seal, 0.003)
     })
   mirror(f, half, H - 0.75, front + 0.05, 1.7, M.black)
   if (o.ac !== false) f.box(0, H + 0.1, end - L * 0.3, W * 0.66, 0.24, Math.min(2.6, L * 0.25), M.white, { r: 0.07 })
@@ -926,6 +1151,7 @@ export function bus(f, o) {
     const z = o.bellows
     for (let i = 0; i < (f.fine ? 9 : 3); i++) f.box(0, (lo + H) / 2 + 0.06, z + (i / (f.fine ? 8 : 2) - 0.5) * 1.1, W + (i % 2 ? 0.02 : 0.07), H - lo + (i % 2 ? 0.04 : 0.1), 0.1, M.black, { r: 0.03 })
   }
+  if (o.word) badge(f, o, m.flank, 0.3, H - 0.28, 0.17)
   if (o.pole)
     f.sides((s) => f.tube([[s * 0.35, H, 0], [s * 0.35, H + 0.9, 2.6], [s * 0.35, H + 1.6, 5]], 0.03, M.iron, 6))
   if (o.pantograph) {
@@ -1078,7 +1304,7 @@ export function bike(f, o) {
         const w = 0.07 + 0.17 * e
         return [[-w * 0.45, b, z], [w * 0.45, b, z], [w, (b + top) * 0.5, z], [w * 0.7, top, z], [-w * 0.7, top, z], [-w, (b + top) * 0.5, z]]
       }), paint, { crease: 45 })
-      f.at(0, head[1] + 0.2 * tall, za + 0.32, () => f.box(0, 0, 0, 0.32, 0.02, 0.36 * tall, M.glass, { r: 0.01 }), { pitch: 0.85 })
+      f.at(0, head[1] + 0.2 * tall, za + 0.32, () => f.box(0, 0, 0, 0.32, 0.02, 0.36 * tall, M.film, { r: 0.01 }), { pitch: 0.85 })
       f.sides((s) => f.ball(s * 0.075, head[1] - 0.01, za + 0.09, 0.05, 0.035, 0.05, M.lamp, 8))
     } else {
       f.ball(0, front[1], front[2], 0.1, 0.1, 0.1, o.chrome ? M.chrome : M.black, 12)
@@ -1087,8 +1313,8 @@ export function bike(f, o) {
     }
   }
   f.sides((s) => {
-    f.tube([[s * (wide - 0.16), bar[1], bar[2] + 0.06], [s * (wide - 0.08), bar[1] + 0.16, bar[2] + 0.02]], 0.007, M.iron, 5)
-    f.ball(s * (wide - 0.05), bar[1] + 0.19, bar[2] + 0.02, 0.075, 0.045, 0.018, M.black, 8)
+    f.tube([[s * (wide - 0.16), bar[1], bar[2] + 0.06], [s * (wide - 0.08), bar[1] + 0.09, bar[2] + 0.02]], 0.007, M.iron, 5)
+    f.ball(s * (wide - 0.05), bar[1] + 0.12, bar[2] + 0.02, 0.075, 0.045, 0.018, M.black, 8)
     f.ball(s * 0.17, head[1] - 0.08, head[2] - 0.06, 0.03, 0.022, 0.03, M.amber, 6)
   })
   f.tube([[-0.1, 0.24, 0.05], [-0.25, 0.02, 0.12]], 0.011, M.iron, 5)
@@ -1101,7 +1327,7 @@ export function bike(f, o) {
     f.box(0, seat + 0.5, back + 0.3, 0.1, 0.12, 0.1, M.blue)
     f.tube([[0, seat + 0.05, back + 0.3], [0, seat + 0.45, back + 0.3]], 0.012, M.iron, 5)
   }
-  if (e.includes('screen')) f.at(0, bar[1] + 0.24, bar[2] - 0.05, () => f.box(0, 0, 0, 0.42, 0.5, 0.012, M.glass), { pitch: -0.35 })
+  if (e.includes('screen')) f.at(0, bar[1] + 0.24, bar[2] - 0.05, () => f.box(0, 0, 0, 0.42, 0.5, 0.012, M.film), { pitch: -0.35 })
   if (e.includes('bags')) f.sides((s) => f.box(s * 0.25, 0.55, back - 0.1, 0.16, 0.3, 0.42, M.leather, { r: 0.05 }))
   if (e.includes('sidecar')) {
     f.at(0.92, 0, 0.05, () => {
@@ -1111,7 +1337,7 @@ export function bike(f, o) {
       }), paint, { crease: 60 })
       f.box(0, 0.79, 0.2, 0.46, 0.05, 0.6, M.leather)
       f.box(0, 0.98, 0.5, 0.44, 0.36, 0.08, M.leather)
-      f.at(0, 0.95, -0.2, () => f.box(0, 0, 0, 0.44, 0.3, 0.012, M.glass), { pitch: -0.4 })
+      f.at(0, 0.95, -0.2, () => f.box(0, 0, 0, 0.44, 0.3, 0.012, M.film), { pitch: -0.4 })
       f.wheel(0.42, R, 0.35, R, tw, rim, 1)
     })
     for (const z of [-0.3, 0.4]) f.tube([[0.1, 0.34, z], [0.7, 0.34, z]], 0.02, M.iron, 6)
@@ -1142,8 +1368,8 @@ export function light(f, o) {
     f.ball(0, R + 0.36, -0.15, 0.2, 0.16, 0.38, M.paint, 12)
     f.box(0, R + 0.44, 0.35, 0.3, 0.12, 0.7, M.leather, { r: 0.05 })
     for (const z of [za, zb]) f.sides((s) => f.loft(steps(0.25, 2.9, 6).map((a) => [[s * 0.14, R + Math.sin(a) * (R + 0.06), z + Math.cos(a) * (R + 0.08)], [s * (half - 0.01), R + Math.sin(a) * (R + 0.05), z + Math.cos(a) * (R + 0.08)], [s * (half - 0.01), R + 0.03 + Math.sin(a) * (R + 0.06), z + Math.cos(a) * (R + 0.1)], [s * 0.14, R + 0.03 + Math.sin(a) * (R + 0.07), z + Math.cos(a) * (R + 0.1)]]), M.paint, { crease: 60 }))
-    f.tube([[-0.38, R + 0.68, -0.22], [0, R + 0.62, -0.32], [0.38, R + 0.68, -0.22]], 0.016, M.black, 7)
-    f.tube([[0, R + 0.2, -0.45], [0, R + 0.62, -0.32]], 0.03, M.iron, 6)
+    f.tube([[-0.38, R + 0.86, -0.16], [0, R + 0.8, -0.26], [0.38, R + 0.86, -0.16]], 0.016, M.black, 7)
+    f.tube([[0, R + 0.2, -0.45], [0, R + 0.8, -0.26]], 0.03, M.iron, 6)
     for (const z of [za - 0.05, zb + 0.08]) for (let i = -2; i <= 2; i++) f.box(i * 0.13, R * 2 + 0.16, z, 0.02, 0.02, 0.42, M.black, { r: 0 })
     f.sides((s) => f.ball(s * 0.16, R + 0.3, za - 0.24, 0.07, 0.055, 0.05, M.lamp, 8))
     return
@@ -1194,7 +1420,7 @@ export function light(f, o) {
     return [[-w, y, z + 0.2], [-w * 0.5, y, z], [w * 0.5, y, z], [w, y, z + 0.2], [w, y, z + 0.26], [-w, y, z + 0.26]]
   }), M.paint, { crease: 55 })
   const w = half - 0.05
-  f.at(0, 1.33, za + 0.36, () => f.box(0, 0, 0, w * 1.9, 0.52, 0.012, M.glass), { pitch: -0.3 })
+  f.at(0, 1.33, za + 0.36, () => f.box(0, 0, 0, w * 1.9, 0.52, 0.012, M.film), { pitch: -0.3 })
   if (o.cargo) {
     f.box(0, 0.62, zb * 0.55, W, 0.06, L * 0.5, M.plank)
     f.sides((s) => f.box(s * w, 0.8, zb * 0.55, 0.03, 0.34, L * 0.5, M.paint))
@@ -1223,7 +1449,7 @@ export function plant(f, o) {
   const { L, W, H, E, kind } = o
   const half = W / 2
   const cab = (x, y, z, w, h, d) => {
-    f.box(x, y + h / 2, z, w * 0.94, h - 0.12, d * 0.94, M.glass, { r: 0.05 })
+    f.box(x, y + h / 2, z, w * 0.94, h - 0.12, d * 0.94, pane(z + d * 0.22, y + 0.42, y + h, Math.abs(x) + w * 0.47, z + d * 0.47, 9), { r: 0.05 })
     for (const s of [-1, 1]) for (const t of [-1, 1]) f.box(x + s * (w / 2 - 0.03), y + h / 2, z + t * (d / 2 - 0.03), 0.07, h, 0.07, M.black)
     f.box(x, y + h, z, w + 0.08, 0.09, d + 0.1, M.paint, { r: 0.04 })
     f.box(x, y + 0.18, z, w, 0.4, d, M.paint, { r: 0.04 })
@@ -1263,17 +1489,17 @@ export function plant(f, o) {
     const y = r * 2 + 0.18
     f.turn(0, r * 2 - 0.05, 0, [[half * 0.55, 0], [half * 0.55, 0.22]], M.iron, 18)
     const k = o.mini ? 0.5 : 1
-    f.box(0, y + 0.45 * k, 0.55 * k, W * 0.94, 0.95 * k, 2.3 * k, M.paint, { r: 0.1 })
-    f.box(0, y + 0.45 * k, 1.75 * k, W * 0.9, 0.85 * k, 0.5 * k, M.iron, { r: 0.12 })
+    f.box(0, y + 0.45 * k, 0.75 * k, W * 0.94, 0.95 * k, 2.7 * k, M.paint, { r: 0.1 })
+    f.box(0, y + 0.45 * k, 2.2 * k, W * 0.9, 0.85 * k, 0.5 * k, M.iron, { r: 0.12 })
     cab(-half * 0.5, y, -0.7 * k, 0.95 * (o.mini ? 0.75 : 1), H - y - 0.1, 1.4 * (o.mini ? 0.6 : 1))
     const a = [0.32 * k, y + 0.4 * k, -0.9 * k],
-      b = [0.32 * k, y + 2.3 * k, -2.7 * k],
-      c = [0.32 * k, y + 1.5 * k, -4.6 * k],
-      d = [0.32 * k, y - (o.mini ? 0.62 : 0.4) * k, -4.2 * k]
-    f.tube([a, [0.32 * k, y + 1.6 * k, -1.5 * k], b, c], [0.2 * k, 0.25 * k, 0.24 * k, 0.16 * k], M.paint, 4)
+      b = [0.32 * k, y + 1.72 * k, -3.0 * k],
+      c = [0.32 * k, y + 1.25 * k, -5.6 * k],
+      d = [0.32 * k, y - (o.mini ? 0.62 : 0.4) * k, -5.4 * k]
+    f.tube([a, [0.32 * k, y + 1.35 * k, -1.7 * k], b, c], [0.2 * k, 0.25 * k, 0.24 * k, 0.16 * k], M.paint, 4)
     f.tube([[c[0], c[1] + 0.35 * k, c[2] - 0.3 * k], c, d], [0.1 * k, 0.17 * k, 0.11 * k], M.paint, 4)
-    f.tube([[0.32 * k, y + 0.5 * k, -1.35 * k], [0.32 * k, y + 1.9 * k, -2.3 * k]], 0.06 * k, M.chrome, 8)
-    f.tube([[0.32 * k, y + 2.7 * k, -2.9 * k], [0.32 * k, y + 1.95 * k, -4.8 * k]], 0.055 * k, M.chrome, 8)
+    f.tube([[0.32 * k, y + 0.5 * k, -1.35 * k], [0.32 * k, y + 1.45 * k, -2.5 * k]], 0.06 * k, M.chrome, 8)
+    f.tube([[0.32 * k, y + 2.0 * k, -3.2 * k], [0.32 * k, y + 1.65 * k, -5.75 * k]], 0.055 * k, M.chrome, 8)
     f.at(0.32 * k, 0, 0, () => bucket(d[1] - 0.25 * k, d[2] + 0.1 * k, 0.9 * k, 0.95 * k, 0.6))
   } else if (kind === 'loader' || kind === 'backhoe' || kind === 'tractor') {
     const big = o.R ?? 0.72,
@@ -1284,9 +1510,10 @@ export function plant(f, o) {
       if (kind !== 'loader') f.loft(steps(0.1, 2.6, 7).map((a) => [half - 0.46, half].flatMap((x) => [[s * x, big + Math.sin(a) * (big + 0.07), E / 2 + Math.cos(a) * (big + 0.07)], [s * x, big + Math.sin(a) * (big + 0.12), E / 2 + Math.cos(a) * (big + 0.12)]]).map((p, i, q) => q[[0, 1, 3, 2][i]])), M.paint, { crease: 60 })
     })
     const y = small + 0.25
-    const nose = -E / 2 - 0.45
+    const nose = -E / 2 - 0.72
     if (kind === 'loader') {
-      f.box(0, big + 0.55, E / 2 + 0.1, W * 0.56, 0.9, 2.1, M.paint, { r: 0.12 })
+      f.box(0, big + 0.55, E / 2 + 0.25, W * 0.56, 0.9, 2.3, M.paint, { r: 0.12 })
+      f.box(0, big + 0.15, E / 2 + 1.3, W * 0.6, 0.5, 0.3, M.iron, { r: 0.06 })
       f.box(0, big + 0.1, -E / 4, W * 0.34, 0.5, E * 0.7, M.iron)
       cab(0, big + 0.5, -0.1, W * 0.5, H - big - 0.6, 1.3)
     } else {
@@ -1303,33 +1530,39 @@ export function plant(f, o) {
       } else cab(0, big * 1.25, E / 2 - 0.3, W * 0.58, H - big * 1.25, 1.25)
     }
     if (kind !== 'tractor' || o.bucket) {
-      const z = -E / 2 - small - 0.55
+      const z = -E / 2 - small - (kind === 'loader' ? 0.8 : 1)
       f.sides((s) => f.tube([[s * W * 0.24, y + 0.75, kind === 'loader' ? -0.75 : -0.1], [s * W * 0.3, y + 0.55, -E / 2 - 0.35], [s * W * 0.3, 0.45, z + 0.1]], 0.085, M.paint, 4))
       bucket(0.36, z + 0.1, W * 1.02, kind === 'loader' ? 1.1 : 0.85, 0)
     }
     if (kind === 'backhoe') {
-      const z = E / 2 + big
-      f.tube([[0, 1, z], [0, 2.9, z + 0.55], [0, 2.3, z + 1.1], [0, 0.9, z + 1.15]], [0.16, 0.15, 0.13, 0.1], M.paint, 4)
-      f.at(0, 0, 0, () => bucket(0.6, z + 1.05, 0.6, 0.65, 2.6))
+      const z = E / 2 + big + 0.25
+      f.tube([[0, 1, z], [0, 2.75, z + 0.6], [0, 2.2, z + 1.35], [0, 0.9, z + 1.4]], [0.16, 0.15, 0.13, 0.1], M.paint, 4)
+      f.at(0, 0, 0, () => bucket(0.6, z + 1.3, 0.6, 0.65, 2.6))
       f.sides((s) => f.box(s * half * 0.8, 0.6, z - 0.05, 0.2, 1.1, 0.2, M.paint))
     }
   } else if (kind === 'dozer') {
-    tracks(o.L * 0.62, 0.42, 0.5, half - 0.3)
+    tracks(o.L * 0.66, 0.42, 0.5, half - 0.3)
     f.box(0, 1.15, -0.65, W * 0.4, 0.8, 1.9, M.paint, { r: 0.08 })
     f.box(0, 1.15, -1.62, W * 0.36, 0.7, 0.05, M.seal)
     f.box(0, 0.95, 0.7, W * 0.62, 0.7, 1.3, M.paint, { r: 0.08 })
     cab(0, 1.3, 0.45, 1.25, H - 1.3, 1.3)
     f.tube([[0.3, 1.5, -0.9], [0.3, 2.2, -0.9]], 0.05, M.black, 8)
-    f.loft([-1, 1].map((s) => [[0.35, 0.05], [0.08, 0.3], [0, 0.65], [0.12, 1.15], [0.2, 1.15], [0.1, 0.65], [0.2, 0.25], [0.42, 0.05]].map(([z, y]) => [s * half * 1.12, y, z - L / 2])), M.paint, { crease: 50 })
+    f.loft([-1, 1].map((s) => [[0.35, 0.05], [0.08, 0.3], [0, 0.65], [0.12, 1.15], [0.2, 1.15], [0.1, 0.65], [0.2, 0.25], [0.42, 0.05]].map(([z, y]) => [s * half * 1.03, y, z - L / 2])), M.paint, { crease: 50 })
     f.sides((s) => f.tube([[s * half * 0.9, 0.45, 0.3], [s * half * 0.9, 0.5, -L / 2 + 0.3]], 0.09, M.paint, 4))
+    // Défonceuse arrière : poutre et trois dents.
+    f.box(0, 0.72, L / 2 - 0.35, W * 0.56, 0.24, 0.26, M.iron, { r: 0.04 })
+    f.box(0, 0.72, 1.6, W * 0.3, 0.2, 0.7, M.paint)
+    for (const x of [-0.5, 0, 0.5]) f.tube([[x, 0.85, L / 2 - 0.22], [x, 0.45, L / 2 - 0.08], [x, 0.12, L / 2 - 0.24]], [0.06, 0.06, 0.03], M.iron, 5)
   } else if (kind === 'roller') {
     f.at(0, 0.62, -E / 2, () => f.spin([[0.58, -half * 0.96], [0.62, -half * 0.94], [0.62, half * 0.94], [0.58, half * 0.96], [0.1, half * 0.93]], M.steel, 26))
     f.sides((s) => {
       f.box(s * half * 0.98, 0.72, -E / 2 + 0.25, 0.09, 0.34, 1.35, M.paint)
       f.wheel(s * (half - 0.28), 0.62, E / 2, 0.62, 0.5, 'fat', s)
     })
-    f.box(0, 0.78, -E / 2 - 0.72, W, 0.32, 0.12, M.paint)
-    f.box(0, 1.1, E / 2, W * 0.62, 0.75, 1.7, M.paint, { r: 0.1 })
+    f.box(0, 0.78, -E / 2 - 0.84, W, 0.32, 0.14, M.paint)
+    f.sides((s) => f.box(s * half * 0.98, 0.78, -E / 2 - 0.55, 0.09, 0.2, 0.6, M.paint))
+    f.box(0, 1.1, E / 2 + 0.16, W * 0.62, 0.75, 1.95, M.paint, { r: 0.1 })
+    f.box(0, 0.66, E / 2 + 1, W * 0.66, 0.3, 0.3, M.iron, { r: 0.05 })
     f.box(0, 0.95, 0, W * 0.5, 0.4, 0.9, M.iron)
     f.box(0, 1.35, 0.1, 0.5, 0.12, 0.45, M.black)
     f.sides((s) => f.tube([[s * 0.6, 1.1, -0.2], [s * 0.6, H, -0.1]], 0.03, M.black, 7))
@@ -1340,14 +1573,14 @@ export function plant(f, o) {
       f.wheel(s * (half - 0.35), 0.85, -E / 2, 0.85, 0.6, 'fat', s)
       f.wheel(s * (half - 0.3), 0.55, E / 2, 0.55, 0.4, 'fat', s)
     })
-    f.hull([[-E / 2 - 0.5, 0.9], [-E / 2, 1], [E / 2 + 0.6, 1], [E / 2 + 1.3, 0.8]].map(([z, k]) => [z, [[0, 1.1], [half * 0.8, 1.1], [half * 0.92, 1.9], [half * 0.9 * k, 2.9 * k], [half * 0.7 * k, 3.1 * k], [0, 3.15 * k]]]), M.paint, { crease: 35 })
+    f.hull([[-E / 2 - 0.5, 0.9], [-E / 2, 1], [E / 2 + 0.9, 1], [E / 2 + 1.95, 0.78]].map(([z, k]) => [z, [[0, 1.1], [half * 0.8, 1.1], [half * 0.92, 1.9], [half * 0.9 * k, 2.9 * k], [half * 0.7 * k, 3.1 * k], [0, 3.15 * k]]]), M.paint, { crease: 35 })
     cab(0, 1.9, -E / 2 - 0.9, 1.7, H - 2, 1.5)
     f.box(0, 1, -E / 2 - 1.5, 1.2, 0.7, 1.6, M.iron, { pitch: 0.3 })
     const z = -L / 2 + 0.55
-    f.box(0, 0.5, z + 0.35, W * 1.5, 0.8, 0.12, M.paint)
+    f.box(0, 0.5, z + 0.35, W * 1.16, 0.8, 0.12, M.paint)
     f.at(0, 0.95, z, () => {
-      for (let i = 0; i < 6; i++) f.box(0, Math.cos((i * Math.PI) / 3) * 0.5, Math.sin((i * Math.PI) / 3) * 0.5, W * 1.46, 0.05, 0.05, M.yellow)
-      f.sides((s) => f.at(s * W * 0.73, 0, 0, () => f.spin([[0.52, -0.02], [0.52, 0.02]], M.iron, 6)))
+      for (let i = 0; i < 6; i++) f.box(0, Math.cos((i * Math.PI) / 3) * 0.5, Math.sin((i * Math.PI) / 3) * 0.5, W * 1.12, 0.05, 0.05, M.yellow)
+      f.sides((s) => f.at(s * W * 0.56, 0, 0, () => f.spin([[0.52, -0.02], [0.52, 0.02]], M.iron, 6)))
     })
     f.tube([[half * 0.9, 2.9, 0], [half * 1.02, 3.2, 1.8], [half * 1.02, 3.1, 3]], 0.16, M.paint, 10)
   } else if (kind === 'tug') {
@@ -1367,8 +1600,8 @@ export function plant(f, o) {
     f.sides((s) => {
       f.wheel(s * (half - 0.14), 0.36, -E / 2, 0.36, 0.24, 'steel', s)
       f.wheel(s * (half - 0.14), 0.36, E / 2, 0.36, 0.24, 'steel', s)
-      f.turn(s * half * 0.8, 0.02, -L / 2 + 0.25, [[0.36, 0], [0.3, 0.1], [0.1, 0.14], [0.08, 0.22]], M.black, 16)
-      f.tube([[s * half * 0.8, 0.2, -L / 2 + 0.25], [s * half * 0.5, 0.42, -L / 2 + 0.6]], 0.035, M.yellow, 6)
+      f.turn(s * half * 0.58, 0.02, -L / 2 + 0.25, [[0.36, 0], [0.3, 0.1], [0.1, 0.14], [0.08, 0.22]], M.black, 16)
+      f.tube([[s * half * 0.58, 0.2, -L / 2 + 0.25], [s * half * 0.4, 0.42, -L / 2 + 0.6]], 0.035, M.yellow, 6)
     })
     f.box(0, 1.15, 0.55, W * 0.94, 1.35, L * 0.6, M.paint, { r: 0.12 })
     cab(0, 0.5, -L / 2 + 0.75, W * 0.92, H - 0.55, 1.2)
@@ -1386,6 +1619,7 @@ export function trailer(f, o) {
   f.tube([[0, y - 0.1, -L / 2 + 0.25], [0, 0.02, -L / 2 + 0.25]], 0.03, M.steel, 6)
   const a = -L / 2 + 0.95
   if (o.kind === 'caravan') {
+    f.pane = pane(L / 2 - 1.1, 1.18, H - 0.1, W / 2 - 0.1, L / 2 - 0.1, 9)
     const m = monocoque(f, { L: L - 0.95, W, H, lo: R + 0.05, z: 0.475, rear: 0.3, floor: 1, tuck: 0.05, corner: 0.25, nose: [[0, 1.3], [0.1, 1.75], [0.35, H - 0.2], [0.9, H]] })
     windows(f, m.hull, [[a + 0.5, a + 1.4], [L / 2 - 1.5, L / 2 - 0.5]], 1.2, 1.8)
     glass(f, m.hull, 'z-', [[-W * 0.36, 1.2], [W * 0.36, 1.2], [W * 0.34, 1.75], [-W * 0.34, 1.75]])
@@ -1396,10 +1630,10 @@ export function trailer(f, o) {
     f.turn(0, 0.45, -L / 2 + 0.55, [[0.17, 0], [0.17, 0.5], [0.08, 0.58]], M.white, 12)
   } else if (o.kind === 'boat') {
     f.sides((s) => f.box(s * W * 0.25, y, 0.3, 0.1, 0.1, L - 1.4, M.steel))
-    f.hull([[a - 0.5, 0.05, 1], [a + 0.3, 0.55, 0.9], [a + 1.5, 0.95, 0.8], [L / 2 + 0.2, 1, 0.78]].map(([z, k, t]) => [z, [[0, y + 0.08 + (1 - k) * 0.5], [W * 0.3 * k, y + 0.28 + (1 - k) * 0.35], [W * 0.5 * k, y + t], [W * 0.5 * k + 0.02, y + t + 0.06], [0, y + t + 0.07]]]), M.paint, { crease: 40 })
+    f.hull([[a - 0.3, 0.05, 1], [a + 0.5, 0.55, 0.9], [a + 1.6, 0.95, 0.8], [L / 2 - 0.1, 1, 0.78]].map(([z, k, t]) => [z, [[0, y + 0.08 + (1 - k) * 0.5], [W * 0.3 * k, y + 0.28 + (1 - k) * 0.35], [W * 0.5 * k, y + t], [W * 0.5 * k + 0.02, y + t + 0.06], [0, y + t + 0.07]]]), M.paint, { crease: 40 })
     f.box(0, y + 0.92, 0.9, W * 0.6, 0.12, 1.4, M.cream)
-    f.at(0, y + 1.12, 0.1, () => f.box(0, 0, 0, W * 0.72, 0.4, 0.02, M.glass), { pitch: -0.5 })
-    f.box(0, y + 0.95, L / 2 + 0.3, 0.32, 0.6, 0.35, M.black, { r: 0.08 })
+    f.at(0, y + 1.12, 0.1, () => f.box(0, 0, 0, W * 0.72, 0.4, 0.02, M.film), { pitch: -0.5 })
+    f.box(0, y + 0.95, L / 2 + 0.02, 0.32, 0.6, 0.35, M.black, { r: 0.08 })
   } else if (o.kind === 'generator') {
     f.box(0, y + 0.72, 0.4, W * 0.86, 1.3, L - 1.4, M.paint, { r: 0.07 })
     f.sides((s) => {
@@ -1411,12 +1645,12 @@ export function trailer(f, o) {
     f.box(0, y + 0.35, 0.2, W * 0.7, 0.7, 1.4, M.paint, { r: 0.06 })
     f.tube([[0, y + 0.6, 0.2], [0, H, 0.2]], [0.07, 0.04], M.steel, 8)
     for (const x of [-0.45, 0.45]) for (const q of [-0.2, 0.2]) f.box(x, H + q, 0.12, 0.5, 0.3, 0.14, M.bulb)
-    f.sides((s) => f.box(s * W * 0.62, 0.3, 0.2, 0.5, 0.06, 0.08, M.steel))
+    f.sides((s) => f.box(s * W * 0.46, 0.34, 0.9, 0.08, 0.5, 0.08, M.steel))
   } else {
     f.box(0, y, 0.45, W, 0.08, L - 0.95, M.plank)
     f.sides((s) => f.box(s * W * 0.5, y + 0.22, 0.45, 0.05, 0.42, L - 0.95, M.paint))
     for (const z of [a, L / 2]) f.box(0, y + 0.22, z, W, 0.42, 0.05, M.paint)
-    if (o.cover) f.box(0, y + 0.55, 0.45, W * 1.02, 0.3, L - 0.9, M.canvas, { r: 0.12 })
+    if (o.cover) f.box(0, y + 0.44, 0.45, W * 1.02, 0.16, L - 0.9, M.canvas, { r: 0.07 })
   }
   f.box(0, y - 0.05, L / 2, W * 0.96, 0.07, 0.06, M.steel)
   f.sides((s) => f.box(s * W * 0.3, y - 0.06, 0.35, 0.07, 0.08, L - 0.75, M.steel))
