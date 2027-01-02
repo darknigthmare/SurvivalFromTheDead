@@ -21,6 +21,7 @@ import { cameraFlight } from './airframe-art.mjs'
 import { kitNoor } from './alps-noor.mjs'
 import { grade as alpineGround } from './alps-layout.mjs'
 import { updatePost } from './outpost-art.mjs'
+import { updateTrails } from './trail-art.mjs'
 import { localCues } from './field-sounds.mjs'
 import { citySelector } from './city-visibility.mjs'
 import * as T from 'three'
@@ -339,6 +340,7 @@ export class GameClient {
     this.destruction.update(g)
     this.hazards(g, this.economy)
     updatePost(this, g)
+    updateTrails(this, g)
     camera.aspect = this.gunCamera.aspect = aspect
     const gunSpec = this.gun.userData.spec
     const origin = g.phase === 'drop' && g.insert?.exit?.paths[p.slot ?? 0]

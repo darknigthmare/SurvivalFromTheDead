@@ -273,6 +273,12 @@ function decide(g, a) {
   a.think = 0.16 + random(g) * 0.14
 }
 
+// Les rivaux s'usent lentement entre eux et face aux infectés. Sans cela, un
+// joueur immobile gagnait la partie en une minute. Ses propres tirs comptent plein.
+export const RIVAL_GRIT = 0.12
+const worn = (g, target, amount) =>
+  g.tension && target.kind === 'rival' ? Math.max(1, Math.round(amount * RIVAL_GRIT)) : amount
+
 function attack(g, a, target, cabin, contact = false) {
   const range = distance(a, target)
   if (armed(a)) {
@@ -295,7 +301,7 @@ function attack(g, a, target, cabin, contact = false) {
       ? { x: target.x, y: target.y + target.height * (random(g) < 0.64 ? 0.69 : 0.35), z: target.z }
       : undefined
     g.events.push(rivalShot(a, target, hit, impact))
-    if (hit) wound(g, a, target, survivor ? 9 : damage, false, impact)
+    if (hit) wound(g, a, target, survivor ? 9 : worn(g, target, damage), false, impact)
   } else {
     if (
       range > a.radius + (strikes[a.kind]?.reach ?? 1.34) ||
@@ -307,7 +313,8 @@ function attack(g, a, target, cabin, contact = false) {
     if (!contact) a.cooldown = cabin ? 2 : 1.28 + random(g) * 0.34
     const rival = a.kind === 'rival'
     g.events.push({ type: rival ? 'melee' : 'growl', x: a.x, z: a.z })
-    wound(g, a, target, rival ? 12 : Math.round((cabin ? 5 : a.damage) * (1 - gripLoss(a))))
+    const blow = rival ? 12 : Math.round((cabin ? 5 : a.damage) * (1 - gripLoss(a)))
+    wound(g, a, target, worn(g, target, blow))
   }
   a.attack = 1
 }

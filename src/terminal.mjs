@@ -1,3 +1,4 @@
+import { readWager } from './wager.mjs'
 import { ease } from './cabin-join.mjs'
 import { hearingText } from './cabin-acoustics.mjs'
 import { rescueHeight } from './deployment.mjs'
@@ -322,6 +323,7 @@ function print(c, g, s, hud, f, large) {
     f.alert ? amber : ice,
     quiet ? 139 : 238,
   )
+  const wager = readWager(g)
   const status =
     f.urgent ||
     f.action ||
@@ -338,10 +340,8 @@ function print(c, g, s, hud, f, large) {
               ? 'ESCOUADE   /   ' + (g.mates.length + 1)
               : g.phase === 'refuge'
                 ? 'SIRÈNE   /   04'
-                : (p.kills ?? 0) + ' ÉLIM.    /    ' + (p.loot ?? 0) + ' CR') +
-            '     ' +
-            f.key('inspect') +
-            'Terminal')
+                : (wager?.text ?? (p.kills ?? 0) + ' ÉLIM.    /    ' + (p.loot ?? 0) + ' CR')) +
+            (wager && g.phaseTime > 20 ? '' : '     ' + f.key('inspect') + 'Terminal'))
   c.fillStyle = signal ? amber : '#1b3534'
   c.fillRect(0, 114, 332, 26)
   label(c, status, 166, 127, signal ? 19 : 15, signal ? '#151810' : green, 318, 'center')

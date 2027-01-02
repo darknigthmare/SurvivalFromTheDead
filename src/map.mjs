@@ -25,6 +25,7 @@ import { bunker, canExtract, objective } from './mission.mjs'
 import { portLanding, terraces } from './terraces.mjs'
 import { bounds, districts, obstacles, exits, wreck } from './world-layout.mjs'
 import { distance } from './sim-space.mjs'
+import { trails } from './port-routes.mjs'
 
 export function drawMap(ctx, game, mode, size = ctx.canvas.width, mini = false, palette = 'default', sector) {
   const colors = tactical(palette)
@@ -174,6 +175,29 @@ export function drawMap(ctx, game, mode, size = ctx.canvas.width, mini = false, 
     ctx.fillStyle = '#ffdf7d'
     ctx.fillText(w.ferry ? 'VEDETTE' : 'POSTE', w.position.x, w.position.z - 7)
   }
+  // Lettre et numéro portent l'information, la couleur ne fait que l'appuyer.
+  if (game?.trails && game.phase === 'ground')
+    for (const c of game.crates) {
+      if (!c.trail || game.trails[c.trail.id].includes(c.trail.stage)) continue
+      const t = trails.find((t) => t.id === c.trail.id)
+      ctx.save()
+      ctx.fillStyle = t.color
+      ctx.strokeStyle = '#10181d'
+      ctx.lineWidth = 1
+      ctx.beginPath()
+      ctx.moveTo(c.x, c.z - 5)
+      ctx.lineTo(c.x + 5, c.z + 4)
+      ctx.lineTo(c.x - 5, c.z + 4)
+      ctx.closePath()
+      ctx.fill()
+      ctx.stroke()
+      if (!mini) {
+        ctx.lineWidth = 1.6
+        ctx.strokeText(t.mark + (c.trail.stage + 1), c.x, c.z + 10)
+        ctx.fillText(t.mark + (c.trail.stage + 1), c.x, c.z + 10)
+      }
+      ctx.restore()
+    }
   const post = patrolTarget(game)
   if (post) {
     ctx.save()

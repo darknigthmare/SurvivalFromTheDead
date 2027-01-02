@@ -1,3 +1,4 @@
+import { readWager } from './wager.mjs'
 import {fatigueOverlay} from './operator.mjs'
 import { previewCase, nameOf } from './salvage.mjs'
 import { treatmentAction, treatmentLabel } from './treatment.mjs'
@@ -571,7 +572,7 @@ export class HUD {
         : `${g.rivals + 1} EN VIE`
     label(counters, right, compact ? top + 39 : top, size, white, 'right')
     label(
-      `${p.kills} ÉLIM.  /  ${p.loot} CR`,
+      readWager(g)?.text ?? `${p.kills} ÉLIM.  /  ${p.loot} CR`,
       right,
       compact ? top + 58 : top + size + 5,
       size - 2,

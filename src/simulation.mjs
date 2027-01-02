@@ -26,6 +26,8 @@ import { formPatrols, controlRelay } from './factions.mjs'
 import { transform, hunt } from './turn.mjs'
 import { roadPulse } from './pursuit.mjs'
 import { advanceFront, callFront } from './sim-front.mjs'
+import { createTension, nextWave, paced, stepTension } from './tension.mjs'
+import { exitBonus, placeTrails } from './port-routes.mjs'
 import { reveal, staminaRecovery } from './survival.mjs'
 import { initialRoutes, portAction, stepRoutes } from './evac-routes.mjs'
 import { hospitalTransfer, openChannel, followContact, helpContact } from './channels.mjs'
@@ -323,6 +325,10 @@ function land(g) {
     ) {
       addCrate(kinds[i % kinds.length], loc, Math.floor(i / kinds.length))
     }
+  }
+  if (g.mode === 'classic' && !g.squad) {
+    g.tension = createTension()
+    placeTrails(g)
   }
   // The specialised infected guard side streets, away from the initial
   // beacon. Steering the parachute there still guarantees room to land.
@@ -703,7 +709,9 @@ function interact(g, input) {
       } else {
         g.prompt = {
           action: 'use',
-          text: exit.kind === 'boat' ? 'Appeler le bateau' : 'Appeler l’hélicoptère',
+          text:
+            (exit.kind === 'boat' ? 'Appeler le bateau' : 'Appeler l’hélicoptère') +
+            (exitBonus(g, exit) ? ' · Prime +' + exitBonus(g, exit) + ' CR' : ''),
         }
       }
       return
@@ -747,7 +755,14 @@ function groundRules(g, dt) {
   }
   if (g.siege) return stepSiege(g)
   advanceFront(g)
+  if (paced(g)) stepTension(g, dt)
   if (g.phaseTime >= g.nextPack) {
+    const plan = paced(g) ? nextWave(g) : null
+    if (plan?.radio) emit(g, 'radio', plan.radio)
+    if (plan && !plan.amount) {
+      g.nextPack = g.phaseTime + plan.wait
+      return
+    }
     ++g.wave
     if (g.mode === 'endless') {
       g.portWave = g.wave
@@ -766,8 +781,9 @@ function groundRules(g, dt) {
         }
       }
     }
-    g.nextPack += g.mode === 'endless' ? Math.max(4, 11 - g.wave * 0.5) : Math.max(6, 16 - g.wave)
-    const amount = Math.min(12, g.wave + (g.mode === 'horde' ? 6 : 3))
+    g.nextPack +=
+      plan?.wait ?? (g.mode === 'endless' ? Math.max(4, 11 - g.wave * 0.5) : Math.max(6, 16 - g.wave))
+    const amount = plan?.amount ?? Math.min(12, g.wave + (g.mode === 'horde' ? 6 : 3))
     // At the end of a competitive raid, fire from the remaining rivals also
     // draws a flank of the wave. Only actual infected can harm survivors.
     const rival =

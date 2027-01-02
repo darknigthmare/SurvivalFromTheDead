@@ -1,3 +1,4 @@
+import { trailOpened } from './port-routes.mjs'
 import { action, actionOrder } from './field-actions.mjs'
 import { catalog, weight } from './scavenger-inventory.mjs'
 import { describe } from './scavenger-raid.mjs'
@@ -156,6 +157,8 @@ function earned(g, c, cash, taken, given = {}) {
     rewards.push('+' + cash + ' CR')
   }
   if (Object.keys(taken).length) rewards.push(describe({ items: taken }))
+  // Déposer un objet ne suffit pas : il faut prendre quelque chose.
+  if (c.trail && rewards.length) trailOpened(g, c)
   if (Object.keys(given).length) rewards.push('Déposé · ' + describe({ items: given }))
   equip(p, g.raid.bag)
   if (!rewards.length) {

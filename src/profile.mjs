@@ -1,3 +1,4 @@
+import { exitBonus } from './port-routes.mjs'
 import { casesOf, records } from './aster-record.mjs'
 import { knownDispatches, recordDispatches } from './earth-records.mjs'
 import { readBattle, debrief } from './relay-aftermath.mjs'
@@ -533,7 +534,7 @@ export function record(p, g) {
   p.rivals += g.player.rivalKills
   const secured = won || evac ? g.player.loot : 0
   p.loot += secured
-  const bonus = won ? 200 : evac ? 50 : 0
+  const bonus = won ? 200 : evac ? 50 + exitBonus(g) : 0
   p.credits += secured + bonus
   return { secured, bonus, recovered, archive, progress: promote(p, g) }
 }
