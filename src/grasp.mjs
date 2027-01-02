@@ -1,13 +1,11 @@
 import { Vector3 } from 'three'
 import { ramp, pulse } from './models-motion.mjs'
 import { supplyMesh } from './loot-art.mjs'
+import { seat } from './tray-layout.mjs'
 import { handProjection } from './reach-anchor.mjs'
 export function compartment(data, keys) {
-  const list = ['medkit', 'food', 'water', 'ammo', 'parts', 'armor', 'cash'].filter((k) => keys.includes(k))
-  const i = list.indexOf(data)
-  const x = list.length === 1 ? 0 : list.length === 2 ? i * 2 - 1 : (i % 3) - 1
-  const z = list.length < 4 ? 0 : i < 3 ? -1 : 1
-  return i === 6 ? new Vector3(0, 0.238, -0.172) : new Vector3(x * 0.239, 0.169, z * 0.092)
+  const at = seat(data, keys)
+  return new Vector3(at.x, at.y, at.z)
 }
 // The latch slides outward before the wrist dips inside the case. Pick the
 // very compartment that carried the item, in the crate's rotated basis.

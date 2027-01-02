@@ -1,3 +1,4 @@
+import { dull } from './arms.mjs'
 import { bladeOf, swingTime, tired } from './blade-catalog.mjs'
 import { alpineSight } from './alps.mjs'
 import { interruptStrike } from './infected-attack.mjs'
@@ -79,6 +80,7 @@ function strike(g, trace, b) {
     const contact = trace(g, p.yaw, p.pitch, { range: b.reach - 0.05 })
     if (contact?.hit?.dead && Math.abs(contact.hit.y - p.y) < 0.88) {
       wound(g, p, contact.hit, b.damage, contact.headshot, contact.impact)
+      dull(g, p)
       return
     }
   }
@@ -93,6 +95,7 @@ function strike(g, trace, b) {
       if (b.contact) {
         clang(g, p, b, 1.6)
         g.events.push({ type: 'bladeHit', blade: b.id, hard: true, ...blocked.impact, slot: p.slot })
+        dull(g, p)
       }
       return
     }
@@ -112,5 +115,6 @@ function strike(g, trace, b) {
     clang(g, p, b)
     const a = found[0]
     g.events.push({ type: 'bladeHit', blade: b.id, x: a.x, y: a.y + 1.1, z: a.z, slot: p.slot })
+    dull(g, p)
   }
 }

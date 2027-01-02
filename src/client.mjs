@@ -43,6 +43,8 @@ import { Effects } from './effects.mjs'
 import { bladeOf } from './blade-catalog.mjs'
 import { contactFit, contactRig } from './models-contact.mjs'
 import { createThrowArt, immersion } from './throw-art.mjs'
+import { createLooseArt } from './loose-art.mjs'
+import { drawTime } from './arms.mjs'
 import { handAction, procedure } from './models-reach.mjs'
 import { Receiver } from './terminal.mjs'
 import { HUD } from './hud.mjs'
@@ -62,6 +64,20 @@ import { detail } from './smoothing.mjs'
 const tick = 1 / 60
 const stormTint = new T.Color(0xc3d1db)
 
+// L'arme en main peut changer pendant la partie : arme ramassée, bretelle,
+// accessoire monté à l'établi. Une seule vue par modèle reste en mémoire.
+function arm(client, g, force) {
+  const spec = tuned(g.weapon, client.visit && !g.range ? null : g.player.mods)
+  if (!force && client.gun?.userData.spec === spec) return
+  client.gun?.removeFromParent()
+  const previous = client.guns[g.weapon]
+  if (previous && previous.userData.spec !== spec) {
+    previous.userData.dispose()
+    delete client.guns[g.weapon]
+  }
+  client.gun = client.guns[g.weapon] ??= createWeapon(g.weapon, spec)
+  client.gunScene.add(client.gun)
+}
 export class GameClient {
   constructor(settings, sound, pause, finish, station) {
     this.station = station
@@ -69,6 +85,7 @@ export class GameClient {
     this.sound = sound
     this.finish = finish
     const canvas = $('#view')
+    this.openPanel = pause
     this.renderer = new T.WebGLRenderer({
       canvas,
       antialias: settings.quality === 'high',
@@ -131,6 +148,8 @@ export class GameClient {
       this.selectCity = citySelector()
       this.economy = economy
       detail.fine = !economy
+      this.loose?.dispose()
+      this.loose = null
       this.scene.environment = this.gunScene.environment = economy ? null : this.probe
       this.scene.environmentIntensity = 0.25
       this.world = visit
@@ -151,14 +170,7 @@ export class GameClient {
     this.nextContact = 0
     this.docked = false
     this.hud = new HUD($('#hud'), this.settings, this.controls.mobile)
-    const spec = tuned(g.weapon, visit && !g.range ? null : g.player.mods)
-    const previous = this.guns[g.weapon]
-    if (previous && previous.userData.spec !== spec) {
-      previous.userData.dispose()
-      delete this.guns[g.weapon]
-    }
-    this.gun = this.guns[g.weapon] ??= createWeapon(g.weapon, spec)
-    this.gunScene.add(this.gun)
+    arm(this, g, true)
     if (this.software) {
       const simplifyMaps = (part) => {
         const mat = part.material
@@ -268,6 +280,10 @@ export class GameClient {
           this.pause()
           return this.station(e.page)
         }
+        if (e.type === 'workbench' && (e.slot == null || e.slot === g.player.slot)) {
+          g.events.length = 0
+          return this.openPanel('bag')
+        }
         if (
           (e.type === 'loot' || (e.type === 'heal' && !e.completed) || e.type === 'build') &&
           (e.slot == null || e.slot === g.player.slot)
@@ -336,6 +352,10 @@ export class GameClient {
     const { scene, camera, renderer, game: g, settings: s } = this,
       p = g.player
     if (this.controls.aid) this.controls.aid.hidden = !(p.assist || p.assistTarget != null)
+    // Boutons tactiles utiles seulement quand il y a de quoi s'en servir.
+    const [swap, flare] = this.controls.optional ?? []
+    if (swap) swap.hidden = !p.spare
+    if (flare) flare.hidden = !g.raid?.bag?.items.flare
     const aspect = innerWidth / innerHeight
     const scale =
       s.quality === 'low' ? 0.55 : s.quality === 'high' ? Math.min(devicePixelRatio, 1.6) : this.scale
@@ -347,6 +367,8 @@ export class GameClient {
     this.destruction.update(g)
     this.hazards(g, this.economy)
     this.throwables?.update(g, { economy: this.economy, flashes: s.flashes, light: this.night ? 0.34 : g.vault || g.phase === 'metro' ? 0.5 : 1 - 0.3 * (g.weather?.rain || 0) })
+    arm(this, g)
+    if (!this.visit) (this.loose ??= createLooseArt(scene, this.economy)).update(g, p, h)
     updatePost(this, g)
     updateTrails(this, g)
     camera.aspect = this.gunCamera.aspect = aspect
@@ -635,13 +657,19 @@ export class GameClient {
         }
         continue
       }
+      const armed = actor.gun && !this.visit ? tuned(actor.gun, actor.mods) : undefined
+      if (this.models.has(actor) && armed && this.models.get(actor).userData.armed !== armed) {
+        this.remove(this.models.get(actor))
+        this.models.delete(actor)
+      }
       if (!this.models.has(actor)) {
         const noor = actor === g.alps?.noor
         const mesh = createActor(
           actor.turned ? 'rival' : actor.converted ? 'passenger' : actor.kind,
           noor ? 2 : actor.id,
-          actor.gun && !this.visit ? tuned(actor.gun, actor.mods) : undefined,
+          armed,
         )
+        mesh.userData.armed = armed
         if (noor) kitNoor(mesh)
         if (actor.courier) equipCourier(mesh, actor)
         else if (actor.returned13 || support?.includes(actor)) markMedic(mesh)
@@ -679,13 +707,15 @@ export class GameClient {
     }
     const first = selfView(g,showSelf,boarding||film||departingFerry)
     if (onPier || first || ((s.third || g.turned || g.vehicle?.kind === 'bike') && !this.visit)) {
-      if (g.turned && this.models.has(p) && !this.models.get(p).userData.turned) {
+      const worn = this.models.get(p)?.userData
+      if (worn && (g.turned ? !worn.turned : worn.armed !== gunSpec)) {
         this.remove(this.models.get(p))
         this.models.delete(p)
       }
       if (!this.models.has(p)) {
         const mesh = createActor(g.turned ? 'runner' : 'player', 0, gunSpec)
         mesh.userData.turned = !!g.turned
+        mesh.userData.armed = gunSpec
         this.addModel(mesh)
         this.models.set(p, mesh)
       }
@@ -800,6 +830,14 @@ export class GameClient {
         this.gun.position.x += 0.05 * away
         this.gun.rotation.x -= 0.55 * away
         this.gun.visible &&= away < 0.97
+      }
+      // Changer d'arme : elle remonte du côté de la hanche.
+      const drawn = p.drawn == null ? 1 : (g.time - p.drawn) / drawTime
+      if (drawn >= 0 && drawn < 1) {
+        const low = (1 - drawn) ** 2 * (1 + drawn * 0.4)
+        this.gun.position.y -= 0.42 * low
+        this.gun.rotation.x -= 0.9 * low
+        this.gun.rotation.z += 0.35 * low
       }
       renderer.clearDepth()
       renderer.render(this.gunScene, this.gunCamera)

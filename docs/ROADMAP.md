@@ -1,6 +1,25 @@
 # Feuille de route et critères de validation
 
-## Dix priorités après Massilia 0.23
+## Dix priorités après Massilia 0.24
+
+[État de la livraison](MASSILIA24.md) · [Bible](GAME_BIBLE.md)
+
+La 0.24 a ajouté le butin au sol, la table de modification, la fabrication et les fusées. De la liste de la 0.23, le point 9 est livré. Le point 8 l’est pour l’arsenal, pas pour la Survie extrême.
+
+| N° | Amélioration proposée | Essai décisif |
+| --- | --- | --- |
+| 1 | Mesurer le rendu sur de vraies machines | Comparer le 95e centile du temps d’image en Haute sur trois GPU, 0.23 contre 0.24. |
+| 2 | Observer de vrais joueurs sur les pistes | Dix débutants, sans aide. Noter la première sortie choisie, la durée et la cause de la mort. |
+| 3 | Éprouver le service distant | Tenir 45 minutes sur deux hôtes WSS avec de vrais joueurs. |
+| 4 | Poser du butin dans les intérieurs | Comptoirs et rayons en relief, chaque objet accessible, à nombre d’appels constant. |
+| 5 | Ouvrir une cinquième ville de Terre hors d’Europe | Données cartographiques sous licence, parc et mobilier propres à sa région. |
+| 6 | Rendre quelques objets solides | Abri derrière une benne ou un établi, mêmes collisions chez tous les joueurs. |
+| 7 | Conduire un véhicule du catalogue | Une moto et un utilitaire, avec portes, sièges et dégâts par pièce. |
+| 8 | Mesurer la Survie extrême au banc | 200 parties par piste, puis l’effet du butin au sol sur la durée. |
+| 9 | Adoucir les deux-roues et les engins | Silhouette comparée à des cotes publiées, à poids de fichier mesuré. |
+| 10 | Filmer des gestes de référence autorisés | Comparer marche, saisie et chute aux prises, avec accords de diffusion conservés. |
+
+## Historique des dix priorités après Massilia 0.23
 
 [État de la livraison](MASSILIA23.md) · [Bible](GAME_BIBLE.md)
 

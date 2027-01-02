@@ -65,10 +65,18 @@ const series = [
   ['martinet', 'Martinet P', 'crossbow', 1, 'string', 72, 1, 75, 34, 1.55, 0.24, 0.27, 0x33383a, 0.3],
   ['libeccio', 'Libeccio X', 'crossbow', 2, 'string', 156, 1, 50, 78, 3.2, 0.46, 0.5, 0x4b5142, 0.5],
 ]
+// Armes de fortune : trouvées ou assemblées à l'établi pendant une sortie. Elles
+// n'entrent ni dans l'armurerie ni dans un paquetage de départ.
+const scrap = [
+  ['tromblon', 'Tromblon de tuyau', 'twin', 3, 'break', 17, 1, 60, 22, 2.55, 0.17, 0.46, 0x6b4a30, 1.72, 13],
+  ['ressort', 'Arbalète à lames', 'crossbow', 3, 'string', 96, 1, 55, 42, 2.9, 0.3, 0.42, 0x7a5a3a, 0.45],
+  ['cloueur', 'Cloueur d’atelier', 'pistol', 3, 'single', 27, 18, 270, 24, 2.3, 0.26, 0.15, 0xb07a2a, 0.34],
+]
+const quiet = (family, id) => family === 'crossbow' || id === 'cloueur'
 
 export const weapons = Object.freeze(
   Object.fromEntries(
-    series.map(
+    [...series, ...scrap].map(
       ([
         id,
         name,
@@ -105,14 +113,18 @@ export const weapons = Object.freeze(
           impulse,
           pellets,
           carry: family === 'crossbow' ? 24 : family === 'twin' ? 14 : 5,
-          silent: family === 'crossbow',
+          silent: quiet(family, id),
+          ...(variant === 3 ? { craft: true } : {}),
         }),
       ],
     ),
   ),
 )
-export const gunIds = Object.freeze(Object.keys(weapons))
+// Ce que l'armurerie propose, puis ce que seul le terrain fournit.
+export const gunIds = Object.freeze(series.map(([id]) => id))
+export const scrapIds = Object.freeze(scrap.map(([id]) => id))
 export const familyGuns = (key) => gunIds.filter((id) => weapons[id].family === key)
+export const issueGun = (id) => (gunIds.includes(id) ? id : 'rifle')
 export const selectGun = (id) => (typeof id === 'string' && Object.hasOwn(weapons, id) ? id : 'rifle')
 
 // Un seul endroit décide de la tenue et du mode d'approvisionnement.

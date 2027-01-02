@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { Forge, matter, steps } from './forge.mjs'
+import { scrap } from './models-scrap.mjs'
 
 // Repère commun : la paume est à l'origine, le manche suit Y, la tête est
 // vers +Y et le tranchant regarde −Z. Cotes en mètres, formes originales.
@@ -287,7 +288,9 @@ export function forged(key, make) {
   return cache.get(key)
 }
 export const bladeModels = Object.freeze(Object.keys(draw))
-export const bladeGeometry = (id) => forged('lame-' + id, draw[id])
+export const scrapModels = Object.freeze(Object.keys(scrap))
+const kit = { oval, blade, ring, wrap, haft }
+export const bladeGeometry = (id) => forged('lame-' + id, draw[id] ?? ((f) => scrap[id](f, kit)))
 
 // Un matériau par scène : rugosité, métal et lueur viennent des sommets. Sans
 // carte d'environnement (mode économie), le métal noircirait : on l'adoucit.

@@ -52,6 +52,7 @@ const pistols = {
   gardian: [0.64, 0.72],
   corail: [0.58, 0.66],
   ventoux: [0.68, 0.78],
+  cloueur: [0.84, 0.86],
 }
 
 export function fitHandgun(gun, parts) {

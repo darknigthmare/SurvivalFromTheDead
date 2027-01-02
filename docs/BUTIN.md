@@ -1,5 +1,9 @@
 # Fouille et métiers de la rocade
 
+## Ramasser dans la rue
+
+Un éclat blanc signale un objet à prendre avec **E**. Armes, accessoires, soins, vivres, matériaux et outils se trouvent dans neuf scènes posées contre les murs. Un établi s’ouvre avec la même touche. Les [notes de la 0.24](MASSILIA24.md) détaillent les trouvailles et les recettes.
+
 ## Vider une caisse ou partager le butin
 
 À portée d’une caisse, **E** conserve la prise rapide. Cette commande récupère les crédits et les piles qui tiennent dans le sac. Quand une autre action locale passe devant la caisse, utilisez **B** ou le bouton **Sac**. Le second repère indique quel contenant sera ouvert. S’il y en a plusieurs, orientez le regard vers celui qui vous intéresse.

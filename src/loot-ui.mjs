@@ -106,6 +106,12 @@ const tips = {
   water: 'Récupérez jusqu’à 60 points d’endurance.',
   food: 'Récupérez jusqu’à 12 points de vie et 35 points d’endurance.',
   parts: 'Deux pièces pour un leurre ou une réparation. Trois pour une barricade.',
+  bandage: 'Arrête un saignement et rend 20 points de vie. Ne freine pas la contamination.',
+  cloth: 'Pour un bandage, une bouteille incendiaire ou une poignée.',
+  tape: 'Assemble les armes de fortune et répare une lame usée.',
+  wood: 'Manche, crosse ou planche à clouter.',
+  alcohol: 'Désinfecte un bandage, ou remplit une bouteille incendiaire.',
+  flare: 'Visez le ciel pour éclairer le quartier, ou jetez-la au sol pour attirer la horde.',
 }
 const note = (g) =>
   g.net ? 'L’escouade reste en jeu pendant la fouille.' : 'Vous garderez ces objets si vous survivez.'

@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { gunIds } from '../src/armory.mjs'
 import { Vector3, Box3 } from 'three'
 import { allotment, weapons, readMods, tuned, fitMods, zoomFov } from '../src/armory.mjs'
 import { profile, loadout } from '../src/profile.mjs'
@@ -53,7 +54,7 @@ test('Les 972 configurations sont finies, bornées et reconstruites depuis le co
 
 test('Sauvegarde et déploiement conservent les trois réglages et la dotation de chaque mode', () => {
   const mods = { rifle: '12212', smg: '21021', shotgun: '20123' }
-  for (const weapon of Object.keys(weapons)) {
+  for (const weapon of gunIds) {
     const saved = profile(JSON.parse(JSON.stringify({ ...profile(), weapon, mods })))
     for (const [mode, count] of [
       ['classic', 5],
@@ -73,7 +74,7 @@ test('Sauvegarde et déploiement conservent les trois réglages et la dotation d
 })
 
 test('Le tir, la visée, le bruit et le rechargement utilisent les valeurs montées', () => {
-  for (const weapon of Object.keys(weapons))
+  for (const weapon of gunIds)
     for (const code of ['12212', '21021', '20123']) {
       const g = createGame({ weapon, mods: { [weapon]: code }, seed: 201 })
       const p = g.player

@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { basins } from './hazards.mjs'
+import { skyBeacon } from './throwables.mjs'
 
 // Les surfaces d'eau s'étendent sur les portions basses de la chaussée.
 // Le dégradé aux bords évite d'intersecter les trottoirs avec un plan opaque.
@@ -93,6 +94,23 @@ export function createHazardArt(scene) {
           light.intensity = fire.radius * (10 + Math.sin(g.time * 22))
         }
       }
+    // Une fusée prend la seule lampe d'appoint : au sol, puis dans le ciel.
+    const flicker = 0.9 + 0.07 * Math.sin(g.time * 31) + 0.05 * Math.sin(g.time * 53.7)
+    light.distance = 9
+    light.color.setHex(0xff7629)
+    if (g.decoy?.flare && near > 3) {
+      light.color.setHex(0xff4a30)
+      light.distance = 17
+      light.position.set(g.decoy.x, (g.decoy.y || 0) + 0.5, g.decoy.z)
+      light.intensity = 46 * flicker
+    }
+    const sky = skyBeacon(g)
+    if (sky) {
+      light.color.setHex(0xffb9a0)
+      light.distance = 130
+      light.position.set(sky.x, sky.y, sky.z)
+      light.intensity = 21000 * sky.k * flicker
+    }
     flames.visible = flames.count > 0
     if (flames.visible) flames.instanceMatrix.needsUpdate = true
     light.visible = light.intensity > 0

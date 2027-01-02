@@ -101,7 +101,7 @@ export class Effects {
       this.pulse.material.opacity = 1 - cycle / 0.6
       this.pulse.scale.setScalar(0.2 + cycle * 4)
       if (frac === 1 && t >= this.beep) {
-        sound.fx('decoy', d, g)
+        if (!d.flare) sound.fx('decoy', d, g)
         this.beep = t + 0.6
       }
     }

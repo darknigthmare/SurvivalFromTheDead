@@ -273,7 +273,7 @@ function print(c, g, s, hud, f, large) {
   const first = driving
     ? 'ESS.  ' + Math.ceil(driving.fuel) + '%   /   COQUE  ' + Math.ceil(driving.hp) + '%'
     : g.decoy
-      ? 'LEURRE   ' + Math.ceil(g.decoy.until - g.time) + ' s'
+      ? (g.decoy.flare ? 'FUSÉE   ' : 'LEURRE   ') + Math.ceil(g.decoy.until - g.time) + ' s'
       : g.phase === 'plane'
         ? f.radio?.split('   ')[0]
         : f.radio || f.weapon.toUpperCase() + pocket

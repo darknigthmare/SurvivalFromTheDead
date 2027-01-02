@@ -1,3 +1,5 @@
+import { drawing, swapGun } from './arms.mjs'
+import { looseStep } from './loose.mjs'
 import { shotInStreet, streetTick } from './street-damage.mjs'
 import { cityUse } from './city-services.mjs'
 import { reportShot, shotEnd } from './shot-path.mjs'
@@ -65,8 +67,8 @@ export const PLANE_TIME = cargoDuration
 export const DROP_TIME = 6
 export const EXTRACTION_TIME = 8
 export const EXTRACTION_RADIUS = 5
-import { allotment, spare, weapons, fitMods, tuned, selectGun } from './armory.mjs'
-import { readBlade } from './blade-catalog.mjs'
+import { allotment, spare, weapons, fitMods, tuned, issueGun } from './armory.mjs'
+import { issueBlade } from './blade-catalog.mjs'
 import { issued, readGrenade } from './throwable-catalog.mjs'
 import { advanceStrike, beginStrike } from './melee.mjs'
 import { stepThrows, throwStep } from './throwables.mjs'
@@ -106,7 +108,7 @@ export function createGame({
   hooks = {},
   actorBudget = mode === 'siege' ? 72 : 40,
 } = {}) {
-  weapon = selectGun(weapon)
+  weapon = issueGun(weapon)
   const { mag } = weapons[weapon]
   const g = {
     mode,
@@ -180,7 +182,7 @@ export function createGame({
       aim: 0,
       sprint: 0,
       melee: 0,
-      blade: readBlade(blade),
+      blade: issueBlade(blade),
       grenade: readGrenade(grenade),
       grenades: issued(mode),
       toss: 0,
@@ -577,6 +579,7 @@ export function traceShot(g, yaw, pitch, gun, excluded) {
 }
 
 function combat(g, input, dt) {
+  looseStep(g, input)
   const p = g.player,
     gun = tuned(g.weapon, p.mods)
   const held = !!p.trigger
@@ -584,6 +587,9 @@ function combat(g, input, dt) {
   if (p.melee) return advanceStrike(g, traceShot, dt)
   if (!p.toss && input.melee) return beginStrike(g, traceShot)
   if (throwStep(g, input, dt)) return
+  // L'arme change de main : rien ne part avant qu'elle soit épaulée.
+  if (input.swap) swapGun(g, p)
+  if (drawing(g, p)) return
   if (p.haul || p.fabricating || stoppage(g, p, input, dt)) return
   if (p.reload) {
     p.reload += dt / (gun.reload * (p.trauma?.relief ? 1 : p.trauma?.digit ? 1.8 : p.trauma?.arm ? 1.55 : 1))

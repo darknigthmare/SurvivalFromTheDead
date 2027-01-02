@@ -1,4 +1,4 @@
-import { defaultBlade, readBlade } from './blade-catalog.mjs'
+import { defaultBlade, issueBlade } from './blade-catalog.mjs'
 import { defaultGrenade, readGrenade } from './throwable-catalog.mjs'
 import { exitBonus } from './port-routes.mjs'
 import { casesOf, records } from './aster-record.mjs'
@@ -9,7 +9,7 @@ import { saveEntrances } from './yard-memory.mjs'
 import { readDodges } from './dodge-record.mjs'
 import { promote, recount } from './careers.mjs'
 import { readPlans } from './weapon-plans.mjs'
-import { readMods, selectGun } from './armory.mjs'
+import { readMods, issueGun } from './armory.mjs'
 import { channels } from './channels.mjs'
 import { lastBag, readIdentity, tracksIdentity } from './identity.mjs'
 import { readBase } from './base.mjs'
@@ -216,6 +216,8 @@ export const initialBindings = {
   speak: 'KeyY',
   radio: 'KeyU',
   grenade: 'Digit3',
+  swap: 'Digit2',
+  flare: 'Digit5',
 }
 const count = (n) => (Number.isSafeInteger(n) && n >= 0 ? n : 0)
 export function profile(data = {}) {
@@ -353,8 +355,8 @@ export function profile(data = {}) {
   p.dispatches = knownDispatches(data.dispatches)
   if (Object.hasOwn(modes, data.mode)) p.mode = data.mode
   if (['civil', 'aid'].includes(data.flight)) p.flight = data.flight
-  p.weapon = selectGun(data.weapon)
-  p.blade = readBlade(data.blade)
+  p.weapon = issueGun(data.weapon)
+  p.blade = issueBlade(data.blade)
   p.grenade = readGrenade(data.grenade)
   if (Array.isArray(data.claimed)) p.claimed = data.claimed.filter(Number.isInteger)
   const s = data.settings && typeof data.settings === 'object' ? data.settings : {}
@@ -383,6 +385,8 @@ export function profile(data = {}) {
     'leanRight',
     'listen',
     'grenade',
+    'swap',
+    'flare',
   ]) {
     const i = Object.keys(initialBindings).indexOf(action)
     if (!s.keys?.[action] && keys.some((v, j) => v === keys[i] && j !== i))

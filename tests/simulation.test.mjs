@@ -363,7 +363,7 @@ test('un rival se soigne et fouille, puis son sac et ses seules balles restantes
   g.player.z = rival.z
   tick(g, { use: true })
   assert.equal(g.player.loot, credits)
-  assert.deepEqual(g.raid.bag.items, { ammo: rounds, parts: 5 })
+  assert.deepEqual(g.raid.bag.items, { ammo: rounds, parts: 5, tape: 1, wood: 1 })
   assert.equal(g.crates.length, 0)
 })
 test('le leurre consomme les pièces une fois et détourne les infectés, puis expire', () => {
@@ -386,6 +386,8 @@ test('chaque arme conserve sa cadence quel que soit le rythme du rendu', () => {
   for (const [weapon, gun] of Object.entries(weapons)) {
     for (const fps of [30, 60, 144]) {
       const g = createGame({ weapon, seed: 1 })
+      // Une arme de fortune ne part pas du poste : la mettre en main.
+      g.weapon = weapon
       g.player.ammo = 500
       let ticks = 0
       for (let frame = 1; frame <= fps * 10; frame++) {

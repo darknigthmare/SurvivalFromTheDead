@@ -326,6 +326,17 @@ export class Sound {
         }
         break
       }
+      case 'skyflare':
+        play('highpass', 1500, 6800, 0.5, 1.25)
+        play('lowpass', 900, 210, 0.5, 0.2)
+        play('lowpass', 420, 90, 0.5, 0.5, 1.45)
+        play('highpass', 5200, 3600, 0.1, 3.2, 1.5)
+        break
+      case 'snap':
+        play('bandpass', 2300 * jitter(), 480, 0.6, 0.09)
+        play('triangle', 1700, 320, 0.16, 0.12, 0.01)
+        thud(0.5, 0.05)
+        break
       case 'pin':
         snap(0, 0.42)
         play('triangle', 2900, 2100, 0.05, 0.11, 0.05)

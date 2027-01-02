@@ -1,4 +1,4 @@
-# Armurerie de Massilia 0.23
+# Armurerie de Massilia 0.24
 
 ## Choisir une arme
 
@@ -19,6 +19,10 @@ Les cinq configurations servent de points de départ. Elles remplacent le régla
 ## Armes blanches et grenades
 
 Les onglets **Armes blanches** et **Grenades** complètent le paquetage. **F** frappe avec l’arme choisie, **3** lance l’engin. Un bouton tactile existe aussi. Ces choix ne prennent pas d’accessoire. Les [tableaux de la 0.23](MASSILIA23.md) donnent les dégâts, l’allonge, les délais et les effets.
+
+## Trouver, monter, fabriquer
+
+En partie, les armes et accessoires trouvés dans la rue s’ajoutent au paquetage. **2** échange l’arme tenue et celle de la bretelle. À un établi, **E** ouvre la table de modification. Trois armes à assembler et sept armes de contact de fortune n’existent qu’en partie. Les [tableaux de la 0.24](MASSILIA24.md) donnent recettes et usure.
 
 ## Garder plusieurs montages
 

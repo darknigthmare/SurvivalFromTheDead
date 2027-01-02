@@ -1,7 +1,8 @@
 import * as T from 'three'
 import { cloudRadius, smoke } from './senses.mjs'
 import { contactMaterial } from './models-blades.mjs'
-import { throwableGeometry, throwableModels } from './models-throwables.mjs'
+import { signalModels, throwableGeometry, throwableModels } from './models-throwables.mjs'
+import { skyBeacon } from './throwables.mjs'
 
 // Engins en vol, fumée, souffle et éclats. Tout est dérivé de l'heure et des
 // événements du jeu : la cadence d'affichage ne change ni portée ni durée.
@@ -119,7 +120,7 @@ export function createThrowArt(scene) {
       const time = g.time
       for (const m of pools.values()) m.count = 0
       for (const item of g.throws ?? []) {
-        if (!throwableModels.includes(item.kind)) continue
+        if (!throwableModels.includes(item.kind) && !signalModels.includes(item.kind)) continue
         const mesh = pool(item.kind, economy)
         if (mesh.count >= 24) continue
         const roll = item.still ? 0 : time * 9 + item.id
@@ -129,10 +130,11 @@ export function createThrowArt(scene) {
         mesh.setMatrixAt(mesh.count++, pose.matrix)
       }
       if (g.decoy?.beacon) {
-        const mesh = pool('balise', economy)
+        const lit = g.decoy.flare
+        const mesh = pool(lit ? 'fusee' : 'balise', economy)
         if (mesh.count < 24) {
-          pose.position.set(g.decoy.x, (g.decoy.y || 0) + 0.055, g.decoy.z)
-          pose.rotation.set(0, 0.7, 0)
+          pose.position.set(g.decoy.x, (g.decoy.y || 0) + (lit ? 0.018 : 0.055), g.decoy.z)
+          pose.rotation.set(lit ? Math.PI / 2 : 0, 0.7, 0, 'YXZ')
           pose.updateMatrix()
           mesh.setMatrixAt(mesh.count++, pose.matrix)
         }
@@ -170,6 +172,33 @@ export function createThrowArt(scene) {
             0.86 * Math.min(1, k * 1.6) * Math.min(1, left / smoke.fade + 0.05),
             s + age * 0.012 * (s > 0.5 ? 1 : -1),
           )
+        }
+      }
+      // Fusée au sol : flamme courte, fumée rousse qui monte.
+      if (g.decoy?.flare) {
+        const d = g.decoy,
+          y = (d.y || 0) + 0.05,
+          x = d.x + Math.sin(0.7) * 0.11,
+          z = d.z + Math.cos(0.7) * 0.11
+        glare.put(x, y + 0.03, z, 0.5 + 0.05 * Math.sin(time * 37), 1.9, 0.34, 0.2, 0.55, 0.1)
+        glare.put(x, y + 0.02, z, 0.13, 3, 1.9, 1.5, 0.95, 0.6)
+        for (let i = 0; i < 4; i++) {
+          const q = (time * 2.6 + i / 4) % 1
+          glare.put(x + Math.sin(i * 2.4 + time) * q * 0.16, y + q * 0.34, z + Math.cos(i * 2.4) * q * 0.16, 0.05 * (1 - q), 2.6, 0.9, 0.4, 1 - q, hash(i))
+        }
+        for (let i = 0; i < 7; i++) {
+          const q = (time * 0.24 + i / 7) % 1
+          veil.put(x + q * 0.5 * Math.sin(i), y + 0.15 + q * 2.3, z + q * 0.4, 0.1 + q * 0.5, 0.62 * light + 0.16, 0.3 * light + 0.05, 0.27 * light + 0.04, 0.34 * (1 - q) * Math.min(1, q * 6), hash(i))
+        }
+      }
+      const sky = skyBeacon(g)
+      if (sky) {
+        glare.put(sky.x, sky.y, sky.z, sky.rising ? 1.2 : 8, 2.1, 0.62, 0.42, sky.rising ? 0.9 : 0.6 * sky.k, 0.1)
+        glare.put(sky.x, sky.y, sky.z, sky.rising ? 0.45 : 2.1, 3, 2.5, 2.1, 1, 0.5)
+        if (!sky.rising) veil.put(sky.x, sky.y + 2.1, sky.z, 0.75, 0.75, 0.55, 0.46, 0.9, 0.3)
+        for (let i = 0; i < (economy ? 8 : 16); i++) {
+          const q = (i + ((time * 2) % 1)) / (economy ? 8 : 16)
+          veil.put(sky.x + Math.sin(i) * q * 0.9, sky.y + (sky.rising ? -q * 14 : 1 + q * 9), sky.z + q * q * 2, 0.3 + q * 1.1, 0.7 * light + 0.2, 0.52 * light + 0.1, 0.48 * light + 0.08, 0.3 * (1 - q), hash(i))
         }
       }
       bursts = bursts.filter((b) => time >= b.at && time - b.at < 2.2)

@@ -116,6 +116,9 @@ export function stepTension(g, dt) {
   }
 }
 
+// Une équipe à bout reçoit moins de corps, jamais aucun. Partagé avec les
+// missions solo de la Terre, qui annoncent leurs alarmes sans passer par ici.
+export const wounded = (g, count) => Math.max(2, Math.round(count * spent(g)))
 const spent = (g) => {
   const crew = g.squad ? g.squad.filter((p) => !p.left) : [g.player]
   return crew.reduce((n, p) => n + Math.max(0, p.hp), 0) / crew.length < 35 ? 0.6 : 1

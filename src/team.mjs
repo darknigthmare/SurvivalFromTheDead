@@ -1,3 +1,4 @@
+import { looseWire } from './loose.mjs'
 import { flyMonaco, monacoLanded, monacoUse, teamMonacoStep, monacoFrame } from './monaco-team.mjs'
 import { readBeacon, rendezvous } from './earth-beacon.mjs'
 import { stepCrossing, readyToLaunch, pierAction } from './crossing.mjs'
@@ -89,6 +90,8 @@ const taps = [
   'carry',
   'build',
   'grenade',
+  'swap',
+  'flare',
 ]
 export function readCommand(input, prev = {}) {
   if (!input || typeof input !== 'object' || Array.isArray(input)) input = {}
@@ -674,6 +677,7 @@ export function snapshot(g, slot, cache, events = g.events) {
         melee: a.melee,
         blade: a.blade,
         toss: a.toss,
+        ...(a.flare ? { flare: true } : {}),
         grenade: a.grenade,
         reload: a.reload,
         dead: a.down && !a.carryPose ? 0.92 : 0,
@@ -736,6 +740,8 @@ export function snapshot(g, slot, cache, events = g.events) {
     flood: g.flood ?? 0,
     fires: g.fires ?? [],
     throws: g.throws ?? [],
+    skyflare: g.skyflare ?? null,
+    looseSeen: looseWire(g, p),
     clouds: g.clouds ?? [],
     // La portée du fusil le plus long est de 95 m. Conserver une marge pour le déplacement.
     ...duelView(g, p),

@@ -1,5 +1,5 @@
-import { weapons, selectGun, gunIds, isHandgun, isStockless } from './weapon-catalog.mjs'
-export { weapons, selectGun, gunIds, isHandgun, isLoose, isStockless, allotment, spare } from './weapon-catalog.mjs'
+import { weapons, selectGun, isHandgun, isStockless } from './weapon-catalog.mjs'
+export { weapons, selectGun, issueGun, gunIds, scrapIds, isHandgun, isLoose, isStockless, allotment, spare } from './weapon-catalog.mjs'
 
 // Five-character saves stay byte-for-byte compatible. Extended codes append
 // foregrip, rail device, optic mounting and barrel. Wire input contains no stats.
@@ -13,6 +13,8 @@ export const slots = ['optic', 'muzzle', 'feed', 'stock', 'paint', 'grip', 'devi
 export const limits = [7, 6, 4, 5, 6, 6, 6, 4, 4]
 
 const closed = { revolver: [1, 2, 3, 5, 7, 8], lever: [7], twin: [1, 2, 7], crossbow: [1, 2, 7, 8] }
+// Un cloueur d'atelier n'accepte que ce qui se visse sur son capot.
+const shut = (gun) => (gun.craft && gun.family === 'pistol' ? [1, 2, 3, 5, 7, 8] : closed[gun.family])
 export function compatible(id, index, part) {
   if (
     !Number.isInteger(part) ||
@@ -26,7 +28,7 @@ export function compatible(id, index, part) {
   if (!part) return true
   const family = weapons[selectGun(id)].family
   // Emplacements sans objet sur ces mécanismes : ni canon fileté, ni chargeur.
-  if (closed[family]?.includes(index)) return false
+  if (shut(weapons[selectGun(id)])?.includes(index)) return false
   if (index === 3 && isStockless(weapons[selectGun(id)])) return false
   if (Object.hasOwn(closed, family)) {
     if (index === 0 && part === 7) return false
@@ -43,7 +45,7 @@ function validate(id, code) {
   if (typeof code !== 'string') return standard
   if (legacy.test(code)) {
     // Les anciens codes restent lus tels quels, sauf sur les mécanismes fermés.
-    if (!Object.hasOwn(closed, weapons[id].family)) return code
+    if (!shut(weapons[id])) return code
     return [...code].every((v, k) => compatible(id, k, +v)) ? code : standard
   }
   if (!extended.test(code)) return standard
@@ -54,7 +56,7 @@ function validate(id, code) {
 export function readMods(raw) {
   const clean = {}
   if (!raw || typeof raw !== 'object') return clean
-  for (const id of gunIds) {
+  for (const id of Object.keys(weapons)) {
     if (!Object.hasOwn(raw, id)) continue
     const code = validate(id, raw[id])
     if (code !== standard) clean[id] = code

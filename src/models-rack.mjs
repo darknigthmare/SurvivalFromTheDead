@@ -389,7 +389,58 @@ function lever(main, slide, action, s, c, gun, m) {
   return { axis, bore: 0.002, dot, hinge: [0, -0.04, 0.03] }
 }
 
+// Tromblon de tuyau : deux longueurs de plomberie, un raccord en guise de
+// culasse, une crosse taillée dans une planche, le tout tenu par du ruban.
+function blunder(main, slide, action, s, c, gun, m) {
+  const end = -s.length,
+    y = 0.008
+  const plank = s.paint ? c : 0x8d6942,
+    pipe = 0x7e8482,
+    joint = 0xa77b46,
+    tape = 0x6b706d
+  // Planche : monte du poignet à la crosse, chants vifs.
+  spar(main, plank, [[0, -0.042, -0.12, 0.018, 0.012], [0, -0.04, -0.06, 0.02, 0.016], [0, -0.036, 0.05, 0.02, 0.02], [0, -0.05, 0.1, 0.019, 0.024], [0, -0.075, 0.15, 0.0195, 0.03], [0, -0.09, 0.26, 0.02, 0.048], [0, -0.096, 0.335, 0.02, 0.056], [0, -0.096, 0.34, 0.018, 0.052]], { square: 0.34 })
+  spar(main, plank, [[0, -0.05, 0.085, 0.02, 0.024], [0, -0.1, 0.1, 0.0205, 0.026], [0, -0.15, 0.116, 0.021, 0.028], [0, -0.156, 0.118, 0.018, 0.025]], { square: 0.4 })
+  main.tile = nylon
+  for (let i = 0; i < 6; i++) spar(main, i % 2 ? 0x5d625f : tape, [[0, -0.088 - i * 0.0092, 0.097 + i * 0.003, 0.0218, 0.0275], [0, -0.0965 - i * 0.0092, 0.1 + i * 0.003, 0.022, 0.0278]], { square: 0.5 })
+  main.tile = metal
+  // Raccord de culasse : manchon, collerettes hexagonales, bouchon.
+  main.tube(pipe, [0, y, -0.01], [0, y, 0.066], 0.0268, 24)
+  for (const [a, b, r] of [[-0.012, 0.004, 0.031], [0.05, 0.072, 0.0315]]) main.tube(joint, [0, y, a], [0, y, b], r, 6)
+  main.tube(joint, [0, y, 0.072], [0, y, 0.088], 0.02, 20, 0.017)
+  main.tube(iron, [0, y, 0.088], [0, y, 0.096], 0.0105, 6)
+  for (const q of sides) main.rail(iron, q * 0.0215, -0.022, 0.02, 0.0028, 0.05, 0.024, 0.0008)
+  pin(main, -0.036, -0.03, 0.021, 0.0055)
+  pin(main, -0.034, 0.02, 0.0232, 0.0045)
+  // Canon : tuyau, réduction puis évasement. Colliers de serrage et ruban.
+  slide.tube(pipe, [0, y, 0.0015], [0, y, end + 0.1], 0.0215, 26)
+  slide.tube(joint, [0, y, end + 0.115], [0, y, end + 0.085], 0.0262, 24)
+  slide.tube(joint, [0, y, end + 0.085], [0, y, end], 0.0245, 26, 0.036)
+  slide.tube(black, [0, y, end + 0.02], [0, y, end - 0.0006], 0.0315, 26)
+  slide.tube(brass, [0, y, -0.004], [0, y, 0.0024], 0.0158, 20)
+  for (const z of [-0.07, end + 0.16]) {
+    slide.tube(steel, [0, y, z], [0, y, z - 0.011], 0.0226, 26)
+    slide.rail(steel, 0.014, y + 0.02, z - 0.0055, 0.014, 0.009, 0.012, 0.002)
+  }
+  slide.tile = nylon
+  for (let i = 0; i < 9; i++) slide.tube(i % 2 ? 0x3a3c39 : 0x454742, [0, y, -0.1 - i * 0.0095], [0, y, -0.1095 - i * 0.0095], 0.0246 + (i % 2) * 0.0005, 20)
+  slide.tile = metal
+  guard(main, 0.062)
+  trigger(main, 0.06)
+  spar(action, iron, [[0, 0.02, 0.08, 0.005, 0.008], [0, 0.042, 0.092, 0.005, 0.008], [0, 0.05, 0.106, 0.007, 0.003]], { square: 0.7 })
+  const axis = 0.058
+  let dot = null
+  if (s.optic) main.rail(iron, 0, 0.041, 0.04, 0.03, 0.026, 0.06, 0.003)
+  else {
+    dot = new T.Mesh(new T.CircleGeometry(0.0026, 18), m.indicator)
+    dot.position.set(0, axis, end + 0.1)
+    gun.add(dot)
+    slide.rail(iron, 0, (0.032 + axis) / 2 - 0.002, end + 0.1, 0.004, axis - 0.034, 0.012, 0.0012)
+  }
+  return { axis, bore: y, dot, hinge: [0, -0.036, -0.03] }
+}
 function twin(main, slide, action, s, c, gun, m) {
+  if (s.variant === 3) return blunder(main, slide, action, s, c, gun, m)
   const v = s.variant,
     end = -(s.length + [0, -0.074, 0.095, 0.028, 0.052][s.barrel])
   const timber = s.paint ? c : wood[(v + 1) % 3]
@@ -478,11 +529,11 @@ function crossbow(main, slide, action, s, c, gun, m) {
   const v = s.variant,
     end = -s.length
   const y = 0.024,
-    span = [0.235, 0.135, 0.19][v]
-  const body = s.paint ? c : [0x5b3b25, 0x33383a, 0x4b5142][v]
+    span = [0.235, 0.135, 0.19, 0.215][v]
+  const body = s.paint ? c : [0x5b3b25, 0x33383a, 0x4b5142, 0x8d6942][v]
   const nock = v === 1 ? 0.02 : 0.03
-  const prod = end + [0.045, 0.03, 0.06][v]
-  const sweepBack = [0.085, 0.045, 0.075][v]
+  const prod = end + [0.045, 0.03, 0.06, 0.05][v]
+  const sweepBack = [0.085, 0.045, 0.075, 0.062][v]
   // Fût, rail et noix.
   spar(
     main,
@@ -514,9 +565,13 @@ function crossbow(main, slide, action, s, c, gun, m) {
       const back = v === 2 ? sweepBack * t ** 1.2 : sweepBack * (1.25 * t ** 1.5 - 0.25 * t ** 7)
       rows.push([q * (0.012 + (span - 0.012) * t), 0.012, prod + back, 0.0125 - 0.006 * t, 0.0052 - 0.0026 * t])
     }
-    spar(main, v === 0 ? 0x3d4448 : 0x23282a, rows, { right: [0, 1, 0], square: 0.7, n: 16 })
+    spar(main, v === 3 ? 0x6e4a34 : v === 0 ? 0x3d4448 : 0x23282a, rows, { right: [0, 1, 0], square: 0.7, n: 16 })
     const tip = rows.at(-1)
     limbs.push(tip)
+    // Lames de ressort empilées, chacune plus courte que la précédente.
+    if (v === 3)
+      for (const [k, len] of [[1, 9], [2, 6], [3, 4]])
+        spar(main, k % 2 ? 0x565b5a : 0x6e4a34, rows.slice(0, len).map(([x, y, z, a, b]) => [x, y, z - k * 0.0066, a * 0.98, b * 0.9]), { right: [0, 1, 0], square: 0.4, n: 12 })
     if (v === 2) {
       const at = [tip[0], 0.012, tip[2]]
       main.tube(steel, [at[0], 0.003, at[2]], [at[0], 0.021, at[2]], 0.0165, 26)
@@ -531,6 +586,17 @@ function crossbow(main, slide, action, s, c, gun, m) {
     spar(main, body, [[0, -0.02, 0.085, 0.022, 0.03], [0, -0.06, 0.094, 0.0235, 0.029], [0, -0.11, 0.109, 0.0235, 0.0275], [0, -0.148, 0.122, 0.0235, 0.028], [0, -0.156, 0.125, 0.018, 0.022]], { square: 0.82 })
     checker(main, tint(body, 0.6), 0.023, -0.1, 0.105, 0.07, 0.034, 0.33)
   } else woodStock(main, body, s)
+  if (v === 3) {
+    // Étriers boulonnés et ruban : rien n'est collé, tout est serré.
+    for (const q of sides) {
+      main.tube(steel, [q * 0.021, -0.03, prod], [q * 0.021, 0.034, prod], 0.0032, 8)
+      main.tube(steel, [q * 0.021, 0.026, prod], [q * 0.021, 0.033, prod], 0.0062, 6)
+    }
+    main.rail(iron, 0, 0.024, prod, 0.056, 0.004, 0.02, 0.001)
+    main.tile = nylon
+    for (let i = 0; i < 7; i++) spar(main, i % 2 ? 0x5d625f : 0x6b706d, [[0, -0.0155, -0.1 - i * 0.0098, 0.0278, 0.031], [0, -0.0155, -0.1092 - i * 0.0098, 0.028, 0.0312]], { square: 0.74 })
+    main.tile = metal
+  }
   guard(main)
   trigger(main, 0.055)
   // Carreau : fût, pointe en acier, trois empennes.

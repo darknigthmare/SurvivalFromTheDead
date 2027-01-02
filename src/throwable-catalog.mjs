@@ -22,6 +22,12 @@ const list = [
 ]
 export const grenades = Object.freeze(Object.fromEntries(list.map((k) => [k.id, k])))
 export const grenadeIds = Object.freeze(list.map((k) => k.id))
+// La fusée se tient comme un engin mais se prend dans le sac : elle ne remplace
+// jamais celui de la sacoche. `rise` : inclinaison du regard qui la fait monter.
+export const flare = kind('fusee', 'Fusée éclairante', 'FUSÉE', 'Au sol, elle éclaire et attire. Vers le ciel, elle éclaire le quartier.', {
+  fuse: 4.5, settle: true, radius: 30, lure: 22, rise: 0.6, sky: 30, top: 46,
+})
+export const engins = Object.freeze({ ...grenades, [flare.id]: flare })
 export const defaultGrenade = 'frag'
 export const readGrenade = (v) => (typeof v === 'string' && Object.hasOwn(grenades, v) ? v : defaultGrenade)
 export const pouch = 3

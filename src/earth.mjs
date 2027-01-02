@@ -1,3 +1,4 @@
+import { wounded } from './tension.mjs'
 import { assembly, divideReward } from './operations.mjs'
 import { cityUse } from './city-services.mjs'
 import { bootUse } from './earth-parking.mjs'
@@ -191,7 +192,7 @@ export function stepEarth(g, input, dt, pickup, distraction) {
         g.wave++
         const silent = q.recovered.includes('B')
         if (!silent) g.noise = { ...station, until: g.time + 12 }
-        intercept(g, station, silent ? 3 : 10)
+        intercept(g, station, wounded(g, silent ? 3 : 10))
       }
       g.events.push({ type: 'call' })
     } else {
@@ -210,7 +211,7 @@ export function stepEarth(g, input, dt, pickup, distraction) {
       }
       if (code === 'C') {
         g.noise = { ...station, until: g.time + 9 }
-        intercept(g, station, 4)
+        intercept(g, station, wounded(g, 4))
         g.wave++
       }
       say(

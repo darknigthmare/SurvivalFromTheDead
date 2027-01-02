@@ -16,6 +16,7 @@ const olive = matter(0x59604a, 0.6, 0.14),
   fuel = matter(0x845426, 0.14, 0.05),
   rag = matter(0xb7a98a, 0.98),
   orange = matter(0xb5622f, 0.5, 0.05),
+  scarlet = matter(0xa82a22, 0.72),
   glow = matter(0xffa04a, 0.5, 0, 0, 1),
   lens = matter(0xffa348, 0.3, 0, 0, 0.5)
 
@@ -122,8 +123,19 @@ const draw = {
     f.box(0, 0.002, -0.0356, 0.009, 0.006, 0.0022, lens, { r: 0.0007 })
   },
 }
+const signal = {
+  // Fusée à main : tube de carton, étiquette muette, capuchon frotteur.
+  fusee(f) {
+    disc(f, [[0.001, -0.11], [0.0125, -0.11], [0.0132, -0.108], [0.0132, 0.082], [0.001, 0.082]], scarlet, 22)
+    disc(f, [[0.0134, -0.03], [0.0137, -0.029], [0.0137, 0.024], [0.0134, 0.025]], rag, 22)
+    disc(f, [[0.0138, 0.062], [0.0149, 0.064], [0.0149, 0.103], [0.0128, 0.107], [0.001, 0.107]], orange, 22)
+    for (let i = 0; i < 4; i++) disc(f, [[0.0149, 0.071 + i * 0.008], [0.0153, 0.072 + i * 0.008], [0.0149, 0.073 + i * 0.008]], black, 22)
+    f.tube([[0.0045, -0.11, 0], [0.006, -0.122, 0.002], [0.002, -0.134, 0.006]], 0.0011, rag, 6)
+  },
+}
 export const throwableModels = Object.freeze(Object.keys(draw))
-export const throwableGeometry = (id) => forged('engin-' + id, draw[id])
+export const signalModels = Object.freeze(Object.keys(signal))
+export const throwableGeometry = (id) => forged('engin-' + id, draw[id] ?? signal[id])
 export function createThrowable(id, economy = false) {
   const mesh = new T.Mesh(throwableGeometry(id), contactMaterial(economy))
   mesh.name = 'Engin · ' + id

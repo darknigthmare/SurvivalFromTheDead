@@ -1,5 +1,7 @@
 // Banc d'équilibrage de la Survie classique. Des robots jouent de vraies
 // parties avec la simulation du jeu, sans rendu : node scripts/balance.mjs [parties]
+// « npm run balance -- 200 regular armes » compare les familles d'armes, les
+// engins et le contact sur la piste E. Même robot, même piste, autre matériel.
 // Un robot n'est pas un joueur. Ces chiffres comparent deux réglages entre eux.
 import { availableParallelism } from 'node:os'
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads'
@@ -9,6 +11,9 @@ import { clear, distance, navigator } from '../src/sim-space.mjs'
 import { exits } from '../src/world-layout.mjs'
 import { cachesOf, trails, exitBonus } from '../src/port-routes.mjs'
 import { paced } from '../src/tension.mjs'
+import { families, scrapIds, weapons } from '../src/weapon-catalog.mjs'
+import { grenadeIds, grenades } from '../src/throwable-catalog.mjs'
+import { bladeIds, blades, scrapBlades } from '../src/blade-catalog.mjs'
 
 const LIMIT = 360
 export const plans = ['quay', 'west', 'east', 'north', 'tour']
@@ -21,11 +26,35 @@ const turn = (from, to, max) => {
   return from + Math.max(-max, Math.min(max, d))
 }
 
-export function play(seed, plan, skill = 'regular') {
+// Un lot : des armes d'une famille, un type d'engin au fusil, ou une lame seule.
+export const kits = [
+  ...Object.entries(families).map(([id, name]) => ({
+    name, guns: Object.keys(weapons).filter((k) => weapons[k].family === id && !scrapIds.includes(k)),
+  })),
+  { name: 'Armes de fortune', guns: scrapIds },
+  ...grenadeIds.map((id) => ({ name: 'Fusil + ' + grenades[id].name, guns: ['rifle'], throws: id })),
+  { name: 'Contact seul', guns: ['rifle'], blades: bladeIds.slice(1) },
+  { name: 'Contact de fortune', guns: ['rifle'], blades: scrapBlades },
+]
+function equip(g, { gun, throws, blade }) {
+  const p = g.player
+  g.weapon = gun
+  p.ammo = blade ? 0 : weapons[gun].mag
+  p.reserve = blade ? 0 : weapons[gun].mag * (weapons[gun].mag < 4 ? 20 : 5)
+  p.grenades = throws ? 2 : 0
+  if (throws) p.grenade = throws
+  if (blade) {
+    p.blade = blade
+    if (blades[blade].wear) p.edge = blades[blade].wear
+  }
+}
+export function play(seed, plan, skill = 'regular', kit) {
   const g = createGame({ mode: 'classic', seed })
   deploy(g)
   land(g)
+  if (kit) equip(g, kit)
   const p = g.player
+  const pulse = kit && weapons[kit.gun].mode !== 'auto'
   // « tour » enchaîne les trois pistes : la partie longue et gourmande.
   const followed = trails.filter((t) => t.id === plan || plan === 'tour')
   const exit = exits.find((e) => e.name === (followed.at(-1)?.exit ?? 'Quai Nord'))
@@ -87,8 +116,9 @@ export function play(seed, plan, skill = 'regular') {
       right: moving ? -Math.sin(off) : 0,
       sprint: !foe && moving,
       aim: !!foe && near > 6,
-      fire: !!foe && facing && seen > reaction && p.ammo > 0,
+      fire: !!foe && facing && seen > reaction && p.ammo > 0 && (!pulse || frame % 2 === 0),
       melee: !!foe && near < 1.9 && !p.ammo && frame % 30 === 0,
+      ...(kit?.throws ? { grenade: !!foe && facing && near > 6 && near < 16 && crowd < 3 && p.grenades > 0 && !p.toss } : {}),
       reload: p.ammo === 0 || (!foe && p.ammo < 12),
       heal: p.hp < 45,
       use: arrived && !g.extraction && frame % 12 === 0 && (!cache || pause > search),
@@ -107,7 +137,7 @@ export function play(seed, plan, skill = 'regular') {
   }
   const out = g.outcome === 'extracted' || g.outcome === 'victory'
   return {
-    plan,
+    plan: kit?.name ?? plan,
     outcome: g.outcome ?? 'timeout',
     seconds,
     caches: Object.values(g.trails ?? {}).reduce((n, t) => n + t.length, 0),
@@ -120,9 +150,9 @@ export function play(seed, plan, skill = 'regular') {
 }
 
 const mean = (list, key) => list.reduce((n, r) => n + r[key], 0) / (list.length || 1)
-export function summary(results) {
+export function summary(results, rows = plans) {
   return Object.fromEntries(
-    plans.map((plan) => {
+    rows.map((plan) => {
       const all = results.filter((r) => r.plan === plan)
       const out = all.filter((r) => r.outcome === 'extracted' || r.outcome === 'victory')
       return [
@@ -145,15 +175,18 @@ export function summary(results) {
 }
 
 if (!isMainThread && workerData?.balance) {
-  parentPort.postMessage(workerData.balance.map(([seed, plan, skill]) => play(seed, plan, skill)))
+  parentPort.postMessage(workerData.balance.map((job) => play(...job)))
 } else if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const count = Math.max(4, Number(process.argv[2]) || 200)
   const skill = process.argv[3] === 'novice' ? 'novice' : 'regular'
-  const jobs = Array.from({ length: count }, (_, i) => [
-    1000 + 7919 * Math.floor(i / plans.length),
-    plans[i % plans.length],
-    skill,
-  ])
+  const arms = process.argv[4] === 'armes'
+  const jobs = Array.from({ length: count }, (_, i) => {
+    if (!arms) return [1000 + 7919 * Math.floor(i / plans.length), plans[i % plans.length], skill]
+    const kit = kits[i % kits.length],
+      turn = Math.floor(i / kits.length)
+    const blade = kit.blades?.[turn % kit.blades.length]
+    return [1000 + 7919 * turn, 'east', skill, { name: kit.name, gun: kit.guns[turn % kit.guns.length], throws: kit.throws, blade }]
+  })
   const threads = Math.max(1, Math.min(availableParallelism() - 1, 8))
   const started = Date.now()
   const parts = await Promise.all(
@@ -170,5 +203,5 @@ if (!isMainThread && workerData?.balance) {
     ),
   )
   console.log(`${count} parties · robot ${skill} · ${((Date.now() - started) / 1000).toFixed(1)} s`)
-  console.table(summary(parts.flat()))
+  console.table(summary(parts.flat(), arms ? kits.map((k) => k.name) : plans))
 }

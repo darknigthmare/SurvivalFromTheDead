@@ -7,6 +7,7 @@ import { describe } from './scavenger-raid.mjs'
 import { collect, equip } from './sim-supplies.mjs'
 import { clear, distance } from './sim-space.mjs'
 import { loot } from './match.mjs'
+import { cashPiece } from './loose.mjs'
 
 const ids = Object.keys(catalog)
 export const caseNames = {
@@ -22,6 +23,12 @@ export const itemNames = {
   parts: 'Pièces',
   armor: 'Plaque',
   medkit: 'Trousse',
+  bandage: 'Bandage',
+  cloth: 'Tissu',
+  tape: 'Ruban adhésif',
+  wood: 'Bois',
+  alcohol: 'Alcool à brûler',
+  flare: 'Fusée éclairante',
 }
 export const kg = (n) => n.toLocaleString('fr-FR', { maximumFractionDigits: 2 }) + ' kg'
 export const nameOf = (c) =>
@@ -111,12 +118,14 @@ export function readSelection(input) {
     !Number.isSafeInteger(input.rev) ||
     input.rev < 0 ||
     !Array.isArray(input.counts) ||
-    input.counts.length !== ids.length ||
-    !ids.every((_, i) => Number.isSafeInteger(input.counts[i]) && Math.abs(input.counts[i]) <= 5000)
+    // Un client plus ancien ne connaît que les six premiers objets.
+    input.counts.length < 6 ||
+    input.counts.length > ids.length ||
+    !input.counts.every((n) => Number.isSafeInteger(n) && Math.abs(n) <= 5000)
   )
     return
   if (!input.counts.some(Boolean) && input.cash !== true) return
-  return { id: input.id, rev: input.rev, cash: input.cash === true, counts: [...input.counts] }
+  return { id: input.id, rev: input.rev, cash: input.cash === true, counts: ids.map((_, i) => input.counts[i] ?? 0) }
 }
 // Positive counts move into the backpack. Negative counts move back into the
 // physical case. Evaluate both final capacities before committing either side.
@@ -170,6 +179,8 @@ function earned(g, c, cash, taken, given = {}) {
   if (c.trail && rewards.length) trailOpened(g, c)
   const extra = restock(g, p, c)
   if (extra) rewards.push(extra)
+  const piece = cashPiece(g, p, c)
+  if (piece) rewards.push(piece)
   if (Object.keys(given).length) rewards.push('Déposé · ' + describe({ items: given }))
   equip(p, g.raid.bag)
   if (!rewards.length) {

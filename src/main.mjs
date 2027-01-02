@@ -10,12 +10,12 @@ import './panel.css'
 import './flight.css'
 import { arsenal, browseFamily, workshop, modAction, inspectWeapon, planPanel } from './workshop.mjs'
 import { changePlan } from './weapon-plans.mjs'
-import { blades, readBlade } from './blade-catalog.mjs'
+import { blades, issueBlade } from './blade-catalog.mjs'
 import { grenades, issued, readGrenade } from './throwable-catalog.mjs'
 import { equipRange } from './range-trial.mjs'
 import { startDrill, leaveDrill, isExercise } from './dodge.mjs'
 import { drillInfo, drillResult } from './dodge-ui.mjs'
-import { selectGun } from './armory.mjs'
+import { issueGun } from './armory.mjs'
 import { flights } from './flight-layout.mjs'
 import { altitudes, rescueHeight } from './deployment.mjs'
 import { flightResult } from './flight-panel.mjs'
@@ -88,6 +88,8 @@ const labels = {
   reload: 'Recharger',
   melee: 'Corps à corps',
   grenade: 'Lancer l’engin',
+  swap: 'Changer d’arme',
+  flare: 'Fusée éclairante',
   map: 'Carte',
   view: 'Changer de vue',
   bag: 'Sac à dos',
@@ -1073,7 +1075,7 @@ function action(value) {
       open('arsenal')
       break
     case 'blade':
-      p.blade = readBlade(v)
+      p.blade = issueBlade(v)
       save()
       open('arsenal')
       break
@@ -1083,7 +1085,7 @@ function action(value) {
       open('arsenal')
       break
     case 'gun':
-      p.weapon = selectGun(v)
+      p.weapon = issueGun(v)
       save()
       open('arsenal')
       break

@@ -1,11 +1,16 @@
 import { add, transfer, catalog } from './scavenger-inventory.mjs'
 import { consume, labels } from './scavenger-raid.mjs'
 import { clear, distance } from './sim-space.mjs'
-import { isLoose, tuned } from './armory.mjs'
+import { isLoose, tuned, weapons } from './armory.mjs'
+import { drawing, heldGun, mountPart, removePart, takeBlade, takeGun } from './arms.mjs'
+import { blades, readBlade } from './blade-catalog.mjs'
+import { benchNear, leave, receiveThrow } from './loose.mjs'
+import { partName } from './part-names.mjs'
+import { pouch, readGrenade } from './throwable-catalog.mjs'
 import { benches, trained } from './work-orders.mjs'
 import { obstacles, bounds, exits, relays } from './world-layout.mjs'
 import { stations, infirmary, pad } from './outer-port.mjs'
-const code = ['pass', 'make', 'inspect', 'load', 'lift', 'lower', 'laser', 'push', 'strip']
+const code = ['pass', 'make', 'inspect', 'load', 'lift', 'lower', 'laser', 'push', 'strip', 'mount', 'unmount']
 const types = Object.keys(catalog)
 export const ids = types
 const independent = (gun) => !isLoose(gun) && gun.family !== 'revolver'
@@ -81,6 +86,31 @@ export function stoppage(g, p, input, dt) {
   }
   return true
 }
+// Une lame fabriquée remplace celle que l'on porte, laissée à ses pieds.
+const forge = (id) => ({
+  group: 'blade',
+  note: blades[id].note,
+  allowed: (p) => readBlade(p.blade) !== id,
+  reason: 'Déjà en main',
+  apply: (p, g) => {
+    const old = takeBlade(p, id)
+    if (old) leave(g, p, { t: 'blade', id: old.id, ...(old.wear ? { wear: old.wear } : {}) })
+  },
+})
+// Une arme assemblée part à la bretelle, ou en main si la bretelle est prise.
+const assemble = (id, reserve) => ({
+  group: 'gun',
+  work: true,
+  note: weapons[id].family === 'twin' ? 'Un coup, gerbe très large. Courte portée.' : weapons[id].silent ? 'Presque muet.' : '',
+  allowed: (p, gun, g) => p.spare?.id !== id && heldGun(g, p) !== id,
+  reason: 'Déjà portée',
+  apply: (p, g) => {
+    const got = takeGun(g, p, { id, code: '00000000', ammo: weapons[id].mag, reserve, fouling: 18 })
+    if (!got) return false
+    if (got.left) leave(g, p, { t: 'gun', ...got.left })
+  },
+})
+const pocket = (key, n) => (p, g) => add(p.raid?.bag ?? g.raid.bag, key, n)
 export const recipes = [
   {
     name: 'Attelle',
@@ -126,12 +156,76 @@ export const recipes = [
     reason: 'Aucune pile à réunir',
     apply: (p) => (p.sleeves = null),
   },
+  {
+    name: 'Bandages propres ×2',
+    group: 'aid',
+    need: { cloth: 1, alcohol: 1 },
+    seconds: 1.6,
+    allowed: () => true,
+    apply: pocket('bandage', 2),
+  },
+  {
+    name: 'Bouteille incendiaire',
+    group: 'throw',
+    need: { cloth: 1, alcohol: 1 },
+    seconds: 1.9,
+    allowed: (p) => (p.grenades ?? 0) < pouch && (!(p.grenades > 0) || readGrenade(p.grenade) === 'incendiaire'),
+    reason: 'Sacoche occupée',
+    apply: (p) => receiveThrow(p, 'incendiaire'),
+  },
+  {
+    name: 'Fusée éclairante',
+    group: 'throw',
+    need: { alcohol: 1, parts: 1, tape: 1 },
+    seconds: 2.4,
+    work: true,
+    allowed: () => true,
+    apply: pocket('flare', 1),
+  },
+  {
+    name: 'Cartouches ×12',
+    group: 'throw',
+    need: { parts: 1, alcohol: 1 },
+    seconds: 3,
+    work: true,
+    allowed: () => true,
+    apply: pocket('ammo', 12),
+  },
+  {
+    name: 'Resserrer la lame',
+    group: 'blade',
+    need: { tape: 1 },
+    seconds: 1.5,
+    allowed: (p) => blades[readBlade(p.blade)].wear > (p.edge ?? 0),
+    reason: 'Rien à réparer',
+    apply: (p) => {
+      const { wear } = blades[readBlade(p.blade)]
+      p.edge = Math.min(wear, (p.edge ?? wear) + Math.ceil(wear * 0.5))
+    },
+  },
+  { name: 'Surin de verre', need: { cloth: 1, tape: 1 }, seconds: 1.4, ...forge('surin') },
+  { name: 'Planche cloutée', need: { wood: 1, parts: 1 }, seconds: 2, ...forge('planche') },
+  { name: 'Lance de fortune', need: { wood: 1, parts: 1, tape: 1 }, seconds: 2.6, ...forge('lance') },
+  { name: 'Batte barbelée', need: { wood: 1, parts: 2 }, seconds: 2.8, work: true, ...forge('barbelee') },
+  { name: 'Masse à engrenage', need: { parts: 3, tape: 1 }, seconds: 3.2, work: true, ...forge('engrenage') },
+  { name: 'Tromblon de tuyau', need: { parts: 3, wood: 1, tape: 1 }, seconds: 3.8, ...assemble('tromblon', 5) },
+  { name: 'Cloueur d’atelier', need: { parts: 4, tape: 2 }, seconds: 3.8, ...assemble('cloueur', 18) },
+  { name: 'Arbalète à lames', need: { parts: 3, wood: 2, tape: 1 }, seconds: 4.2, ...assemble('ressort', 5) },
 ]
+export const recipeGroups = {
+  aid: 'Soins',
+  care: 'Entretien',
+  throw: 'Engins et munitions',
+  blade: 'Armes de contact',
+  gun: 'Armes de fortune',
+}
 export function nearestBench(g, p = g.player) {
-  return trained(g) && benches.find((b) => distance(b, p) < 1.53 && clear(b, p, 1.15, 1.39, 0, g))
+  return (
+    (trained(g) && benches.find((b) => distance(b, p) < 1.53 && clear(b, p, 1.15, 1.39, 0, g))) || benchNear(g, p)
+  )
 }
 export function recipeError(g, p, bag, rec, gun) {
-  if (!rec.allowed(p, gun)) return rec.reason
+  if (!rec.allowed(p, gun, g)) return rec.reason
   if (rec.work && !nearestBench(g, p)) return 'À l’établi'
   if (!Object.entries(rec.need).every(([k, n]) => (bag.items[k] ?? 0) >= n)) return 'Stock insuffisant'
 }
@@ -274,6 +368,8 @@ export function action(g, order, near) {
     p.clearing ||
     p.reload ||
     p.melee ||
+    p.toss ||
+    drawing(g, p) ||
     (p.haul && order.kind !== 'lower') ||
     g.duel ||
     g.war ||
@@ -336,6 +432,17 @@ export function action(g, order, near) {
       type: 'reload',
       slot: p.slot,
       text: 'Chargeur ' + (id + 1) + ' · ' + mags[id] + ' cartouches',
+    })
+  } else if (kind === 'mount' || kind === 'unmount') {
+    if (!nearestBench(g, p)) return false
+    const part = kind === 'mount' ? p.pieces?.[id] : null
+    if (!(kind === 'mount' ? mountPart(g, p, id) : removePart(g, p, id))) return false
+    g.events.push({
+      type: 'build',
+      slot: p.slot,
+      text: part ? partName(part) + ' · Monté' : 'Accessoire démonté',
+      x: p.x,
+      z: p.z,
     })
   } else if (kind === 'inspect' || kind === 'laser') {
     if (kind === 'laser') {
@@ -429,8 +536,10 @@ export function filterAction(g, input) {
   if (g.time >= job.end) {
     if (recipeError(g, p, bag, rec, tuned(g.weapon, p.mods))) return abort()
     for (const [k, n] of Object.entries(rec.need)) consume(bag, k, n)
-    rec.apply(p)
+    // La main est libre avant de recevoir l'objet : sinon une arme assemblée
+    // serait refusée, matériel dépensé.
     p.fabricating = null
+    rec.apply(p, g)
     g.events.push({ type: 'build', text: rec.name + ' · Terminé', slot: p.slot, x: p.x, z: p.z })
   }
   return {}

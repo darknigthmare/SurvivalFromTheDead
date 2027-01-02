@@ -180,6 +180,23 @@ test('Villes · équipe blessée, alarme réduite et jamais nulle ; rue brûlant
   }
 })
 
+test('Villes · Monaco et Manhattan en solo : un blessé appelle moins de corps, jamais aucun', () => {
+  for (const sector of ['monaco', 'nyc'])
+    for (const code of ['C', 'X']) {
+      const size = (hp) => {
+        const g = solo('earth', sector)
+        g.player.hp = hp
+        if (code === 'X') g.earth.recovered = ['A', 'C']
+        put(g, g.earth.posts.find((v) => v.code === code))
+        step(g, { use: true }, dt)
+        return g.actors.length
+      }
+      const usual = size(100),
+        weak = size(20)
+      assert.ok(weak >= 1 && weak < usual, sector + ' ' + code + ' ' + weak + ' / ' + usual)
+    }
+})
+
 test('Villes · la patrouille de la sirène V suit la même règle dans les quartiers de Tokyo', () => {
   for (const route of ['R', 'S']) {
     const g = solo('tokyo')

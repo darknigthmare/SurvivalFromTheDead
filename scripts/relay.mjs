@@ -29,6 +29,7 @@ import { fieldHooks } from '../src/vehicles.mjs'
 import { vehicleFor } from '../src/vehicle-seats.mjs'
 import { navigator } from '../src/sim-space.mjs'
 import { restoreGear, restoreThrows } from '../src/throwables.mjs'
+import { restoreLoose } from '../src/loose.mjs'
 import { weapons } from '../src/simulation.mjs'
 import { restoreMetroSpace } from '../src/metro.mjs'
 import { newBase, production } from '../src/outpost.mjs'
@@ -116,6 +117,7 @@ export function decode(text) {
     restoreGear(p)
   }
   restoreThrows(g)
+  restoreLoose(g)
   g.player = g.squad.find((p) => !p.left && p.hp > 0)
   if (!g.player) throw Error('Partie terminée')
   g.raid = g.player.raid

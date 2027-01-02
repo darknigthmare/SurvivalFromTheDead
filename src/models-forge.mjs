@@ -1,3 +1,4 @@
+import { nailer } from './models-makeshift.mjs'
 import { isHandgun } from './weapon-catalog.mjs'
 import { CircleGeometry, Mesh, RingGeometry } from 'three'
 import { tint } from './models-geometry.mjs'
@@ -29,6 +30,7 @@ function screw(g, s, y, z, x = 0.037) {
 // separate magazine inserted into the grip. Co-ordinates match the FPS hand.
 export function handgun(g, slide, action, s, c, inspect, z) {
   const v = s.variant
+  if (v === 3) return nailer(g, slide, action, c, z, inspect)
   const w = v === 2 ? 0.061 : v === 1 ? 0.044 : 0.052
   const len = 0.147 - z - 0.022
   const center = 0.147 - len / 2

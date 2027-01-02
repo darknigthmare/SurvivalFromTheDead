@@ -1,6 +1,9 @@
 import * as T from 'three'
 import { Surface, nylon, metal, camo, shirt, surfaceMap } from './models-surface.mjs'
 import { salvageKey } from './salvage.mjs'
+import { forgeLoose } from './loose-stock.mjs'
+import { contactMaterial } from './models-blades.mjs'
+import { seat, trayOrder } from './tray-layout.mjs'
 
 // Shared metric inserts. Each mesh is a representative package, not an
 // integer count. Quantities are read from the same manifest by the bag.
@@ -126,8 +129,24 @@ function model(key) {
   geometry.set(key, geo)
   return geo
 }
+// Les matériaux de récupération reprennent leurs formes posées au sol.
+const salvaged = { bandage: ['bandage', 1.35], cloth: ['chiffons', 1], tape: ['ruban', 1.25], wood: ['planches', 0.27], alcohol: ['alcool', 1], flare: ['fusees', 0.88] }
+function salvage(key) {
+  if (geometry.has(key)) return geometry.get(key)
+  const [ware, size] = salvaged[key]
+  const f = forgeLoose('ware', ware)
+  f.run()
+  const g = f.geometry()
+  // Flacon couché ; planches débitées à la longueur du compartiment.
+  if (key === 'alcohol') g.rotateZ(Math.PI / 2).translate(0.1, 0.036, 0)
+  g.scale(size, key === 'wood' ? 0.75 : size, key === 'wood' ? 0.62 : size)
+  geometry.set(key, g)
+  return g
+}
 export function supplyMesh(key) {
-  const item = new T.Mesh(model(key), shell)
+  const item = Object.hasOwn(salvaged, key)
+    ? new T.Mesh(salvage(key), contactMaterial())
+    : new T.Mesh(model(key), shell)
   item.name = key
   item.castShadow = item.receiveShadow = true
   return item
@@ -145,21 +164,14 @@ export function tray(group) {
     if (cache === code) return
     cache = code
     root.clear()
-    const keys = ['medkit', 'food', 'water', 'ammo', 'parts', 'armor', 'cash'].filter((key) =>
-      key === 'cash' ? c.cash : c.items[key],
-    )
-    // Six full compartments and the narrow envelope slot inside the lid.
-    for (const [i, key] of keys.entries()) {
-      const item = supplyMesh(key)
-      if (i === 6) {
-        item.position.set(0, 0.238, -0.172)
-        item.rotation.x = 1.38
-      } else {
-        const col = keys.length === 1 ? 0 : keys.length === 2 ? i * 2 - 1 : (i % 3) - 1
-        const row = keys.length < 4 ? 0 : i < 3 ? -1 : 1
-        item.position.set(col * 0.239, 0.169, row * 0.092)
-        item.rotation.y = key === 'cash' ? 0.035 : 0
-      }
+    const keys = trayOrder.filter((key) => (key === 'cash' ? c.cash : c.items[key]))
+    for (const key of keys) {
+      const item = supplyMesh(key),
+        at = seat(key, keys)
+      item.position.set(at.x, at.y, at.z)
+      item.scale.multiplyScalar(at.scale)
+      if (at.lid) item.rotation.x = 1.38
+      else if (key === 'cash') item.rotation.y = 0.035
       root.add(item)
     }
   }

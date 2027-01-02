@@ -12,7 +12,9 @@ import { smoke } from './senses.mjs'
 import { readBlade } from './blade-catalog.mjs'
 import { eyeLine, low } from './stance.mjs'
 import { reveal } from './survival.mjs'
-import { grenades, pouch, readGrenade, release, throwTime } from './throwable-catalog.mjs'
+import { restoreArms } from './arms.mjs'
+import { consume } from './scavenger-raid.mjs'
+import { engins, flare, grenades, pouch, readGrenade, release, throwTime } from './throwable-catalog.mjs'
 
 const speed = 14.5,
   gravity = 11,
@@ -42,9 +44,13 @@ export function throwStep(g, input, dt) {
     const before = p.toss
     p.toss += dt / throwTime
     if (before < release && p.toss >= release && p.hp > 0 && p.vehicleId == null) launch(g, p)
-    if (p.toss >= 1) p.toss = 0
+    if (p.toss >= 1) {
+      p.toss = 0
+      delete p.flare
+    }
     return true
   }
+  if (input.flare && !input.grenade) return strikeFlare(g, p)
   if (!input.grenade) return false
   const spec = grenades[readGrenade(p.grenade)]
   if (p.haul || p.fabricating) return false
@@ -56,6 +62,7 @@ export function throwStep(g, input, dt) {
     say(g, p, spec.name + ' · Réserve vide')
     return false
   }
+  delete p.flare
   p.toss = 0.001
   p.reload = 0
   p.nextSleeve = null
@@ -63,11 +70,81 @@ export function throwStep(g, input, dt) {
   return true
 }
 
+const bagOf = (g, p) => p.raid?.bag ?? g.raid.bag
+// À ciel ouvert seulement : une voûte ou un étage renvoie la fusée au sol.
+export const openSky = (g, p) =>
+  ['ground', 'alps', 'earth', 'paris', 'tokyo', 'heights'].includes(g.phase) &&
+  !g.paris?.below &&
+  (!g.tokyo || !!g.tokyo.ward) &&
+  (!g.manhattan || g.manhattan.room === 'street') &&
+  !(g.phase === 'heights' && p.floor) &&
+  !g.crossing
+function strikeFlare(g, p) {
+  if (p.haul || p.fabricating) return false
+  if (g.phase === 'plane') {
+    say(g, p, 'Aucune fusée dans la cabine')
+    return false
+  }
+  if (!bagOf(g, p).items.flare) {
+    say(g, p, 'Aucune fusée dans le sac')
+    return false
+  }
+  Object.assign(p, { flare: true, toss: 0.001, reload: 0, nextSleeve: null })
+  g.events.push({ type: 'pin', slot: p.slot })
+  return true
+}
+// Une fusée à parachute : la lumière dérive au-dessus du quartier et la horde
+// marche vers elle. Les nocturnes perdent leur proie quand elle s'allume.
+function illuminate(g, p) {
+  const reach = 9
+  g.skyflare = {
+    x: p.x - Math.sin(p.yaw) * reach,
+    z: p.z - Math.cos(p.yaw) * reach,
+    y: p.y,
+    start: g.time,
+    until: g.time + flare.sky,
+    drift: ((g.origin ?? 0) % 628) / 100,
+    place: place(g),
+  }
+  g.noise = { x: p.x, z: p.z, source: 'fusée', until: g.time + 7, radius: 1.5 }
+  for (const a of g.actors) {
+    if (!a.hp || a.rest || a.sleep || distance(a, p) > 60) continue
+    a.revealed = g.time + flare.sky
+    if (a.kind !== 'nocturnal') continue
+    interruptStrike(a, 100, true, false, false)
+    a.dazed = Math.max(a.dazed ?? 0, 5)
+  }
+  g.events.push({ type: 'skyflare', x: p.x, y: p.y + 1.7, z: p.z, slot: p.slot })
+}
+// Position et force de la fusée de ciel : montée vive, puis descente sous
+// parachute en dérivant. Même calcul pour tous, à partir de l'heure.
+export function skyBeacon(g) {
+  const f = g.skyflare
+  if (!f || f.place !== place(g) || g.time >= f.until) return null
+  const t = g.time - f.start,
+    life = f.until - f.start
+  const rise = Math.min(1, t / 1.5),
+    fall = Math.max(0, t - 1.5)
+  return {
+    x: f.x + Math.sin(f.drift) * fall * 0.55,
+    z: f.z + Math.cos(f.drift) * fall * 0.55,
+    y: f.y + 1.6 + (flare.top - 1.6) * (1 - (1 - rise) ** 2) - fall * ((flare.top - 9) / life),
+    k: rise < 1 ? 0.12 : Math.min(1, fall * 3) * Math.min(1, (f.until - g.time) / 2.5),
+    rising: rise < 1,
+  }
+}
 function launch(g, p) {
-  if (!(p.grenades > 0)) return
+  const lit = p.flare === true
+  if (lit ? !bagOf(g, p).items.flare : !(p.grenades > 0)) return
+  if (lit && p.pitch > flare.rise && openSky(g, p)) {
+    if (!g.duel && consume(bagOf(g, p), 'flare')) illuminate(g, p)
+    return
+  }
+  const kind = lit ? flare.id : readGrenade(p.grenade)
   const list = (g.throws ??= [])
   if (list.length >= limits.throws) return
-  p.grenades--
+  if (lit) consume(bagOf(g, p), 'flare')
+  else p.grenades--
   reveal(g, p, 0.8)
   const origin = shoulder(p),
     y = p.y + eyeLine(p) - 0.06,
@@ -90,7 +167,7 @@ function launch(g, p) {
     power = speed * (1 - 0.2 * low(p))
   const item = {
     id: (g.throwSeq = (g.throwSeq ?? 0) + 1),
-    kind: readGrenade(p.grenade),
+    kind,
     ...(p.slot != null ? { slot: p.slot } : {}),
     x: from.x,
     y,
@@ -100,7 +177,7 @@ function launch(g, p) {
     vz: -cz * Math.cos(angle) * power,
     base: g.phase === 'heights' ? p.y - (p.jumpHeight ?? 0) : 0,
     floor: p.floor ?? 0,
-    fuse: grenades[readGrenade(p.grenade)].fuse,
+    fuse: engins[kind].fuse,
     place: place(g),
   }
   list.push(item)
@@ -298,15 +375,16 @@ function lure(g, item, spec) {
     start: g.time - 0.6,
     until: g.time + spec.lure,
     beacon: true,
+    ...(spec === flare ? { flare: true } : {}),
     place: item.place,
     ...(floor ? { y: floor } : {}),
     ...(g.phase === 'heights' ? { floor: item.floor, y: floor } : {}),
     navigate: navigator(g),
   }
-  g.events.push({ type: 'message', text: 'Balise active · ' + spec.lure + ' s' })
+  g.events.push({ type: 'message', text: (spec === flare ? 'Fusée au sol · ' : 'Balise active · ') + spec.lure + ' s' })
 }
 
-const actions = { frag: burst, incendiaire: blaze, fumigene: screen, aveuglante: flash, balise: lure }
+const actions = { frag: burst, incendiaire: blaze, fumigene: screen, aveuglante: flash, balise: lure, fusee: lure }
 
 // Une fois par image de simulation, avant les corps. `select` rend au
 // serveur d'escouade le joueur qui a lancé, pour lui attribuer ses effets.
@@ -316,8 +394,9 @@ export function stepThrows(g, dt, select) {
     p.dazzle -= dt
     if (p.dazzle <= 0) delete p.dazzle
   }
-  if (!g.throws?.length && !g.clouds?.length && !g.fires?.length && !g.decoy?.beacon) return
+  if (!g.throws?.length && !g.clouds?.length && !g.fires?.length && !g.decoy?.beacon && !g.skyflare) return
   const here = place(g)
+  if (g.skyflare && (g.time >= g.skyflare.until || g.skyflare.place !== here)) g.skyflare = null
   if (g.decoy?.beacon && (g.time >= g.decoy.until || g.decoy.place !== here)) g.decoy = null
   if (g.clouds?.length) g.clouds = g.clouds.filter((c) => c.place === here && c.until > g.time)
   if (g.fires?.some((f) => f.place && f.place !== here))
@@ -332,7 +411,7 @@ export function stepThrows(g, dt, select) {
   g.throws = []
   for (const item of active) {
     if (item.place !== here) continue
-    const spec = grenades[item.kind]
+    const spec = engins[item.kind]
     item.fuse -= dt
     const struck = item.still ? false : fly(g, item, dt, map)
     const ready = item.fuse <= 0 || (spec.impact && struck) || (spec.settle && item.still)
@@ -371,10 +450,12 @@ export function restoreThrows(g) {
       (t) =>
         finite(t, ['id', 'x', 'y', 'z', 'vx', 'vy', 'vz', 'fuse', 'floor']) &&
         t.fuse <= 5 &&
-        Object.hasOwn(grenades, t.kind) &&
+        Object.hasOwn(engins, t.kind) &&
         typeof t.place === 'string' &&
         (!g.squad || g.squad[t.slot]),
     )
+  if (g.skyflare !== undefined && !(finite(g.skyflare, ['x', 'y', 'z', 'start', 'until', 'drift']) && typeof g.skyflare.place === 'string' && g.skyflare.until <= g.time + flare.sky))
+    g.skyflare = null
   if (g.clouds !== undefined)
     g.clouds = keep(
       g.clouds,
@@ -387,6 +468,8 @@ export function restoreThrows(g) {
 }
 export function restoreGear(p) {
   p.blade = readBlade(p.blade)
+  restoreArms(p)
+  if (p.flare !== true) delete p.flare
   p.grenade = readGrenade(p.grenade)
   p.grenades = Number.isSafeInteger(p.grenades) ? Math.max(0, Math.min(pouch, p.grenades)) : 0
   if (!(p.toss > 0 && p.toss < 1)) p.toss = 0

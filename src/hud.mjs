@@ -28,6 +28,7 @@ import { PLANE_TIME, traceShot, weapons } from './simulation.mjs'
 import { tuned, braced, shotCone } from './armory.mjs'
 import { fireModes } from './weapon-catalog.mjs'
 import { distance } from './sim-space.mjs'
+import { bladeOf } from './blade-catalog.mjs'
 import { drawMap } from './map.mjs'
 
 import { tactical } from './tactical.mjs'
@@ -716,6 +717,18 @@ export class HUD {
           align,
         )
       }
+      // Bretelle, lame usée et fusées : une ligne chacune, seulement si portées.
+      if (g.phase !== 'refuge') {
+        const b = bladeOf(p),
+          flares = g.raid?.bag?.items.flare ?? 0
+        const lines = [
+          p.spare && weapons[p.spare.id].name + (this.mobile ? '' : '   [' + key('swap') + ']'),
+          b.wear && b.name + '  ' + Math.max(1, Math.round(((p.edge ?? b.wear) / b.wear) * 100)) + ' %',
+          flares && 'FUSÉE  × ' + flares + (this.mobile ? '' : '   [' + key('flare') + ']'),
+        ].filter(Boolean)
+        const first = (this.mobile ? 27 : small ? 66 : 82) + (p.grenade && (p.grenades > 0 || p.toss) ? size + 4 : 0)
+        lines.forEach((text, i) => label(text, ax, h - edge - first - i * (size + 2), size - 4, mint, align))
+      }
       if (p.reload) {
         label('RECHARGEMENT', x, y + 49, 15, white, 'center')
         rect(x - 50, y + 61, p.reload * 100, 3, orange)
@@ -777,7 +790,7 @@ export class HUD {
       (g.decoy || g.raid.bag.items.parts >= 2)
     ) {
       const message = g.decoy
-        ? 'LEURRE   ' + Math.ceil(g.decoy.until - t) + ' s'
+        ? (g.decoy.flare ? 'FUSÉE   ' : 'LEURRE   ') + Math.ceil(g.decoy.until - t) + ' s'
         : (this.mobile ? 'SAC' : '[' + key('decoy') + ']') + '   LEURRE'
       label(message, right, top + size * 2 + 10, size - 2, orange, 'right')
     }

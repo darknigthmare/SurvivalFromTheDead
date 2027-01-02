@@ -112,6 +112,8 @@ Le jeu n’affiche que des valeurs exactes. Il ne conseille pas de partir et n�
 - Une récompense est versée une seule fois, même si une fouille se fait en plusieurs gestes.
 - Ce qui a été déposé au refuge survit à la mort. Ce qui est dans le sac, non.
 - Un nouvel objet doit créer un choix. Un simple meilleur chiffre ne suffit pas.
+- Un objet posé dans la rue va avec son lieu et prend une place réelle : sac, trousse, sacoche ou bretelle.
+- Une arme de fortune dépanne. Elle s’use, casse, et ne remplace pas une arme de l’armurerie.
 
 ## 8. Les adversaires
 
@@ -142,15 +144,15 @@ Le photoréalisme est une direction de travail. Massilia est un **prototype joua
 
 `npm run balance -- 200` fait jouer des robots avec la vraie simulation. Une modification de rythme, de prime ou de dégâts s’accompagne des chiffres avant et après.
 
-| Critère | Cible | Mesure 0.23 (40 parties par ligne) |
+| Critère | Cible | Mesure 0.24 (72 parties par ligne) |
 | --- | --- | --- |
 | Quai Nord | Plus de 95 % de survie, petit gain | 100 %, 50 CR |
-| Une piste | 70 à 90 % de survie | O 65 %, E 73 %, N 85 %, environ 365 CR |
-| Les trois pistes | 50 à 70 % de survie, meilleur gain | 67,5 %, 521 CR |
+| Une piste | 70 à 90 % de survie | O 67 %, E 68 %, N 75 %, environ 365 CR |
+| Les trois pistes | 50 à 70 % de survie, meilleur gain | 60 %, 528 CR |
 
-La piste O passe un peu sous la cible. Avec 40 parties, l’écart reste dans le bruit de mesure (± 7 points). À vérifier avec des joueurs.
+Les pistes O et E passent un peu sous la cible. Avec 72 parties, l’écart reste dans le bruit de mesure (± 6 points). À vérifier avec des joueurs.
 
-Les robots jouent au fusil. Les armes blanches, les grenades et les douze armes de la 0.23 ne sont pas encore mesurées.
+`npm run balance -- 440 regular armes` compare aussi les familles d’armes, les engins et le contact. Les [chiffres de la 0.24](MASSILIA24.md) signalent un corps à corps trop sûr pour un robot et des pistolets-mitrailleurs faibles.
 
 Un robot ne ressent ni peur ni hésitation. Ces chiffres comparent deux réglages entre eux. Ils ne prédisent pas le résultat d’un joueur.
 
@@ -167,6 +169,7 @@ Un robot ne ressent ni peur ni hésitation. Ces chiffres comparent deux réglage
 
 - Les pistes concernent la Survie classique en solo et l’Escouade au port, de deux à quatre. À Manhattan, Monaco et Tokyo, le rythme suit les alarmes des missions. Il ne couvre ni Paris, ni les Alpes, ni Utrecht, ni les salons de plus de quatre.
 - La Terre compte quatre secteurs jouables. Le catalogue couvre huit régions du monde, mais les autres villes restent à construire.
+- Le butin au sol ne couvre ni l’intérieur des immeubles, ni le métro. Ses scènes ne sont pas solides.
 - Aucune mesure sur carte graphique physique n’accompagne cette version.
 - Les parties de 25 à 45 minutes et les 100 joueurs sur Internet restent des objectifs.
 - L’équilibrage attend des joueurs réels, débutants compris.

@@ -54,6 +54,14 @@ const motions = {
     pose([0.02, -0.23, -0.48], [-0.14, 0.34, -0.92], [-0.05, -0.92, -0.34]),
     pose([0.05, -0.68, -0.34], [-0.08, 0.2, -0.95], [0, -0.95, -0.2]),
   ],
+  // Estoc long : les deux mains poussent la hampe dans l'axe du regard.
+  thrust: [
+    pose([0.32, -0.5, -0.16], [-0.1, 0.55, -0.83], [0, -0.85, -0.5]),
+    pose([0.26, -0.29, -0.15], [-0.26, 0.28, -0.92], [-0.05, -1, -0.3]),
+    pose([0.2, -0.27, -0.46], [-0.3, 0.3, -0.9], [-0.05, -1, -0.3]),
+    pose([0.21, -0.28, -0.38], [-0.3, 0.3, -0.9], [-0.05, -1, -0.3]),
+    pose([0.3, -0.56, -0.2], [-0.1, 0.45, -0.88], [0, -0.88, -0.45]),
+  ],
   toss: [
     pose([0.3, -0.44, -0.3], [-0.1, 1, 0.05], [-0.5, 0, -0.85]),
     pose([0.2, -0.05, -0.41], [0.16, 0.9, 0.42], [-0.5, 0.25, -0.82]),
@@ -185,8 +193,12 @@ const grips = {
   batte: [-0.108, 0.74],
   hache: [-0.235, 0.74],
   masse: [-0.245, 0.74],
+  barbelee: [-0.108, 0.74],
+  lance: [-0.3, 0.78],
+  engrenage: [-0.215, 0.7],
+  pelle: [-0.27, 0.72],
 }
-const closure = { couteau: 0.78, machette: 0.76, marteau: 0.76, biche: 0.84, hachette: 0.75, sabre: 0.78 }
+const closure = { couteau: 0.78, machette: 0.76, marteau: 0.76, biche: 0.84, hachette: 0.75, sabre: 0.78, surin: 0.78, planche: 0.66, cle: 0.78 }
 
 // Le jeu de mains se dessine dans la scène de l'arme. Deux mains au plus,
 // un objet à la fois : trois à six appels de dessin pendant le geste, zéro après.
@@ -233,7 +245,7 @@ export function contactRig(scene) {
         right.userData.close(grip ? grip[1] : closure[id])
         left.userData.close(grip?.[1] ?? 1)
       } else {
-        const kind = readGrenade(p.grenade)
+        const kind = p.flare ? 'fusee' : readGrenade(p.grenade)
         show('engin-' + kind + economy, () => createThrowable(kind, economy))
         sample('toss', u, contact, at, turn)
         left.visible = false
@@ -271,6 +283,13 @@ const stowed = {
   hache: ['chest', [0.11, 0.1, 0.335], [0, 0.4, 0.5], 0.9],
   masse: ['chest', [0.11, 0.1, 0.35], [0, 0.4, 0.5], 0.9],
   sabre: ['hips', [-0.2, 0.08, 0.02], [2.6, 0, -0.08], 0.95],
+  surin: ['leg-1', [-0.095, -0.07, 0.01], [3.05, 0, 0.08], 1],
+  planche: ['chest', [0.11, 0.04, 0.33], [0, 0.2, 0.5], 0.9],
+  barbelee: ['chest', [0.11, 0.0, 0.335], [0, 0, 0.5], 0.9],
+  lance: ['chest', [0.02, 0.02, 0.33], [0, 0, 0.42], 0.86],
+  engrenage: ['chest', [0.11, 0.06, 0.345], [0, 0.4, 0.5], 0.9],
+  cle: ['hips', [-0.2, 0.05, 0.04], [3.0, 0, -0.05], 1],
+  pelle: ['chest', [0.06, 0.04, 0.335], [0, 1.57, 0.5], 0.86],
 }
 export function contactFit(actor, economy = false) {
   const mesh = actor.children[0].getObjectForDistance?.(0) ?? actor.children[0]
@@ -320,7 +339,7 @@ export function contactFit(actor, economy = false) {
     if (!hand.visible) return
     if (striking) sample(b.motion, p.melee, b.contact, at, turn)
     else {
-      const wanted = readGrenade(p.grenade)
+      const wanted = p.flare ? 'fusee' : readGrenade(p.grenade)
       if (kind !== wanted) {
         held?.removeFromParent()
         hand.add((held = prepare(createThrowable((kind = wanted), economy))))

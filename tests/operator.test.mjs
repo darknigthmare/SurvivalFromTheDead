@@ -131,7 +131,7 @@ test('Portage · identité de la caisse, mains occupées, visibilité et contenu
   assert.equal(c.bearer, null)
   assert.equal(c.y, 0)
   assert.equal(c.id, previewCase(g).id)
-  assert.deepEqual(c.bag.items, { medkit: 2, food: 1 })
+  assert.deepEqual(c.bag.items, { medkit: 2, food: 1, bandage: 2, alcohol: 1 })
 })
 test('Passage de main en main · aucun don à distance ou en double, version de commande et relais', () => {
   const g = setup(true),

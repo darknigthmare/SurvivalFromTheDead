@@ -6,6 +6,7 @@ import { earthSpace } from './earth-space.mjs'
 import { navigator } from './sim-space.mjs'
 import { weapons, readMods } from './armory.mjs'
 import { catalog } from './scavenger-inventory.mjs'
+import { restoreLoose } from './loose.mjs'
 import { restoreGear, restoreThrows } from './throwables.mjs'
 
 // A separate single-player checkpoint. This never withdraws another kit,
@@ -33,6 +34,8 @@ const fields = [
   'insert',
   'flared',
   'throws',
+  'skyflare',
+  'loose',
   'throwSeq',
   'clouds',
   'fires',
@@ -188,6 +191,7 @@ export function resumeTrails(g, storage) {
     p.trigger = false
     restoreGear(p)
     restoreThrows(state)
+    restoreLoose(state)
     if (!Array.isArray(state.fires) || state.fires.length > 16 || !state.fires.every((f) => point(f) && f.life > 0))
       state.fires = []
     if (!point(state.decoy) || !(state.decoy.until > state.time)) state.decoy = null

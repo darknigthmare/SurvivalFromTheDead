@@ -2,11 +2,11 @@ import {catalog, createBag, add, transfer, weight, value} from './scavenger-inve
 
 export const STASH_KEY = 'sftd-3d-stash-v2';
 export const LEGACY_KEY = 'sftd-3d-stash';
-export const labels = Object.freeze({ammo:'Munitions', medkit:'Soins', water:'Eau', food:'Rations', armor:'Protection', parts:'Pièces'});
+export const labels = Object.freeze({ammo:'Munitions', medkit:'Soins', water:'Eau', food:'Rations', armor:'Protection', parts:'Pièces', bandage:'Bandages', cloth:'Tissu', tape:'Ruban', wood:'Bois', alcohol:'Alcool', flare:'Fusées'});
 const ids = Object.keys(catalog);
 const recipes = [
-  {ammo:24, medkit:1}, {water:2, food:2}, {parts:5},
-  {ammo:40}, {armor:1, parts:2}, {medkit:2, food:1}
+  {ammo:24, medkit:1, tape:1}, {water:2, food:2, cloth:1}, {parts:5, tape:1, wood:1},
+  {ammo:40, flare:1}, {armor:1, parts:2}, {medkit:2, food:1, bandage:2, alcohol:1}
 ];
 const colors = [0xa29d68,0x557c95,0xb18a50,0x818e62,0x737b87,0x9b655c];
 const MAX_COUNT = 1_000_000;
@@ -93,9 +93,9 @@ export function settleRaid(raid,stash,outcome) {
 // Deployment preview: no mutation until the caller has persisted the withdrawal.
 export function prepareLoadout(stash) {
   const next=normalizeStash(stash), raid=createRaid();
-  const limits={ammo:30,medkit:2,water:1,food:1,armor:1,parts:2};
+  const limits={ammo:30,medkit:2,water:1,food:1,armor:1,parts:2,bandage:2,flare:1};
   for(const id of ids) {
-    const n=Math.min(next.items[id]??0,limits[id]);
+    const n=Math.min(next.items[id]??0,limits[id]??0);
     if(n&&add(raid.bag,id,n)) {
       next.items[id]-=n;
       if(!next.items[id])delete next.items[id];

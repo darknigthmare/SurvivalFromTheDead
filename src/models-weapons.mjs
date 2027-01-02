@@ -841,6 +841,32 @@ export function createWeapon(id, spec = tuned(id), inspect = false) {
   return gun
 }
 
+// Une arme posée au sol : mêmes pièces qu'à l'établi, couchée sur le flanc
+// gauche, bouche vers +X après la rotation de l'appelant.
+let grounded
+export function layWeapon(spec, shadows = true) {
+  const gun = createWeapon(spec.id, spec, true)
+  if (!grounded) {
+    grounded = materials.weapon.clone()
+    grounded.fog = true
+    grounded.onBeforeCompile = materials.weapon.onBeforeCompile
+  }
+  for (const part of [...gun.children])
+    if (part.material === materials.weapon) {
+      part.material = grounded
+      part.castShadow = shadows
+      part.receiveShadow = true
+    } else part.removeFromParent()
+  gun.rotation.z = Math.PI / 2
+  const box = new THREE.Box3().setFromObject(gun)
+  gun.position.set(-(box.min.x + box.max.x) / 2, -box.min.y, -(box.min.z + box.max.z) / 2)
+  const root = new THREE.Group()
+  root.name = 'Arme au sol · ' + spec.id
+  root.add(gun)
+  root.userData.dispose = gun.userData.dispose
+  return root
+}
+
 // The close TPS rig carries the same assembly as the bench. Solid pieces
 // follow the grip and magazine sockets. The shared distant LOD keeps its
 // simplified receiver so a squad at long range costs no extra draw calls.
