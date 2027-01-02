@@ -6,8 +6,8 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 const files = [
   new URL('./art/port-surfaces.webp', import.meta.url).href,
   new URL('./art/port-sky.webp', import.meta.url).href,
-  new URL('./art/asphalt_02_diff_1k.jpg', import.meta.url).href,
-  new URL('./art/asphalt_02_rough_1k.jpg', import.meta.url).href,
+  new URL('./art/asphalt_02_diff_1k.webp', import.meta.url).href,
+  new URL('./art/asphalt_02_rough_1k.webp', import.meta.url).href,
 ]
 const scannerURL = new URL('./art/scanner.glb', import.meta.url).href
 let loading, atlas, panorama, asphalt, rough, scanner

@@ -1,8 +1,9 @@
 Asphalt 02, Rob Tuytel · © 2020 Poly Haven · CC0 1.0.
 https://polyhaven.com/a/asphalt_02
 https://creativecommons.org/publicdomain/zero/1.0/
-Diffuse et rugosité JPEG intactes, 1024 × 1024, dossier glTF du dépôt
+Diffuse et rugosité, 1024 × 1024, réencodées en WebP (qualité 86 et 84)
+depuis les JPEG du dossier glTF du dépôt
 https://github.com/KhronosGroup/glTF-Sample-Assets/tree/6927e3f720516e33929f0361d564a2c075f4b3d2/Models/TrafficCone
-Seules les deux cartes d’asphalte CC0 sont utilisées. Empreintes SHA-256
+Seules les deux cartes d’asphalte CC0 sont utilisées. Empreintes SHA-256 des sources
 1aa5ce99f58a625c71d48cfc3e68b65ca85ccb00f39e045c0a928608a0ea25ed  asphalt_02_diff_1k.jpg
 70ba3edc65525eb4dc366cf010ca7ae0bd34e0251ff0225c2dad627a873d0712  asphalt_02_rough_1k.jpg

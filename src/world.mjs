@@ -352,7 +352,7 @@ export function createWorld(scene, { night = false, economy = false } = {}) {
     if (inHeights) {
       heights ??= createHeights(uplands, textures, economy, roadSigns)
       heights(game)
-      sky(time, false, rain, flash, null, 0, null, settings?.motion)
+      sky(time, false, rain, flash, null, 0, null, settings?.motion, game.player.y < -0.25)
       return
     }
     if (passengerFlight) {

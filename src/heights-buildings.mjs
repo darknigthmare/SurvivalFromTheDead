@@ -174,16 +174,26 @@ function furniture(b, o, random) {
         put(0, l, 0, w, 0.082, d, cast)
         for (let j = 0; j < 4; j++) {
           if (random() < 0.23) continue
-          const c = (j - 1.5) * 0.216
-          put(
-            w > d ? c * w : 0,
-            l + 0.251,
-            w > d ? 0 : c * d,
-            w > d ? w * 0.199 : 0.67,
-            0.411,
-            w > d ? 0.64 : d * 0.19,
-            random() < 0.63 ? 0x9e7951 : 0x51604c,
-          )
+          const c = (j - 1.5) * 0.216,
+            across = w > d,
+            tall = 0.24 + 0.17 * random()
+          const X = x + (across ? c * w : 0),
+            Z = z + (across ? 0 : c * d),
+            W = across ? w * 0.19 : 0.62,
+            D = across ? 0.58 : d * 0.18,
+            Y = y + l + 0.042
+          if (random() < 0.63) {
+            // Cartons : arêtes franches, adhésif sur le dessus et étiquette.
+            b.crisp(X, Y + tall / 2, Z, W, tall, D, [0xa98a60, 0x9e7f57, 0xb39768][j % 3])
+            b.crisp(X, Y + tall + 0.001, Z, across ? W : 0.05, 0.002, across ? 0.05 : D, 0xc9b88f)
+            b.crisp(X, Y + tall * 0.6, Z, across ? W * 0.4 : W + 0.003, 0.07, across ? D + 0.003 : D * 0.4, 0xe3ddcb)
+          } else {
+            // Caisses de transport : couvercle débordant et deux sangles.
+            put(X - x, Y - y + tall * 0.42, Z - z, W, tall * 0.84, D, 0x51604c)
+            put(X - x, Y - y + tall * 0.92, Z - z, W + 0.016, tall * 0.16, D + 0.016, 0x46533f)
+            for (const t of [-0.28, 0.28])
+              b.crisp(X + (across ? t * W : 0), Y + tall / 2, Z + (across ? 0 : t * D), across ? 0.03 : W + 0.022, tall + 0.004, across ? D + 0.022 : 0.03, 0x2b302c)
+          }
         }
       }
       break

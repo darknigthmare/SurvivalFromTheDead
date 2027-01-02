@@ -5,8 +5,8 @@ let cloth
 export function fieldGloveMaterial() {
   if (cloth) return cloth
   const loader = typeof document === 'undefined' ? null : new T.TextureLoader()
-  const normal = loader?.load(new URL('./art/fabric-07-normal.jpg', import.meta.url).href) ?? null
-  const arm = loader?.load(new URL('./art/fabric-07-arm.jpg', import.meta.url).href) ?? null
+  const normal = loader?.load(new URL('./art/fabric-07-normal.webp', import.meta.url).href) ?? null
+  const arm = loader?.load(new URL('./art/fabric-07-arm.webp', import.meta.url).href) ?? null
   for (const tex of [normal, arm])
     if (tex) {
       tex.wrapS = tex.wrapT = T.RepeatWrapping

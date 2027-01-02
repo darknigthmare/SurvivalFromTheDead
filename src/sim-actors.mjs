@@ -8,6 +8,7 @@ import { notices, settle, sidestep, approachSpeed } from './infected-motion.mjs'
 import { listen, investigate, facePassage, quietRetreat } from './infected-search.mjs'
 import { cockpitPath } from './cockpit.mjs'
 import { committed, prepare, strikes } from './infected-attack.mjs'
+import { skirt, solidScenes } from './loose.mjs'
 import { low } from './stance.mjs'
 import { grade } from './alps-layout.mjs'
 import { order } from './factions.mjs'
@@ -365,6 +366,7 @@ function separate(a, grid) {
 
 export function updateActors(g, dt) {
   watchYards(g, spawn)
+  const scenes = solidScenes(g, g.player, 14)
   const panes =
     g.phase === 'ground' &&
     g.destructibles?.filter(
@@ -459,6 +461,7 @@ export function updateActors(g, dt) {
     const beforeX = a.x,
       beforeZ = a.z
     move(a, a.vx * dt, a.vz * dt, cabin, g)
+    if (scenes.length && !a.rest) skirt(g, a, scenes, dt)
     if (cabin && !g.flight) a.y = cargoFloor(g, a.z)
     if (g.alps) a.y = grade(a.z)
     if (g.earth && g.baseSpace.ground) a.y = g.baseSpace.ground(a.x, a.z)

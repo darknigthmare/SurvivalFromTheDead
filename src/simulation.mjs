@@ -1,5 +1,5 @@
 import { drawing, swapGun } from './arms.mjs'
-import { looseStep } from './loose.mjs'
+import { bump, looseStep } from './loose.mjs'
 import { shotInStreet, streetTick } from './street-damage.mjs'
 import { cityUse } from './city-services.mjs'
 import { reportShot, shotEnd } from './shot-path.mjs'
@@ -466,6 +466,7 @@ function movePlayer(g, input, dt) {
   if (g.phase === 'ground' && parkour(g, input, dt, dx, dz)) return
   const drift = g.phase === 'plane' ? crossStep(g, p, dt, sprint) : 0
   move(p, dx + drift, dz, g.phase === 'plane', g)
+  bump(g, p, { x, z })
   p.speed = Math.hypot(p.x - x, p.z - z) / dt
   p.sprint += (Number(Boolean(sprint)) - p.sprint) * Math.min(dt * 9, 1)
   p.aim +=

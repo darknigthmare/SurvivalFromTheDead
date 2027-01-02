@@ -27,6 +27,7 @@ import { spawn, updateActors, wound } from './sim-actors.mjs'
 import { advanceTrauma, antidote } from './medical.mjs'
 
 const floor = createSpace(metroSolids, 0, 6)
+export { floor as metroFloor }
 const coach = createSpace(coachSolids, terminal.x, -6)
 const through = createSpace(throughSolids, terminal.x, -6)
 // Grilles immuables partagées. Elles n'entrent ni dans les trames de jeu

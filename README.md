@@ -2,7 +2,13 @@
 
 Jeu de survie et d’extraction en 3D, en français. Préparez votre équipement au refuge, traversez la soute d’un cargo contaminé par le NEX-13 et sautez sur le port de Massilia. Les tirs attirent des hordes qui circulent entre les obstacles. Vous pouvez les détourner, les combattre ou prendre une autre rue. Aucun cercle de dégâts ne vous force à avancer.
 
-Massilia 0.24 propose **16 modes solo et 54 contrats**. Les expéditions se jouent à deux, trois ou quatre. Deux camps peuvent aussi se disputer le carrefour ou les places de la dernière vedette. Pour les ombres dynamiques et les reflets du ciel, choisissez **Paramètres → Qualité graphique → Haute**. Le photoréalisme et les parties longues à 100 restent des objectifs de la [bible du jeu](docs/GAME_BIBLE.md).
+Massilia 0.25 propose **16 modes solo et 54 contrats**. Les expéditions se jouent à deux, trois ou quatre. Deux camps peuvent aussi se disputer le carrefour ou les places de la dernière vedette. Pour les ombres dynamiques et les reflets du ciel, choisissez **Paramètres → Qualité graphique → Haute**. Le photoréalisme et les parties longues à 100 restent des objectifs de la [bible du jeu](docs/GAME_BIBLE.md).
+
+## Nouveautés de la 0.25
+
+[Notes et mesures](docs/MASSILIA25.md) · [Butin](docs/BUTIN.md) · [Prochaines priorités](docs/ROADMAP.md)
+
+**Les intérieurs se fouillent** : appartements, caves, métro, bunker, magasins et bâtiments de Manhattan ont des objets posés sur leurs meubles (**E**). **Établis et étals** sont solides. **Les rayons** montrent de vraies conserves, bouteilles et cartons. **Deux-roues et engins de chantier** sont redessinés.
 
 ## Nouveautés de la 0.24
 

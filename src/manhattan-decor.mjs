@@ -1,3 +1,4 @@
+import { stockShelf } from './shelf-goods.mjs'
 import { paint, randomSource } from './world-art.mjs'
 import { breach, floorPlan, rooms } from './manhattan-layout.mjs'
 import { batch } from './world-batch.mjs'
@@ -338,18 +339,24 @@ function furniture(b, room, v, rand) {
         const X = x + (across ? 0 : (-Math.sign(x) * w) / 2),
           Z = z + (across ? d / 2 : 0)
         b.box(X, 0.26 + 0.38 * j, Z, across ? w : 0.28, 0.069, across ? 0.28 : d, steel)
-        for (let i = 0; i < 14; i++) {
-          const f = i / 14 - 0.47
-          b.box(
-            X + (across ? w * f : 0),
-            0.435 + 0.38 * j,
-            Z + (across ? 0 : d * f),
-            0.2,
-            0.19 + rand() * 0.13,
-            0.2,
-            [0xc2b280, 0xe9e9d8, 0x3c5961, 0x8b332c][Math.floor(rand() * 4)],
-          )
+        // Le rayon regarde la salle : cotes locales le long du mur.
+        const into = across ? 1 : -Math.sign(x)
+        const at = (u, t) => (across ? [X + u, Z + t] : [X + t * into, Z + u])
+        const put = {
+          box(u, y, t, W, H, D, c) {
+            const [px, pz] = at(u, t)
+            b.box(px, y, pz, across ? W : D, H, across ? D : W, c)
+          },
+          crisp(u, y, t, W, H, D, c) {
+            const [px, pz] = at(u, t)
+            b.crisp(px, y, pz, across ? W : D, H, across ? D : W, c)
+          },
+          pipe(u, y, t, W, H, c) {
+            const [px, pz] = at(u, t)
+            b.pipe(px, y, pz, W, H, c)
+          },
         }
+        stockShelf(put, { run: (across ? w : d) - 0.1, room: 0.3, y: 0.295 + 0.38 * j, v: 0.055, kind: room === 'clinic' ? 'medical' : 'supply', rand })
       }
   } else if (kind === 'bench' || kind === 'sofa') {
     const c = kind === 'bench' ? steel : 0x674330

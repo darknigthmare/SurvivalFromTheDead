@@ -48,14 +48,14 @@ export function batch(parent, textures, split = false) {
     return materials.get(key)
   }
   // `soft` : arête visible de près. Les pièces fines restent des volumes simples.
-  function store(shape, key, tint, soft) {
+  function store(shape, key, tint, soft, pool = '') {
     // Découpage spatial des petits objets pour le rejet hors champ.
     const { x, z } = transform.position
     const cell =
       split && Math.abs(x) < 201 && Math.abs(z) < 201 && !key
         ? '/' + Math.floor(x / 40) + '/' + Math.floor(z / 40)
         : ''
-    const id = shape + key + cell
+    const id = shape + key + cell + pool
     if (!pools.has(id)) pools.set(id, { shape, key, items: [] })
     transform.updateMatrix()
     pools.get(id).items.push([transform.matrix.clone(), new T.Color(tint), soft && detail.fine && key !== 'skyline'])
@@ -65,6 +65,13 @@ export function batch(parent, textures, split = false) {
     transform.scale.set(w, h, d)
     transform.rotation.set(rx, ry, rz, 'YXZ')
     store('box', key, tint, visibleEdge(w, h, d))
+  }
+  // Carton et papier : arête franche, jamais de chanfrein.
+  function crisp(x, y, z, w, h, d, tint, ry = 0) {
+    transform.position.set(x, y, z)
+    transform.scale.set(w, h, d)
+    transform.rotation.set(0, ry, 0, 'YXZ')
+    store('box', '', tint, false, '=')
   }
   function beam(x1, y1, z1, x2, y2, z2, width, tint, depth = width, key = '', round = false) {
     transform.position.set((x1 + x2) / 2, (y1 + y2) / 2, (z1 + z2) / 2)
@@ -165,5 +172,5 @@ export function batch(parent, textures, split = false) {
     pools.clear()
     surfaces.clear()
   }
-  return { box, beam, pipe, quad, wall, label, flush }
+  return { box, crisp, beam, pipe, quad, wall, label, flush }
 }
