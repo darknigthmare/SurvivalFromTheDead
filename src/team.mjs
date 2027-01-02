@@ -21,6 +21,7 @@ import { altitudeStep, alpineUse, teamAlpsStep, alpineView } from './alps-team.m
 import { grade } from './alps-layout.mjs'
 import { roadPulse, pursuitView } from './pursuit.mjs'
 import { startVersus, versusStep, duelView } from './versus.mjs'
+import { nextWave, paced, stepTension, tensionView } from './tension.mjs'
 import { boarding, flightClock, cabinUse, recordFlight } from './flight.mjs'
 import { advanceFront, callFront, frontSnapshot } from './sim-front.mjs'
 import { portAction, stepRoutes } from './evac-routes.mjs'
@@ -566,10 +567,17 @@ export function teamStep(g, commands = []) {
   if (!service) rescue(g)
   if (g.phase !== 'ground') return
   advanceFront(g)
+  if (paced(g)) stepTension(g, dt)
   if (!g.outcome && g.phaseTime >= g.nextPack) {
+    const plan = paced(g) ? nextWave(g) : null
+    if (plan?.radio) g.events.push({ type: 'radio', text: plan.radio })
+    if (plan && !plan.amount) {
+      g.nextPack = g.phaseTime + plan.wait
+      return
+    }
     g.wave++
-    g.nextPack += Math.max(7, 15 - g.wave)
-    const count = Math.min(14, 3 + g.wave + g.squad.filter((p) => !p.left).length)
+    g.nextPack += plan?.wait ?? Math.max(7, 15 - g.wave)
+    const count = plan?.amount ?? Math.min(14, 3 + g.wave + g.squad.filter((p) => !p.left).length)
     if (!callFront(g, count)) spawnPack(g, count, survivor, 19)
   }
 }
@@ -700,6 +708,7 @@ export function snapshot(g, slot, cache, events = g.events) {
     transport: g.transport,
     metro: metroSnapshot(g.metro),
     front: frontSnapshot(g),
+    tension: tensionView(g),
     heights: heightsSnapshot(g, p),
     rescues: g.rescues,
     pursuit: pursuitView(g),

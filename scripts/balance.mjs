@@ -7,7 +7,7 @@ import { pathToFileURL } from 'node:url'
 import { createGame, deploy, land, step } from '../src/simulation.mjs'
 import { clear, distance, navigator } from '../src/sim-space.mjs'
 import { exits } from '../src/world-layout.mjs'
-import { trails, exitBonus } from '../src/port-routes.mjs'
+import { cachesOf, trails, exitBonus } from '../src/port-routes.mjs'
 import { paced } from '../src/tension.mjs'
 
 const LIMIT = 360
@@ -30,7 +30,7 @@ export function play(seed, plan, skill = 'regular') {
   const followed = trails.filter((t) => t.id === plan || plan === 'tour')
   const exit = exits.find((e) => e.name === (followed.at(-1)?.exit ?? 'Quai Nord'))
   const stops = [
-    ...followed.flatMap((t) => t.caches.map((c, stage) => ({ ...c, id: t.id, stage }))),
+    ...followed.flatMap((t) => cachesOf(g, t).map((c, stage) => ({ ...c, id: t.id, stage }))),
     exit,
   ]
   const [reaction, spread, agility, search] = SKILLS[skill]

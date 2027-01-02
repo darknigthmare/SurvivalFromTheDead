@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { trails } from './port-routes.mjs'
+import { cachesOf, trails } from './port-routes.mjs'
 import { bevelCylinder } from './smoothing.mjs'
 
 // Jalon de chantier : trépied lesté, hampe, fanion et feu de la piste. Il est
@@ -48,7 +48,7 @@ export function updateTrails(client, g) {
     group = client.trailMarks = new T.Group()
     group.userData.game = g
     for (const t of trails)
-      t.caches.forEach((cache, stage) => {
+      cachesOf(g, t).forEach((cache, stage) => {
         const post = marker(t)
         post.position.set(cache.x + 0.72, 0, cache.z + 0.35)
         post.userData.trail = [t.id, stage]

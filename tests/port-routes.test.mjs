@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createGame, deploy, land } from '../src/simulation.mjs'
-import { bestExit, exitBonus, trails } from '../src/port-routes.mjs'
+import { bestExit, cachesOf, drawLayout, exitBonus, layoutsOf, trails } from '../src/port-routes.mjs'
 import { exits, obstacles } from '../src/world-layout.mjs'
 import { clear, navigator, street } from '../src/sim-space.mjs'
 import { pickup, salvage } from '../src/salvage.mjs'
@@ -25,7 +25,7 @@ test('Pistes · chaque cache a un couvert, deux issues et un chemin vers sa sort
   for (const t of trails) {
     const exit = exits.find((e) => e.name === t.exit)
     assert.ok(exit, t.exit)
-    for (const c of t.caches) {
+    for (const c of layoutsOf(t).flat()) {
       const label = t.id + ' ' + c.x + ',' + c.z
       assert.deepEqual(street(c.x, c.z), { x: c.x, z: c.z }, label)
       assert.ok(
@@ -66,7 +66,32 @@ test('Pistes · le Quai Nord ne rapporte aucune prime, les pistes paient davanta
       ),
       90,
     )
-  for (const t of trails) assert.ok(t.caches.every((c, i) => !i || c.cash > t.caches[i - 1].cash))
+  for (const t of trails) assert.ok(t.stock.every((c, i) => !i || c.cash > t.stock[i - 1].cash))
+})
+
+test('Pistes · trois dispositions distinctes, toutes tirées, sans toucher au reste de la partie', () => {
+  for (const [rank, t] of trails.entries()) {
+    assert.equal(t.layouts.length, 3)
+    const drawn = [0, 0, 0]
+    for (let seed = 0; seed < 600; seed++) drawn[drawLayout(seed, rank)]++
+    assert.ok(Math.min(...drawn) > 130, t.id + ' ' + drawn)
+    const spots = t.layouts.flat()
+    for (const [i, a] of spots.entries())
+      for (const b of spots.slice(i + 1)) assert.ok(Math.hypot(a[0] - b[0], a[1] - b[1]) > 7.9, t.id + ' ' + a + ' ' + b)
+  }
+  // Deux pistes ne partagent jamais un emplacement, quelles que soient leurs dispositions.
+  for (const a of trails)
+    for (const b of trails)
+      if (a !== b)
+        for (const p of a.layouts.flat())
+          for (const q of b.layouts.flat()) assert.ok(Math.hypot(p[0] - q[0], p[1] - q[1]) > 7.9)
+  const g = ground('classic', 42)
+  for (const t of trails)
+    for (const [stage, c] of cachesOf(g, t).entries())
+      assert.ok(g.crates.some((k) => k.trail?.id === t.id && k.trail.stage === stage && k.x === c.x && k.z === c.z))
+  assert.deepEqual(ground('classic', 42).trailPlan, g.trailPlan)
+  delete g.trailPlan
+  assert.deepEqual(cachesOf(g, trails[0])[0], { x: -31, z: -4, cash: 40, kind: 'ammo' })
 })
 
 test('Pistes · neuf caches en classique pour toute graine, aucune ailleurs', () => {
@@ -128,7 +153,8 @@ test('Récepteur · sac, prime et menace suivent la partie, rien hors du mode cl
   assert.match(readWager(g).text, /^SAC 180 \+30 CR/)
   g.extraction = { exit: exits.find((e) => e.name === 'Quai Nord'), progress: 0 }
   assert.equal(readWager(g).bonus, 0)
-  assert.equal(readWager(ground('horde')), null)
+  assert.equal(readWager(ground('hardcore')), null)
+  assert.match(readWager(ground('horde')).text, /^SAC 0 CR/)
 })
 
 test('Pistes · une cache reste sous son jalon, une caisse ordinaire se porte encore', () => {

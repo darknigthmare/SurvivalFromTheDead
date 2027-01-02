@@ -2,6 +2,8 @@ import { placeCrate } from './sim-supplies.mjs'
 
 // Trois pistes facultatives. Le Quai Nord reste la sortie courte et peu payée.
 // Chaque piste mène à sa propre sortie et paie mieux à chaque cache ouverte.
+// Trois dispositions par piste : la graine en choisit une. Le contenu, la
+// valeur et la sortie ne changent pas, seul le chemin se renouvelle.
 export const trails = [
   {
     id: 'west',
@@ -9,10 +11,15 @@ export const trails = [
     name: 'Piste des Remparts',
     exit: 'Place du Fort',
     color: '#ffb15c',
-    caches: [
-      { x: -31, z: -4, cash: 40, kind: 'ammo' },
-      { x: -37, z: 21, cash: 70, kind: 'medical' },
-      { x: -59, z: 46, cash: 110, kind: 'supply' },
+    stock: [
+      { cash: 40, kind: 'ammo' },
+      { cash: 70, kind: 'medical' },
+      { cash: 110, kind: 'supply' },
+    ],
+    layouts: [
+      [[-31, -4], [-37, 21], [-59, 46]],
+      [[-37, -14], [-49, 31], [-71, 54]],
+      [[-39, 2], [-55, 13], [-49, 58]],
     ],
   },
   {
@@ -21,10 +28,15 @@ export const trails = [
     name: 'Piste des Docks',
     exit: 'Digue Est',
     color: '#7ecbff',
-    caches: [
-      { x: 38, z: -8, cash: 40, kind: 'ammo' },
-      { x: 48, z: 15, cash: 70, kind: 'supply' },
-      { x: 38, z: 46, cash: 110, kind: 'medical' },
+    stock: [
+      { cash: 40, kind: 'ammo' },
+      { cash: 70, kind: 'supply' },
+      { cash: 110, kind: 'medical' },
+    ],
+    layouts: [
+      [[38, -8], [48, 15], [38, 46]],
+      [[36, 8], [56, 5], [52, 50]],
+      [[30, -22], [58, -3], [24, 62]],
     ],
   },
   {
@@ -33,22 +45,41 @@ export const trails = [
     name: 'Piste des Douanes',
     exit: 'Embarcadère',
     color: '#d9a6ff',
-    caches: [
-      { x: 10, z: -46, cash: 40, kind: 'medical' },
-      { x: 30, z: -62, cash: 70, kind: 'ammo' },
-      { x: -30, z: -70, cash: 110, kind: 'supply' },
+    stock: [
+      { cash: 40, kind: 'medical' },
+      { cash: 70, kind: 'ammo' },
+      { cash: 110, kind: 'supply' },
+    ],
+    layouts: [
+      [[10, -46], [30, -62], [-30, -70]],
+      [[-8, -46], [20, -60], [-38, -62]],
+      [[10, -34], [14, -70], [-30, -56]],
     ],
   },
 ]
 export const PREMIUM = 30
 
-export function placeTrails(g) {
+const placed = (t, layout) => t.layouts[layout].map(([x, z], i) => ({ x, z, ...t.stock[i] }))
+export const layoutsOf = (t) => t.layouts.map((_, i) => placed(t, i))
+
+// Le tirage ne consomme pas le hasard de la partie : ajouter une disposition
+// ne déplace ni infecté ni caisse ordinaire.
+export function drawLayout(seed, rank) {
+  let n = Math.imul((seed >>> 0) ^ (0x9e3779b9 * (rank + 1)), 0x85ebca6b) >>> 0
+  n = Math.imul(n ^ (n >>> 13), 0xc2b2ae35) >>> 0
+  return ((n ^ (n >>> 16)) >>> 0) % 3
+}
+// Une partie enregistrée avant les dispositions garde la première.
+export const cachesOf = (g, t) => placed(t, g.trailPlan?.[t.id] ?? 0)
+
+export function placeTrails(g, seed = g.seed) {
   g.trails = Object.fromEntries(trails.map((t) => [t.id, []]))
+  g.trailPlan = Object.fromEntries(trails.map((t, i) => [t.id, drawLayout(seed, i)]))
   for (const t of trails)
-    t.caches.forEach((cache, stage) => {
+    cachesOf(g, t).forEach((cache, stage) => {
       // Une caisse tirée au hasard ne doit pas recouvrir un repère fixe.
       g.crates = g.crates.filter((c) => Math.hypot(c.x - cache.x, c.z - cache.z) >= 1.6)
-      placeCrate(g, cache.kind, cache, stage)
+      placeCrate(g, cache.kind, { x: cache.x, z: cache.z }, stage)
       Object.assign(g.crates.at(-1), { cash: cache.cash, trail: { id: t.id, stage } })
     })
 }
@@ -62,7 +93,7 @@ export function trailOpened(g, crate) {
   const t = trails.find((t) => t.id === id)
   g.events.push({
     type: 'radio',
-    text: `${t.name} ${opened.length}/${t.caches.length} · ${t.exit} +${opened.length * PREMIUM} CR`,
+    text: `${t.name} ${opened.length}/${t.stock.length} · ${t.exit} +${opened.length * PREMIUM} CR`,
   })
   return true
 }

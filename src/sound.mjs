@@ -4,12 +4,16 @@ import { ambience, drizzle } from './microclimate.mjs'
 import { engineMask } from './cabin-acoustics.mjs'
 import { acousticPath, roomResponse, reverbSend, positionEffect } from './acoustics.mjs'
 import { tuned } from './armory.mjs'
+import { Score, score } from './rhythm-score.mjs'
+import { movement } from './tension.mjs'
 const jitter = () => 0.94 + Math.random() * 0.12
 
 export class Sound {
   constructor(settings) {
     this.settings = settings
     this.loops = []
+    this.beds = []
+    this.score = new Score()
     this.lastHit = -1
   }
 
@@ -419,16 +423,32 @@ export class Sound {
     }
   }
 
+  // Fondu entre deux nappes. Le reste du décor sonore continue.
+  bed(moment) {
+    const now = this.ctx.currentTime
+    for (const { src, volume } of this.beds) {
+      volume.setTargetAtTime(0, now, 0.7)
+      src.stop(now + 3.5)
+    }
+    const kept = this.loops
+    this.loops = []
+    for (const [shape, hz, gain, pulse, pan] of score[moment]?.bed ?? [])
+      this.voice(shape, hz, hz, gain, 0, 0, pan, pulse)
+    this.beds = this.loops
+    this.loops = kept
+  }
+
   stop() {
     this.scene = null
     this.nextMotor = 0
     if (!this.ctx) return
     const now = this.ctx.currentTime
-    for (const { src, volume } of this.loops) {
+    for (const { src, volume } of [...this.loops, ...this.beds]) {
       volume.setTargetAtTime(0, now, 0.03)
       src.stop(now + 0.17)
     }
-    this.loops.length = 0
+    this.loops.length = this.beds.length = 0
+    this.bedded = null
   }
 
   update(game) {
@@ -458,6 +478,10 @@ export class Sound {
       const hz = game.vehicle.hp && game.vehicle.fuel ? 42 + Math.abs(game.vehicle.v) * 4 : 0
       if (hz) this.voice('triangle', hz, hz * 0.92, 0.17, 0.19, 0, 0, 0, this.effects)
     } else if (!game.vehicle && !game.crossing) this.nextMotor = 0
+    const entered = this.score.read(movement(game), game.phaseTime)
+    if (entered)
+      for (const [shape, hz, to, gain, seconds, delay, pan] of score[entered].cue)
+        this.voice(shape, hz, to, gain, seconds, delay, pan)
     const transport = game.extraction?.exit.kind
     const scene = game.crossing
       ? 'crossing'
@@ -544,6 +568,10 @@ export class Sound {
           loop('bandpass', 1250, 0.26, 18.4)
         }
       }
+    }
+    if (this.bedded !== this.score.now) {
+      this.bedded = this.score.now
+      this.bed(this.bedded)
     }
     if (scene === 'plane' && time >= this.nextSurge) {
       this.nextSurge = time + 0.192

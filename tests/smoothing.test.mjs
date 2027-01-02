@@ -134,7 +134,7 @@ test('La passe d’ombre ne dessine que le volume simple, fermé et de même tai
     assert.ok(count < total / 1.9, count + ' / ' + total)
     // Chaque arête du volume simple est partagée par deux faces.
     const p = geometry.attributes.position
-    const key = (i) => [p.getX(i), p.getY(i), p.getZ(i)].map((n) => n.toFixed(4)).join()
+    const key = (i) => [p.getX(i), p.getY(i), p.getZ(i)].map((n) => Math.round(n * 1e4) + 0).join()
     const edges = new Map()
     for (let i = 0; i < count; i += 3)
       for (let k = 0; k < 3; k++) {

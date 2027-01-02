@@ -31,6 +31,8 @@ import { drawMap } from './map.mjs'
 
 import { tactical } from './tactical.mjs'
 import { caption } from './acoustics.mjs'
+import { Score, score } from './rhythm-score.mjs'
+import { movement } from './tension.mjs'
 import { duration, radio } from './outpost.mjs'
 const white = '#fffcf4'
 const keyLabel = (k) =>
@@ -42,6 +44,7 @@ export class HUD {
     this.settings = settings
     this.mobile = mobile
     this.messages = []
+    this.score = new Score()
   }
   event(e, t, g) {
     if (g && this.settings.captions) {
@@ -90,6 +93,9 @@ export class HUD {
       h = innerHeight,
       x = w / 2,
       y = h / 2
+    const moment = this.score.read(movement(g), g.phaseTime)
+    if (moment && this.settings.captions)
+      this.subtitle = { text: score[moment].caption, type: 'phase', until: t + 2.8 }
     if (canvas.width !== Math.round(w * ratio) || canvas.height !== Math.round(h * ratio)) {
       canvas.width = Math.round(w * ratio)
       canvas.height = Math.round(h * ratio)

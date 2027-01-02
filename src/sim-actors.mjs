@@ -277,7 +277,7 @@ function decide(g, a) {
 // joueur immobile gagnait la partie en une minute. Ses propres tirs comptent plein.
 export const RIVAL_GRIT = 0.12
 const worn = (g, target, amount) =>
-  g.tension && target.kind === 'rival' ? Math.max(1, Math.round(amount * RIVAL_GRIT)) : amount
+  g.tension && g.mode === 'classic' && target.kind === 'rival' ? Math.max(1, Math.round(amount * RIVAL_GRIT)) : amount
 
 function attack(g, a, target, cabin, contact = false) {
   const range = distance(a, target)

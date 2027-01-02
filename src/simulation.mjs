@@ -26,7 +26,7 @@ import { formPatrols, controlRelay } from './factions.mjs'
 import { transform, hunt } from './turn.mjs'
 import { roadPulse } from './pursuit.mjs'
 import { advanceFront, callFront } from './sim-front.mjs'
-import { createTension, nextWave, paced, stepTension } from './tension.mjs'
+import { createTension, nextWave, paced, rhythmic, stepTension } from './tension.mjs'
 import { exitBonus, placeTrails } from './port-routes.mjs'
 import { reveal, staminaRecovery } from './survival.mjs'
 import { initialRoutes, portAction, stepRoutes } from './evac-routes.mjs'
@@ -117,6 +117,8 @@ export function createGame({
     memory: tracksIdentity(mode) ? readIdentity(memory) : null,
     actorBudget: Number.isFinite(actorBudget) ? clamp(Math.round(actorBudget), 16, 112) : 40,
     seed: seed >>> 0,
+    // `seed` avance à chaque tirage. L'origine, elle, nomme la partie.
+    origin: seed >>> 0,
     match: createMatch(),
     raid: raid ?? createRaid(),
     time: 0,
@@ -326,10 +328,8 @@ function land(g) {
       addCrate(kinds[i % kinds.length], loc, Math.floor(i / kinds.length))
     }
   }
-  if (g.mode === 'classic' && !g.squad) {
-    g.tension = createTension()
-    placeTrails(g)
-  }
+  if (rhythmic(g)) g.tension = createTension()
+  if (g.mode === 'classic' && !g.squad) placeTrails(g, g.origin)
   // The specialised infected guard side streets, away from the initial
   // beacon. Steering the parachute there still guarantees room to land.
   for (const [kind, x, z] of [

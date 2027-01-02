@@ -1,19 +1,23 @@
 import { infected } from './infected.mjs'
 import { weapons } from './weapon-catalog.mjs'
 
-// Rythme de la Survie classique en solo. La tension choisit quand et combien
+// Rythme des arrivées : Survie classique, Nuit des hordes, Survie extrême et
+// Escouade jusqu'à quatre. La tension choisit quand et combien
 // d'infectés arrivent. Elle n'inflige jamais de dégâts et ne fait disparaître
 // personne : seule une morsure blesse, comme dans les autres modes.
 const clamp01 = (n) => Math.max(0, Math.min(1, n))
 const mix = (a, b, t) => a + (b - a) * t
 
-export const RHYTHM = {
-  peak: 0.68,
-  surge: 42,
-  interval: [13, 7],
-  relief: [14, 8],
-  size: [3, 13],
+export const RHYTHM = { peak: 0.68, surge: 42, interval: [13, 7], relief: [14, 8], size: [3, 13] }
+// Chaque mode garde son caractère. La nuit souffle moins longtemps, l'extrême
+// ne cesse de grossir et l'Escouade reçoit des groupes à sa taille.
+export const rhythms = {
+  classic: RHYTHM,
+  horde: { peak: 0.74, surge: 34, interval: [11, 6], relief: [10, 6], size: [6, 14] },
+  endless: { peak: 0.78, surge: 30, interval: [10, 4.5], relief: [9, 5], size: [4, 12], growth: 0.5 },
+  coop: { peak: 0.66, surge: 40, interval: [13, 7], relief: [13, 8], size: [4, 11], mate: 1 },
 }
+export const rhythmic = (g) => !!rhythms[g.mode] && (!g.squad || (!g.assault && g.squad.length <= 4))
 
 export const createTension = () => ({
   value: 0,
@@ -28,14 +32,21 @@ export const createTension = () => ({
   low: 0,
 })
 
-export const paced = (g) => g.mode === 'classic' && !g.squad && !!g.tension
+export const paced = (g) => !!g.tension
 
 // Les colonnes avancent toujours, mais aucun corps nouveau ne sort d'une rue.
 export const calm = (g) => paced(g) && g.tension.state === 'relief' && g.phaseTime >= g.tension.calmFrom
 
-// Ce que le joueur vit en ce moment, entre 0 et 1.
-function stress(g, t) {
-  const p = g.player
+// Le moment que traverse la partie, pour le son et les sous-titres.
+export function movement(g) {
+  if (!paced(g) || g.phase !== 'ground') return null
+  const t = g.tension
+  if (t.phase) return t.phase
+  return t.state === 'build' ? 'build' : g.phaseTime < t.calmFrom ? 'surge' : 'relief'
+}
+
+// Ce que vit une personne en ce moment, entre 0 et 1.
+function stress(g, p, wound) {
   let near = 0
   for (const a of g.actors) {
     if (!infected[a.kind] || a.hp <= 0) continue
@@ -43,26 +54,29 @@ function stress(g, t) {
     if (d < 14) near += 1 - d / 18
   }
   // Un chargeur et demi, sac compris : un fusil à cinq coups n'est pas à sec d'office.
-  const rounds = (p.ammo ?? 0) + (p.reserve ?? 0) + (g.raid?.bag?.items?.ammo ?? 0)
-  const dry = rounds < 1.5 * (weapons[g.weapon]?.mag ?? 20) ? 0.16 : 0
+  const rounds = (p.ammo ?? 0) + (p.reserve ?? 0) + ((p.raid ?? g.raid)?.bag?.items?.ammo ?? 0)
+  const dry = rounds < 1.5 * (weapons[p.gun ?? g.weapon]?.mag ?? 20) ? 0.16 : 0
   const weak = p.hp < 35 ? 0.16 : 0
-  return clamp01((near / 6) * 0.72 + t.wound / 55 + dry + weak)
+  return clamp01((near / 6) * 0.72 + wound / 55 + dry + weak)
 }
 
 export function stepTension(g, dt) {
-  const t = g.tension,
-    p = g.player
-  if (t.hp != null && p.hp < t.hp) t.wound = Math.min(60, t.wound + t.hp - p.hp)
-  t.hp = p.hp
+  const t = g.tension
+  const crew = g.squad ? g.squad.filter((p) => !p.left) : [g.player]
+  // Le groupe partage la moyenne de ce que vivent ses membres. Un joueur isolé
+  // ne peut ni ouvrir seul une accalmie, ni l'empêcher en se tenant à l'écart.
+  const health = crew.reduce((n, p) => n + Math.max(0, p.hp), 0) / crew.length
+  if (t.hp != null && health < t.hp) t.wound = Math.min(60, t.wound + t.hp - health)
+  t.hp = health
   t.wound *= Math.exp(-dt / 7)
   const loud = g.noise?.until > g.time ? Math.min(1, g.noise.radius ?? 1) : 0
   t.noise = clamp01(t.noise + dt * (loud ? loud / 24 : -1 / 30))
-  const wanted = stress(g, t)
+  const wanted = crew.reduce((n, p) => n + (p.hp > 0 ? stress(g, p, t.wound) : 1), 0) / crew.length
   t.value += (wanted - t.value) * (1 - Math.exp(-dt / (wanted > t.value ? 1.4 : 5)))
   const stages = g.trails ? Object.values(g.trails).reduce((n, opened) => n + opened.length, 0) : 0
   t.heat = clamp01(
     0.5 * clamp01(g.phaseTime / 240) +
-      0.24 * clamp01((p.loot ?? 0) / 400) +
+      0.24 * clamp01(crew.reduce((n, p) => n + (p.loot ?? 0), 0) / crew.length / 400) +
       0.14 * t.noise +
       0.12 * clamp01(stages / 5),
   )
@@ -77,23 +91,29 @@ export function stepTension(g, dt) {
 // Décision prise à l'échéance. Renvoie le nombre d'infectés et l'attente qui
 // suit. L'accalmie est courte et ne se répète jamais sans nouvelle arrivée.
 export function nextWave(g) {
-  const t = g.tension
-  const relief = mix(...RHYTHM.relief, t.heat)
-  const weak = g.player.hp < 35 ? 0.6 : 1
-  const base = mix(...RHYTHM.size, t.heat) * weak
+  const t = g.tension,
+    pace = rhythms[g.mode]
+  const relief = mix(...pace.relief, t.heat)
+  const crew = g.squad ? g.squad.filter((p) => !p.left) : [g.player]
+  const weak = crew.reduce((n, p) => n + Math.max(0, p.hp), 0) / crew.length < 35 ? 0.6 : 1
+  const base =
+    (mix(...pace.size, t.heat) +
+      (pace.mate ?? 0) * (crew.length - 1) +
+      Math.min(10, (pace.growth ?? 0) * Math.max(0, g.wave - 4))) *
+    weak
   const resumed = t.state === 'relief'
   if (resumed) {
     t.state = 'build'
     t.since = g.phaseTime
   }
   if (!resumed && !g.extraction) {
-    if (t.value >= RHYTHM.peak) {
+    if (t.value >= pace.peak) {
       t.state = 'relief'
       ++t.peaks
       t.calmFrom = g.phaseTime
       return { amount: 0, wait: relief, radio: 'Accalmie · Rechargez, ils se regroupent' }
     }
-    if (g.phaseTime - t.since >= RHYTHM.surge) {
+    if (g.phaseTime - t.since >= pace.surge) {
       t.state = 'relief'
       ++t.peaks
       t.calmFrom = g.phaseTime + 4
@@ -104,7 +124,7 @@ export function nextWave(g) {
       }
     }
   }
-  return { amount: Math.max(2, Math.round(base)), wait: mix(...RHYTHM.interval, t.heat) }
+  return { amount: Math.max(2, Math.round(base)), wait: mix(...pace.interval, t.heat) }
 }
 
 const words = ['CALME', 'AGITÉE', 'FORTE', 'CRITIQUE']
@@ -112,7 +132,13 @@ const words = ['CALME', 'AGITÉE', 'FORTE', 'CRITIQUE']
 export function threat(g) {
   if (!paced(g)) return null
   const t = g.tension
+  // Vue d'un équipier : le serveur a déjà lu la menace commune.
+  if (t.phase) return { level: t.low, text: words[t.low] }
   const level = Math.max(t.value, t.heat * 0.85) * 4
   if (level > t.low + 1.15 || level < t.low - 0.15) t.low = Math.max(0, Math.min(3, Math.floor(level)))
   return { level: t.low, text: words[t.low] }
 }
+
+// Seuls le niveau lu et le moment quittent le serveur, jamais l'échéance.
+export const tensionView = (g) =>
+  g.phase === 'ground' && paced(g) ? { low: threat(g).level, phase: movement(g) } : null
