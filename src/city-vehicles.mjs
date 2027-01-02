@@ -1,7 +1,27 @@
-import { decal, face } from './city-detail.mjs'
+import { decal, face, strip } from './city-detail.mjs'
+import { detail } from './smoothing.mjs'
 
 const ink = 0x141819,
   steel = 0x6a7072
+
+// Interpolation cubique monotone à l'œil entre les gabarits de carrosserie.
+function along(rows, v) {
+  let i = 1
+  while (i < rows.length - 1 && rows[i][0] < v) i++
+  const at = (n) => rows[Math.max(0, Math.min(rows.length - 1, n))]
+  const a = at(i - 1),
+    b = at(i)
+  const t = Math.max(0, Math.min(1, (v - a[0]) / (b[0] - a[0])))
+  const slope = (n, k) => (at(n + 1)[k] - at(n - 1)[k]) / (at(n + 1)[0] - at(n - 1)[0])
+  const span = b[0] - a[0]
+  return [1, 2].map(
+    (k) =>
+      a[k] * (1 + 2 * t) * (1 - t) ** 2 +
+      slope(i - 1, k) * span * t * (1 - t) ** 2 +
+      b[k] * t * t * (3 - 2 * t) +
+      slope(i, k) * span * t * t * (t - 1),
+  )
+}
 
 // Carrosseries par sections transversales. Le volume de collision reste celui du plan.
 export function car(b, { x, z, w, d, style }, random) {
@@ -14,6 +34,7 @@ export function car(b, { x, z, w, d, style }, random) {
   const point = (u, y, v) => [x + dz * u + dx * v, y, z + dz * v - dx * u]
   const panel = (u, y, v, a, b, c, color, key = '') => box(...point(u, y, v), a, b, c, color, yaw, 0, 0, key)
   const edge = (a, b, width, tint = ink) => beam(...a, ...b, width, tint)
+  const pillar = (a, b, width, tint) => beam(...a, ...b, width, tint, width, '', true)
   const clear = burnt ? 0x4b4945 : 0xbfc6cc
   const tint = burnt ? 0x444441 : estate ? 0xd4d0b9 : random() < 0.4 ? 0x6d7f89 : 0x9d4731
   const side = (s, corners, key, color) => face(b, s === 1 ? corners : corners.reverse(), key, color)
@@ -29,32 +50,59 @@ export function car(b, { x, z, w, d, style }, random) {
     [1.84, 0.93, 0.97],
     [2.18, 0.78, 0.9],
   ]
-  for (let i = 1; i < sections.length; i++) {
-    const [v0, w0, h0] = sections[i - 1],
-      [v1, w1, h1] = sections[i]
+  const stations = detail.fine ? 32 : 14
+  const wheelbase = 1.445,
+    hub = burnt ? 0.3 : 0.335
+  // Contour continu du bas de caisse au capot. Le passage de roue suit le
+  // pneu, les flancs sont galbés et le capot porte une légère couronne.
+  const rib = (v) => {
+    const [width, h] = along(sections, v)
+    const reach = 0.385 ** 2 - (Math.abs(v) - wheelbase) ** 2
+    const floor = reach > 0 ? Math.max(0.24, hub + Math.sqrt(reach)) : 0.24
+    const crown = 0.026 * (1 - (v / 2.3) ** 4)
+    return [
+      [width - 0.085, 0.24],
+      [width - 0.022, 0.34],
+      [width - 0.002, 0.5],
+      [width, h - 0.22],
+      [width - 0.012, h - 0.12],
+      [width - 0.045, h - 0.045],
+      [width - 0.11, h - 0.006],
+      [width * 0.62, h + crown * 0.7],
+      [0, h + crown],
+    ].map(([u, y]) => [u, Math.max(y, floor)])
+  }
+  let before = rib(-2.2)
+  for (let i = 1; i <= stations; i++) {
+    const v0 = -2.2 + (4.38 * (i - 1)) / stations,
+      v1 = -2.2 + (4.38 * i) / stations
+    const after = rib(v1)
     for (const s of [-1, 1]) {
-      const row = (v, width, h) => [
-        point(s * (width - 0.08), 0.24, v),
-        point(s * width, h - 0.18, v),
-        point(s * width, h - 0.07, v),
-        point(s * (width - 0.05), h, v),
-      ]
-      const a = row(v0, w0, h0),
-        e = row(v1, w1, h1)
-      for (let k = 0; k < 3; k++) side(s, [e[k], a[k], a[k + 1], e[k + 1]], 'enamel', tint)
-      edge(a[1], e[1], 0.017, steel)
+      for (let k = 1; k < after.length; k++) {
+        const quad = [
+          point(s * after[k - 1][0], after[k - 1][1], v1),
+          point(s * before[k - 1][0], before[k - 1][1], v0),
+          point(s * before[k][0], before[k][1], v0),
+          point(s * after[k][0], after[k][1], v1),
+        ]
+        // Une bande écrasée dans le passage de roue n'a aucune surface.
+        if (after[k][1] - after[k - 1][1] + before[k][1] - before[k - 1][1] < 1e-4 && k < 5) continue
+        // L'ordre des sommets s'inverse à gauche, la hauteur du motif aussi.
+        const low = (k - 1) / (after.length - 1),
+          high = k / (after.length - 1)
+        const from = 1 - i / stations,
+          to = 1 - (i - 1) / stations
+        if (s === 1) strip(b, quad, 'enamel', tint, [from, low, to, high])
+        else strip(b, quad.reverse(), 'enamel', tint, [from, high, to, low])
+      }
+      edge(
+        point(s * (before[3][0] + 0.001), before[3][1], v0),
+        point(s * (after[3][0] + 0.001), after[3][1], v1),
+        0.013,
+        steel,
+      )
     }
-    face(
-      b,
-      [
-        point(-w1 + 0.05, h1, v1),
-        point(w1 - 0.05, h1, v1),
-        point(w0 - 0.05, h0, v0),
-        point(-w0 + 0.05, h0, v0),
-      ],
-      'enamel',
-      tint,
-    )
+    before = after
   }
   for (const s of [-1, 1]) {
     // Colonne centrale, porte arrière, rétroviseurs et bas de caisse.
@@ -70,9 +118,9 @@ export function car(b, { x, z, w, d, style }, random) {
         point(s * 0.72, top - 0.045, end),
       ]
       side(s, corner, 'window', clear)
-      edge(corner[0], corner[1], 0.045, steel)
-      edge(corner[1], corner[2], 0.062, tint)
-      edge(corner[3], corner[0], 0.064, tint)
+      pillar(corner[0], corner[1], 0.03, steel)
+      pillar(corner[1], corner[2], 0.054, tint)
+      pillar(corner[3], corner[0], 0.056, tint)
     }
     side(
       s,
@@ -106,9 +154,10 @@ export function car(b, { x, z, w, d, style }, random) {
         yaw + (s * Math.PI) / 2,
         burnt ? 0x998e7c : 0xe9e5e0,
       )
-      for (let j = 0; j < 7; j++) {
-        const a = (j * Math.PI) / 7,
-          b = ((j + 1) * Math.PI) / 7
+      const steps = detail.fine ? 18 : 7
+      for (let j = 0; j < steps; j++) {
+        const a = (j * Math.PI) / steps,
+          b = ((j + 1) * Math.PI) / steps
         const arc = (angle, r) => point(s * 0.968, wheelY + Math.sin(angle) * r, v + Math.cos(angle) * r)
         side(s, [arc(a, 0.33), arc(b, 0.33), arc(b, 0.383), arc(a, 0.383)], 'enamel', ink)
       }
@@ -130,9 +179,8 @@ export function car(b, { x, z, w, d, style }, random) {
       'window',
       clear,
     )
-    edge(point(-0.726, top - 0.045, edgeV), point(0.726, top - 0.045, edgeV), 0.044, tint)
+    pillar(point(-0.726, top - 0.045, edgeV), point(0.726, top - 0.045, edgeV), 0.044, tint)
     for (const k of [-1, 1]) {
-      edge(point(k * 0.74, top - 0.045, edgeV), point(k * 0.65, top, edgeV - s * 0.08), 0.061, tint)
       edge(
         point(k * 0.1, baseY + 0.012, base - 0.023 * s),
         point(k * 0.69, baseY + 0.054, base - 0.068 * s),
@@ -171,23 +219,23 @@ export function car(b, { x, z, w, d, style }, random) {
       side(s * k, verts, front ? 'front' : 'rear', burnt ? 0x48433f : 0xf9ead9)
     }
   }
-  const ridge = [
-    [-0.73, top - 0.044],
-    [-0.65, top],
-    [0, top + 0.027],
-    [0.65, top],
-    [0.73, top - 0.044],
-  ]
-  for (let i = 1; i < ridge.length; i++) {
-    const [u, y] = ridge[i - 1],
-      [u2, y2] = ridge[i]
-    face(
-      b,
-      [point(u, y, rear), point(u2, y2, rear), point(u2, y2, -0.44), point(u, y, -0.44)],
-      'enamel',
-      tint,
-    )
+  // Pavillon galbé dans les deux sens, raccordé aux montants.
+  const across = detail.fine ? 12 : 5,
+    length = detail.fine ? 8 : 3
+  const roof = (i, j) => {
+    const u = (2 * i) / across - 1,
+      t = (2 * j) / length - 1
+    const y = top + 0.027 * (1 - u * u) - 0.046 * Math.max(Math.abs(u) ** 7, Math.abs(t) ** 7)
+    return point(u * 0.745, y, -0.45 + ((t + 1) / 2) * (rear + 0.46))
   }
+  for (let i = 0; i < across; i++)
+    for (let j = 0; j < length; j++)
+      strip(b, [roof(i, j + 1), roof(i + 1, j + 1), roof(i + 1, j), roof(i, j)], 'enamel', tint, [
+        i / across,
+        1 - (j + 1) / length,
+        (i + 1) / across,
+        1 - j / length,
+      ])
   if (burnt) {
     panel(0, top + 0.095, 0.45, 1.31, 0.1, 0.24, ink)
     for (const s of [-1, 1]) panel(s * 0.47, top + 0.12, 0.45, 0.32, 0.13, 0.22, 0x443831)

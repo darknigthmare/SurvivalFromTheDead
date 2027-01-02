@@ -59,7 +59,7 @@ export class Surface extends Assembly {
   // of curves. A split UV seam on the back allows wraparound clothing.
   sweep(c, rows, n, makePoint, closeBase = true) {
     if (this.distant) {
-      n = Math.min(8, n)
+      n = Math.min(11, n)
       rows = rows.filter((_, i) => i === 0 || i === rows.length - 1 || i % 3 === 1)
     }
     const rings = rows.map((row, j) =>
@@ -97,7 +97,7 @@ export class Surface extends Assembly {
     if (closeBase) this.face(tint(c, 0.73), ...rings[0].slice(0, n))
     this.face(c, ...rings.at(-1).slice(0, n).reverse())
   }
-  loft(c, sections, count = 12) {
+  loft(c, sections, count = this.figure ? 18 : 12) {
     const min = sections[0][1],
       height = Math.max(0.001, sections.at(-1)[1] - min)
     this.sweep(c, sections, count, ([x, y, z, w, d, wrinkle = 0], u, j) => {
@@ -122,14 +122,14 @@ export class Surface extends Assembly {
   }
   // Limb and sleeve profiles are specified along their bone, with variable
   // widths, compressed folds and a consistent weave along the long axis.
-  sleeve(c, start, end, rows, count = 12) {
+  sleeve(c, start, end, rows, count = this.figure ? 16 : 12) {
     const origin = new T.Vector3(...start)
     const axis = new T.Vector3(...end).sub(origin)
     const v = new T.Vector3().crossVectors(new T.Vector3(1, 0, 0), axis).normalize()
     const right = new T.Vector3().crossVectors(axis, v).normalize()
     // Keep eight samples around the face and trunk. Distant sleeves
     // and legs occupy only a handful of pixels across the elbow or knee.
-    this.sweep(c, rows, this.distant ? 6 : count, ([along, r, crease = 0], u, j) => {
+    this.sweep(c, rows, this.distant ? 9 : count, ([along, r, crease = 0], u, j) => {
       const a = u * Math.PI * 2
       const wave = Math.sin(4 * a + j * 0.94) + Math.cos(a * 3 - j * 0.17)
       // Pronator and extensor masses taper to the radial and ulnar ridges.

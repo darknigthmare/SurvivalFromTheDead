@@ -53,6 +53,7 @@ import { createDestruction } from './destruction-art.mjs'
 import { handover } from './cabin-join.mjs'
 import { step } from './simulation.mjs'
 import { clear, clamp } from './sim-space.mjs'
+import { detail } from './smoothing.mjs'
 
 const tick = 1 / 60
 const stormTint = new T.Color(0xc3d1db)
@@ -124,6 +125,7 @@ export class GameClient {
       this.world?.dispose()
       this.selectCity = citySelector()
       this.economy = economy
+      detail.fine = !economy
       this.scene.environment = this.gunScene.environment = economy ? null : this.probe
       this.scene.environmentIntensity = 0.25
       this.world = visit
@@ -319,7 +321,8 @@ export class GameClient {
   }
   // The HUD is always full resolution. Only the 3D framebuffer scales.
   adapt(dt) {
-    this.scale = this.budget.sample(this.scale, dt, this.settings.quality)
+    const ceiling = this.software ? 1 : Math.max(1, Math.min(devicePixelRatio, 1.5))
+    this.scale = this.budget.sample(this.scale, dt, this.settings.quality, ceiling)
   }
   render() {
     const { scene, camera, renderer, game: g, settings: s } = this,

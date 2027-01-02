@@ -54,6 +54,12 @@ function tile(name) {
 export function face(b, vertices, name, color = 0xffffff) {
   b.quad(vertices, color, ...tile(name))
 }
+// Une portion [u0, v0, u1, v1] du motif. Une tôle découpée en bandes garde
+// ainsi un seul dessin continu.
+export function strip(b, vertices, name, color, [u0, v0, u1, v1]) {
+  const [key, w, h, ox, oy] = tile(name)
+  b.quad(vertices, color, key, w * (u1 - u0), h * (v1 - v0), ox + w * u0, oy + h * v0)
+}
 export function decal(b, name, x, y, z, w, h, yaw, color = 0xffffff) {
   b.wall(x, y, z, w, h, yaw, color, ...tile(name))
 }

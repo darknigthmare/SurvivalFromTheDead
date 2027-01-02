@@ -3,6 +3,7 @@ import { rampAngle } from './air-contact.mjs'
 import { cargoCockpit } from './cockpit-art.mjs'
 import * as T from 'three'
 import { batch } from './world-batch.mjs'
+import { detail } from './smoothing.mjs'
 import { randomSource } from './world-art.mjs'
 import { fittings, finishMetal, lofts, paint, weathering } from './cabin-finish.mjs'
 import { cargo, portholes, supply } from './cargo-layout.mjs'
@@ -281,9 +282,11 @@ function insulation(c, s) {
       )
       if (window) windowFrame(frame, b, s, z + unit * 0.5)
     }
-    for (let j = 0; j < 7; j++) {
-      const y = j ? 1.81 + (j - 1) * 0.155 : 0,
-        y1 = 1.81 + j * 0.155
+    const bends = detail.fine ? 14 : 6
+    for (let j = 0; j <= bends; j++) {
+      const pitch = 0.93 / bends
+      const y = j ? 1.81 + (j - 1) * pitch : 0,
+        y1 = 1.81 + j * pitch
       b.beam(arc(s, y), y, z, arc(s, y1), y1, z, 0.091, metal, 0.087, 'panel')
       b.beam(arc(s, y) - s * 0.058, y, z, arc(s, y1) - s * 0.058, y1, z, 0.018, steel, 0.105)
     }

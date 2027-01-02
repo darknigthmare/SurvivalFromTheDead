@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { creaseNormals } from './smoothing.mjs'
 
 // Shapes are baked to vertex colours and normals, so even articulated models
 // use one geometry, one material and one draw call for all their solid parts.
@@ -71,6 +72,16 @@ export class Assembly {
     )
   }
   oval(c, x, y, z, w, h, d, n = 8) {
+    if (!this.distant) {
+      const steps = this.figure
+        ? [-0.5, -0.43, -0.25, 0.25, 0.43, 0.5]
+        : [-0.5, -0.455, -0.38, -0.26, 0, 0.26, 0.38, 0.455, 0.5]
+      const rows = steps.map((t) => {
+        const k = Math.max(0.42, (1 - Math.abs(2 * t) ** 2.7) ** (1 / 2.7))
+        return [x, y + t * h, z, w * k, d * k]
+      })
+      return this.loft(c, rows, Math.max(n, this.figure ? 12 : 14))
+    }
     this.loft(
       c,
       [
@@ -116,6 +127,11 @@ export class Assembly {
     this.solid(c, [ring(z - d / 2), ring(z + d / 2)], (i) => (i % 2 ? c : edge))
   }
   tube(c, a, b, radius, count = 8, endRadius = radius) {
+    // Une section visible de près garde un contour rond. Les fils restent légers.
+    if (!this.distant && count > 5)
+      count = this.figure
+        ? Math.max(count, radius < 0.014 ? 7 : 14)
+        : Math.max(count, radius < 0.006 ? 8 : radius < 0.016 ? 14 : 22)
     const axis = vector(b).sub(vector(a)).normalize()
     const u = new THREE.Vector3(Math.abs(axis.x) > 0.85 ? 0 : 1, Math.abs(axis.x) > 0.85 ? 1 : 0, 0)
     const v = new THREE.Vector3().crossVectors(u, axis).normalize()
@@ -156,6 +172,8 @@ export class Assembly {
       }
       geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
     }
+    // Les UV planaires lisent les faces d'origine. Le lissage vient ensuite.
+    geometry.setAttribute('normal', new THREE.BufferAttribute(creaseNormals(this.positions, null, 50), 3))
     return geometry
   }
 }

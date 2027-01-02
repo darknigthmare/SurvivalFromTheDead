@@ -533,6 +533,7 @@ function arms(g, chest, s, human, uniform, clothes, stripe, kind, airborne) {
 export function rig(kind, v, distant = false, equipped = false, airborne = false) {
   const g = new Surface()
   g.distant = distant
+  g.figure = true
   const human = kind === 'player' || kind === 'rival',
     fast = kind === 'runner',
     heavy = kind === 'brute'

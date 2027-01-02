@@ -1,6 +1,7 @@
 import { surfaceChannels } from './surface-channels.mjs'
 import { cityDetail } from './city-visibility.mjs'
 import * as T from 'three'
+import { bevelBox, bevelCylinder, bevelled, creaseNormals, detail, ROUND, visibleEdge } from './smoothing.mjs'
 
 // Bâtiments et accessoires statiques. Un seul lot par couple forme / matériau.
 // Les grandes surfaces partagent leurs textures, avec leurs propres UV en mètres.
@@ -38,11 +39,13 @@ export function batch(parent, textures, split = false) {
       } else {
         material = new T.MeshLambertMaterial(options)
       }
+      if (detail.fine && key !== 'skyline') bevelled(material)
       materials.set(key, material)
     }
     return materials.get(key)
   }
-  function store(shape, key, tint) {
+  // `soft` : arête visible de près. Les pièces fines restent des volumes simples.
+  function store(shape, key, tint, soft) {
     // Découpage spatial des petits objets pour le rejet hors champ.
     const { x, z } = transform.position
     const cell =
@@ -52,20 +55,21 @@ export function batch(parent, textures, split = false) {
     const id = shape + key + cell
     if (!pools.has(id)) pools.set(id, { shape, key, items: [] })
     transform.updateMatrix()
-    pools.get(id).items.push([transform.matrix.clone(), new T.Color(tint)])
+    pools.get(id).items.push([transform.matrix.clone(), new T.Color(tint), soft && detail.fine && key !== 'skyline'])
   }
   function box(x, y, z, w, h, d, tint, ry = 0, rx = 0, rz = 0, key = '') {
     transform.position.set(x, y, z)
     transform.scale.set(w, h, d)
     transform.rotation.set(rx, ry, rz, 'YXZ')
-    store('box', key, tint)
+    store('box', key, tint, visibleEdge(w, h, d))
   }
   function beam(x1, y1, z1, x2, y2, z2, width, tint, depth = width, key = '', round = false) {
     transform.position.set((x1 + x2) / 2, (y1 + y2) / 2, (z1 + z2) / 2)
     v.set(x2 - x1, y2 - y1, z2 - z1)
     transform.scale.set(width, v.length(), depth)
     transform.quaternion.setFromUnitVectors(unitY, v.normalize())
-    store(round ? 'round' : 'box', key, tint)
+    const soft = round ? Math.max(width, depth) >= ROUND.visible : visibleEdge(width, transform.scale.y, depth)
+    store(round ? 'round' : 'box', key, tint, soft)
   }
   function pipe(x, y, z, width, height, tint, key = '') {
     beam(x, y - height / 2, z, x, y + height / 2, z, width, tint, width, key, true)
@@ -103,24 +107,45 @@ export function batch(parent, textures, split = false) {
   function label(x, y, z, w, yaw, index) {
     wall(x, y, z, w, w / 7, yaw, 0xffffff, 'labels', 0.99, 0.12, 0.005, (7 - index) / 8 + 0.0025)
   }
+  function instances(shape, key, items, soft) {
+    const geo = soft
+      ? shape === 'box'
+        ? bevelBox()
+        : bevelCylinder(ROUND.sides)
+      : shape === 'box'
+        ? new T.BoxGeometry()
+        : new T.CylinderGeometry(0.5, 0.5, 1, 8)
+    const p = geo.attributes.position
+    // Un volume sans chanfrein partage le même shader et n'y change rien.
+    if (detail.fine && !geo.attributes.inset)
+      geo.setAttribute('inset', new T.BufferAttribute(new Float32Array(p.count * 3), 3))
+    const colors = []
+    for (let i = 0; i < p.count; i++) {
+      const a = key === 'lit' ? 1 : 0.86 + p.getY(i) * 0.28
+      colors.push(a, a, a)
+    }
+    geo.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
+    const mesh = new T.InstancedMesh(geo, material(key), items.length)
+    items.forEach(([m, t], i) => {
+      mesh.setMatrixAt(i, m)
+      mesh.setColorAt(i, t)
+    })
+    mesh.castShadow = mesh.receiveShadow = key !== 'lit' && key !== 'skyline'
+    parent.add(mesh)
+    return mesh
+  }
   function flush() {
     for (const { shape, key, items } of pools.values()) {
-      const geo = shape === 'box' ? new T.BoxGeometry() : new T.CylinderGeometry(0.5, 0.5, 1, 8)
-      const p = geo.attributes.position
-      const colors = []
-      for (let i = 0; i < p.count; i++) {
-        const a = key === 'lit' ? 1 : 0.86 + p.getY(i) * 0.28
-        colors.push(a, a, a)
+      const soft = items.filter((item) => item[2])
+      if (split && items.length >= (soft.length ? 6 : 18)) {
+        const plain = instances(shape, key, items, false)
+        if (soft.length) cityDetail(instances(shape, key, items, true), items, plain)
+        else cityDetail(plain, items)
+        continue
       }
-      geo.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
-      const mesh = new T.InstancedMesh(geo, material(key), items.length)
-      items.forEach(([m, t], i) => {
-        mesh.setMatrixAt(i, m)
-        mesh.setColorAt(i, t)
-      })
-      if (split && items.length >= 18) cityDetail(mesh, items)
-      mesh.castShadow = mesh.receiveShadow = key !== 'lit' && key !== 'skyline'
-      parent.add(mesh)
+      const thin = items.filter((item) => !item[2])
+      if (soft.length) instances(shape, key, soft, true)
+      if (thin.length) instances(shape, key, thin, false)
     }
     for (const [key, { positions, colors, uv, indices }] of surfaces) {
       const g = new T.BufferGeometry()
@@ -128,7 +153,8 @@ export function batch(parent, textures, split = false) {
       g.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
       g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
       g.setIndex(indices)
-      g.computeVertexNormals()
+      if (detail.fine) g.setAttribute('normal', new T.BufferAttribute(creaseNormals(positions, indices), 3))
+      else g.computeVertexNormals()
       const mesh = new T.Mesh(g, material(key))
       mesh.receiveShadow = key !== 'lit'
       parent.add(mesh)

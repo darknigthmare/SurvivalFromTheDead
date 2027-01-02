@@ -63,3 +63,15 @@ test('Le travelling exige 3 × 30 rendus par carte et refuse une foule ou un aut
   input[1].runs[2].fenceMs.n = 29
   assert.throws(() => compareCrowds(input))
 })
+
+test('un écran dense gagne en netteté sans dépasser son plafond, puis redescend sous la charge', () => {
+  const b = new RenderBudget()
+  let scale = 1
+  for (let i = 0; i < 60 * 40; i++) scale = b.sample(scale, 1 / 60, 'auto', 1.5)
+  assert.equal(scale, 1.5)
+  for (let i = 0; i < 60; i++) scale = b.sample(scale, 1 / 20, 'auto', 1.5)
+  assert.ok(scale < 1.4)
+  let standard = 1
+  for (let i = 0; i < 60 * 10; i++) standard = b.sample(standard, 1 / 60, 'auto')
+  assert.equal(standard, 1)
+})

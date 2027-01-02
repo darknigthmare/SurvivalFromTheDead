@@ -4,7 +4,8 @@ export class RenderBudget {
   samples = new Float32Array(60)
   count = 0
   recovery = 0
-  sample(scale, seconds, quality) {
+  // `ceiling` suit la densité de l'écran : une image fluide gagne en netteté.
+  sample(scale, seconds, quality, ceiling = 1) {
     if (quality !== 'auto') {
       this.count = this.recovery = 0
       return scale
@@ -23,6 +24,6 @@ export class RenderBudget {
     this.recovery = typical < 1 / 54 && slow < 1 / 45 ? this.recovery + 1 : 0
     if (this.recovery < 2) return scale
     this.recovery = 0
-    return Math.min(1, scale + 0.06)
+    return Math.max(scale, Math.min(ceiling, scale + 0.06))
   }
 }

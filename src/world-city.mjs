@@ -2,6 +2,7 @@ import { workshopShells } from './outer-workshops.mjs'
 import { pallet, outerBuilding, switchBox, serviceRoad } from './outer-port-art.mjs'
 import * as T from 'three'
 import { batch } from './world-batch.mjs'
+import { detail } from './smoothing.mjs'
 import { buildDistricts } from './city-districts.mjs'
 import { roadSurface } from './world-art.mjs'
 import { building, hangar } from './city-blocks.mjs'
@@ -16,9 +17,19 @@ const ink = 0x172129,
   gold = 0xe6a13d
 const halfPi = Math.PI / 2
 
-function palm({ pipe, quad }, { x, z, h }, random) {
-  pipe(x, h / 2, z, 0.49, h, 0x8e7255, 'rough')
-  for (let j = 0; j < 10; j++) pipe(x, h - 0.16 * j, z, 0.7, 0.08, 0x3e382a)
+function palm({ pipe, beam, quad }, { x, z, h }, random) {
+  // Stipe légèrement cintré, renflé au pied et sous la couronne.
+  const rings = detail.fine ? 14 : 5
+  const sway = 0.22 * Math.sin(x * 1.7 + z)
+  const trunk = (t) => [x + sway * Math.sin(Math.PI * t) * 0.5, h * t, z + sway * 0.3 * Math.sin(Math.PI * t)]
+  for (let j = 0; j < rings; j++) {
+    const t = (j + 0.5) / rings
+    const width = 0.43 + 0.17 * (1 - t) ** 5 + 0.1 * t ** 9
+    beam(...trunk(j / rings), ...trunk((j + 1) / rings), width, j % 2 ? 0x8e7255 : 0x84694e, width, 'rough', true)
+  }
+  for (let j = 0; j < 10; j++)
+    pipe(x, h - 0.15 * j, z, 0.72 - 0.02 * j, 0.1, j % 2 ? 0x4a402c : 0x3e382a)
+  const steps = detail.fine ? 9 : 5
   for (let j = 0; j < 21; j++) {
     const angle = j * 2.4,
       dx = Math.sin(angle),
@@ -26,25 +37,27 @@ function palm({ pipe, quad }, { x, z, h }, random) {
     const length = 2.2 + random() * 1.7,
       rise = random() * 2.2 + 0.22,
       drop = random() * 2.6 + 1
+    // La nervure reste haute, les folioles retombent de chaque côté.
     const point = (t, s) => [
       x + dx * t * length + dz * s,
-      h + rise * t * 2 - drop * t * t * 1.7,
+      h + rise * t * 2 - drop * t * t * 1.7 - Math.abs(s) * 0.55 * (0.35 + t),
       z + dz * t * length - dx * s,
     ]
     const tint = [0xc1b8a2, 0xfffff5, 0xaab99b, 0xcca27b][j % 4]
-    for (let i = 0; i < 5; i++) {
-      const a = i / 5,
-        v = (i + 1) / 5,
+    for (let i = 0; i < steps; i++) {
+      const a = i / steps,
+        v = (i + 1) / steps,
         r = 0.68
-      quad(
-        [point(a, -r), point(a, r), point(v, r), point(v, -r)],
-        tint,
-        'cutouts',
-        0.242,
-        0.242 / 5,
-        0.004,
-        0.754 + (i * 0.242) / 5,
-      )
+      for (const s of [-1, 0])
+        quad(
+          [point(a, s * r), point(a, (s + 1) * r), point(v, (s + 1) * r), point(v, s * r)],
+          tint,
+          'cutouts',
+          0.121,
+          0.242 / steps,
+          0.004 + 0.121 * (s + 1),
+          0.754 + (i * 0.242) / steps,
+        )
     }
   }
 }
