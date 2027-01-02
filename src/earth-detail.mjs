@@ -210,7 +210,6 @@ export function earthMaterials(textures, key) {
     },
     29,
   )
-  if (key !== 'nyc') return { ...textures, facade, store, paving }
   const tile = surface(
     512,
     512,

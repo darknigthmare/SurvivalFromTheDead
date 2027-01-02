@@ -1,6 +1,7 @@
 import { validStreetState } from './street-damage.mjs'
 import { localLife } from './earth-locals.mjs'
 import { rosters, codes } from './earth-records.mjs'
+import { packRides, restoreRides } from './earth-rides.mjs'
 import { attachCycle, validCycle } from './earth-cycle.mjs'
 import { earthSpace } from './earth-space.mjs'
 import { navigator } from './sim-space.mjs'
@@ -44,6 +45,7 @@ const transient = new Set(['target', 'navigate', 'waypoint', 'obstruction'])
 function snapshot(g) {
   const state = {}
   for (const name of fields) if (g[name] !== undefined) state[name] = g[name]
+  if (g.vehicles?.some((v) => v.ride)) state.earth = { ...state.earth, rides: packRides(g) }
   return state
 }
 function contents(storage) {
@@ -98,8 +100,8 @@ function read(storage) {
   if (
     q?.boots !== undefined &&
     (!Array.isArray(q.boots) ||
-      q.boots.length > 128 ||
-      !q.boots.every((n) => Number.isSafeInteger(n) && n >= 0 && n < 128))
+      q.boots.length > 256 ||
+      !q.boots.every((n) => Number.isSafeInteger(n) && n >= 0 && n < 256))
   )
     return
   if (
@@ -208,6 +210,7 @@ export function resumeTrails(g, storage) {
       events: [{ type: 'radio', text: 'Traversée reprise · Suivez les balises T' }],
       checkpoint: { id, revision },
     })
+    restoreRides(g)
     attachCycle(g)
     g.navigate = navigator(g)
     if (g.decoy) g.decoy.navigate = navigator(g)

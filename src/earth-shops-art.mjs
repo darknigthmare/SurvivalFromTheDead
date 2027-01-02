@@ -1,5 +1,6 @@
 import { stockShelf } from './shelf-goods.mjs'
 import { sign } from './paris-street.mjs'
+import { exits } from './earth-program.mjs'
 const displays = {
   medical: [0x1b6362, 'FIRST AID'],
   ammo: [0x89523a, 'HARDWARE'],
@@ -132,7 +133,7 @@ export function openShop(root, b, room, w, h, yaw, tint, economy) {
 
 // The exit and its flanking walls share the original edge, even where an
 // OSM polygon is not perfectly square to the aisle. Preserve the upper floors.
-export function rearExit(root, b, room, x, z, w, h, yaw, tint) {
+export function rearExit(root, b, room, x, z, w, h, yaw, tint, tongue = 0) {
   const { offset } = room.rear
   const dx = Math.cos(yaw),
     dz = -Math.sin(yaw)
@@ -165,10 +166,15 @@ export function rearExit(root, b, room, x, z, w, h, yaw, tint) {
   slab(offset, 2.863, 0.58, 1.75, 0.084, 0.126, 0xe6ca8b, 'lit')
   const X = x + dx * offset + dz * 0.156,
     Z = z + dz * offset - dx * 0.156
-  sign(root, X, 2.84, Z, yaw + Math.PI, 2.12, 'STREET EXIT', '↑', '#185341')
+  sign(root, X, 2.84, Z, yaw + Math.PI, 2.12, exits[tongue], '↑', '#185341')
 }
 
-function rearShop(root, room, box, floor, accent, yaw, economy) {
+const backs = {
+  medical: ['TRIAGE', 'SOINS', 'ZORG', 'PFLEGE'],
+  supply: ['STOCKROOM', 'RÉSERVE', 'VOORRAAD', 'LAGER'],
+  ammo: ['WORKSHOP', 'ATELIER', 'WERKPLAATS', 'WERKSTATT'],
+}
+export function rearShop(root, room, box, floor, accent, yaw, economy, tongue = 0) {
   const { rear, kind, depth, width, local } = room
   const { left, right, turn, end } = rear
   const run = end - depth
@@ -188,8 +194,8 @@ function rearShop(root, room, box, floor, accent, yaw, economy) {
   }
   box(0, 2.925, depth, 3.02, 0.658, 0.218, accent)
   const entry = local(0, depth - 0.122)
-  const name = { medical: 'TRIAGE', supply: 'STOCKROOM', ammo: 'WORKSHOP' }[kind]
-  sign(root, entry.x, 2.915, entry.z, yaw, 2.25, name, turn ? '↱' : '↑', '#264c46', 'STREET EXIT')
+  const name = backs[kind][tongue]
+  sign(root, entry.x, 2.915, entry.z, yaw, 2.25, name, turn ? '↱' : '↑', '#264c46', exits[tongue])
   floor(centre, depth, broad, run, kind === 'medical' ? 0xb5c4c0 : 0xc2b7a9)
   if (turn) box(right, 0.034, rear.d, 0.107, 0.068, 2.98, 0x69716a, 'steel')
   else box(0, 0.034, end, 2.98, 0.068, 0.107, 0x69716a, 'steel')

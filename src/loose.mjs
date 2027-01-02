@@ -7,9 +7,10 @@ import {
   arsenal, foundBlades, foundParts, foundThrows, pocketArms, scenes, settingOf, skins, tools,
 } from './loose-catalog.mjs'
 import { add, catalog, weight } from './scavenger-inventory.mjs'
-import { furnished } from './indoors.mjs'
+import { chapter, furnished } from './indoors.mjs'
 import { metroFloor } from './metro.mjs'
 import { objectives } from './landmarks.mjs'
+import { shopAt } from './earth-shops.mjs'
 import { clear, distance, move, nearbySurfaces, street } from './sim-space.mjs'
 import { grenades, pouch, readGrenade } from './throwable-catalog.mjs'
 import { place as spotOf } from './throwables.mjs'
@@ -41,6 +42,7 @@ function dice(seed) {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296
   }
 }
+// À Kiri et Shio, seuls bancs et camionnettes se fouillent : aucune scène posée.
 export function scavengeable(g, p = g.player) {
   return (
     phases.has(g.phase) &&
@@ -48,7 +50,7 @@ export function scavengeable(g, p = g.player) {
     !g.crossing &&
     !g.turned &&
     !g.railFilm &&
-    !g.tokyo?.journey &&
+    (!g.tokyo?.journey || !!g.tokyo.ward) &&
     g.metro?.aboard !== true &&
     !g.metro?.brake?.open &&
     !(g.phase === 'heights' && g.heights?.local)
@@ -57,7 +59,7 @@ export function scavengeable(g, p = g.player) {
 // Le lieu sans ses éléments mobiles : portes, meubles et véhicules garés par
 // les joueurs ne déplacent jamais une scène.
 const still = (g) => ({ baseSpace: g.phase === 'heights' ? floorMap(0) : g.phase === 'metro' ? metroFloor : g.baseSpace })
-const upstairs = (g, p) => g.phase === 'heights' && !!(p.floor || p.stairs)
+const upstairs = (g, p) => !!g.tokyo?.ward || (g.phase === 'heights' && !!(p.floor || p.stairs))
 const ground = (g, x, z) => (g.phase === 'alps' ? grade(z) : (g.baseSpace?.ground?.(x, z) ?? 0))
 
 function prober(g) {
@@ -110,6 +112,8 @@ function settle(g, probe, landmarks, i, j, roll) {
     if (!free || probe.hit(front.x, front.z, 0.4)) continue
     const road = street(front.x, front.z, probe.map)
     if (distance(road, front) > 1.6) continue
+    // Les scènes de rue restent dehors : un commerce a son propre mobilier.
+    if (shopAt(g, { x, z }) || shopAt(g, front)) continue
     if (landmarks.some((e) => Math.hypot(e.x - x, e.z - z) < (e.wide ?? 4))) continue
     const y = ground(g, x, z)
     if (Math.abs(ground(g, front.x, front.z) - y) > 0.35) continue
@@ -201,7 +205,8 @@ function indoors(g, p, radius) {
   const here = place(g)
   let book = shelves.get(g)
   if (!book) shelves.set(g, (book = new Map()))
-  let items = book.get(here)
+  const page = here + '#' + chapter(g)
+  let items = book.get(page)
   if (!items) {
     items = furnished(g).flatMap(({ pool, stand, ...at }) => {
       const roll = dice(hashText(here + at.key) ^ Math.imul(g.origin ?? 0, 2654435761))
@@ -210,7 +215,7 @@ function indoors(g, p, radius) {
       const what = content(token, roll)
       return [{ ...what, ...at, yaw: at.yaw + (roll() - 0.5) * 0.9 }]
     })
-    book.set(here, items)
+    book.set(page, items)
   }
   return items.filter((o) => distance(o, p) < radius && Math.abs(o.y - (p.y ?? 0)) < 2.6)
 }
@@ -311,6 +316,41 @@ function within(s, b) {
 export function solidScenes(g, p = g.player, radius = 3) {
   if (g.net) return []
   return scavengeable(g, p) && !upstairs(g, p) ? around(g, p, radius) : []
+}
+// Première scène touchée par un rayon. Le plateau a sa hauteur réelle : on
+// tire par-dessus un étal, jamais à travers.
+export function sceneRay(g, p, eye, yaw, slope, range) {
+  const list = solidScenes(g, p, Math.min(range, reach.scenes))
+  if (!list.length) return
+  const sx = Math.sin(yaw), cz = Math.cos(yaw)
+  let near = range, scene
+  for (const s of list) {
+    const X = p.x - s.x, Z = p.z - s.z
+    const along = X * sx + Z * cz
+    if (along < -1.5 || along > near + 1.5 || Math.abs(X * cz - Z * sx) > 1.5) continue
+    const [l, r, f, h] = footprints[s.scene]
+    const c = Math.cos(s.yaw), n = Math.sin(s.yaw)
+    let a = 0.05, b = near
+    for (const [o, d, lo, hi] of [
+      [X * c - Z * n, cz * n - sx * c, l, r],
+      [X * n + Z * c, -sx * n - cz * c, -0.44, f],
+      [eye - s.y, slope, 0, h],
+    ]) {
+      if (Math.abs(d) < 1e-9) {
+        if (o < lo || o > hi) b = -1
+        continue
+      }
+      a = Math.max(a, Math.min((lo - o) / d, (hi - o) / d))
+      b = Math.min(b, Math.max((lo - o) / d, (hi - o) / d))
+    }
+    if (a >= b) continue
+    near = a
+    scene = s
+  }
+  if (!scene) return
+  const impact = { x: p.x - sx * near, y: eye + slope * near, z: p.z - cz * near }
+  // Un mur ou un véhicule situé devant garde la priorité.
+  if (clear(p, impact, eye, impact.y, 0, g.phase === 'ground' ? undefined : g)) return { scene: scene.scene, impact }
 }
 // Le mobilier d'une scène arrête un survivant de face. Pris par le flanc, le
 // pas perdu devient un pas de côté : on le contourne sans lâcher la touche.

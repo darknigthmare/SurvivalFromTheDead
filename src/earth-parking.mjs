@@ -3,11 +3,13 @@ import { flights, gallery, span } from './earth-altitude.mjs'
 import { distance, clear } from './sim-space.mjs'
 import { loot } from './match.mjs'
 import { assign, island } from './street-fleet.mjs'
+import { spot } from './earth-program.mjs'
+import { bootOf, emptyBoot } from './boot-goods.mjs'
 
 // A five-metre clear perimeter is tested on the ORIGINAL pedestrian graph.
 // Only cut an interior hole in a completely walkable square. Its perimeter
 // stays connected, including the metre-grid routing used by the horde.
-export function parkStreets(city, road, index, ground, route = [], shops = [], region = 'eu') {
+export function parkStreets(city, road, index, ground, route = [], shops = [], region = 'eu', context = null) {
   const r = city.extent
   const cars = [],
     grid = new Map()
@@ -133,7 +135,7 @@ export function parkStreets(city, road, index, ground, route = [], shops = [], r
       armed: id % 4 === 0,
       paint: Math.floor(rand() * 5),
     }
-    assign(car, region)
+    assign(car, region, context?.(x, z))
     car.boot = { x: x - dx * (car.l + 0.91), z: z - dz * (car.l + 0.91) }
     cars.push(car)
     settle(car, 5)
@@ -143,7 +145,7 @@ export function parkStreets(city, road, index, ground, route = [], shops = [], r
   const limit = Math.min(30, Math.round(r * 0.08))
   for (const { x, z, angle } of candidates.slice().reverse()) {
     if (heavy.length >= limit) break
-    const body = island(x, z, region, heavy.length)
+    const body = island(x, z, region, heavy.length, context?.(x, z))
     const room = Math.hypot(body.l, body.w)
     const dx = Math.cos(angle),
       dz = Math.sin(angle)
@@ -172,7 +174,25 @@ export function parkStreets(city, road, index, ground, route = [], shops = [], r
     heavy.push(entry)
     settle(entry, room + 1)
   }
-  return { cars, heavy, carAt }
+  // Le long du corridor : mêmes règles, emplacements calculés hors ligne.
+  // Ils prennent la suite des numéros, jamais la place d'un véhicule connu.
+  function add(rows, near) {
+    for (const [x, z, angle] of rows) {
+      const n = spot(x, z, 311),
+        id = cars.length
+      const dx = Math.cos(angle),
+        dz = Math.sin(angle)
+      const car = {
+        id, x, z, y: 0, dx, dz, truck: n % 100 < 19, slope: 0, bank: 0, yaw: Math.atan2(-dx, -dz),
+        armed: id % 4 === 0, paint: (n >>> 8) % 5,
+      }
+      assign(car, region, near?.(x, z))
+      car.boot = { x: x - dx * (car.l + 0.91), z: z - dz * (car.l + 0.91) }
+      cars.push(car)
+      settle(car, 5)
+    }
+  }
+  return { cars, heavy, carAt, add }
 }
 // Une partie enregistrée peut précéder un véhicule ajouté depuis : chacun
 // rejoint alors la chaussée libre la plus proche au lieu de rester pris dedans.
@@ -204,6 +224,7 @@ export function bootUse(g, input) {
   const noisy = near.armed && !q.recovered.includes('B')
   const label = near.label
   const reward = near.truck ? 26 : 14
+  const goods = bootOf(near)
   if (!input.use) {
     g.prompt = {
       action: 'use',
@@ -214,8 +235,7 @@ export function bootUse(g, input) {
   ;(q.boots ??= []).push(near.id)
   g.player.loot += reward
   loot(g.match, 'local', reward)
-  if (near.truck) g.player.medkits++
-  else g.player.reserve += 6
+  const found = emptyBoot(g, goods)
   if (noisy) {
     g.noise = { ...near.boot, until: g.time + 6, radius: 0.86 }
     q.alarm = { id: near.id, until: g.time + 6 }
@@ -223,7 +243,7 @@ export function bootUse(g, input) {
   }
   g.events.push({
     type: 'loot',
-    text: label + ' · ' + (near.truck ? '1 soin' : '6 cartouches') + ' · +' + reward + ' CR',
+    text: label + ' · ' + found + ' · +' + reward + ' CR',
   })
   return true
 }

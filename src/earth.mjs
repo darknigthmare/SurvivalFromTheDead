@@ -8,6 +8,7 @@ import { spawn, safeSpawn } from './sim-actors.mjs'
 import { placeCrate } from './sim-supplies.mjs'
 import { loot } from './match.mjs'
 import { initTrail, followTrail, trailTarget } from './earth-trail.mjs'
+import { boardRide, placeRides } from './earth-rides.mjs'
 import { attachCycle, bikeUse, updateLocks } from './earth-cycle.mjs'
 import { saveTrail } from './earth-save.mjs'
 import { datum } from './earth-altitude.mjs'
@@ -83,10 +84,12 @@ export function landEarth(g) {
     placeCrate(g, 'supply', g.baseSpace.street(x + 6, z + 8))
   }
   for (const shop of g.baseSpace.shops ?? []) {
+    if (shop.drawn && !shop.crate) continue
     placeCrate(g, shop.kind, shop.cache)
     if (shop.rear?.cache) placeCrate(g, 'supply', shop.rear.cache)
   }
   localLife(g, g.dispatches)
+  placeRides(g)
   if (g.earth.trail) say(g, 'Utrecht · T0 lance la traversée. Activez deux postes sur trois pour ouvrir X.')
   else if (g.operation !== 'nyc')
     say(g, 'Relais Terre · Deux postes sur trois. A soigne, B coupe la sirène, C rapporte plus.')
@@ -161,6 +164,11 @@ export function stepEarth(g, input, dt, pickup, distraction) {
   updateStreets(g, dt)
   if (input.decoy && !q.bike?.mounted) distraction(g)
   const reach = (v, d = 3) => distance(p, v) <= d && clear(p, v, 0, 0, 0, g)
+  if (g.vehicle) {
+    if (g.vehicle.v > -2 && Math.abs(g.vehicle.v) <= 2) g.prompt = { action: 'use', text: 'Descendre · ' + g.vehicle.name }
+    if (q.trail) followTrail(g, input, intercept)
+    return
+  }
   if (g.extraction) {
     if (!reach(q.posts[3], 5)) {
       g.extraction = null
@@ -224,6 +232,7 @@ export function stepEarth(g, input, dt, pickup, distraction) {
     return
   }
   const crate = g.crates.find((c) => reach(c, 2.4))
+  if (!crate && boardRide(g, input)) return
   if (!crate && bikeUse(g, input)) {
     if (q.bike.mounted) saveTrail(g)
     return

@@ -194,6 +194,7 @@ function retire(obj) {
   obj.removeFromParent()
   obj.traverse((child) => {
     child.geometry?.dispose()
+    if (child.userData.ownMap) child.material.map?.dispose()
     child.material?.dispose()
     if (child.isInstancedMesh) child.dispose()
   })
@@ -238,7 +239,12 @@ export function streamDistrict(parent, map, textures, sun, build) {
         // the GPU. Shift the batch pivot in double precision first.
         const origin = 0.5 * (column.left + column.right)
         group.traverse((o) => {
+          // Une enseigne a déjà son propre pivot : seuls les lots se décalent.
           if (!o.isMesh) return
+          if (o.position.x) {
+            o.userData.ownMap = true
+            return
+          }
           if (o.isInstancedMesh) {
             const a = o.instanceMatrix.array
             for (let i = 12; i < a.length; i += 16) a[i] -= origin

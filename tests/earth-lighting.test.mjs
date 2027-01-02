@@ -95,14 +95,15 @@ test('Un couvert éclairé suit le dénivelé et la lumière ne traverse pas la 
   assert.equal(at(0, 0), 0)
 })
 
-test('West Village · deux luminaires intérieurs et un seuil au droit de chacune des douze boutiques', () => {
+test('West Village · deux luminaires intérieurs et un seuil au droit de chaque boutique', () => {
   const map = earthSpace('nyc'),
     parent = new T.Group()
   const plan = roadside(parent, batch(parent, {}), map, 'nyc', false, [], earthPosts(map), null)
   const entries = plan.sources.filter((l) => l.kind === 'entrance')
   const rooms = plan.sources.filter((l) => l.kind === 'interior')
-  assert.equal(entries.length, 12)
-  assert.equal(rooms.length, 24)
+  assert.ok(map.shops.length >= 24)
+  assert.equal(entries.length, map.shops.length)
+  assert.equal(rooms.length, 2 * map.shops.length)
   for (const a of map.shops) {
     assert.ok(entries.some((p) => minDistance(p, a.local(0, -0.619)) < 1e-4 && !map.solid(p.x, p.z)))
     for (const s of [-1, 1])

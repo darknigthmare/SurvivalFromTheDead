@@ -13,6 +13,8 @@ import { crossStep } from './cabin-dynamics.mjs'
 import { cargoPatients, wakeCabin } from './cabin-wake.mjs'
 import { shoulder, peek } from './lean.mjs'
 import { pedal } from './earth-cycle.mjs'
+import { rideEarth, restRides } from './earth-rides.mjs'
+import { sceneRay } from './loose.mjs'
 import { supply } from './cargo-layout.mjs'
 import { pilotFlight, pilotLanding } from './pilot.mjs'
 import { stance, eyeLine, low } from './stance.mjs'
@@ -496,7 +498,15 @@ function movePlayer(g, input, dt) {
   }
 }
 
+// Étals, établis et bagages arrêtent une balle avant ce qu'ils cachent.
 export function traceShot(g, yaw, pitch, gun, excluded) {
+  const contact = traceSolid(g, yaw, pitch, gun, excluded)
+  const p = shoulder(g.player),
+    eye = p.y + eyeLine(p)
+  const range = contact ? distance(p, contact.impact) : gun === weapons[g.weapon] ? tuned(g.weapon, p.mods).range : gun.range
+  return sceneRay(g, p, eye, yaw, Math.tan(pitch), range) ?? contact
+}
+function traceSolid(g, yaw, pitch, gun, excluded) {
   const p = shoulder(g.player)
   const eye = p.y + eyeLine(p)
   const sx = Math.sin(yaw),
@@ -840,7 +850,7 @@ export function step(g, input, dt) {
   if (g.pilotFlight) pilotFlight(g)
   if (g.phase === 'drop') return movement(g, input, dt)
 
-  const riding = g.phase === 'ground' && roadControl(g, input, dt)
+  const riding = g.phase === 'earth' ? rideEarth(g, input, dt) : g.phase === 'ground' && roadControl(g, input, dt)
   if (g.phase === 'heights') return
   if (!riding) movement(g, input, dt)
   if (g.phase === 'tokyo' || g.phase === 'paris' || g.phase === 'earth' || g.phase === 'alps') {
@@ -852,8 +862,10 @@ export function step(g, input, dt) {
           : g.phase === 'paris'
             ? stepParis
             : stepAlps
-    const outcome = act(g, input, dt, pickup, distraction)
-    if (!g.earth?.bike?.mounted && g.tokyo?.journey?.stage !== 'boarding') combat(g, input, dt)
+    // La touche qui fait descendre ne fait pas remonter au même instant.
+    const outcome = act(g, riding ? { ...input, use: false } : input, dt, pickup, distraction)
+    if (!riding && !g.vehicle && !g.earth?.bike?.mounted && g.tokyo?.journey?.stage !== 'boarding') combat(g, input, dt)
+    if (g.phase === 'earth') restRides(g, input, dt)
     updateActors(g, dt)
     if (staged(g)) stepTension(g, dt)
     if (!p.hp || outcome) finish(g, p.hp ? outcome : 'dead')
