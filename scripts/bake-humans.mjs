@@ -239,19 +239,23 @@ function fit(p, { grip = 0.48, headScale = 1.04 }) {
 
 // --- Maillages -------------------------------------------------------------
 // Atlas de scripts/humans-atlas.py, en pixels.
-const sheet = 2048
-const outfits = ['m03', 'suit', 'm05', 'f01', 'sport', 'm02', 'work', 'uniform']
+const sheet = 2048,
+  tall = 4096
+const outfits = ['m03', 'suit', 'm05', 'f01', 'sport', 'm02', 'work', 'uniform', 'hood', 'crew', 'tee', 'shorts', 'stripe', 'floral']
 const cells = {
-  face: (i) => [i * 408, 0, 400, 736],
-  skin: (i) => [i * 260, 740, 256, 256],
-  cloth: (key) => [(outfits.indexOf(key) % 4) * 512, 1024 + (outfits.indexOf(key) >> 2) * 512, 512, 512],
-  hair: (i) => [1300 + 188 * i, 740, 184, 184],
+  face: (i) => [(i % 5) * 408, i < 5 ? 0 : 2048, 400, 736],
+  skin: (i) => [(i % 5) * 260, (i < 5 ? 0 : 2048) + 740, 256, 256],
+  cloth: (key) => {
+    const i = outfits.indexOf(key)
+    return [(i % 4) * 512, 1024 + (i >> 3) * 2048 + ((i % 8) >> 2) * 512, 512, 512]
+  },
+  hair: (i) => (i < 3 ? [1300 + 188 * i, 740, 184, 184] : [1300 + 188 * (i - 3), 2788, 184, 184]),
   shoe: () => [1864, 740, 184, 184],
   flat: (i) => [1310 + 60 * i, 940, 50, 50],
 }
 const wrap = (x) => x - Math.floor(x)
 function texel([x, y, w, h], u, v) {
-  return [(x + 0.5 + u * (w - 1)) / sheet, 1 - (y + 0.5 + (1 - v) * (h - 1)) / sheet]
+  return [(x + 0.5 + u * (w - 1)) / sheet, 1 - (y + 0.5 + (1 - v) * (h - 1)) / tall]
 }
 export const kinds = { top: 1, bottom: 2, skin: 3, face: 4, hair: 5, eye: 6, shoe: 7, tooth: 8 }
 
@@ -319,7 +323,35 @@ function assemble(spec) {
       m.position[i] -= (sole - 0.004) * t
     }
   occlude(meshes)
+  roots(meshes)
   return { meshes, marks }
+}
+
+// La peau s'assombrit sous la naissance des cheveux : sans cette ombre, la
+// coiffure a l'air posée comme un casque.
+function roots(meshes) {
+  const hair = meshes.find((m) => m.type === 'hair')
+  if (!hair) return
+  const grid = new Map(),
+    cell = 0.03
+  const key = (x, y, z) => [x, y, z].map((k) => Math.floor(k / cell)).join()
+  for (let i = 0; i < hair.kind.length; i++) {
+    const p = hair.position.slice(3 * i, 3 * i + 3)
+    const k = key(...p)
+    grid.has(k) ? grid.get(k).push(p) : grid.set(k, [p])
+  }
+  const face = meshes.find((m) => m.type === 'face')
+  for (let i = 0; i < face.kind.length; i++) {
+    const p = face.position.slice(3 * i, 3 * i + 3)
+    let best = 1
+    for (const dx of [-cell, 0, cell])
+      for (const dy of [-cell, 0, cell])
+        for (const dz of [-cell, 0, cell])
+          for (const q of grid.get(key(p[0] + dx, p[1] + dy, p[2] + dz)) ?? [])
+            best = Math.min(best, Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]))
+    const t = Math.max(0, Math.min(1, (best - 0.006) / 0.02))
+    face.shade[i] *= 0.3 + 0.7 * t * t * (3 - 2 * t)
+  }
 }
 
 // Lumière du ciel reçue par chaque sommet : aisselles, entrejambe, dessous du
@@ -523,15 +555,25 @@ function join_(list) {
 // --- Distribution ----------------------------------------------------------
 const short = ['short02', 0, 1300],
   tail = ['ponytail01', 1, 1700],
-  swept = ['short04', 2, 1000]
+  swept = ['short04', 2, 1000],
+  cropped = ['short01', 3, 1500],
+  bob = ['bob01', 4, 1500],
+  long = ['long01', 5, 1500],
+  afro = ['afro01', 6, 1500]
 export const cast = {
   striped: { outfit: 'male_casualsuit03', cloth: 'm03', skin: 0, hair: short, age: 0.62, muscle: 0.45, weight: 0.42,
     extra: { 'cheek/l-cheek-volume-decr': 0.7, 'cheek/r-cheek-volume-decr': 0.7 } },
   suit: { outfit: 'male_elegantsuit01', cloth: 'suit', skin: 1, hair: null, age: 0.9, muscle: 0.4, weight: 0.68 },
   vest: { outfit: 'male_casualsuit05', cloth: 'm05', skin: 2, hair: null, race: 'african', age: 0.55, muscle: 0.6, weight: 0.5 },
-  woman: { outfit: 'female_casualsuit01', cloth: 'f01', skin: 3, hair: tail, female: 1, age: 0.55, muscle: 0.5, weight: 0.45 },
+  woman: { outfit: 'female_casualsuit01', cloth: 'f01', skin: 3, hair: bob, female: 1, age: 0.55, muscle: 0.5, weight: 0.45 },
   sport: { outfit: 'female_casualsuit01', cloth: 'sport', skin: 3, hair: tail, female: 1, age: 0.5, muscle: 0.7, weight: 0.35 },
   young: { outfit: 'male_casualsuit02', cloth: 'm02', skin: 4, hair: swept, race: 'asian', age: 0.5, muscle: 0.5, weight: 0.36 },
+  docker: { outfit: 'male_casualsuit01', cloth: 'hood', skin: 5, hair: cropped, age: 0.55, muscle: 0.7, weight: 0.6, clothBudget: 3500 },
+  teen: { outfit: 'male_casualsuit04', cloth: 'crew', skin: 2, hair: afro, race: 'african', age: 0.5, muscle: 0.35, weight: 0.3, clothBudget: 3200 },
+  father: { outfit: 'male_casualsuit06', cloth: 'tee', skin: 9, hair: null, race: 'african', age: 0.95, muscle: 0.4, weight: 0.95, clothBudget: 3200 },
+  clerk: { outfit: 'female_elegantsuit01', cloth: 'stripe', skin: 6, hair: bob, race: 'african', female: 1, age: 0.7, muscle: 0.45, weight: 0.6, clothBudget: 3500 },
+  elder: { outfit: 'toigo_dress_with_tiered_skirt', cloth: 'floral', skin: 7, hair: bob, female: 1, age: 0.97, muscle: 0.35, weight: 0.6, clothBudget: 3500 },
+  tourist: { outfit: 'female_casualsuit02', cloth: 'shorts', skin: 8, hair: long, race: 'asian', female: 1, age: 0.55, muscle: 0.5, weight: 0.4, clothBudget: 3200 },
   worker: { outfit: 'male_worksuit01', cloth: 'work', skin: 0, hair: null, age: 0.6, muscle: 0.95, weight: 0.85 },
   soldier: { outfit: 'male_casualsuit03', cloth: 'uniform', skin: 1, hair: null, age: 0.55, muscle: 0.8, weight: 0.5, grip: 0.95 },
 }

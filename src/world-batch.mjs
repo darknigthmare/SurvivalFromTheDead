@@ -1,4 +1,5 @@
 import { surfaceChannels } from './surface-channels.mjs'
+import { lacquer } from './city-detail.mjs'
 import { cityDetail } from './city-visibility.mjs'
 import * as T from 'three'
 import { bevelBox, bevelCylinder, bevelled, creaseNormals, detail, ROUND, simpleShadow, visibleEdge } from './smoothing.mjs'
@@ -36,6 +37,8 @@ export function batch(parent, textures, split = false) {
           }),
         })
         material.color.multiplyScalar(metal ? 1.54 : 1.22)
+      } else if (key === 'details' && options.map && detail.fine) {
+        material = lacquer(new T.MeshStandardMaterial({ ...options, roughness: 0.84 }))
       } else {
         material = new T.MeshLambertMaterial(options)
       }

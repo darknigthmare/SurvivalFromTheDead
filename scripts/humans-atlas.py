@@ -12,7 +12,7 @@ import numpy as np
 from PIL import Image, ImageFilter
 
 source, output = sys.argv[1], sys.argv[2]
-SIZE = (2048, 2048)
+SIZE = (2048, 4096)
 # x, y, largeur, hauteur : même tableau que `cells` dans scripts/bake-humans.mjs.
 skins = [
     "middleage_caucasian_male",
@@ -20,8 +20,13 @@ skins = [
     "young_african_male",
     "young_caucasian_female",
     "middleage_asian_male",
+    "young_caucasian_male",
+    "middleage_african_female",
+    "old_caucasian_female",
+    "middleage_asian_female",
+    "old_african_male",
 ]
-outfits = ["m03", "suit", "m05", "f01", "sport", "m02", "work", "uniform"]
+outfits = ["m03", "suit", "m05", "f01", "sport", "m02", "work", "uniform", "hood", "crew", "tee", "shorts", "stripe", "floral"]
 
 
 def image(name, mode="RGB"):
@@ -75,8 +80,8 @@ def pale(a):
     light = Image.fromarray(((a.min(2) > 0.72) * 255).astype(np.uint8))
     wide = np.asarray(light.filter(ImageFilter.BoxBlur(26)), np.float32) / 255 > 0.55
     # Les pointes claires entre deux patrons touchent le fond : elles en sont.
-    near = Image.fromarray((wide * 255).astype(np.uint8)).filter(ImageFilter.BoxBlur(40))
-    return wide | ((np.asarray(near, np.float32) > 2) & (a.min(2) > 0.6))
+    near = Image.fromarray((wide * 255).astype(np.uint8)).filter(ImageFilter.BoxBlur(56))
+    return wide | ((np.asarray(near, np.float32) > 2) & (a.min(2) > 0.5))
 
 
 def grime(a, seed, amount=0.3):
@@ -135,6 +140,37 @@ def garment(key):
         holes = np.zeros(a.shape[:2], bool)
         holes[840:, :1560] = np.abs(jeans - jeans[1000, 1560]).sum(2)[840:, :1560] < 0.03
         a = folds(a, "outfit_male_casualsuit02_normal.jpg")
+    elif key == "hood":
+        a = array(image("outfit_male_casualsuit01.jpg"))
+        holes = np.abs(a - a[2030, 1024]).sum(2) < 0.02
+        # Le haut bleu nuit devient un coton clair que le jeu teint.
+        cool = (a[..., 2] - a[..., 0] > 0.1) & ~holes
+        a[cool] = (a[cool].mean(1, keepdims=True) * 2.1 + 0.05).clip(0, 1)
+        a = folds(a, "outfit_male_casualsuit01_normal.jpg")
+    elif key in ("crew", "tee", "shorts"):
+        name = {"crew": "male_casualsuit04", "tee": "male_casualsuit06", "shorts": "female_casualsuit02"}[key]
+        a = array(image(f"outfit_{name}_solid.jpg"))
+        real = array(image(f"outfit_{name}.jpg"))
+        cut = 840
+        # Le logo de la poitrine laisse place au même tissu, pris dans le dos.
+        if key == "crew":
+            a[200:480, 1000:1290] = a[200:480, 250:540]
+        elif key == "shorts":
+            a[290:610, 1430:1790] = a[290:610, 380:740]
+        else:
+            a[:cut] = (0.8, 0.8, 0.78)
+        right = 1470 if key == "shorts" else 2048
+        a[cut:, :right] = real[cut:, :right]
+        holes = np.zeros(a.shape[:2], bool)
+        holes[cut:, :right] = np.abs(real - real[2044, 20]).sum(2)[cut:, :right] < 0.03
+        a = folds(a, f"outfit_{name}_normal.jpg")
+    elif key == "stripe":
+        a = array(image("outfit_female_elegantsuit01.jpg"))
+        a = folds(a, "outfit_female_elegantsuit01_normal.jpg")
+        holes = np.zeros(a.shape[:2], bool)
+    elif key == "floral":
+        a = array(image("outfit_toigo_dress_with_tiered_skirt.jpg")) * np.array([0.8, 0.76, 0.66])
+        holes = np.zeros(a.shape[:2], bool)
     elif key == "work":
         a = array(image("outfit_male_worksuit01.jpg"))
         holes = void(a)
@@ -175,25 +211,26 @@ for i, name in enumerate(skins):
     # La signature du bord droit ne fait pas partie de la peau.
     a[int(0.74 * n) :, int(0.965 * n) :] = a[10, 10]
     head = a[int(0.17 * n) : int(0.86 * n), int(0.62 * n) : int(0.997 * n)]
-    place(head, i * 408, 0, 400, 736)
-    place(a, i * 260, 740, 256, 256)
+    row = i // 5 * 2048
+    place(head, i % 5 * 408, row, 400, 736)
+    place(a, i % 5 * 260, row + 740, 256, 256)
 
 with ProcessPoolExecutor(4) as pool:
     for i, cloth in enumerate(pool.map(outfit, outfits)):
-        place(cloth, (i % 4) * 512, 1024 + (i // 4) * 512, 512, 512)
+        place(cloth, (i % 4) * 512, 1024 + i // 8 * 2048 + i % 8 // 4 * 512, 512, 512)
 
-x = 1300
-for name in ["hair_short02", "hair_ponytail01", "hair_short04"]:
+hairs = ["hair_short02", "hair_ponytail01", "hair_short04", "hair_short01", "hair_bob01", "hair_long01", "hair_afro01"]
+for i, name in enumerate(hairs):
+    x, y = (1300 + 188 * i, 740) if i < 3 else (1300 + 188 * (i - 3), 2788)
     im = image(name + ".png", "RGBA")
     a = array(im)
     color, alpha = a[..., :3], a[..., 3].copy()
     # Les signatures au bord des planches sortent de la texture.
     alpha[2000:] = 0
     alpha[:40, 1600:] = 0
-    place(bleed(color, alpha < 0.3), x, 740, 184, 184, np.clip(alpha * 1.35, 0, 1))
-    x += 188
+    place(bleed(color, alpha < 0.3), x, y, 184, 184, np.clip(alpha * 1.35, 0, 1))
 shoe = array(image("outfit_shoes02.jpg"))
-place(bleed(shoe, void(shoe)), x, 740, 184, 184)
+place(bleed(shoe, void(shoe)), 1864, 740, 184, 184)
 # Dents, gencive et blanc de l'œil : aplats légèrement tramés.
 for i, tone in enumerate([(0.74, 0.68, 0.53), (0.3, 0.08, 0.08), (0.66, 0.62, 0.56)]):
     atlas[940:990, 1310 + i * 60 : 1360 + i * 60, :3] = tone

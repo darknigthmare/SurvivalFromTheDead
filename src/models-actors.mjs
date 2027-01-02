@@ -28,7 +28,7 @@ import { finishes, fibreNormals } from './models-finish.mjs'
 import * as THREE from 'three'
 import { articulate, falloff, shadow } from './models-geometry.mjs'
 import { rig } from './models-body.mjs'
-import { bodyOf, dyeOf } from './models-human.mjs'
+import { bodyOf, looksOf } from './models-human.mjs'
 import { identities } from './models-fieldkit.mjs'
 import { surfaceMap } from './models-surface.mjs'
 
@@ -80,15 +80,18 @@ export function createActor(kind, variant = 0, weapon, airborne = false) {
     side: THREE.DoubleSide,
     shadowSide: THREE.BackSide,
   })
-  dressMaterial(distantMaterial, dyeOf(kind, serial, person))
+  // Même garde-robe et même maladie de près et de loin.
+  const looks = looksOf(kind, serial, person),
+    plague = { value: new THREE.Vector3() }
+  dressMaterial(distantMaterial, looks, plague)
   const [mesh, b] = articulate(rigs.get(near), material)
   mesh.castShadow = mesh.receiveShadow = true
   const actor = new THREE.Group()
   const human = kind === 'rival' || kind === 'player',
     fast = kind === 'runner' || kind === 'nocturnal' || kind === 'climber',
     brute = kind === 'brute'
-  const updateSkin = skinResponse(material, human, passenger, serial, kind)
-  dressMaterial(material, dyeOf(kind, serial, person))
+  const updateSkin = skinResponse(material, human, passenger, serial, kind, plague)
+  dressMaterial(material, looks, plague)
   const dents = brute || kind === 'armored' ? plateFinish(material) : null
   const size = brute ? 1.17 : fast ? 0.968 : 1
   const shade = shadow(1.37, 1.11)

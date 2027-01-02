@@ -14,13 +14,15 @@ const bodies = () =>
 export const matter = { nylon: 9, camo: 10, metal: 11, knit: 12, glass: 13 }
 
 const crowd = {
-  walker: ['striped', 'suit', 'vest', 'woman', 'young', 'worker', 'sport'],
-  passenger: ['suit', 'woman', 'young', 'vest', 'sport', 'striped'],
-  runner: ['sport', 'young'],
-  screamer: ['woman', 'striped'],
-  sleeper: ['striped', 'woman'],
-  nocturnal: ['vest', 'suit'],
-  climber: ['young', 'vest'],
+  walker: [
+    'striped', 'suit', 'clerk', 'vest', 'elder', 'docker', 'woman', 'father', 'young', 'tourist', 'worker', 'teen', 'sport',
+  ],
+  passenger: ['suit', 'woman', 'father', 'clerk', 'young', 'vest', 'tourist', 'docker', 'sport', 'elder', 'striped', 'teen'],
+  runner: ['sport', 'young', 'teen', 'tourist'],
+  screamer: ['woman', 'striped', 'clerk'],
+  sleeper: ['striped', 'woman', 'father'],
+  nocturnal: ['vest', 'suit', 'docker'],
+  climber: ['young', 'vest', 'docker'],
   brute: ['worker'],
   armored: ['soldier'],
   player: ['soldier'],
@@ -42,9 +44,27 @@ export function dyeOf(kind, serial, body) {
   if (kind === 'runner') return n & 1 ? 0xb9b27a : 0xc25a3c
   if (kind === 'nocturnal') return 0x5f6e74
   if (kind === 'climber') return 0x6d8ea0
-  if (body === 'suit' || body === 'worker') return 0xffffff
-  const list = ['woman', 'sport', 'young'].includes(body) ? dyes.plain : dyes.printed
+  if (['suit', 'worker', 'elder', 'clerk'].includes(body)) return 0xffffff
+  const list = ['woman', 'sport', 'young', 'docker', 'teen', 'father', 'tourist'].includes(body) ? dyes.plain : dyes.printed
   return list[(n * 3 + body.length) % list.length]
+}
+
+// Pantalons, chaussures et cheveux : une foule achète rarement le même jean.
+const wash = [0xffffff, 0x6e7078, 0xb89a72, 0x8a8f78, 0x9fb0c6, 0x5b4c42, 0xc9c0ae]
+const soles = [0xffffff, 0x4d4540, 0xa98a68, 0x6b6f74, 0xd9d4c8]
+const manes = [0xffffff, 0x6a5f58, 0xd8b98a, 0x9a8f88, 0x574a44]
+export function looksOf(kind, serial, body) {
+  const n = Math.abs(Math.trunc(serial)),
+    dye = dyeOf(kind, serial, body)
+  if (body === 'soldier') return { dye, trouser: 0xffffff, leather: 0xffffff, strand: 0xffffff }
+  const own = ['suit', 'sport', 'elder', 'clerk'].includes(body)
+  return {
+    dye,
+    trouser: own ? 0xffffff : wash[(n * 5 + body.length) % wash.length],
+    leather: body === 'suit' ? 0x3a322d : soles[(n * 2 + body.length) % soles.length],
+    // Cheveux blancs : la planche d'origine est noire, il faut l'éclaircir.
+    strand: body === 'elder' ? new T.Color(5.5, 5.3, 5) : manes[(n * 3 + body.length) % manes.length],
+  }
 }
 
 const sides = [-1, 1]
@@ -371,6 +391,9 @@ varying float vKind;
 varying vec3 restNormal;
 uniform sampler2D humanMap;
 uniform vec3 dye;
+uniform vec3 trouser;
+uniform vec3 leather;
+uniform vec3 strand;
 float body=0.;
 vec2 fine=vec2(0.);
 float weaveDepth=1.;
@@ -384,11 +407,19 @@ vec4 cloth;
 if(body<.5) cloth=texture2D(map,vMapUv);
 else if(body<8.5){
   cloth=texture2D(humanMap,vMapUv);
-  if(body==5.&&cloth.a<.42)discard;
+  if(body==5.){
+    // Mèches : le bord de la coiffure se défait au lieu de trancher net.
+    float lock=fract(sin(dot(floor(restPosition.xz*vec2(900.,500.)),vec2(12.99,78.23)))*43758.5);
+    if(cloth.a<.34+.34*lock)discard;
+    cloth.rgb*=strand;
+  }
   bool flesh=body==3.||body==4.;
   fine=flesh?tileUv(vMapUv*48.,vec2(2.,0.)):tileUv(vMapUv*104.,body==2.?vec2(1.,1.):vec2(0.,1.));
   weaveDepth=flesh?.55:body==1.||body==2.?.8:body==7.?.4:0.;
   if(body==1.)cloth.rgb*=dye;
+  // Le bleu d'origine cède la place à la teinture choisie.
+  if(body==2.)cloth.rgb=mix(vec3(dot(cloth.rgb,vec3(.3,.59,.11))),cloth.rgb,min(trouser.r,min(trouser.g,trouser.b))>.99?1.:.28)*trouser*(trouser.r>.99&&trouser.b>.99?1.:1.45);
+  if(body==7.)cloth.rgb*=leather;
 }else{
   vec3 axis=abs(restNormal);
   vec2 flat_=axis.x>max(axis.y,axis.z)?restPosition.zy:axis.y>axis.z?restPosition.xz:restPosition.xy;

@@ -2,6 +2,7 @@ import { optics, reflections } from './models-optics.mjs'
 import { limbBit } from './combat-limbs.mjs'
 import { Color, ShaderChunk, Vector2, Vector4 } from 'three'
 import { humanMap, wardrobe } from './models-human.mjs'
+import { decayBody, decayHead, grimeMap } from './models-decay.mjs'
 import { pulse, ramp } from './models-motion.mjs'
 
 const sides = [-1, 1]
@@ -13,21 +14,22 @@ const chunk = (name, from, ...swaps) =>
 const detail = {
   '#include <roughnessmap_fragment>': chunk('roughnessmap_fragment', 'vRoughnessMapUv'),
   '#include <aomap_fragment>': chunk('aomap_fragment', 'vAoMapUv'),
-  '#include <normal_fragment_begin>': chunk('normal_fragment_begin', 'vNormalMapUv'),
+  '#include <normal_fragment_begin>':
+    chunk('normal_fragment_begin', 'vNormalMapUv'),
   '#include <normal_fragment_maps>': chunk('normal_fragment_maps', 'vNormalMapUv', [
     'mapN.xy *= normalScale;',
     'mapN.xy *= normalScale*weaveDepth;',
   ]),
 }
-export function dressMaterial(material, dye) {
-  const map = { value: null },
-    tone = { value: new Color(dye) }
+export function dressMaterial(material, looks, plague) {
+  const map = { value: null }
+  const tones = Object.fromEntries(Object.entries(looks).map(([k, c]) => [k, { value: new Color(c) }]))
   const before = material.onBeforeCompile
   material.onBeforeCompile = (shader) => {
     before?.call(material, shader)
     map.value = humanMap()
     shader.uniforms.humanMap = map
-    shader.uniforms.dye = tone
+    Object.assign(shader.uniforms, tones, { plague, grime: { value: grimeMap() } })
     const rest = shader.vertexShader.includes('restPosition')
     shader.vertexShader =
       (rest ? '' : 'varying vec3 restPosition;\n') +
@@ -39,14 +41,21 @@ export function dressMaterial(material, dye) {
     shader.fragmentShader =
       (rest ? '' : 'varying vec3 restPosition;\n') +
       wardrobe.fragment +
-      shader.fragmentShader.replace('#include <map_fragment>', wardrobe.map)
+      decayHead +
+      shader.fragmentShader.replace('#include <map_fragment>', wardrobe.map + decayBody)
     for (const [name, text] of Object.entries(detail))
       shader.fragmentShader = shader.fragmentShader.replace(name, text)
+    // Le sang frais luit, la peau sèche non. Le modèle lointain n'a pas de rugosité.
+    if (material.isMeshStandardMaterial)
+      shader.fragmentShader = shader.fragmentShader.replace(
+        '#include <emissivemap_fragment>',
+        'roughnessFactor=mix(roughnessFactor+drySkin*.3,.33,soaked);\n#include <emissivemap_fragment>',
+      )
     // À contre-jour, la rue renvoie un peu de lumière vers la caméra. Ce
     // retour suit la lumière ambiante : il s'éteint avec elle, la nuit.
     shader.fragmentShader = shader.fragmentShader.replace(
       '#include <opaque_fragment>',
-      `outgoingLight+=reflectedLight.indirectDiffuse*(.25+.75*clamp(normal.z,0.,1.))*(body==3.||body==4.?.95:.5);
+      `outgoingLight+=reflectedLight.indirectDiffuse*(.25+.75*clamp(normal.z,0.,1.))*(body==3.||body==4.?1.5:1.05);
       #include <opaque_fragment>`,
     )
   }
@@ -76,7 +85,7 @@ export function expression(b, time, seed, strain, hurt, alarm, breath, sleep) {
 // Localized discolouration and skin sheen. Bind-space coordinates follow
 // deformation of the wounded region. No decals, screen-space masks or
 // per-frame changes to the shared geometry are needed.
-export function skinResponse(material, human, passenger = false, serial = 0, kind) {
+export function skinResponse(material, human, passenger, serial, kind, plague) {
   const gaze = new Vector4(0, 0, 0, passenger ? 1 : 0)
   const stain = new Vector4(0, 0, 0, 0)
   const complexion = human ? 0 : 1
@@ -107,11 +116,12 @@ export function skinResponse(material, human, passenger = false, serial = 0, kin
       if(torn.x+torn.y>0. && tissue.z<-.031 && tissue.z>-.293 && tissue.y<1.46 && abs(tissue.x)<.204){
         float r=min(torn.x>.5?length((tissue.xy-vec2(-.014,1.074))/vec2(.132,.101)):3.,
                     torn.y>.5?length((tissue.xy-vec2(.055,1.30))/vec2(.102,.116)):3.);
-        r+=.051*sin(275.*tissue.x)*sin(301.*tissue.y)+.034*cos(421.*tissue.y+114.*tissue.z);
+        vec4 rag=texture2D(grime,tissue.xy*6.);
+        r+=.62*(rag.r-.5)+.3*(rag.g-.5);
         if(r<.89)discard;
-        float rim=1.-smoothstep(.88,1.39,r);
-        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.11,.009,.006)*(1.+thread),rim);
-        roughnessFactor=mix(roughnessFactor,.38,rim);
+        float rim=1.-smoothstep(1.02,1.52,r);
+        diffuseColor.rgb=mix(diffuseColor.rgb,clotted(1.-smoothstep(.9,1.15,r),rag.g),rim*.95);
+        roughnessFactor=mix(roughnessFactor,.4,rim);
       }
       float faceZone=body==4.?exposedFace*smoothstep(1.48,1.54,tissue.y)*(1.-smoothstep(1.671,1.71,tissue.y))
         *(1.-smoothstep(-.116,-.057,tissue.z)):0.;
@@ -121,12 +131,12 @@ export function skinResponse(material, human, passenger = false, serial = 0, kin
       ${optics}
       if(contactMark.w>.001){
         vec3 delta=(tissue-contactMark.xyz)*vec3(1.,.8,.557);
-        float fibrous=sin(tissue.y*163.+sin(tissue.x*219.))*sin(tissue.x*74.+tissue.z*115.);
-        float d=length(delta)+.011*fibrous;
+        vec4 blot=texture2D(grime,tissue.xy*4.7+tissue.z*2.);
+        float d=length(delta)+.07*(blot.r-.5)+.03*(blot.g-.5);
         float bruise=(1.-smoothstep(.035,.124,d))*contactMark.w;
         float fresh=(1.-smoothstep(.012,.049,d))*contactMark.w;
         diffuseColor.rgb*=mix(vec3(1.),vec3(.601,.199,.19),bruise);
-        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.085,.009,.006),fresh*.88);
+        diffuseColor.rgb=mix(diffuseColor.rgb,clotted(1.,blot.g),fresh*.92);
         roughnessFactor=mix(roughnessFactor,.372,fresh);
       }`,
         )
@@ -159,7 +169,8 @@ export function skinResponse(material, human, passenger = false, serial = 0, kin
     gore = true,
   ) => {
     torn.value.set(gore && exposed & 32 ? 1 : 0, gore && exposed & 64 ? 1 : 0)
-    decay.value = gore && ((!human && !passenger) || disease > 0) ? skinSeed : 0
+    decay.value = (!human && !passenger) || disease > 0 ? skinSeed : 0
+    plague.value.set(skinSeed, human || passenger ? disease : 1, gore ? 1 : 0)
     if (passenger) {
       gaze.w = 1 - disease
     }

@@ -406,7 +406,7 @@ test('Vitrine du port · trébuchement après franchissement réel et reprise, j
 
 test('Visage · peur au voisinage d’un infecté, orientation des yeux, respiration et indépendance des morphologies', () => {
   const a = createActor('passenger', 1),
-    b = createActor('passenger', 7)
+    b = createActor('passenger', 13)
   const near = (actor) => actor.children[0].getObjectForDistance(1)
   assert.ok(near(a).geometry === near(b).geometry, 'deux passagers du même corps partagent leurs tampons')
   const head = (actor) => actor.getObjectByName('head')

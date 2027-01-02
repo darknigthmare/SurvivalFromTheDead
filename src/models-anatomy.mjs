@@ -50,7 +50,7 @@ tissue.onBeforeCompile = (shader) => {
  float inner=1.-smoothstep(-.046,.007,opening.z);
  float dark=smoothstep(.35,.76,stain*.44+dried*.47+grain*.19);
  vec3 tint=mix(vec3(.94,.89,.83),vec3(.30,.055,.083),dark);
- diffuseColor.rgb*=tint*(.42+.75*inner)*(.72+grain*.51);
+ diffuseColor.rgb*=tint*vec3(.72,.58,.56)*(.42+.75*inner)*(.72+grain*.51);
  roughnessFactor=clamp(.238+.18*stain+.23*grain+.087*dark,.19,.64);
  `,
     )
@@ -102,12 +102,13 @@ function wound(bit) {
       z = 0.01 * Math.cos(9 * t) + 0.2 * x * x
     border.push([x, y, z])
     if (i % 3 === 1) {
-      const tear = [x * 1.14, y * 1.09, z - 0.012]
-      tube([[x * 0.85, y * 0.88, z], [x, y, z - 0.011], tear], 0.0023, 0x732422)
+      // Lambeaux qui débordent sur l'étoffe, de longueur inégale.
+      const far = 1.06 + 0.16 * Math.abs(Math.sin(5.1 * i))
+      tube([[x * 0.82, y * 0.84, z - 0.006], [x, y, z - 0.012], [x * far, y * far - 0.01, z - 0.004]], 0.0036, 0x4f1715)
     }
-    if (i % 5 === 1) ball(x, y, z, 0.013, 0.008, 0.014, i % 3 ? 0xba7656 : 0x9e4b47)
+    if (i % 5 === 1) ball(x, y, z, 0.01, 0.006, 0.008, i % 3 ? 0x9a5c42 : 0x6e2f2c)
   }
-  tube(border, 0.015, 0x812d29, true)
+  tube(border, 0.0075, 0x4a1513, true)
   tube(
     border.map(([x, y, z]) => [0.88 * x, 0.88 * y, z - 0.004]),
     0.006,
@@ -259,7 +260,7 @@ function wound(bit) {
   return surface
 }
 const zones = [32, 64]
-const patterns = [0, 32, 64, 96, 0, 32, 0, 64]
+const patterns = [0, 32, 0, 96, 0, 0, 64, 0]
 export function anatomy(b, serial, weathered) {
   const shown = {}
   return (opened, nearby, gore, dead, time, speed) => {
