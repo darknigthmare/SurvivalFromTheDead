@@ -30,7 +30,8 @@ Selon le meuble et l’objet, une place sur six à une sur deux environ est garn
 ## Apparence
 
 - **Rayons** : conserves, flacons, bouteilles, paquets et cartons à l’échelle remplacent les blocs arrondis des magasins et de Manhattan. Les étagères des appartements portent des cartons à arêtes franches et des caisses sanglées.
-- **Deux-roues et engins** : intégration en cours.
+- **Deux-roues et engins** : motos, scooters, vélos, side-car, triporteur, quad et treize engins de chantier ou agricoles sont reconstruits : cadre, moteur, fourche, rayons, chaîne, câbles, chenilles, vérins, godets à dents. Cotes inchangées, sans marque.
+- **Vitres minces** : teinte lisse avec l’anticrénelage, à la place d’une grille de points.
 
 ## Défauts anciens corrigés
 
@@ -40,11 +41,11 @@ Selon le meuble et l’objet, une place sur six à une sur deux environ est garn
 
 ## Poids
 
-Les quatre textures d’asphalte et de tissu passent de JPEG à WebP, de 2,33 à 1,26 Mo, avec un écart moyen de 2 à 6 niveaux sur 255 par canal. Le fichier du jeu passe de 24,27 à 22,85 Mo (10,14 Mo compressé).
+Les quatre textures d’asphalte et de tissu passent de JPEG à WebP, de 2,33 à 1,26 Mo, avec un écart moyen de 2 à 6 niveaux sur 255 par canal. Le fichier du jeu passe de 24,27 à 22,92 Mo (10,17 Mo compressé), deux-roues compris.
 
 ## Mesures
 
-982 essais automatisés passent. Un essai pose un survivant devant chaque objet tiré et vérifie qu’il peut le prendre. Une mesure dans le rendu compare chaque place à la surface dessinée dessous : au plus 3,5 cm d’écart dans les lieux du tableau.
+986 essais automatisés passent. Un essai pose un survivant devant chaque objet tiré et vérifie qu’il peut le prendre. Une mesure dans le rendu compare chaque place à la surface dessinée dessous : au plus 3,5 cm d’écart dans les lieux du tableau.
 
 | Piste, 40 parties par ligne | 0.24 | 0.25 |
 | --- | ---: | ---: |
@@ -58,6 +59,9 @@ Ce sont des sorties réussies par un robot. Un écart d’une ou deux parties su
 
 ## Limites
 
+- Les deux-roues comptent 5 500 à 11 200 triangles de près, jusqu’à 15 400 pour le side-car et le triporteur. Le coût sur une vraie carte graphique n’est pas mesuré.
+- Sans anticrénelage, les vitres minces gardent un grain visible.
+- Tuk-tuks, voiturettes et buggy gardent leur ancienne carrosserie, encore simple.
 - Prototype : ni carte graphique physique, ni vrais joueurs, ni écoute des sons.
 - Paris, Tokyo et les Alpes n’ont que les scènes posées contre les murs, sans butin sur le mobilier. Seule New York a des magasins.
 - L’affichage du butin des intérieurs à plusieurs n’a pas été contrôlé dans deux navigateurs.
