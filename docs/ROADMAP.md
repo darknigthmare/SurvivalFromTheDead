@@ -1,6 +1,25 @@
 # Feuille de route et critères de validation
 
-## Dix priorités après Massilia 0.25
+## Dix priorités après Massilia 0.26
+
+[État de la livraison](MASSILIA26.md) · [Bible](GAME_BIBLE.md)
+
+La 0.26 a livré les points 5, 6 et 7 de la liste de la 0.25, en solo seulement pour la conduite.
+
+| N° | Amélioration proposée | Essai décisif |
+| --- | --- | --- |
+| 1 | Mesurer le rendu sur de vraies machines | Comparer le 95e centile du temps d’image en Haute sur trois GPU, 0.25 contre 0.26. |
+| 2 | Observer de vrais joueurs sur les pistes | Dix débutants, sans aide. Noter la première sortie choisie, la durée et la cause de la mort. |
+| 3 | Éprouver le service distant | Tenir 45 minutes sur deux hôtes WSS avec de vrais joueurs. |
+| 4 | Ouvrir une cinquième ville de Terre hors d’Europe | Données sous licence, puis les mêmes règles avec un parc et des enseignes propres à la région. |
+| 5 | Conduire les véhicules stationnés | Portes, clés et essence, sans gêner les hordes ni la sauvegarde. |
+| 6 | Partager la conduite de la Terre à plusieurs | Deux joueurs dans la fourgonnette, même position dans deux navigateurs. |
+| 7 | Ouvrir des étages | Escalier, palier et un logement par immeuble choisi, accès vérifié. |
+| 8 | Mesurer la Survie extrême au banc | 200 parties par piste, puis l’effet du butin sur la durée. |
+| 9 | Régler corps à corps et pistolets-mitrailleurs | Deux écarts visibles au banc, confirmés par dix joueurs. |
+| 10 | Filmer des gestes de référence autorisés | Comparer marche, saisie et chute aux prises, avec accords de diffusion conservés. |
+
+## Historique des dix priorités après Massilia 0.25
 
 [État de la livraison](MASSILIA25.md) · [Bible](GAME_BIBLE.md)
 

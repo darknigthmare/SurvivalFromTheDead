@@ -4,7 +4,7 @@
 
 Un éclat blanc signale un objet à prendre avec **E**. Armes, accessoires, soins, vivres, matériaux et outils se trouvent dans neuf scènes posées contre les murs. Un établi s’ouvre avec la même touche. Les [notes de la 0.24](MASSILIA24.md) détaillent les trouvailles et les recettes.
 
-Les scènes arrêtent le joueur, qui les contourne par le flanc. Dans les appartements, le métro, le bunker, les magasins de New York et les bâtiments de Manhattan, le butin se pose sur les meubles. Les [notes de la 0.25](MASSILIA25.md) donnent les lieux.
+Les scènes arrêtent le joueur, qui les contourne par le flanc. Dans les appartements, le métro, le bunker, les bâtiments de Manhattan, les refuges des Alpes et les pièces de la Terre 1:1, le butin se pose sur les meubles. Les scènes arrêtent aussi les balles. Les notes de la [0.25](MASSILIA25.md) et de la [0.26](MASSILIA26.md) donnent les lieux.
 
 ## Vider une caisse ou partager le butin
 
