@@ -1,4 +1,4 @@
-import {MAP,cast,move} from './raycast.mjs';import {createWeapon,fire,reload,updateWeapon} from './combat.mjs';
+import {MAP,cast,move} from './raycast.mjs';import {createWeapon,fire,reload,updateWeapon} from '../combat.mjs';
 const canvas=document.querySelector('#world'),ctx=canvas.getContext('2d'),status=document.querySelector('#status'),keys=new Set();let p,zombies,w,clock,last=0,phase,loot,stash=0;try{stash=Number(localStorage.getItem('sftd-fps-stash'))||0}catch{}
 function reset(){p={x:1.5,y:1.5,a:0,hp:100};zombies=[{x:8.5,y:1.5,hp:50},{x:5.5,y:4.5,hp:50},{x:9.5,y:8.5,hp:50}];w=createWeapon();clock=0;phase='ground';loot=0}
 reset();const exit={x:10.5,y:8.5};const angleDiff=(a,b)=>Math.atan2(Math.sin(a-b),Math.cos(a-b));

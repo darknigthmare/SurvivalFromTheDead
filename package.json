@@ -35,6 +35,8 @@
     "smoke:audio": "node scripts/sound-smoke.mjs",
     "serve:coop": "node scripts/serve.mjs",
     "build": "vite build",
+    "weight": "node scripts/weight.mjs",
+    "balance": "node scripts/balance.mjs",
     "build:coop": "npm run build:web && node scripts/pack-coop.mjs",
     "build:bench": "node scripts/bench-build.mjs",
     "build:web": "vite build --mode web",

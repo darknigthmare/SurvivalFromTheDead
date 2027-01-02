@@ -1,6 +1,6 @@
-import {createFlight,advanceFlight} from './aircraft.mjs';
+import {createFlight,advanceFlight} from '../aircraft.mjs';
 import {createExit,tickExit} from './extraction.mjs';
-import {advanceInfection} from './infection.mjs';
+import {advanceInfection} from '../infection.mjs';
 const canvas=document.querySelector('#world'),ctx=canvas.getContext('2d'),status=document.querySelector('#status'),keys=new Set();
 let phase='ready',flight,exit,p,zombies,loot,clock=0,stash=0,last=0,shot=0,extracting=false;
 try{stash=Number(localStorage.getItem('sftd-stash'))||0}catch{}

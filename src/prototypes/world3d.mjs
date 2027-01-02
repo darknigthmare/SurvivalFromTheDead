@@ -1,12 +1,12 @@
-import {createBag,weight,value,catalog} from './scavenger-inventory.mjs';
-import {createRaid,makeCrate,empty,describe,takeLoot,supplyAmmo,heal,recoverCorpse,loadStash,saveStash,stashValue,settleRaid,prepareLoadout} from './scavenger-raid.mjs';
+import {createBag,weight,value,catalog} from '../scavenger-inventory.mjs';
+import {createRaid,makeCrate,empty,describe,takeLoot,supplyAmmo,heal,recoverCorpse,loadStash,saveStash,stashValue,settleRaid,prepareLoadout} from '../scavenger-raid.mjs';
 import {chooseIntent,moveIntent} from './bot-intent.mjs';
 import {createBot,tickBot,hurtBot} from './survivor-bots.mjs';import {resolveVictory} from './victory.mjs';
 import {createEvacNetwork,defaultSites,availableSites,updateEvac} from './evac-director.mjs';
 import {createFront,sectorAt,migrate,materialize,retire,kill,census} from './horde-front.mjs';
 import {spatialIndex,steer} from './horde-spatial.mjs';import {simulationTier,tierInterval} from './lod-policy.mjs';
 import * as T from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
-import {createFlight,advanceFlight} from './aircraft.mjs';import {createDescent,descend} from './parachute.mjs';import {createWeapon,fire,reload,updateWeapon} from './combat.mjs';import {advanceInfection} from './infection.mjs';import {createExit,tickExit} from './extraction.mjs';
+import {createFlight,advanceFlight} from '../aircraft.mjs';import {createDescent,descend} from './parachute.mjs';import {createWeapon,fire,reload,updateWeapon} from '../combat.mjs';import {advanceInfection} from '../infection.mjs';import {createExit,tickExit} from './extraction.mjs';
 const $=id=>document.getElementById(id),host=$('scene'),scene=new T.Scene(),camera=new T.PerspectiveCamera(70,1,.1,1500),renderer=new T.WebGLRenderer({antialias:true});host.appendChild(renderer.domElement);renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.shadowMap.enabled=true;scene.background=new T.Color(0x78898b);scene.fog=new T.FogExp2(0x78898b,.012);scene.add(new T.HemisphereLight(0xc9dce6,0x514b3c,2));const sun=new T.DirectionalLight(0xffe6bf,2);sun.position.set(30,60,20);scene.add(sun);
 const material=(color)=>new T.MeshStandardMaterial({color,roughness:.85});const ground=new T.Mesh(new T.PlaneGeometry(200,200),material(0x53594d));ground.rotation.x=-Math.PI/2;scene.add(ground);
 const buildings=[],zombies=[],supplies=[],bots=[],keys=new Set();function box(w,h,d,x,y,z,color,parent=scene){const m=new T.Mesh(new T.BoxGeometry(w,h,d),material(color));m.position.set(x,y,z);parent.add(m);return m}
