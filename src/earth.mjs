@@ -8,7 +8,9 @@ import { spawn, safeSpawn } from './sim-actors.mjs'
 import { placeCrate } from './sim-supplies.mjs'
 import { loot } from './match.mjs'
 import { initTrail, followTrail, trailTarget } from './earth-trail.mjs'
-import { boardRide, placeRides } from './earth-rides.mjs'
+import { boardRide, placeRides, takeCar } from './earth-rides.mjs'
+import { tier } from './earth-lofts.mjs'
+import { useLot } from './earth-garage.mjs'
 import { attachCycle, bikeUse, updateLocks } from './earth-cycle.mjs'
 import { saveTrail } from './earth-save.mjs'
 import { datum } from './earth-altitude.mjs'
@@ -30,6 +32,7 @@ export function flyEarth(g) {
   g.earth = { id, night: g.earthNight, posts: earthPosts(map), recovered: [], activated: false }
   g.vehicles = []
   g.destructibles = []
+  useLot(g)
   Object.assign(g.player, map.street(0, 69))
 }
 const say = (g, text) => g.events.push({ type: 'radio', text })
@@ -176,6 +179,8 @@ export function stepEarth(g, input, dt, pickup, distraction) {
     } else if ((g.extraction.progress += dt / 8) >= 1 - 1e-8) return 'extracted'
     return
   }
+  // À l'étage, rien de la rue n'est à portée de main.
+  if (p.loft && tier(g.baseSpace, p) > 0) return
   if (q.trail && followTrail(g, input, intercept)) return
   if (q.bike?.mounted) return void bikeUse(g, input)
   const station = q.posts.find((v) => !q.recovered.includes(v.code) && reach(v, v.code === 'X' ? 5 : 3))
@@ -232,7 +237,9 @@ export function stepEarth(g, input, dt, pickup, distraction) {
     return
   }
   const crate = g.crates.find((c) => reach(c, 2.4))
-  if (!crate && boardRide(g, input)) return
+  // Le coffre derrière la caisse d'abord, la portière ensuite.
+  if (!crate && !q.wiring && bootUse(g, input)) return
+  if (!crate && !q.wiring && boardRide(g, input)) return
   if (!crate && bikeUse(g, input)) {
     if (q.bike.mounted) saveTrail(g)
     return
@@ -240,5 +247,5 @@ export function stepEarth(g, input, dt, pickup, distraction) {
   if (crate) {
     if (input.use) pickup(g, crate)
     else g.prompt = { action: 'use', text: 'Récupérer le lot' }
-  } else if (!bootUse(g, input) && !relayUse(g,input))cityUse(g,input)
+  } else if (!takeCar(g, input) && !relayUse(g,input))cityUse(g,input)
 }

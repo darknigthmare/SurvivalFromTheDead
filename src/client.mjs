@@ -1,3 +1,4 @@
+import { floorUnder } from './earth-lofts.mjs'
 import { activeCases, caseFor } from './aster-record.mjs'
 import { cityBirds } from './earth-flight-art.mjs'
 import {armPose, displaySlots} from './grasp.mjs'
@@ -626,8 +627,8 @@ export class GameClient {
               ? (body.jumpHeight ?? 0)
               : g.phase === 'alps'
                 ? Math.max(0, body.y - alpineGround(body.z))
-                : g.phase === 'earth' && g.baseSpace.ground
-                  ? Math.max(0, body.y - g.baseSpace.ground(body.x, body.z))
+                : g.phase === 'earth' && (g.baseSpace.ground || body.loft)
+                  ? Math.max(0, body.y - floorUnder(g, body.x, body.z, body.y))
                   : body.y,
       })
     }

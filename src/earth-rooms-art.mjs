@@ -1,6 +1,8 @@
 import { stockShelf } from './shelf-goods.mjs'
 import { sign } from './paris-street.mjs'
 import { programs, signOf, tongues, exits } from './earth-program.mjs'
+import { loftFront, masonry } from './earth-lofts-art.mjs'
+import { homeware } from './loft-furniture.mjs'
 import { rearShop } from './earth-shops-art.mjs'
 
 // Rez-de-chaussée générés : enveloppe, devanture selon l'usage, puis chaque
@@ -397,10 +399,11 @@ const pieces = {
       }
   },
 }
+Object.assign(pieces, homeware)
 const shade = (c, k) => (Math.round(((c >> 16) & 255) * k) << 16) | (Math.round(((c >> 8) & 255) * k) << 8) | Math.round((c & 255) * k)
 
 // Le pan de façade ouvert : `w` est sa largeur, `h` l'altitude de l'égout.
-export function openRoom(root, b, room, w, h, yaw, tint, economy, city) {
+export function openRoom(root, b, room, w, h, yaw, tint, economy, city, lofts) {
   const { x, z, local, width, depth, fixtures, kind, y: lift = 0 } = room
   const use = programs[room.program],
     { accent, front } = use
@@ -415,7 +418,8 @@ export function openRoom(root, b, room, w, h, yaw, tint, economy, city) {
 
   // Étages au-dessus du plafond, à la teinte du bâtiment.
   const top = lift + 3.45
-  if (h > top + 0.05) b.wall(x, (h + top) / 2, z, w, h - top, yaw, tint, 'facade', Math.max(1, w / 7), Math.max(1, (h - top) / 6))
+  if (lofts) loftFront(b, room, lofts, w, h, yaw, tint, city)
+  else if (h > top + 0.05) b.wall(x, (h + top) / 2, z, w, h - top, yaw, tint, 'facade', Math.max(1, w / 7), Math.max(1, (h - top) / 6))
   // Soubassement : la dalle descend jusqu'au trottoir en pente.
   if (room.y !== undefined) {
     box(0, -0.75, 0.1, w, 1.5, 0.34, 0x8b8276, 'rough')
@@ -425,6 +429,7 @@ export function openRoom(root, b, room, w, h, yaw, tint, economy, city) {
     base = looks[use.id][2] ?? shade(accent, 1)
   for (const s of [-1, 1]) {
     box((s * (w + 2 * jamb)) / 4, 1.73, 0, (w - 2 * jamb) / 2, 3.46, 0.22, front === 'porche' ? tint : paint, 'rough')
+    if (front === 'porche') masonry(b, room, (s * (w + 2 * jamb)) / 4, lift + 1.73, -0.114, (w - 2 * jamb) / 2, 3.46, yaw, tint)
     box(s * jamb, 1.27, -0.12, 0.12, 2.54, 0.18, front === 'porche' ? 0x8f8676 : steel, front === 'porche' ? '' : 'steel')
     box(s * (width / 2 + 0.08), 1.61, depth / 2, 0.33, 3.25, depth, paint)
     // Soubassement peint, cimaise et plinthe ; au revers de la façade aussi.
@@ -433,6 +438,7 @@ export function openRoom(root, b, room, w, h, yaw, tint, economy, city) {
     box(s * (width / 2 - 0.1), 0.06, depth / 2, 0.06, 0.12, depth, shade(base, 0.5))
     box(s * (width / 2 - 0.1), 3.14, depth / 2, 0.05, 0.07, depth, shade(paint, 0.86))
     box((s * (width / 2 + jamb)) / 2, 1.6, 0.125, width / 2 - jamb, 3.2, 0.03, paint)
+    if (lofts && s === lofts.stair.side && width / 2 - 1.2 < 1.6) continue
     box(s * 1.45, 3.1, depth / 2, 0.19, 0.06, Math.min(2.4, depth * 0.35), 0xffe6af, 'lit')
     box(s * 1.45, 3.145, depth / 2, 0.25, 0.04, Math.min(2.5, depth * 0.37), 0x55595a)
   }
@@ -516,10 +522,16 @@ export function openRoom(root, b, room, w, h, yaw, tint, economy, city) {
   }
   floor(0, 0, width, depth, tiles)
   box(0, 0.034, 0, 2 * jamb, 0.068, 0.107, 0x69716a, 'steel')
-  box(0, 3.33, depth / 2, width, 0.27, depth, 0xc9c6bb)
+  if (lofts) {
+    // Trémie de l'escalier : le plafond s'ouvre à ses cotes exactes.
+    const { stair: t } = lofts, cut = t.u - t.side * (t.hw + 0.03), far = (-t.side * width) / 2
+    box((cut + far) / 2, 3.33, depth / 2, Math.abs(cut - far), 0.27, depth, 0xc9c6bb)
+    box(t.u, 3.33, t.from / 2, 2 * t.hw + 0.14, 0.27, t.from, 0xc9c6bb)
+    box(t.u, 3.33, (t.to + depth) / 2, 2 * t.hw + 0.14, 0.27, depth - t.to, 0xc9c6bb)
+  } else box(0, 3.33, depth / 2, width, 0.27, depth, 0xc9c6bb)
   // Masse du plancher haut : sans elle, le soleil rasant filtre par l'angle.
   const mass = Math.min(1.6, h - top - 0.15)
-  if (mass > 0.1) box(0, 3.45 + mass / 2, depth / 2 + 0.1, width + 0.15, mass, depth, 0x6b665e)
+  if (!lofts && mass > 0.1) box(0, 3.45 + mass / 2, depth / 2 + 0.1, width + 0.15, mass, depth, 0x6b665e)
   if (room.rear) rearShop(root, room, (u, y, d, W, H, D, color, key) => box(u, y, d, W, H, D, color, key), floor, accent, yaw, economy, tongues[city])
   else {
     box(0, 1.6, depth + 0.13, width + 0.4, 3.2, 0.44, paint)
@@ -543,27 +555,41 @@ export function openRoom(root, b, room, w, h, yaw, tint, economy, city) {
     // Désordre du départ : papiers, éclats et une trace de pas au sol.
     for (let k = 0; k < 9; k++) box((rand() - 0.5) * (width - 1), 0.075, 0.6 + rand() * (depth - 1.2), 0.21, 0.003, 0.297, k % 3 ? 0xe2ddca : 0xb9a06a, '', rand() * 3)
   }
-  for (const [u, d, A0, C, H, name] of fixtures) {
-    const dir = -Math.sign(u) || 1
+  outfit({ b, local, base: lift + 0.07, yaw, fixtures, kind, accent, n, rand, economy, skip: lofts && stairless })
+}
+const stairless = new Set(['escalier'])
+// Pose chaque meuble d'un plan. `base` est l'altitude du sol fini ; un étage
+// passe le sien, avec ses cotes ramenées à la pièce.
+export function outfit({ b, local, base, yaw, fixtures, kind, accent, n, rand, economy, skip }) {
+  const box = (u, y, d, W, H, D, color, key = '', turn = 0, tilt = 0, roll = 0) => {
+    const p = local(u, d)
+    b.box(p.x, y, p.z, W, H, D, color, yaw + turn, tilt, roll, key)
+  }
+  for (const [u, d, A0, C, H, name, way] of fixtures) {
+    const dir = way ?? (-Math.sign(u) || 1)
     const at = (a, c) => local(u + dir * a, d + c)
     const neighbour = fixtures.find((f) => f[5] === 'table' && Math.abs(f[0] - u) < 0.1 && Math.abs(f[1] - d) < 1)
     const o = {
       A: A0, C, H, n: n + Math.round(d * 7), kind, accent, rand, shade,
       toward: neighbour ? Math.sign(d - neighbour[1]) : 1,
       // La tôle nervurée ne convient qu'aux pièces fines ; un panneau reste lisse.
-      part: (a, y, c, W, hh, D, color, key = '', turn = 0, tilt = 0, roll = 0) => box(u + dir * a, 0.07 + y, d + c, W, hh, D, color, key === 'steel' && [W, hh, D].filter((v) => v > 0.2).length > 1 ? '' : key, turn * dir, roll, tilt * dir),
-      lit: (a, y, c, W, hh, D, color) => box(u + dir * a, 0.07 + y, d + c, W, hh, D, color, 'lit'),
+      part: (a, y, c, W, hh, D, color, key = '', turn = 0, tilt = 0, roll = 0) => box(u + dir * a, base + y, d + c, W, hh, D, color, key === 'steel' && [W, hh, D].filter((v) => v > 0.2).length > 1 ? '' : key, turn * dir, roll, tilt * dir),
+      lit: (a, y, c, W, hh, D, color) => box(u + dir * a, base + y, d + c, W, hh, D, color, 'lit'),
       pipe(a, y, c, W, hh, color, key = '') {
         const p = at(a, c)
-        b.pipe(p.x, lift + 0.07 + y, p.z, W, hh, color, key)
+        b.pipe(p.x, base + y, p.z, W, hh, color, key)
       },
       rod(a, y, c, a2, y2, c2, t, color) {
         const p = at(a, c), q = at(a2, c2)
-        b.beam(p.x, lift + 0.07 + y, p.z, q.x, lift + 0.07 + y2, q.z, t, color, t, '', true)
+        b.beam(p.x, base + y, p.z, q.x, base + y2, q.z, t, color, t, '', true)
+      },
+      crisp(a, y, c, W, hh, D, color, turn = 0) {
+        const p = at(a, c)
+        b.crisp(p.x, base + y, p.z, W, hh, D, color, yaw + turn)
       },
       disc(a, y, c, size, t, color) {
         const p = at(a - t / 2, c), q = at(a + t / 2, c)
-        b.beam(p.x, lift + 0.07 + y, p.z, q.x, lift + 0.07 + y, q.z, size, color, size, '', true)
+        b.beam(p.x, base + y, p.z, q.x, base + y, q.z, size, color, size, '', true)
       },
       // Jante ou pneu vertical dans le plan (c, y) ; `flat` le tourne face au rayon.
       ring(a, y, c, r, t, color, flat = false) {
@@ -584,7 +610,7 @@ export function openRoom(root, b, room, w, h, yaw, tint, economy, city) {
             box: (uu, yy, v, W, hh, D, color) => o.part(a + v, yy, uu, D, hh, W, color),
             crisp(uu, yy, v, W, hh, D, color) {
               const p = at(a + v, uu)
-              b.crisp(p.x, lift + 0.07 + yy, p.z, D, hh, W, color, yaw)
+              b.crisp(p.x, base + yy, p.z, D, hh, W, color, yaw)
             },
             pipe: (uu, yy, v, W, hh, color) => o.pipe(a + v, yy, uu, W, hh, color),
           }
@@ -592,7 +618,7 @@ export function openRoom(root, b, room, w, h, yaw, tint, economy, city) {
         }
       },
     }
-    pieces[name]?.(o)
+    if (!skip?.has(name)) pieces[name]?.(o)
   }
 }
 export const drawn = Object.keys(pieces)

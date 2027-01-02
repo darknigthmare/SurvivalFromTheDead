@@ -1,7 +1,9 @@
 import { clamp, distance } from './sim-space.mjs'
 import { fleet } from './vehicles.mjs'
-import { syncCrew } from './vehicle-seats.mjs'
+import { seatDriver, syncCrew } from './vehicle-seats.mjs'
+import { touches } from './vehicle-impact.mjs'
 import { spot } from './earth-program.mjs'
+import { anchorOf, first, hotwire, ignition, temper, useLot } from './earth-garage.mjs'
 
 // Une moto et une fourgonnette d'artisan attendent près de l'arrivée, sur une
 // vraie chaussée. Même conduite, mêmes pneus et même essence qu'à Marseille.
@@ -50,8 +52,8 @@ function site(g, ride, taken) {
   }
   return best
 }
-function forge(g, id, at) {
-  const { tints, ...ride } = rides[id]
+function forge(g, id, at, car) {
+  const { tints, ...ride } = car ? { ...temper(car), tints: [car.tint], lot: car.id } : rides[id]
   const two = ride.kind === 'bike'
   return {
     id, ...fleet[ride.kind], ...ride, ...at, ride: true, tint: tints[spot(at.x, at.z, 7) % tints.length],
@@ -85,40 +87,93 @@ export function placeRides(g) {
     taken.push({ ...at, gap: 7 })
   }
 }
+// La voiture quitte sa place : même caisse, même teinte, mêmes dégâts.
+function unparkCar(g, car) {
+  const q = g.earth
+  const v = settleOn(g, forge(g, first + car.id, { x: car.x, z: car.z, yaw: car.yaw }, car))
+  v.fuel = ignition(car).fuel
+  const old = q.damage?.[car.id]
+  if (old) {
+    for (const k of ['engine', 'tires', 'tank', 'hp', 'panes', 'puncture', 'leak']) if (old[k] !== undefined) v[k] = old[k]
+    v.wheels = [...old.wheels]
+    delete q.damage[car.id]
+  }
+  ;(q.away ??= []).push(car.id)
+  useLot(g)
+  g.vehicles.push(v)
+  return v
+}
 const gauges = ['engine', 'tires', 'tank', 'hp', 'fuel']
 export const packRides = (g) =>
   (g.vehicles ?? []).filter((v) => v.ride).map((v) => ({
-    id: v.id, x: v.x, z: v.z, yaw: v.yaw, wheels: [...v.wheels], wreck: !!v.wreck, parts: v.box?.parts ?? 2,
+    id: v.id, x: v.x, z: v.z, yaw: v.yaw, wheels: [...v.wheels], wreck: !!v.wreck, parts: v.box?.parts ?? 2, ...(v.lot === undefined ? {} : { lot: v.lot }),
     ...Object.fromEntries(gauges.map((k) => [k, v[k]])),
   }))
+function sound(g, r, ride) {
+  return (
+    !!ride && [r.x, r.z, r.yaw].every(Number.isFinite) &&
+    Array.isArray(r.wheels) && r.wheels.length === (ride.kind === 'bike' ? 2 : 4) &&
+    [...r.wheels, ...gauges.map((k) => r[k])].every((n) => Number.isFinite(n) && n >= 0 && n <= 100) &&
+    !g.baseSpace.solid(r.x, r.z, 0.3)
+  )
+}
 export function restoreRides(g) {
   const rows = g.earth?.rides
   delete g.earth?.rides
+  if (g.earth) {
+    delete g.earth.away
+    delete g.earth.wiring
+    useLot(g)
+  }
   g.vehicles = []
   g.vehicle = null
   Object.assign(g.player, { vehicleId: null, seat: null, role: null, ridingBike: !!g.earth?.bike?.mounted })
   if (!Array.isArray(rows) || !ridable(g)) return
-  for (const r of rows.slice(0, rides.length)) {
-    const ride = rides[r?.id]
-    if (!ride || g.vehicles.some((v) => v.id === r.id) || ![r.x, r.z, r.yaw].every(Number.isFinite)) continue
-    if (!Array.isArray(r.wheels) || r.wheels.length !== (ride.kind === 'bike' ? 2 : 4)) continue
-    if (![...r.wheels, ...gauges.map((k) => r[k])].every((n) => Number.isFinite(n) && n >= 0 && n <= 100)) continue
-    if (g.baseSpace.solid(r.x, r.z, 0.3)) continue
-    const v = settleOn(g, forge(g, r.id, { x: r.x, z: r.z, yaw: r.yaw }))
+  // Une place n'est vide que si sa voiture est bien là, ailleurs.
+  const cars = rows.filter((r) => Number.isInteger(r?.lot) && r.lot >= 0 && r.id === first + r.lot && anchorOf(g, r.lot)).slice(0, 64)
+  g.earth.away = [...new Set(cars.map((r) => r.lot))]
+  useLot(g)
+  const back = (r) => {
+    if (r.lot === undefined) return
+    g.earth.away = g.earth.away.filter((n) => n !== r.lot)
+    useLot(g)
+  }
+  for (const r of [...rows.filter((a) => a && a.lot === undefined).slice(0, rides.length), ...cars]) {
+    const car = r.lot === undefined ? null : anchorOf(g, r.lot)
+    const ride = car ? { kind: 'car' } : rides[r.id]
+    if (g.vehicles.some((v) => v.id === r.id)) continue
+    if (!sound(g, r, ride)) {
+      back(r)
+      continue
+    }
+    const v = settleOn(g, forge(g, r.id, { x: r.x, z: r.z, yaw: r.yaw }, car))
     for (const k of gauges) v[k] = r[k]
     v.wheels = [...r.wheels]
     if (r.wreck) Object.assign(v, { wreck: { at: 0 }, hp: 0, engine: 0, panes: 63 })
-    if (ride.kind === 'car') v.box = { parts: r.parts === 0 ? 0 : 2, opened: false }
+    if (!car && ride.kind === 'car') v.box = { parts: r.parts === 0 ? 0 : 2, opened: false }
     g.vehicles.push(v)
   }
 }
 // Vrai tant que l'on roule : ni marche, ni tir, ni postes à activer.
 export function rideEarth(g, input, dt) {
+  useLot(g)
   if (!g.vehicle?.ride || !ridable(g)) return false
   const v = g.vehicle
   g.hooks.control(g, input, dt)
   settleOn(g, v)
   syncCrew(g, v)
+  return true
+}
+// À portée d'une portière : les clés, les fils, ou une batterie à relancer.
+export function takeCar(g, input) {
+  if (!ridable(g) || g.earth.bike?.mounted || g.player.haul || !g.baseSpace.parking) return false
+  const car = hotwire(g, input)
+  if (!car || car === true) return !!car
+  if (g.vehicles.some((v) => touches(v, { ...car, radius: car.w, length: car.l * 2 }))) {
+    g.events.push({ type: 'message', text: 'Un véhicule bloque la place' })
+    return true
+  }
+  seatDriver(g, unparkCar(g, car))
   return true
 }
 export function restRides(g, input, dt) {

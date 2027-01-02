@@ -5,6 +5,7 @@ import { loot } from './match.mjs'
 import { assign, island } from './street-fleet.mjs'
 import { spot } from './earth-program.mjs'
 import { bootOf, emptyBoot } from './boot-goods.mjs'
+import { bootSpot } from './earth-garage.mjs'
 
 // A five-metre clear perimeter is tested on the ORIGINAL pedestrian graph.
 // Only cut an interior hole in a completely walkable square. Its perimeter
@@ -20,10 +21,12 @@ export function parkStreets(city, road, index, ground, route = [], shops = [], r
     for (let i = -5; i <= 5; i++) for (let j = -5; j <= 5; j++) if (!road[index(x + i, z + j)]) return false
     return true
   }
+  const lot = { cars, away: null }
   const carAt = (x, z, pad = 0, h = 0) => {
     const nearby = grid.get(cell(x, z))
     if (!nearby) return
     for (const c of nearby) {
+      if (lot.away?.has(c.id) && !c.bulk) continue
       const dx = x - c.x,
         dz = z - c.z
       const length = dx * c.dx + dz * c.dz,
@@ -192,7 +195,7 @@ export function parkStreets(city, road, index, ground, route = [], shops = [], r
       settle(car, 5)
     }
   }
-  return { cars, heavy, carAt, add }
+  return Object.assign(lot, { heavy, carAt, add })
 }
 // Une partie enregistrée peut précéder un véhicule ajouté depuis : chacun
 // rejoint alors la chaussée libre la plus proche au lieu de rester pris dedans.
@@ -212,7 +215,10 @@ export function bootUse(g, input) {
   const q = g.earth,
     p = g.player
   const near = g.baseSpace.parking?.cars.find(
-    (c) => distance(c.boot, p) < 1.76 && clear(p, c.boot, 0, 0, 0.05, g),
+    (c) => {
+      const at = bootSpot(g, c)
+      return at && distance(at, p) < 1.76 && clear(p, at, 0, 0, 0.05, g)
+    },
   )
   if (!near || q.boots?.includes(near.id)) return false
   const damaged=q.damage?.[near.id]
@@ -221,7 +227,7 @@ export function bootUse(g, input) {
     g.prompt={ action:'use',text:'Coffre en feu · Éloignez-vous' }
     return true
   }
-  const noisy = near.armed && !q.recovered.includes('B')
+  const noisy = near.armed && !g.baseSpace.parking.away?.has(near.id) && !q.recovered.includes('B')
   const label = near.label
   const reward = near.truck ? 26 : 14
   const goods = bootOf(near)
@@ -232,14 +238,15 @@ export function bootUse(g, input) {
     }
     return true
   }
+  const at = bootSpot(g, near)
   ;(q.boots ??= []).push(near.id)
   g.player.loot += reward
   loot(g.match, 'local', reward)
   const found = emptyBoot(g, goods)
   if (noisy) {
-    g.noise = { ...near.boot, until: g.time + 6, radius: 0.86 }
+    g.noise = { ...at, until: g.time + 6, radius: 0.86 }
     q.alarm = { id: near.id, until: g.time + 6 }
-    g.events.push({ type: 'siren', ...near.boot, y: near.y + 1 })
+    g.events.push({ type: 'siren', ...at, y: near.y + 1 })
   }
   g.events.push({
     type: 'loot',

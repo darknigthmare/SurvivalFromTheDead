@@ -1,4 +1,5 @@
 import { scatter } from './motor-catalog.mjs'
+import { stairPlan } from './loft-plan.mjs'
 
 // Le programme de la rue : à quoi sert un rez-de-chaussée, d'après la voie
 // qu'il borde, l'emprise du bâtiment, ses niveaux et sa région. Aucun nom,
@@ -111,6 +112,11 @@ export function furnish(id, W, D, s, n) {
     return true
   }
   const run = D - 1.6
+  // La volée qui mène aux étages, aux cotes de `loft-plan`.
+  const flight = () => {
+    const t = stairPlan(W, D, s)
+    put(t.u, (t.shut + t.to) / 2, t.hw * 2, t.to - t.shut, 3, 'escalier')
+  }
   const o = -s
   const seat = (side, d, chairs = true) => {
     const u = side * (W / 2 - 0.78)
@@ -156,22 +162,18 @@ export function furnish(id, W, D, s, n) {
     put(wall(o, 0.56), 4.3, 0.56, 1.75, 1.05, 'velo')
     put(wall(o, 0.55), D - 1.2, 0.55, 1.9, 2, 'pneus')
   } else if (id === 'residence') {
+    flight()
     put(wall(s, 0.26), 2.3, 0.26, 2.2, 1.55, 'boites')
-    put(wall(o, 1.02), D - 2.2, 1.02, 3.4, 2.9, 'escalier')
     put(wall(s, 0.5), D - 1.9, 0.5, 1.5, 0.46, 'banc')
-    put(wall(o, 0.5), 1.3, 0.5, 0.5, 1.3, 'plante')
   } else if (id === 'medecin') {
+    flight()
+    put(s * (lane + 0.36), 1.95, 0.6, 1.5, 1.02, 'comptoir')
+    put(wall(s, 0.42), D - 3.35, 0.42, 1.2, 1.8, 'armoire')
     put(wall(s, 0.72), D - 1.6, 0.72, 1.95, 0.8, 'lit')
-    put(wall(o, 0.75), D - 1.7, 0.75, 1.5, 0.75, 'bureau')
-    put(wall(s, 0.42), D - 3.6, 0.42, 1.2, 1.8, 'armoire')
-    put(wall(s, 0.46), 1.9, 0.46, 1.8, 0.46, 'banc')
-    put(o * (lane + 0.36), 2, 0.6, 1.5, 1.02, 'comptoir')
   } else if (id === 'bureau') {
-    for (let d = 1.9, k = 0; d < D - 1; d += 2.3, k++) {
-      put(wall(s, 0.78), d, 0.78, 1.5, 0.74, 'bureau')
-      if (k || n % 2) put(wall(o, 0.78), d, 0.78, 1.5, 0.74, 'bureau')
-      else put(wall(o, 0.5), d, 0.5, 1.5, 1.32, 'classeurs')
-    }
+    flight()
+    for (let d = 1.9; d < D - 1; d += 2.3) put(wall(s, 0.78), d, 0.78, 1.5, 0.74, 'bureau')
+    if (n % 2) put(s * (lane + 0.3), D - 1.1, 0.5, 1.5, 1.32, 'classeurs')
   } else if (id === 'entrepot') {
     put(wall(s, 1.05), D / 2 + 0.2, 1.05, D - 2, 2.7, 'palettier')
     if (W > 8.4) put(wall(o, 1.05), D - 2.6, 1.05, 3.6, 2.7, 'palettier')

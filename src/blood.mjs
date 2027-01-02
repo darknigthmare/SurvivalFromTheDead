@@ -1,3 +1,4 @@
+import { floorUnder } from './earth-lofts.mjs'
 import * as T from 'three'
 import { nearbySurfaces } from './sim-space.mjs'
 import { bloodContact, ceiling, present, wet } from './blood-contact.mjs'
@@ -24,7 +25,7 @@ function batch(scene, geometry, capacity, flat = false) {
   return mesh
 }
 const down = new T.Vector3(0, 1, 0)
-const grade = (g, x, z, y) => g.baseSpace?.ground?.(x, z) ?? y
+const grade = (g, x, z, y) => (g.phase === 'earth' && g.baseSpace?.shops ? floorUnder(g, x, z, y) : g.baseSpace?.ground?.(x, z) ?? y)
 function markShape() {
   const shape = new T.CircleGeometry(1, 36)
   const p = shape.attributes.position

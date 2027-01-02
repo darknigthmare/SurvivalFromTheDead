@@ -36,6 +36,10 @@ Les nombres de bâtiments et de voies comprennent une marge de décor au-delà d
 
 Chaque secteur ouvre des pièces au rez-de-chaussée des bâtiments relevés : 16 à New York en plus des magasins ci-dessous, 42 à Monaco, 94 à Utrecht et 3 à Berlin. L’usage dépend de la façade, de la rue et du voisinage. Les règles sont dans `src/earth-program.mjs`, le placement dans `src/earth-rooms.mjs`. `node scripts/earth-rooms.mjs` recalcule le corridor d’Utrecht et `tests/world26.test.mjs` vérifie qu’il est identique. Les [notes de la 0.26](MASSILIA26.md) donnent le détail et les limites.
 
+## Étages et voitures garées
+
+En solo, 40 immeubles ouvrent 98 étages : 16 à New York, 27 à Monaco, 54 à Utrecht et 1 à Berlin. Un étage n’existe que si la hauteur du bâtiment relevé le contient, avec trois étages au plus. Le plan est dans `src/loft-plan.mjs`, les collisions et l’escalier dans `src/earth-lofts.mjs`, le dessin dans `src/earth-lofts-art.mjs`. Les 356 véhicules stationnés se conduisent par les règles de `src/earth-garage.mjs`. `tests/world27.test.mjs` monte et redescend chaque escalier. Les [notes de la 0.27](MASSILIA27.md) donnent le détail et les limites.
+
 ## West Village, rez-de-chaussée et rendez-vous
 
 À New York, **douze croix vertes** marquent des commerces accessibles à pied depuis la rue, y compris dans l’opération Manhattan. Une façade suffisamment large, un trottoir relié au réseau piéton et un volume libre à l’intérieur de l’emprise sont nécessaires. Le test d’accès écarte les cours fermées avant de percer les portes. Chacun possède une caisse, des étagères et un comptoir. Six réserves ajoutent une seconde caisse et une sortie. Le plafond rétablit l’obstacle au-dessus du magasin. Les pièces, enseignes, usages et stocks sont imaginaires. Seule l’emprise extérieure vient du relevé OSM.

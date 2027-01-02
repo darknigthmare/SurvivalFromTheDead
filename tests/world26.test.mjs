@@ -1,3 +1,5 @@
+import { loftMap } from '../src/earth-lofts.mjs'
+import { floorAt } from '../src/loft-plan.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
@@ -119,9 +121,13 @@ test('Terre · le butin des pièces est posé à portée et va avec l’usage', 
     assert.ok(spots.length >= 8, id + ' ' + spots.length)
     for (const s of spots) {
       const room = map.shops[+s.key.match(/^s(\d+)/)[1]]
-      assert.ok(!map.solid(s.stand.x, s.stand.z, 0.34))
+      // Une clé « k » désigne un étage : il se juge sur son propre plan.
+      const k = +(s.key.match(/k(\d)/)?.[1] ?? 0)
+      const level = k ? loftMap(map, map.shops.indexOf(room) * 8 + 2 * k) : map
+      const base = (room.y ?? 0) + floorAt(k)
+      assert.ok(!level.solid(s.stand.x, s.stand.z, 0.34))
       assert.ok(distance(s.stand, s) < 1.7)
-      assert.ok(s.y - (room.y ?? 0) < 1.45 && s.y >= (room.y ?? 0))
+      assert.ok(s.y - base < 1.45 && s.y >= base)
       if (room.program === 'boulangerie') assert.ok(s.pool.includes('pain'))
       if (room.program === 'pharmacie') assert.ok(s.pool.includes('bandage'))
     }

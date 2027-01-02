@@ -1,3 +1,4 @@
+import { floorUnder } from './earth-lofts.mjs'
 import { Vector3, Quaternion } from 'three'
 import { foot, ramp, liftWrist, limitAnkle } from './models-motion.mjs'
 import { cargoFloor } from './air-contact.mjs'
@@ -18,7 +19,7 @@ export function stairLoad(world, p) {
 export function contactFloor(g, x, z, reference, swing = 0) {
   if (!g) return reference
   if (g.phase === 'plane') return cargoFloor(g, z)
-  if (g.phase === 'earth' && g.baseSpace?.ground) return g.baseSpace.ground(x, z)
+  if (g.phase === 'earth' && (g.baseSpace?.ground || reference > 0.9)) return floorUnder(g, x, z, reference)
   if (g.phase === 'alps') return grade(z)
   if (g.phase !== 'heights') return reference
   const site = location({ x, z })

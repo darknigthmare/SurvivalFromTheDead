@@ -1,3 +1,5 @@
+import { cityOf, loftMap, loftsOf } from './earth-lofts.mjs'
+import { floorAt } from './loft-plan.mjs'
 import { furniture } from './bunker-layout.mjs'
 import { vaultSpace } from './bunker.mjs'
 import { objects, rise } from './heights-layout.mjs'
@@ -165,6 +167,28 @@ function platforms() {
   const hazards = [breaker, terminal, ...leaks, ...metroStops.map((s) => s.lift)]
   return list(metroSolids, subway, metroFloor).filter((s) => far(s, hazards, 2.6))
 }
+// Chaque étage se fouille avec son propre plan : ses meubles, ses murs.
+const homely = {
+  cuisine: low([-0.3, 0.05, 0.34], -0.07), frigo: foot([0]), 'table-basse': low([0], -0.07), bibliotheque: foot([0]), chevet: low([0], -0.07), penderie: foot([-0.2, 0.2]),
+  baignoire: foot([0]), lavabo: low([0.3], -0.07), canape: foot([-0.32, 0.3]), 'grande-table': low([-0.3, 0.05, 0.34], -0.07), 'lit-double': { ...low([0.2], -0.07), only: undefined },
+}
+const upkeep = {
+  cuisine: stores.supply, frigo: stores.supply, 'table-basse': 'biscuits bouteille comprimes *poche', bibliotheque: 'fusee ruban comprimes cartouches', chevet: 'comprimes bandage cartouches *piece',
+  penderie: 'chiffons chiffons *poche cartouches *arme', baignoire: 'chiffons alcool comprimes', lavabo: sanitary, canape: 'chiffons biscuits *poche', 'grande-table': goods.bureau, 'lit-double': 'chiffons bandage',
+}
+function upper(map, room, i) {
+  const lofts = loftsOf(map, room)
+  return (lofts?.floors ?? []).flatMap((plan, k) => {
+    if (!plan) return []
+    const view = loftMap(map, i * 8 + 2 * k), y = lofts.lift + floorAt(k)
+    return plan.fixtures.flatMap(([u, d, w, z, h, kind], n) => {
+      const r = homely[kind] ?? (tops[kind] && { ...tops[kind], h: tops[kind].h && ((a) => tops[kind].h(a) - 0.07) })
+      if (!r) return []
+      const pool = (upkeep[kind] ?? goods[room.program]).split(' ')
+      return seats({ x: u, z: d, w, d: z, h, only: r.only }, { ...r, pool }, 's' + i + 'k' + k + 'f' + n, (x, zz, rad) => view.solid(x, zz, rad, 0), (a, b) => room.local(a, b), y)
+    })
+  })
+}
 function shops(map, keep) {
   return (map.shops ?? []).flatMap((room, i) => {
     if (!keep(room)) return []
@@ -184,6 +208,7 @@ function shops(map, keep) {
       ...own,
       ...(room.drawn ? [] : room.fixtures).flatMap((f, n) => place(f, n, false)),
       ...(room.rear?.fixtures ?? []).flatMap((f, n) => place(f, n, true)),
+      ...upper(map, room, i),
     ]
   })
 }
@@ -224,12 +249,13 @@ export function furnished(g) {
   const room = g.manhattan?.room
   if (room && room !== 'street')
     return page(room, () => list(interiors[room].map(facing), room === 'clinic' ? clinic : hall, nySpace(room)))
-  if (g.phase === 'earth' && g.baseSpace?.shops?.length) {
-    const { shops: rooms, stream } = g.baseSpace
-    if (!stream) return page('shops ' + g.earth.id, () => shops(g.baseSpace, () => true))
+  const city = cityOf(g.baseSpace)
+  if (g.phase === 'earth' && city?.shops?.length) {
+    const { shops: rooms, stream } = city
+    if (!stream) return page('shops ' + g.earth.id, () => shops(city, () => true))
     // Le long du corridor, seule la colonne du joueur et ses voisines comptent.
     const c = stream.column(g.player.x)
-    return [c - 1, c, c + 1].filter((k) => rooms.some((s) => s.column === k)).flatMap((k) => page('utrecht ' + k, () => shops(g.baseSpace, (s) => s.column === k)))
+    return [c - 1, c, c + 1].filter((k) => rooms.some((s) => s.column === k)).flatMap((k) => page('utrecht ' + k, () => shops(city, (s) => s.column === k)))
   }
   return []
 }

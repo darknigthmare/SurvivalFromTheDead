@@ -1,3 +1,4 @@
+import { cityOf } from './earth-lofts.mjs'
 import { grade } from './alps-layout.mjs'
 import { compatible, standard, tuned, weapons } from './armory.mjs'
 import { kitLimit, readArm, readPart, takeBlade, takeGun } from './arms.mjs'
@@ -58,9 +59,9 @@ export function scavengeable(g, p = g.player) {
 }
 // Le lieu sans ses éléments mobiles : portes, meubles et véhicules garés par
 // les joueurs ne déplacent jamais une scène.
-const still = (g) => ({ baseSpace: g.phase === 'heights' ? floorMap(0) : g.phase === 'metro' ? metroFloor : g.baseSpace })
+const still = (g) => ({ baseSpace: g.phase === 'heights' ? floorMap(0) : g.phase === 'metro' ? metroFloor : cityOf(g.baseSpace) })
 const upstairs = (g, p) => !!g.tokyo?.ward || (g.phase === 'heights' && !!(p.floor || p.stairs))
-const ground = (g, x, z) => (g.phase === 'alps' ? grade(z) : (g.baseSpace?.ground?.(x, z) ?? 0))
+const ground = (g, x, z) => (g.phase === 'alps' ? grade(z) : (cityOf(g.baseSpace)?.ground?.(x, z) ?? 0))
 
 function prober(g) {
   const map = still(g)
@@ -264,7 +265,7 @@ function facing(p, o) {
 function seen(g, p, o) {
   const eye = (p.y ?? 0) + 1.25
   // Un objet posé sur un meuble se prend par le bord, jamais à travers un mur.
-  const map = g.phase === 'heights' && (o.hand || p.floor) ? g : still(g)
+  const map = p.loft || (g.phase === 'heights' && (o.hand || p.floor)) ? g : still(g)
   return Math.abs((p.y ?? 0) - o.y) < 1.5 && clear(p, o.hand ?? o, eye, o.y + 0.4, 0, map)
 }
 export function benchNear(g, p = g.player) {
@@ -381,7 +382,7 @@ export function leave(g, p, item) {
   const s = store(g)
   const ahead = { x: p.x - 0.55 * Math.sin(p.yaw || 0), z: p.z - 0.55 * Math.cos(p.yaw || 0) }
   const at = clear(p, ahead, 0, 0, 0.15, g) ? ahead : { x: p.x, z: p.z }
-  s.drops.push({ key: 'd' + ++s.seq, ...item, place: place(g), ...at, y: (g.phase === 'heights' ? (p.y ?? 0) - (p.jumpHeight ?? 0) : ground(g, at.x, at.z)) + 0.012, yaw: (p.yaw || 0) + 0.6 })
+  s.drops.push({ key: 'd' + ++s.seq, ...item, place: place(g), ...at, y: (g.phase === 'heights' ? (p.y ?? 0) - (p.jumpHeight ?? 0) : p.loft ? g.baseSpace.ground(at.x, at.z) : ground(g, at.x, at.z)) + 0.012, yaw: (p.yaw || 0) + 0.6 })
   if (s.drops.length > limits.drops) s.drops.shift()
 }
 function remove(g, o) {

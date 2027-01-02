@@ -238,15 +238,9 @@ export function evening(parent, map, key, textures, sun, ambient, economy) {
     lastX = Infinity,
     lastZ = Infinity,
     previous
-  function section(group, sources) {
-    sections.set(group, sources)
-    dirty = true
-    if (group !== parent)
-      group.addEventListener('removed', () => {
-        sections.delete(group)
-        glows.delete(group)
-        dirty = true
-      })
+  // Lampes des étages ouverts, hors du champ d'éclairement de la rue.
+  const lamps = new Set()
+  function light(group) {
     for (const obj of group.children) {
       if (!obj.isMesh || obj.material?.isShaderMaterial || !obj.geometry?.attributes.position) continue
       const tex = obj.material?.map
@@ -260,6 +254,17 @@ export function evening(parent, map, key, textures, sun, ambient, economy) {
               : 'surface'
       receive(obj, uniforms, kind, key)
     }
+  }
+  function section(group, sources) {
+    sections.set(group, sources)
+    dirty = true
+    if (group !== parent)
+      group.addEventListener('removed', () => {
+        sections.delete(group)
+        glows.delete(group)
+        dirty = true
+      })
+    light(group)
     if (sources.length) glows.set(group, bulbs(group, sources, uniforms))
   }
   function update(g, signals = []) {
@@ -311,7 +316,8 @@ export function evening(parent, map, key, textures, sun, ambient, economy) {
       lastZ = p.z
       next = g.time + 0.13
       const close = []
-      for (const list of [signals, nearby])
+      const sight = p.loft ? g.baseSpace : map
+      for (const list of [signals, nearby, lamps])
         for (const l of list) {
           const dx = l.x - p.x,
             dz = l.z - p.z
@@ -320,7 +326,7 @@ export function evening(parent, map, key, textures, sun, ambient, economy) {
           const d2 = dx * dx + dz * dz
           if (d2 >= reach * reach) continue
           const dy = l.y - (p.y ?? 0) - 1.4
-          if (Math.abs(dy) > 7.8 || !map.visible(p, l, (p.y ?? 0) + 1.4, l.y)) continue
+          if (Math.abs(dy) > 7.8 || !sight.visible(p, l, (p.y ?? 0) + 1.4, l.y)) continue
           const strength = (1 - d2 / (reach * reach)) ** 2 * l.power
           close.push({ l, strength, score: strength / (1 + dy * dy + d2) })
         }
@@ -339,5 +345,5 @@ export function evening(parent, map, key, textures, sun, ambient, economy) {
       }
     }
   }
-  return { section, update, dispose: () => field.dispose() }
+  return { section, receive: light, lamps, update, dispose: () => field.dispose() }
 }

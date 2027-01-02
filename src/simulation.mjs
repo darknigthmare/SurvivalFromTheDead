@@ -14,6 +14,7 @@ import { cargoPatients, wakeCabin } from './cabin-wake.mjs'
 import { shoulder, peek } from './lean.mjs'
 import { pedal } from './earth-cycle.mjs'
 import { rideEarth, restRides } from './earth-rides.mjs'
+import { climb, loftable, populate } from './earth-lofts.mjs'
 import { sceneRay } from './loose.mjs'
 import { supply } from './cargo-layout.mjs'
 import { pilotFlight, pilotLanding } from './pilot.mjs'
@@ -469,6 +470,10 @@ function movePlayer(g, input, dt) {
   const drift = g.phase === 'plane' ? crossStep(g, p, dt, sprint) : 0
   move(p, dx + drift, dz, g.phase === 'plane', g)
   bump(g, p, { x, z })
+  if (loftable(g)) {
+    climb(g, p)
+    populate(g)
+  }
   p.speed = Math.hypot(p.x - x, p.z - z) / dt
   p.sprint += (Number(Boolean(sprint)) - p.sprint) * Math.min(dt * 9, 1)
   p.aim +=

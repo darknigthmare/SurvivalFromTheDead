@@ -26,7 +26,9 @@ export function parkedVehicles(map) {
 export function shotInStreet(g, p, end, eye, h) {
   const prop = serviceRay(g, p, end, eye, h)
   if (g.phase !== 'earth' || (g.manhattan && g.manhattan.room !== 'street')) return prop
-  const cars = parkedVehicles(g.baseSpace)
+  const lot = g.baseSpace?.parking
+  const all = parkedVehicles(g.baseSpace)
+  const cars = lot?.away ? all.filter((v) => !lot.away.has(v.id)) : all
   const fleet = g.vehicles ?? []
   if (!cars.length && !fleet.length) return prop
   // Broad phase before testing the four wheel boxes and the cabin.

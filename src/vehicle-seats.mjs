@@ -69,6 +69,13 @@ function occupy(g, v, p, seat) {
   g.parkingVersion++
 }
 
+// Prendre le volant d'une voiture que l'on vient de démarrer.
+export function seatDriver(g, v) {
+  occupy(g, v, g.player, 0)
+  g.noise = { x: v.x, z: v.z, until: g.time + 3, radius: 0.7 }
+  notify(g, v.name + ' · Frein au clic droit', 'motor')
+}
+
 function dismount(v) {
   v.v = 0
   v.turning = 0

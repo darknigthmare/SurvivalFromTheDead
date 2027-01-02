@@ -2,6 +2,8 @@ import { portHercule } from './earth-harbor-art.mjs'
 import { marine } from './earth-coast.mjs'
 import { horizon } from './horizon-art.mjs'
 import { openShop, rearExit } from './earth-shops-art.mjs'
+import { loftScenes } from './earth-lofts-art.mjs'
+import { loftsOf } from './earth-lofts.mjs'
 import { openRoom } from './earth-rooms-art.mjs'
 import { tongues } from './earth-program.mjs'
 import * as T from 'three'
@@ -113,6 +115,7 @@ function block(parent, b, textures, key, economy, map, city, lighting, posts) {
       }
     } else fronts.wall(x, z, yaw, w, h, i, j, tint)
   }
+  const tall = []
   const homes = new Map((map.shops ?? []).map((s) => [s.i, s]))
   // Pieds, murs et couvertures utilisent le même anneau ENU que les collisions.
   city.houses.forEach(([levels, points, code], i) => {
@@ -143,7 +146,11 @@ function block(parent, b, textures, key, economy, map, city, lighting, posts) {
       const open = shop?.drawn && shop.j === j
       const face = open ? Math.min(shop.width + 1.1, 2 * (w / 2 - Math.abs(shop.off))) : 0
       const from = open ? w / 2 + shop.off - face / 2 : w
-      if (open) openRoom(parent, b, shop, face, h, yaw, tint, economy, key)
+      if (open) {
+        const lofts = loftsOf(map, shop)
+        openRoom(parent, b, shop, face, h, yaw, tint, economy, key, lofts)
+        if (lofts) tall.push({ room: shop, lofts, yaw })
+      }
       for (const [start, end] of open ? [[0, from], [from + face, w]] : [[0, w]]) {
         if (end - start < 0.05) continue
         const along = (d) => [a.x + ((c.x - a.x) * d) / w, a.y + ((c.y - a.y) * d) / w]
@@ -177,7 +184,9 @@ function block(parent, b, textures, key, economy, map, city, lighting, posts) {
   }
   streets.finish()
   lighting.section(parent, streets.sources)
+  const upstairs = loftScenes(parent, textures, tall, lighting, key, economy)
   return (g) => {
+    upstairs(g)
     select(g)
     streets.update(g)
   }

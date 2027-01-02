@@ -2,7 +2,13 @@
 
 Jeu de survie et d’extraction en 3D, en français. Préparez votre équipement au refuge, traversez la soute d’un cargo contaminé par le NEX-13 et sautez sur le port de Massilia. Les tirs attirent des hordes qui circulent entre les obstacles. Vous pouvez les détourner, les combattre ou prendre une autre rue. Aucun cercle de dégâts ne vous force à avancer.
 
-Massilia 0.26 propose **16 modes solo et 54 contrats**. Les expéditions se jouent à deux, trois ou quatre. Deux camps peuvent aussi se disputer le carrefour ou les places de la dernière vedette. Pour les ombres dynamiques et les reflets du ciel, choisissez **Paramètres → Qualité graphique → Haute**. Le photoréalisme et les parties longues à 100 restent des objectifs de la [bible du jeu](docs/GAME_BIBLE.md).
+Massilia 0.27 propose **16 modes solo et 54 contrats**. Les expéditions se jouent à deux, trois ou quatre. Deux camps peuvent aussi se disputer le carrefour ou les places de la dernière vedette. Pour les ombres dynamiques et les reflets du ciel, choisissez **Paramètres → Qualité graphique → Haute**. Le photoréalisme et les parties longues à 100 restent des objectifs de la [bible du jeu](docs/GAME_BIBLE.md).
+
+## Nouveautés de la 0.27
+
+[Notes et mesures](docs/MASSILIA27.md) · [Terre 1:1](docs/TERRE.md) · [Prochaines priorités](docs/ROADMAP.md)
+
+**Les étages s’ouvrent** sur la Terre 1:1, en solo : **40 immeubles et 98 étages** avec escalier, appartements, bureaux et cabinets médicaux à fouiller. On tire par les fenêtres, et les infectés prennent l’escalier. **Les voitures garées se conduisent**, avec clés, contact à refaire ou batterie morte.
 
 ## Nouveautés de la 0.26
 
