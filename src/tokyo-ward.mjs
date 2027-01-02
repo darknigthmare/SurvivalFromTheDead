@@ -3,6 +3,7 @@ import { wardLayout } from './tokyo-layout.mjs'
 import { wardSpace } from './tokyo-space.mjs'
 import { distance, navigator, clear, street } from './sim-space.mjs'
 import { safeSpawn, spawn } from './sim-actors.mjs'
+import { alarm } from './tension.mjs'
 import { focusedCase } from './search.mjs'
 import { placeCrate } from './sim-supplies.mjs'
 import { loot } from './match.mjs'
@@ -38,6 +39,7 @@ function pack(g, point, amount, alert) {
   const types = alert
     ? ['runner', 'walker', 'walker', 'runner', 'walker', 'screamer']
     : ['walker', 'sleeper', 'runner', 'walker']
+  if (alert) amount = alarm(g, amount)
   for (let i = 0; i < amount; i++) {
     const a = i * Math.PI * 0.5 + Math.floor(i / 4) * 0.26
     const r = (alert ? 15 : 7) + i * 2

@@ -3,6 +3,7 @@ import { cityUse } from './city-services.mjs'
 import { dispatchEntries, archiveRescue, trailSide } from './manhattan-journal.mjs'
 import { clear, distance, navigator, street } from './sim-space.mjs'
 import { safeSpawn, spawn } from './sim-actors.mjs'
+import { alarm } from './tension.mjs'
 import { placeCrate } from './sim-supplies.mjs'
 import { earthPosts } from './earth.mjs'
 import { divideReward, regroup } from './operations.mjs'
@@ -95,7 +96,7 @@ export function manhattanGoal(g) {
 }
 
 function intercept(g, at, streetSide) {
-  const n = streetSide ? 7 : 4
+  const n = alarm(g, streetSide ? 7 : 4)
   let limit = n
   for (let i = 0; i < 20 && i < n * 3; i++) {
     const a = 2.4 * i,

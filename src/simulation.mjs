@@ -26,7 +26,7 @@ import { formPatrols, controlRelay } from './factions.mjs'
 import { transform, hunt } from './turn.mjs'
 import { roadPulse } from './pursuit.mjs'
 import { advanceFront, callFront } from './sim-front.mjs'
-import { createTension, nextWave, paced, rhythmic, stepTension } from './tension.mjs'
+import { createTension, nextWave, paced, rhythmic, staged, stageTension, stepTension } from './tension.mjs'
 import { exitBonus, placeTrails, trailed } from './port-routes.mjs'
 import { reveal, staminaRecovery } from './survival.mjs'
 import { initialRoutes, portAction, stepRoutes } from './evac-routes.mjs'
@@ -263,6 +263,8 @@ function land(g) {
   if (g.pilotFlight) pilotLanding(g, weapons[g.weapon].mag)
   if (g.earth) {
     landEarth(g)
+    // Utrecht est une longue traversée, sans alarme de ville.
+    if (['nyc', 'monaco'].includes(g.earth.id)) stageTension(g, !g.manhattan)
     approach(g)
     return
   }
@@ -888,6 +890,7 @@ export function step(g, input, dt) {
     const outcome = act(g, input, dt, pickup, distraction)
     if (!g.earth?.bike?.mounted && g.tokyo?.journey?.stage !== 'boarding') combat(g, input, dt)
     updateActors(g, dt)
+    if (staged(g)) stepTension(g, dt)
     if (!p.hp || outcome) finish(g, p.hp ? outcome : 'dead')
     return
   }

@@ -4,6 +4,7 @@ import { board, journeyGoal, journeyTarget, travel } from './tokyo-journey.mjs'
 import { focusedCase } from './search.mjs'
 import { createSpace, navigator, distance, clear, street, clamp } from './sim-space.mjs'
 import { safeSpawn, spawn } from './sim-actors.mjs'
+import { alarm, stageTension } from './tension.mjs'
 import { placeCrate } from './sim-supplies.mjs'
 import { loot } from './match.mjs'
 
@@ -93,6 +94,7 @@ export function flyTokyo(g) {
 }
 export function landTokyo(g) {
   g.phase = 'tokyo'
+  stageTension(g)
   // The terminal is sealed until electricity returns. Land south of the barriers.
   if (g.player.z < 23) Object.assign(g.player, street(g.player.x, 28, g))
   g.navigate = navigator(g)
@@ -130,8 +132,10 @@ export function landTokyo(g) {
   radio(g, 'Tokyo · Ici la ligne de nuit. Décrochez l’interphone du parvis.')
 }
 function wave(g, points, loud) {
-  for (const [i, [x, z]] of points.entries()) {
-    const at = street(x, z, g)
+  const count = loud ? alarm(g, points.length) : points.length
+  for (let i = 0; i < count; i++) {
+    const [x, z] = points[i % points.length]
+    const at = street(x + (i < points.length ? 0 : 4), z, g)
     if (g.actors.length >= g.actorBudget || !safeSpawn(g, at, 9)) continue
     const a = spawn(g, ['walker', 'runner', 'walker', loud ? 'screamer' : 'sleeper'][i % 4], at)
     if (a && loud) a.rally = { ...g.player, until: g.time + 14, navigate: navigator(g) }

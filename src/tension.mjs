@@ -35,12 +35,25 @@ export const createTension = () => ({
 
 export const paced = (g) => !!g.tension
 
+// Manhattan, Monaco et Tokyo n'ont pas de vagues à l'horloge : ce sont les
+// alarmes des missions qui font venir les infectés. Ici la tension ne crée
+// donc aucune arrivée. Elle dose celles de la mission, laisse aux groupes le
+// temps de converger, puis annonce l’accalmie.
+export const staged = (g) => !!g.tension?.staged
+// `counted` : les missions de Terre gardent leurs effectifs, et leurs alarmes
+// se lisent au compteur de vagues.
+export function stageTension(g, counted = false) {
+  g.tension = { ...createTension(), staged: true, ...(counted ? { wave: g.wave } : {}) }
+}
+const SIREN = { surge: 14, relief: [14, 8], swell: 0.25 }
+const onSite = (g) => ['ground', 'earth', 'tokyo'].includes(g.phase)
+
 // Les colonnes avancent toujours, mais aucun corps nouveau ne sort d'une rue.
 export const calm = (g) => paced(g) && g.tension.state === 'relief' && g.phaseTime >= g.tension.calmFrom
 
 // Le moment que traverse la partie, pour le son et les sous-titres.
 export function movement(g) {
-  if (!paced(g) || g.phase !== 'ground') return null
+  if (!paced(g) || !onSite(g)) return null
   const t = g.tension
   if (t.phase) return t.phase
   return t.state === 'build' ? 'build' : g.phaseTime < t.calmFrom ? 'surge' : 'relief'
@@ -84,12 +97,44 @@ export function stepTension(g, dt) {
       0.14 * t.noise +
       0.12 * clamp01(stages / 5),
   )
+  if (t.staged) {
+    if (t.wave != null && t.wave !== g.wave) {
+      t.wave = g.wave
+      alarm(g, 0)
+    }
+    if (!calm(g)) return
+    // Un nouveau corps, un appel de secours ou l'échéance : la rue se réveille.
+    t.born ??= g.nextId
+    if (g.nextId !== t.born || g.extraction || g.phaseTime >= t.until) t.state = 'build'
+    return
+  }
   // Un appel d'extraction met fin à l'accalmie : le bruit attire la rue.
   if (t.state === 'relief' && g.extraction) {
     t.state = 'build'
     t.since = g.phaseTime
     g.nextPack = Math.min(g.nextPack, g.phaseTime + 3)
   }
+}
+
+const spent = (g) => {
+  const crew = g.squad ? g.squad.filter((p) => !p.left) : [g.player]
+  return crew.reduce((n, p) => n + Math.max(0, p.hp), 0) / crew.length < 35 ? 0.6 : 1
+}
+
+// Effectif d'une alarme de mission. Elle n'est jamais annulée, même en pleine
+// accalmie ou si personne n'est en vue. Sa radio reste la seule annonce.
+export function alarm(g, count) {
+  const t = g.tension
+  if (!t?.staged) return count
+  Object.assign(t, {
+    state: 'relief',
+    since: g.phaseTime,
+    calmFrom: g.phaseTime + SIREN.surge,
+    until: g.phaseTime + SIREN.surge + mix(...SIREN.relief, t.heat),
+    born: null,
+  })
+  ++t.peaks
+  return Math.max(2, Math.round(count * (1 + SIREN.swell * t.heat) * spent(g)))
 }
 
 // Décision prise à l'échéance. Renvoie le nombre d'infectés et l'attente qui
@@ -99,12 +144,11 @@ export function nextWave(g) {
     pace = rhythms[g.mode]
   const relief = mix(...pace.relief, t.heat)
   const crew = g.squad ? g.squad.filter((p) => !p.left) : [g.player]
-  const weak = crew.reduce((n, p) => n + Math.max(0, p.hp), 0) / crew.length < 35 ? 0.6 : 1
   const base =
     (mix(...pace.size, t.heat) +
       (pace.mate ?? 0) * (crew.length - 1) +
       Math.min(10, (pace.growth ?? 0) * Math.max(0, g.wave - 4))) *
-    weak
+    spent(g)
   const resumed = t.state === 'relief'
   if (resumed) {
     t.state = 'build'
@@ -145,4 +189,4 @@ export function threat(g) {
 
 // Seuls le niveau lu et le moment quittent le serveur, jamais l'échéance.
 export const tensionView = (g) =>
-  g.phase === 'ground' && paced(g) ? { low: threat(g).level, phase: movement(g) } : null
+  onSite(g) && paced(g) ? { low: threat(g).level, phase: movement(g) } : null

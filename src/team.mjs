@@ -21,7 +21,7 @@ import { altitudeStep, alpineUse, teamAlpsStep, alpineView } from './alps-team.m
 import { grade } from './alps-layout.mjs'
 import { roadPulse, pursuitView } from './pursuit.mjs'
 import { startVersus, versusStep, duelView } from './versus.mjs'
-import { nextWave, paced, stepTension, tensionView } from './tension.mjs'
+import { nextWave, paced, staged, stepTension, tensionView } from './tension.mjs'
 import { stepRounds } from './round-flight.mjs'
 import { boarding, flightClock, cabinUse, recordFlight } from './flight.mjs'
 import { advanceFront, callFront, frontSnapshot } from './sim-front.mjs'
@@ -554,6 +554,7 @@ export function teamStep(g, commands = []) {
     return
   }
   select(g, survivor)
+  if (staged(g)) stepTension(g, dt)
   if (g.phase === 'bunker') return teamBunkerStep(g, dt)
   if (g.phase === 'tokyo') return teamTokyoStep(g, dt)
   if (g.phase === 'earth' && g.operation === 'monaco') return teamMonacoStep(g, dt)
