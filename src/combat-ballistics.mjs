@@ -31,8 +31,7 @@ export function pierce(kind, c, yaw, pitch, d) {
 // Deliberately keep the preview ray pure. Re-evaluating the path after a
 // penetration makes the nearest solid win, even when it is a vehicle or
 // a second destructible panel. A broken panel is skipped on future shots.
-export function projectile(g, trace, gun, yaw, pitch, aim) {
-  const p = g.player
+export function projectile(g, trace, gun, yaw, pitch, aim, p = g.player) {
   let power = 1
   let excluded
   for (let n = 0; n < 3; n++) {

@@ -13,7 +13,8 @@ import { grade } from './alps-layout.mjs'
 import { order } from './factions.mjs'
 import { audible, visibility, followScent, concealment } from './survival.mjs'
 import { bounds } from './world-layout.mjs'
-import { aimAt, wound } from './sim-damage.mjs'
+import { aimAt, rivalDamage, worn, wound } from './sim-damage.mjs'
+import { ballistic, launchRival } from './round-flight.mjs'
 import { createWeapon, fire, reload, updateWeapon } from './combat.mjs'
 import { supplyAmmo } from './scavenger-raid.mjs'
 import { assignBreaches, orders, batter } from './sim-breach.mjs'
@@ -273,12 +274,6 @@ function decide(g, a) {
   a.think = 0.16 + random(g) * 0.14
 }
 
-// Les rivaux s'usent lentement entre eux et face aux infectés. Sans cela, un
-// joueur immobile gagnait la partie en une minute. Ses propres tirs comptent plein.
-export const RIVAL_GRIT = 0.12
-const worn = (g, target, amount) =>
-  g.tension && ['classic', 'hardcore'].includes(g.mode) && target.kind === 'rival' ? Math.max(1, Math.round(amount * RIVAL_GRIT)) : amount
-
 function attack(g, a, target, cabin, contact = false) {
   const range = distance(a, target)
   if (armed(a)) {
@@ -301,7 +296,8 @@ function attack(g, a, target, cabin, contact = false) {
       ? { x: target.x, y: target.y + target.height * (random(g) < 0.64 ? 0.69 : 0.35), z: target.z }
       : undefined
     g.events.push(rivalShot(a, target, hit, impact))
-    if (hit) wound(g, a, target, survivor ? 9 : worn(g, target, damage), false, impact)
+    if (ballistic(g)) launchRival(g, a, target, hit, damage, impact)
+    else if (hit) wound(g, a, target, rivalDamage(g, target, damage), false, impact)
   } else {
     if (
       range > a.radius + (strikes[a.kind]?.reach ?? 1.34) ||
