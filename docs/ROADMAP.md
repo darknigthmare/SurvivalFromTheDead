@@ -1,21 +1,21 @@
 # Feuille de route et critères de validation
 
-## Dix priorités après Massilia 0.22
+## Dix priorités après Massilia 0.23
 
-[État de la livraison](MASSILIA22.md) · [Bible](GAME_BIBLE.md)
+[État de la livraison](MASSILIA23.md) · [Bible](GAME_BIBLE.md)
 
-Les points 4 à 9 de la liste précédente sont jouables et testés. Pour le point 9, le mobilier de rue et les conteneurs sont faits ; les comptoirs et l’intérieur des bâtiments restent ouverts. Les points 1, 2, 3 et 10 demandent du matériel ou des personnes.
+La 0.23 a ajouté douze armes, neuf armes blanches et cinq grenades. Avant elle, les points 4 à 9 de la liste de la 0.21 ont été livrés. Pour le point 9, le mobilier de rue et les conteneurs sont faits ; les comptoirs et l’intérieur des bâtiments restent ouverts. Les points 1, 2, 3 et 10 demandent du matériel ou des personnes.
 
 | N° | Amélioration proposée | Essai décisif |
 | --- | --- | --- |
-| 1 | Mesurer le rendu sur de vraies machines | Comparer le 95e centile du temps d’image en Haute sur trois GPU, 0.21 contre 0.22. |
+| 1 | Mesurer le rendu sur de vraies machines | Comparer le 95e centile du temps d’image en Haute sur trois GPU, 0.22 contre 0.23. |
 | 2 | Observer de vrais joueurs sur les pistes | Dix débutants, sans aide. Noter la première sortie choisie, la durée et la cause de la mort. |
 | 3 | Éprouver le service distant | Tenir 45 minutes sur deux hôtes WSS avec de vrais joueurs. |
 | 4 | Meubler les intérieurs avec le catalogue | Comptoirs, étals et rayons en relief, à nombre d’appels constant. |
 | 5 | Ouvrir une cinquième ville de Terre hors d’Europe | Un parc et un mobilier propres à sa région, sans nouveau code de placement. |
 | 6 | Rendre quelques objets solides | Abri derrière une benne ou un kiosque, mêmes collisions chez tous les joueurs. |
 | 7 | Conduire un véhicule du catalogue | Une moto et un utilitaire, avec portes, sièges et dégâts par pièce. |
-| 8 | Mesurer la Survie extrême au banc | 200 parties, avant et après le temps de vol des rivaux. |
+| 8 | Mesurer la Survie extrême et le nouvel arsenal au banc | 200 parties par mode, puis par famille d’armes et avec grenades. |
 | 9 | Adapter les alarmes de Monaco et de Manhattan en solo | Effectif réduit si le joueur est blessé, testé comme à Tokyo. |
 | 10 | Filmer des gestes de référence autorisés | Comparer marche, saisie et chute aux prises, avec accords de diffusion conservés. |
 
@@ -206,7 +206,7 @@ La [bible](GAME_BIBLE.md) sépare les fonctionnalités accessibles des travaux e
 | 2. Relief de Monaco | Introduire altitudes documentées, escaliers, murs de soutènement et tunnels. | Refaire les trois trajets de référence et inspecter dix points de contrôle géographiques. |
 | 3. New York en équipe | Ouvrir les intérieurs d’un dispensaire, d’un immeuble et d’une station. | Extraire à quatre par une rue ou le sous-sol, avec deux replis praticables en cas d’alarme. |
 | 4. Tokyo nocturne | Construire une première expédition Neon Graveyard autour d’une gare en panne. | Lisibilité des repères sans radar, deux trajets de durée différente et retour possible après la panne. |
-| 5. Capture des gestes | Enregistrer et adapter des clips de recharge et de brancard sous licence exploitable. | Vérifier les contacts des doigts, les magasins et les poignées sur les 24 armes et à deux porteurs. |
+| 5. Capture des gestes | Enregistrer et adapter des clips de recharge et de brancard sous licence exploitable. | Vérifier les contacts des doigts, les magasins et les poignées sur les 36 armes et à deux porteurs. |
 | 6. Le deuxième pilote | Poursuivre la piste du vol fantôme dans le métro du Fort. | Deux conclusions sauvegardées, avec dialogue et conséquence visible au refuge. |
 | 7. Pactes de sortie | Proposer une trêve révocable et afficher les embarqués pendant le départ de la vedette. | Accord explicite des deux camps, échéance lisible, aucun changement de reçu après la sortie. |
 | 8. Hordes régionales | Étendre les objectifs et la crue aux secteurs hors champ. | Une heure d’alternance surface, galerie et étage avec deux coupures, sans doublons de corps ni dégâts invisibles. |
@@ -224,7 +224,7 @@ Les parcours de vol, huit toits, le stand et les plans, le brancard d’Aster, l
 | 1. Sortie de cabine | Relier la première personne, la rampe et la chute par une animation continue de franchissement. | Aucun raccord brusque, obstacle traversé ou mouvement forcé en mode confort sur les trois vols. |
 | 2. Couverture nuageuse | Simuler des bancs à plusieurs altitudes et des trouées donnant sur le relief. | Port, Alpes et Paris restent reconnaissables depuis les deux côtés de la cabine. Mesurer le coût par niveau de qualité. |
 | 3. Atterrissage | Proposer des toits accessibles et modéliser la dérive au vent près des façades. | Cinq toits avec sortie praticable et sans correction de position visible. |
-| 4. Animations | Capturer le rechargement, les changements d’appui et le portage. | Vérifier les mains sur les neuf emplacements et les profils de crosse des huit familles. |
+| 4. Animations | Capturer le rechargement, les changements d’appui et le portage. | Vérifier les mains sur les neuf emplacements et les profils de crosse des douze familles. |
 | 5. Armurerie | Ajouter des configurations nommées et une cible de contrôle du groupement au stand. | Retrouver trois configurations par arme après reconnexion avec leur nom et leurs réglages. |
 | 6. Secours | Relier l’escorte d’Aster au véhicule sanitaire et au brancard en équipe. | Transférer le même patient du lit aux urgences, même après relève, sans prime en double. |
 | 7. Extraction disputée | Déployer deux équipes sur deux avions et limiter les places de la dernière vedette. | Un reçu unique par participant, y compris si un équipier se déconnecte au départ. |

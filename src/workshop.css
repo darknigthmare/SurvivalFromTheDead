@@ -398,6 +398,9 @@ dialog:has(.bench-root, .rack) .panel-top {
   }
 }
 @media (max-width: 470px) {
+  .rack-tabs {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
   .rack-tabs button {
     font-size: 12px;
     letter-spacing: 0;

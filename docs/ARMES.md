@@ -16,6 +16,10 @@ Les cinq configurations servent de points de départ. Elles remplacent le régla
 | Assaut | Tir au jugé entre deux courses | Mise en joue rapide, recul accru |
 | Distance | Observer et tirer depuis une position fixe | Lent à épauler, encombrant à transporter |
 
+## Armes blanches et grenades
+
+Les onglets **Armes blanches** et **Grenades** complètent le paquetage. **F** frappe avec l’arme choisie, **3** lance l’engin. Un bouton tactile existe aussi. Ces choix ne prennent pas d’accessoire. Les [tableaux de la 0.23](MASSILIA23.md) donnent les dégâts, l’allonge, les délais et les effets.
+
 ## Garder plusieurs montages
 
 Dans l’atelier, ouvrez **Mes configurations**. Chaque arme dispose de trois emplacements, soit 108 au total. Donnez à votre montage un nom distinct de 24 caractères au maximum puis choisissez **Enregistrer l’arme équipée**. Vous pouvez aussi garder une version de série.

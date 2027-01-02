@@ -142,13 +142,15 @@ Le photoréalisme est une direction de travail. Massilia est un **prototype joua
 
 `npm run balance -- 200` fait jouer des robots avec la vraie simulation. Une modification de rythme, de prime ou de dégâts s’accompagne des chiffres avant et après.
 
-| Critère | Cible | Mesure 0.22 (40 parties par ligne) |
+| Critère | Cible | Mesure 0.23 (40 parties par ligne) |
 | --- | --- | --- |
 | Quai Nord | Plus de 95 % de survie, petit gain | 100 %, 50 CR |
 | Une piste | 70 à 90 % de survie | O 65 %, E 73 %, N 85 %, environ 365 CR |
 | Les trois pistes | 50 à 70 % de survie, meilleur gain | 67,5 %, 521 CR |
 
 La piste O passe un peu sous la cible. Avec 40 parties, l’écart reste dans le bruit de mesure (± 7 points). À vérifier avec des joueurs.
+
+Les robots jouent au fusil. Les armes blanches, les grenades et les douze armes de la 0.23 ne sont pas encore mesurées.
 
 Un robot ne ressent ni peur ni hésitation. Ces chiffres comparent deux réglages entre eux. Ils ne prédisent pas le résultat d’un joueur.
 

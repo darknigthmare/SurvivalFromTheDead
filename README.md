@@ -2,7 +2,13 @@
 
 Jeu de survie et d’extraction en 3D, en français. Préparez votre équipement au refuge, traversez la soute d’un cargo contaminé par le NEX-13 et sautez sur le port de Massilia. Les tirs attirent des hordes qui circulent entre les obstacles. Vous pouvez les détourner, les combattre ou prendre une autre rue. Aucun cercle de dégâts ne vous force à avancer.
 
-Massilia 0.22 propose **16 modes solo et 54 contrats**. Les expéditions se jouent à deux, trois ou quatre. Deux camps peuvent aussi se disputer le carrefour ou les places de la dernière vedette. Pour les ombres dynamiques et les reflets du ciel, choisissez **Paramètres → Qualité graphique → Haute**. Le photoréalisme et les parties longues à 100 restent des objectifs de la [bible du jeu](docs/GAME_BIBLE.md).
+Massilia 0.23 propose **16 modes solo et 54 contrats**. Les expéditions se jouent à deux, trois ou quatre. Deux camps peuvent aussi se disputer le carrefour ou les places de la dernière vedette. Pour les ombres dynamiques et les reflets du ciel, choisissez **Paramètres → Qualité graphique → Haute**. Le photoréalisme et les parties longues à 100 restent des objectifs de la [bible du jeu](docs/GAME_BIBLE.md).
+
+## Nouveautés de la 0.23
+
+[Notes et mesures](docs/MASSILIA23.md) · [Armurerie](docs/ARMES.md) · [Prochaines priorités](docs/ROADMAP.md)
+
+**L’armurerie** compte **36 armes** : revolvers, carabines à levier, doubles canons et arbalètes rejoignent le râtelier. **Au corps à corps**, neuf armes blanches remplacent au choix le coup de crosse (**F**). **Cinq grenades** se lancent avec **3** : fragmentation, incendiaire, fumigène, aveuglante et balise sonore.
 
 ## Nouveautés de la 0.22
 
@@ -155,14 +161,14 @@ Pour appeler le bateau, dépassez le Quai Nord et poursuivez jusqu’à la balis
 - Enregistrez trois plans par arme dans l’atelier. Essayez vos modifications sur la cible au stand solo. Consultez la dispersion des dix derniers tirs.
 
 - [Vol et parachute](docs/VOL.md) décrivent la séquence en temps réel, la position du saut et la mission facultative du blessé d’Aster 07.
-- [Armurerie](docs/ARMES.md) présente les 24 armes, le choix des pièces et les commandes de l’atelier 3D.
+- [Armurerie](docs/ARMES.md) présente les 36 armes, les armes blanches, les grenades, le choix des pièces et les commandes de l’atelier 3D.
 - En [expédition](docs/OPERATIONS-COOP.md), votez séparément pour le vol et le terrain. Le port, les douanes et les Alpes sont ouverts à deux, trois ou quatre joueurs.
 - Le passage des [Hautes-Terres](docs/HAUTEURS.md) permet d’ouvrir une façade ou de contourner un escalier effondré. Les patrouilles des zones déjà visitées continuent de circuler hors champ.
 
 
 - **[White Death](docs/ALPES.md)**. À l’infirmerie N, récupérez Noor. Gardez-la près de vous pendant la copie du registre R. Le générateur F ouvre une sortie plus courte par T. L’héliport H reste utilisable sans courant.
 - **[Dernière consigne](docs/BUNKER.md)**. Après la transmission, tenez le sas S pendant huit secondes. Sous les douanes, cherchez G puis L. Les archives P prolongent le délai de fermeture du monte-charge X. La galerie Y reste accessible. Évitez les zones rayées sous les dalles fissurées.
-- Dans **[Armurerie → Personnaliser](docs/ARMES.md)**, inspectez chaque arme en 3D. Choisissez parmi 24 armes de huit familles. Comparez les effets des 42 accessoires sur la visée, le bruit, le recul et la capacité, puis appliquez l’une des six finitions supplémentaires. Les pièces restent équipées sur ce navigateur.
+- Dans **[Armurerie → Personnaliser](docs/ARMES.md)**, inspectez chaque arme en 3D. Choisissez parmi 36 armes de douze familles. Comparez les effets des 42 accessoires sur la visée, le bruit, le recul et la capacité, puis appliquez l’une des six finitions supplémentaires. Les pièces restent équipées sur ce navigateur.
 - Au port, le fourgon F à l’ouest attire une horde pendant la fouille. Sur l’A7, des poursuivants conservent leurs blessures d’un secteur à l’autre.
 
 - Dans **Mode de jeu**, choisissez le vol civil ML 218 pour secourir quatre passagers ou le vol humanitaire Aster 07 pour évacuer les blessés et larguer des colis. **M** affiche le plan de cabine. [Guide des vols](docs/VOL.md).
