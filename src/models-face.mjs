@@ -42,6 +42,13 @@ export function dressMaterial(material, dye) {
       shader.fragmentShader.replace('#include <map_fragment>', wardrobe.map)
     for (const [name, text] of Object.entries(detail))
       shader.fragmentShader = shader.fragmentShader.replace(name, text)
+    // À contre-jour, la rue renvoie un peu de lumière vers la caméra. Ce
+    // retour suit la lumière ambiante : il s'éteint avec elle, la nuit.
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <opaque_fragment>',
+      `outgoingLight+=reflectedLight.indirectDiffuse*(.25+.75*clamp(normal.z,0.,1.))*(body==3.||body==4.?.95:.5);
+      #include <opaque_fragment>`,
+    )
   }
 }
 

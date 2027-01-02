@@ -33,7 +33,7 @@ Vues fixes à 1000 × 562, qualité Haute, rendu logiciel, ombres comprises :
 
 Le profil **Basse** garde les volumes simples du décor. Les personnages et les armes sont affinés dans tous les profils : 11 000 à 13 000 triangles de près contre 9 600 à 11 000, et 2 100 à 3 400 au loin contre 1 600 à 2 700. Le fusil passe de 21 300 à 27 300. Le fichier autonome passe de 20,08 à 20,09 Mo.
 
-Les résultats du banc de jeu sont dans la [bible](GAME_BIBLE.md#10-équilibrer-par-la-mesure).
+Les résultats du banc de jeu sont dans la [bible](GAME_BIBLE.md#11-équilibrer-par-la-mesure).
 
 ## Reproduire
 

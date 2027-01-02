@@ -2,7 +2,15 @@
 
 Jeu de survie et d’extraction en 3D, en français. Préparez votre équipement au refuge, traversez la soute d’un cargo contaminé par le NEX-13 et sautez sur le port de Massilia. Les tirs attirent des hordes qui circulent entre les obstacles. Vous pouvez les détourner, les combattre ou prendre une autre rue. Aucun cercle de dégâts ne vous force à avancer.
 
-Massilia 0.20 propose **16 modes solo et 54 contrats**. Les expéditions se jouent à deux, trois ou quatre. Deux camps peuvent aussi se disputer le carrefour ou les places de la dernière vedette. Pour les ombres dynamiques et les reflets du ciel, choisissez **Paramètres → Qualité graphique → Haute**. Le photoréalisme et les parties longues à 100 restent des objectifs de la [bible du jeu](docs/GAME_BIBLE.md).
+Massilia 0.21 propose **16 modes solo et 54 contrats**. Les expéditions se jouent à deux, trois ou quatre. Deux camps peuvent aussi se disputer le carrefour ou les places de la dernière vedette. Pour les ombres dynamiques et les reflets du ciel, choisissez **Paramètres → Qualité graphique → Haute**. Le photoréalisme et les parties longues à 100 restent des objectifs de la [bible du jeu](docs/GAME_BIBLE.md).
+
+## Nouveautés de la 0.21
+
+[Notes et mesures](docs/MASSILIA21.md) · [Bible](docs/GAME_BIBLE.md) · [Prochaines priorités](docs/ROADMAP.md)
+
+**Les personnages** ont de vrais corps, visages, mains et vêtements. **Les façades** sont en relief, avec génoises, et les voitures ont des roues modelées.
+
+**Le rythme** de montée, de poussée et d’accalmie gagne la Survie extrême, la Nuit des hordes, Sans répit et l’Escouade. Il s’entend, et se lit si les sous-titres sont actifs. **Les pistes** ont trois dispositions chacune. **En Survie extrême et en Escouade**, une balle met un temps à arriver : visez devant une cible qui court.
 
 ## Nouveautés de la 0.20
 

@@ -33,7 +33,7 @@ Les durées visées concernent des joueurs. Elles restent à mesurer avec de vra
 
 ## 4. Le rythme
 
-Règles de la **Survie classique en solo**. Les autres modes gardent leurs propres cadences.
+Règles communes à la **Survie classique**, à la **Survie extrême**, à la **Nuit des hordes**, à **Sans répit** et à l’**Escouade** (deux à quatre joueurs au port). Les autres modes gardent leurs cadences.
 
 **Tension** (ce que le joueur vit) : infectés à moins de 14 m, blessures récentes, munitions basses, santé basse. Elle monte en une seconde et redescend en cinq.
 
@@ -41,9 +41,23 @@ Règles de la **Survie classique en solo**. Les autres modes gardent leurs propr
 
 | Phase | Déclencheur | Effet |
 | --- | --- | --- |
-| Montée | Par défaut | Un groupe toutes les 13 à 7 s, de 3 à 13 infectés. |
-| Poussée | 42 s sans accalmie | Un groupe une fois et demie plus gros, annoncé à la radio. |
-| Accalmie | Tension élevée ou après une poussée | 14 à 8 s sans nouvel arrivant. Après une poussée, le groupe a d’abord 4 s pour arriver. |
+| Montée | Par défaut | Un groupe à intervalle régulier, de plus en plus gros. |
+| Poussée | Trop longtemps sans accalmie | Un groupe une fois et demie plus gros, annoncé à la radio. |
+| Accalmie | Tension élevée ou après une poussée | Plus aucun nouvel arrivant. Après une poussée, le groupe a d’abord 4 s pour arriver. |
+
+Chaque mode a son caractère. Les deux valeurs vont d’une rue froide à une rue brûlante.
+
+| Mode | Intervalle | Groupe | Poussée après | Accalmie |
+| --- | --- | --- | --- | --- |
+| Survie classique | 13 à 7 s | 3 à 13 | 42 s | 14 à 8 s |
+| Survie extrême | 12 à 6 s | 3 à 14 | 36 s | 12 à 7 s |
+| Nuit des hordes | 11 à 6 s | 6 à 14 | 34 s | 10 à 6 s |
+| Sans répit | 10 à 4,5 s | 4 à 12, puis +1 toutes les deux vagues, 10 au plus | 30 s | 9 à 5 s |
+| Escouade | 13 à 7 s | 4 à 11, +1 par équipier | 40 s | 13 à 8 s |
+
+**En Escouade**, le groupe partage une seule tension : la moyenne de ce que vivent ses membres, un équipier à terre comptant pour le maximum. Un joueur isolé ne peut ni ouvrir seul une accalmie, ni l’empêcher. Le serveur la calcule et n’envoie que le niveau et la phase.
+
+**Chaque phase s’entend.** La montée gronde, la poussée bat, l’accalmie se vide. Le sous-titre annonce le même changement. En Survie extrême, le récepteur n’affiche pas la menace : il faut l’écouter.
 
 Garanties, chacune couverte par un test :
 
@@ -63,7 +77,7 @@ Le **Quai Nord** est proche, exposé et peu payé. C’est la sortie de la premi
 | **E** · Docks | Hangars et couloirs de conteneurs | 40, 70, 110 CR | Digue Est |
 | **N** · Douanes | Quais de fret, mur d’eau au nord | 40, 70, 110 CR | Embarcadère |
 
-Chaque cache ouverte ajoute **30 CR** à la sortie de sa piste, jusqu’à 90. L’ordre est libre. Un jalon avec fanion et feu signale la cache, la carte affiche sa lettre et son numéro.
+Chaque cache ouverte ajoute **30 CR** à la sortie de sa piste, jusqu’à 90. L’ordre est libre. Chaque piste a **trois dispositions**, et la graine de la partie en choisit une. Un jalon avec fanion et feu signale la cache, la carte affiche sa lettre et son numéro.
 
 ### Règles pour tout niveau
 
@@ -75,7 +89,7 @@ Chaque cache ouverte ajoute **30 CR** à la sortie de sa piste, jusqu’à 90. L
 6. **Une seule source.** Collisions, carte et décor utilisent le même plan en mètres.
 7. **L’information ne dépend jamais de la couleur seule.** Lettre, forme ou son la doublent.
 
-Les règles 2 et 3, le chemin vers la sortie et l’accès au sol sont vérifiés automatiquement pour les neuf caches.
+Les règles 2 et 3, le chemin vers la sortie et l’accès au sol sont vérifiés automatiquement pour les 27 emplacements.
 
 ## 6. Le dilemme du départ
 
@@ -103,9 +117,17 @@ Chaque infecté se reconnaît à sa silhouette et à son geste avant de frapper 
 
 Les sept **rivaux** cherchent le même butin. Ils s’usent lentement entre eux et face aux infectés, afin qu’une victoire se gagne au lieu de s’attendre. Les tirs du joueur leur infligent leurs dégâts entiers. Les caches des pistes leur sont fermées, et personne ne peut les déplacer.
 
-## 9. Image et son
+## 9. Les tirs
+
+En **Survie extrême** et en **Escouade** au port, la balle avance à chaque pas de la simulation : 360 à 400 m/s pour un pistolet, un pistolet-mitrailleur ou un fusil lisse, 800 à 880 m/s pour les autres familles. Une cible qui traverse se vise en avance. Un tir déjà parti touche même si le tireur tombe.
+
+La **Survie classique** et les autres modes gardent l’impact immédiat. Les duels aussi, car leur trêve se juge au moment du tir. Il n’y a ni chute ni perte d’énergie.
+
+## 10. Image et son
 
 - **Ambiance** : port méditerranéen, soir d’orage, façades ocre, acier mouillé. Vert pour la sortie, orange pour l’action, rouge pour le danger.
+- **Corps** : proportions, visages, mains et plis réels. Une silhouette se reconnaît à son métier et à sa carrure, jamais à une forme simplifiée.
+- **Façades** : la vitre recule, les persiennes et les linteaux avancent, la génoise ferme le mur. Le relief ne coûte aucun appel de dessin.
 - **Formes** : aucune arête de taille visible n’est parfaitement vive. Chanfrein de 3 cm au plus, courbes continues, silhouettes rondes de près.
 - **Distance** : près de la caméra, le volume adouci. Au loin, le volume simple. Aucun objet n’est dessiné deux fois.
 - **Égalité** : tous les profils graphiques gardent les mêmes collisions, les mêmes zones de tir et le même danger.
@@ -113,19 +135,21 @@ Les sept **rivaux** cherchent le même butin. Ils s’usent lentement entre eux 
 
 Le photoréalisme est une direction de travail. Massilia est un **prototype jouable**, pas un jeu AAA terminé.
 
-## 10. Équilibrer par la mesure
+## 11. Équilibrer par la mesure
 
 `npm run balance -- 200` fait jouer des robots avec la vraie simulation. Une modification de rythme, de prime ou de dégâts s’accompagne des chiffres avant et après.
 
-| Critère | Cible | Mesure 0.20 (40 parties par ligne) |
+| Critère | Cible | Mesure 0.21 (40 parties par ligne) |
 | --- | --- | --- |
 | Quai Nord | Plus de 95 % de survie, petit gain | 100 %, 50 CR |
-| Une piste | 70 à 90 % de survie | 70 à 80 %, environ 365 CR |
-| Les trois pistes | 50 à 70 % de survie, meilleur gain | 62,5 %, 543 CR |
+| Une piste | 70 à 90 % de survie | O 65 %, E 73 %, N 85 %, environ 365 CR |
+| Les trois pistes | 50 à 70 % de survie, meilleur gain | 67,5 %, 521 CR |
+
+La piste O passe un peu sous la cible. Avec 40 parties, l’écart reste dans le bruit de mesure (± 7 points). À vérifier avec des joueurs.
 
 Un robot ne ressent ni peur ni hésitation. Ces chiffres comparent deux réglages entre eux. Ils ne prédisent pas le résultat d’un joueur.
 
-## 11. Avant d’ajouter quelque chose
+## 12. Avant d’ajouter quelque chose
 
 1. Quel pilier cela sert-il ?
 2. Quelle décision nouvelle le joueur prend-il ?
@@ -134,9 +158,9 @@ Un robot ne ressent ni peur ni hésitation. Ces chiffres comparent deux réglage
 5. Quel est le coût en poids, en triangles et en temps de calcul ?
 6. Qu’est-ce qui reste non vérifié, et où est-ce écrit ?
 
-## 12. Ce qui n’est pas acquis
+## 13. Ce qui n’est pas acquis
 
-- Le rythme, les pistes et le récepteur à menace concernent seulement la Survie classique en solo.
+- Les pistes concernent seulement la Survie classique en solo. Le rythme ne couvre pas les autres destinations ni les salons de plus de quatre joueurs.
 - Aucune mesure sur carte graphique physique n’accompagne cette version.
 - Les parties de 25 à 45 minutes et les 100 joueurs sur Internet restent des objectifs.
 - L’équilibrage attend des joueurs réels, débutants compris.

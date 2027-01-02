@@ -1,6 +1,6 @@
 # Survival From The Dead — Guide des parcours
 
-Ce guide réunit les règles de chaque mode, lieu et mission jusqu’à la version 0.19. Les principes du jeu, le rythme et les règles de niveau se trouvent dans la [bible](GAME_BIBLE.md). En cas d’écart sur la Survie classique en solo, la bible et les [notes de la 0.20](MASSILIA20.md) font foi : les vagues à intervalle fixe décrites plus bas ne s’y appliquent plus.
+Ce guide réunit les règles de chaque mode, lieu et mission jusqu’à la version 0.19. Les nouveautés suivantes sont dans les notes [0.20](MASSILIA20.md) et [0.21](MASSILIA21.md). Les principes du jeu, le rythme et les règles de niveau se trouvent dans la [bible](GAME_BIBLE.md). En cas d’écart sur la Survie classique en solo, la bible et les [notes de la 0.20](MASSILIA20.md) font foi : les vagues à intervalle fixe décrites plus bas ne s’y appliquent plus.
 
 ## La promesse
 

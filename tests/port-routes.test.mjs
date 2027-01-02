@@ -8,6 +8,7 @@ import { pickup, salvage } from '../src/salvage.mjs'
 import { readWager } from '../src/wager.mjs'
 import { profile, record } from '../src/profile.mjs'
 import { carryAllowed } from '../src/field-actions.mjs'
+import { districtsAt } from '../src/city-services.mjs'
 import { catalog } from '../src/scavenger-inventory.mjs'
 
 const ids = Object.keys(catalog)
@@ -92,6 +93,16 @@ test('Pistes · trois dispositions distinctes, toutes tirées, sans toucher au r
   assert.deepEqual(ground('classic', 42).trailPlan, g.trailPlan)
   delete g.trailPlan
   assert.deepEqual(cachesOf(g, trails[0])[0], { x: -31, z: -4, cash: 40, kind: 'ammo' })
+})
+
+test('Pistes · aucun tableau ni vanne ne capte la touche E devant une cache', () => {
+  const g = ground()
+  const devices = districtsAt(g).flatMap((d) => [...d.panels, ...d.hydrants])
+  assert.ok(devices.length > 4)
+  for (const t of trails)
+    for (const c of layoutsOf(t).flat())
+      for (const q of devices)
+        assert.ok(Math.hypot(q.x - c.x, q.z - c.z) > 3.5, `${t.id} ${c.x},${c.z} près de ${q.x},${q.z}`)
 })
 
 test('Pistes · neuf caches en classique pour toute graine, aucune ailleurs', () => {

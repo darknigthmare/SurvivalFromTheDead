@@ -139,3 +139,7 @@ node --test tests/ballistics.test.mjs tests/models*.test.mjs tests/team-rescue.t
 ```
 
 Les tests couvrent notamment les tirs à plusieurs couches, le véhicule derrière la tôle, la réduction des dégâts après protection, le passage par une zone dégagée, l’état reçu par deux clients, la séparation des maillages, les appuis après chute et l’alignement des poignées. Les vérifications visuelles utilisent des positions de départ contrôlées dans le client WebGL, avec un tir simulé au port et une équipe de quatre dont un observateur.
+
+## Corps humains en 0.21
+
+Les volumes modelés décrits plus haut sont remplacés par huit corps MakeHuman (CC0), habillés et recalés sur le même squelette. Les courbes de mouvement, les contraintes d’appui, les blessures et les niveaux de détail sont conservés. `models-human.mjs` découpe gilets, plaques et sangles dans la surface du corps. [Origine, mesures et limites](MASSILIA21.md).

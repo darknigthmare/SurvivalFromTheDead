@@ -1,8 +1,27 @@
 # Feuille de route et critères de validation
 
-## Dix priorités après Massilia 0.20
+## Dix priorités après Massilia 0.21
 
-[État de la livraison](MASSILIA20.md) · [Bible](GAME_BIBLE.md)
+[État de la livraison](MASSILIA21.md) · [Bible](GAME_BIBLE.md)
+
+Les points 3 à 9 de la liste précédente sont jouables et testés. Les points 1, 2 et 10 demandent du matériel ou des personnes, ils restent ouverts.
+
+| N° | Amélioration proposée | Essai décisif |
+| --- | --- | --- |
+| 1 | Mesurer le rendu sur de vraies machines | Comparer le 95e centile du temps d’image en Haute sur trois GPU, 0.19 contre 0.21. |
+| 2 | Observer de vrais joueurs sur les pistes | Dix débutants, sans aide. Noter la première sortie choisie, la durée et la cause de la mort. |
+| 3 | Éprouver le service distant | Tenir 45 minutes sur deux hôtes WSS avec de vrais joueurs. |
+| 4 | Donner aux rivaux le même temps de vol | Une cible mobile esquive un tir adverse à 40 m, avec la même règle pour les deux camps. |
+| 5 | Ouvrir les pistes à l’Escouade | Primes partagées sans double paiement, à deux, trois et quatre. |
+| 6 | Étendre le rythme aux autres destinations | Mêmes garanties testées à Manhattan, Monaco et Tokyo. |
+| 7 | Alléger l’ombre des personnages | Silhouette simple dans la passe d’ombre, sans différence visible à l’écran. |
+| 8 | Enrichir la foule | Quatre corps et six tenues de plus, à poids de fichier mesuré. |
+| 9 | Habiller les intérieurs et le mobilier de rue | Comptoirs, étals et conteneurs en relief, à nombre d’appels constant. |
+| 10 | Filmer des gestes de référence autorisés | Comparer marche, saisie et chute aux prises, avec accords de diffusion conservés. |
+
+## Historique des dix priorités après Massilia 0.20
+
+[État de la livraison](MASSILIA20.md)
 
 | N° | Amélioration proposée | Essai décisif |
 | --- | --- | --- |
