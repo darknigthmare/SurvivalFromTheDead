@@ -6,7 +6,8 @@ import { detail } from './smoothing.mjs'
 import { buildDistricts } from './city-districts.mjs'
 import { roadSurface } from './world-art.mjs'
 import { building, hangar } from './city-blocks.mjs'
-import { car } from './city-vehicles.mjs'
+import { mapStock } from './map-stock.mjs'
+import { portItems } from './map-sites.mjs'
 import { freighter } from './city-freighter.mjs'
 import { decal, face, detailTextures } from './city-detail.mjs'
 import { obstacles, exits, bounds, shore } from './world-layout.mjs'
@@ -59,75 +60,6 @@ function palm({ pipe, beam, quad }, { x, z, h }, random) {
           0.754 + (i * 0.242) / steps,
         )
     }
-  }
-}
-
-export function cover(b, { x, z, w, d, h, kind }) {
-  const { box, wall } = b
-  if (kind === 'crate') {
-    box(x, h / 2, z, w, h, d, 0x9b7856, 0, 0, 0, 'rough')
-    for (let i = 0; i < 4; i++) {
-      const yaw = i * halfPi,
-        dx = Math.sin(yaw),
-        dz = Math.cos(yaw)
-      decal(b, 'crate', x + dx * (w * 0.5 + 0.007), h / 2, z + dz * (d * 0.5 + 0.007), w, h, yaw)
-      box(
-        x + dx * (w * 0.5 + 0.02),
-        h / 2,
-        z + dz * (d * 0.5 + 0.02),
-        w * 1.14,
-        0.12,
-        0.064,
-        0x93724c,
-        yaw,
-        0,
-        0.681,
-        'rough',
-      )
-    }
-    for (const s of [-1, 1]) {
-      box(x + s * w * 0.32, h / 2, z, 0.095, h + 0.025, d + 0.035, 0x393832)
-      box(x, h / 2, z + s * d * 0.32, w + 0.04, h + 0.025, 0.095, 0x393832)
-      box(x, h / 2 + s * (h / 2 - 0.1), z, w + 0.08, 0.19, d + 0.08, 0x906b41)
-    }
-  } else {
-    const yaw = w < d ? halfPi : 0
-    box(x, 0.133, z, 3.5, 0.266, 0.75, 0xd4cfc5, yaw, 0, 0, 'rough')
-    const p = (u, y, v) => [
-      x + Math.cos(yaw) * u + Math.sin(yaw) * v,
-      y,
-      z + Math.cos(yaw) * v - Math.sin(yaw) * u,
-    ]
-    for (const s of [-1, 1]) {
-      b.quad(
-        [
-          p(-1.75 * s, 0.25, 0.375 * s),
-          p(1.75 * s, 0.25, 0.375 * s),
-          p(1.75 * s, 0.53, 0.22 * s),
-          p(-1.75 * s, 0.53, 0.22 * s),
-        ],
-        0xc0b5ac,
-        'rough',
-        1,
-        0.15,
-      )
-      box(...p(s * 1.49, 1.04, 0), 0.23, 0.09, 0.078, metal, yaw)
-      box(...p(s * 1.49, 1.064, 0), 0.128, 0.054, 0.084, ink, yaw)
-      for (const k of [-1, 1]) box(...p(s * 1.28, 0.116, k * 0.381), 0.22, 0.117, 0.023, ink, yaw)
-    }
-    box(x, 0.64, z, 3.5, 0.72, 0.44, concrete, yaw, 0, 0, 'rough')
-    for (const s of [-1, 1])
-      wall(
-        x + s * 0.23 * Math.sin(yaw),
-        0.76,
-        z + s * 0.23 * Math.cos(yaw),
-        3.42,
-        0.32,
-        yaw + (s < 0 ? Math.PI : 0),
-        0xa89875,
-        'caution',
-        6,
-      )
   }
 }
 
@@ -261,10 +193,7 @@ export function port(group, textures, random, night, economy) {
     residence: outerBuilding,
     building,
     hangar,
-    car,
     cargo,
-    barrier: cover,
-    crate: cover,
     palm,
   }
   for (const obstacle of obstacles) if (builders[obstacle.kind]) builders[obstacle.kind](b, obstacle, random)
@@ -305,47 +234,32 @@ export function port(group, textures, random, night, economy) {
     }
   }
   const districts = buildDistricts(group, { ...textures, ...maps }, night, economy)
+  const fleet = mapStock(group, portItems(), { economy })
   return (time, rain, player) => {
     floorMat.userData.wetness.value = rain
+    fleet(player && { player })
     districts(time, rain, player)
   }
 }
 
+// La tôle ondulée vient du stock commun ; ici, seulement le marquage.
 function cargo(b, { x, z, w, d, h, style }) {
-  const colors = [0xb96549, 0x558399, 0xc49b62, 0x5c887e]
-  for (let y = 0; y < h; y += 2.6) {
-    const tint = colors[(style + (y > 0 ? 1 : 0)) % 4]
-    b.box(x, y + 1.3, z, w, 2.58, d, tint, 0, 0, 0, 'steel')
+  for (let y = 0; y < h; y += 2.6)
     for (let i = 0; i < 4; i++) {
       const yaw = i * halfPi,
         dx = Math.sin(yaw),
         dz = Math.cos(yaw)
       const width = i % 2 ? d : w
+      if (width < 3) continue
       const p = (u, v, n) => [
         x + dx * ((i % 2 ? w : d) / 2 + n) + dz * u,
         y + v,
         z + dz * ((i % 2 ? w : d) / 2 + n) - dx * u,
       ]
-      b.wall(...p(0, 1.3, 0.016), width, 2.5, yaw, tint, 'steel', width / 5.2)
-      for (const s of [-1, 1]) {
-        b.box(...p(0, 1.3 + s * 1.21, 0.026), width + 0.08, 0.14, 0.12, tint, yaw)
-        const offset = s * (width > 3 ? width / 2 - 0.07 : 0.62)
-        b.box(...p(offset, 1.3, 0.065), 0.12, 2.5, 0.1, width > 3 ? tint : concrete, yaw)
-        if (width < 3) {
-          b.box(...p(offset, 0.83, 0.145), 0.43, 0.064, 0.076, metal, yaw)
-          for (const j of [0.26, 1.97]) b.box(...p(offset, j, 0.12), 0.18, 0.102, 0.056, ink, yaw)
-        }
-      }
-      if (width > 3) {
-        b.label(...p(0, 1.6, 0.039), 3.49, yaw, style === 3 ? 6 : 0)
-        decal(b, 'seal', ...p(width * 0.5 - 0.59, 1.72, 0.05), 0.59, 1.04, yaw)
-        decal(b, 'danger', ...p(0.59 - width * 0.5, 0.92, 0.05), 0.56, 0.54, yaw)
-      } else {
-        b.box(...p(0, 1.3, 0.056), 0.06, 2.5, 0.08, ink, yaw)
-        b.wall(...p(0, 0.6, 0.098), 1.08, 0.18, yaw, 0xffffef, 'caution', 3)
-      }
+      b.label(...p(0, 1.6, 0.02), 3.49, yaw, style === 3 ? 6 : 0)
+      decal(b, 'seal', ...p(width * 0.5 - 0.59, 1.72, 0.02), 0.59, 1.04, yaw)
+      decal(b, 'danger', ...p(0.59 - width * 0.5, 0.92, 0.02), 0.56, 0.54, yaw)
     }
-  }
 }
 
 // Garniture sans volume bloquant, disposée en bordure des surfaces de jeu.

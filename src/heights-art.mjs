@@ -3,7 +3,8 @@ import * as T from 'three'
 import { batch } from './world-batch.mjs'
 import { randomSource } from './world-art.mjs'
 import { detailTextures, decal } from './city-detail.mjs'
-import { car } from './city-vehicles.mjs'
+import { mapStock } from './map-stock.mjs'
+import { heightsItems } from './map-sites.mjs'
 import { objects, portals, uplinks, landings, rise } from './heights-layout.mjs'
 import { landscape } from './heights-land.mjs'
 import { atlas, parquet, sign, buildings } from './heights-buildings.mjs'
@@ -54,40 +55,12 @@ export function heightsEntrances(city, textures) {
   b.flush()
   return signs
 }
-function lorry(b, x, z) {
-  const { box, beam } = b
-  box(x, 0.71, z, 2.26, 0.472, 12.919, ink)
-  box(x, 2.288, z - 1.446, 2.572, 2.94, 10.22, 0xae6b3b, 0, 0, 0, 'steel')
-  box(x, 1.54, z + 5.25, 2.485, 2.144, 2.546, 0xc0ad8e)
-  box(x, 2.241, z + 5.276, 2.505, 0.967, 2.565, 0x142932)
-  box(x, 2.816, z + 5.29, 2.584, 0.26, 2.652, 0xbcad94)
-  box(x, 0.628, z + 6.53, 2.66, 0.35, 0.28, steel)
-  box(x, 1.244, z + 6.54, 1.976, 0.799, 0.148, cast)
-  for (let k = 0; k < 6; k++) box(x, 0.94 + k * 0.106, z + 6.63, 1.91, 0.039, 0.036, ink)
-  for (const s of [-1, 1]) {
-    for (const v of [-5.356, -3.991, 2.579, 5.169]) {
-      beam(x + s * 0.763, 0.52, z + v, x + s * 1.345, 0.52, z + v, 1.056, ink, 1.056, '', true)
-      beam(x + s * 1.334, 0.52, z + v, x + s * 1.374, 0.52, z + v, 0.53, steel, 0.53, '', true)
-    }
-    box(x + s * 1.17, 2.182, z + 6.511, 0.144, 1.099, 0.123, steel)
-    box(x + s * 1.113, 1.073, z + 6.568, 0.226, 0.237, 0.094, linen)
-    for (let j = 0; j < 4; j++) box(x + s * 1.319, 1.006, z - 5.392 + j * 2.613, 0.049, 0.18, 0.55, brass)
-    sign(b, x + s * 1.391, 2.338, z - 1.582, 5.675, (s * pi) / 2, 13)
-  }
-}
-
 function highway(b, random) {
   const { box, beam, pipe } = b
   for (const o of objects) {
     if (o.site) continue
     const { x, z, w, d, h, kind } = o
     switch (kind) {
-      case 'car':
-        car(b, o, random)
-        break
-      case 'lorry':
-        lorry(b, x, z)
-        break
       case 'median':
       case 'rail':
         if (kind === 'median') {
@@ -373,8 +346,10 @@ export function createHeights(group, textures, economy, signs) {
   })
   const lamps = Array.from({ length: economy ? 2 : 4 }, () => new T.PointLight(0xffcb87, 0, 10, 1.69))
   group.add(...lamps)
+  const fleet = mapStock(group, heightsItems(), { economy })
   return (g) => {
     const h = g.heights
+    fleet(g)
     weak.animate(g)
     scan(g.time)
     heli(g)

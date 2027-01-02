@@ -85,7 +85,7 @@ export function createActor(kind, variant = 0, weapon, airborne = false) {
     plague = { value: new THREE.Vector3() }
   dressMaterial(distantMaterial, looks, plague)
   const [mesh, b] = articulate(rigs.get(near), material)
-  mesh.castShadow = mesh.receiveShadow = true
+  mesh.receiveShadow = true
   const actor = new THREE.Group()
   const human = kind === 'rival' || kind === 'player',
     fast = kind === 'runner' || kind === 'nocturnal' || kind === 'climber',
@@ -104,6 +104,17 @@ export function createActor(kind, variant = 0, weapon, airborne = false) {
   far.bind(mesh.skeleton, mesh.bindMatrix)
   far.boundingSphere = mesh.boundingSphere
   far.castShadow = far.receiveShadow = true
+  // De près, l'ombre vient du corps simple, qui suit le même squelette. Il
+  // n'est jamais dessiné à l'écran : sa plage est vide hors de la passe d'ombre.
+  const caster = new THREE.SkinnedMesh(far.geometry, distantMaterial)
+  caster.name = 'ombre'
+  caster.bind(mesh.skeleton, mesh.bindMatrix)
+  caster.boundingSphere = mesh.boundingSphere
+  caster.castShadow = true
+  caster.onBeforeRender = (r, s, c, geometry) => geometry.setDrawRange(0, 0)
+  caster.onAfterRender = (r, s, c, geometry) => geometry.setDrawRange(0, Infinity)
+  mesh.userData.caster = caster
+  mesh.add(caster)
   const lod = new THREE.LOD()
   lod.addLevel(mesh, 0)
   lod.addLevel(far, 16, 0.14)

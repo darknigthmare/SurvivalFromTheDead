@@ -1,3 +1,5 @@
+import { mapStock } from './map-stock.mjs'
+import { stationItems } from './map-sites.mjs'
 import { horizon } from './horizon-art.mjs'
 import { wardDistrict } from './tokyo-ward-art.mjs'
 import { leverAngle } from './reach-anchor.mjs'
@@ -184,65 +186,7 @@ function district(parent, textures, economy) {
   function build(row, i) {
     const { kind, x, z, w, d, h } = row
     if (kind === 'track') return
-    if (kind === 'van') {
-      const a = w > d ? Math.PI / 2 : 0
-      box(x, 0.87, z, w, 1.14, d, 0x727c83, 0, 0, 0, 'steel')
-      box(x, 1.77, z, 2.4, 0.95, 5.7, 0x22303c, a)
-      box(x, 2.31, z, 2.5, 0.19, 5.9, 0x9b9c9b, a)
-      for (const side of [-1, 1])
-        for (const end of [-1, 1]) {
-          const tx = x + side * (w > d ? 2.45 : 1.28),
-            tz = z + end * (w > d ? 1.28 : 2.45)
-          box(tx, 0.44, tz, w > d ? 0.86 : 0.33, 0.88, d > w ? 0.86 : 0.33, ink)
-          const len = Math.max(w, d),
-            cw = Math.min(w, d)
-          beam(
-            tx - (w > d ? 0 : 0.26),
-            0.45,
-            tz - (w > d ? 0.26 : 0),
-            tx + (w > d ? 0 : 0.26),
-            0.45,
-            tz + (w > d ? 0.26 : 0),
-            0.38,
-            0x15161a,
-          )
-          beam(
-            tx - (w > d ? 0 : 0.28),
-            0.45,
-            tz - (w > d ? 0.28 : 0),
-            tx + (w > d ? 0 : 0.28),
-            0.45,
-            tz + (w > d ? 0.28 : 0),
-            0.22,
-            0x60666c,
-          )
-          const px = x + (w > d ? side * len * 0.5 : side * cw * 0.5),
-            pz = z + (w > d ? end * cw * 0.5 : end * len * 0.5)
-          box(px, 0.48, pz, 0.19, 0.28, 0.16, 0x232627)
-          for (const n of [0, 1, 2]) {
-            const dx = (n + 0.2) * 0.91
-            box(
-              x + side * (w > d ? dx : 1.215),
-              1.78,
-              z + end * (w > d ? 1.215 : dx),
-              w > d ? 0.08 : 0.065,
-              1.08,
-              w > d ? 0.065 : 0.08,
-              0x969da4,
-            )
-          }
-          strip(
-            x + side * (w > d ? w * 0.5 + 0.03 : 0.83),
-            0.9,
-            z + end * (w > d ? 0.83 : d * 0.5 + 0.03),
-            w > d ? 0.1 : 0.42,
-            0.16,
-            d > w ? 0.1 : 0.42,
-            end > 0 ? 0xc85544 : 0xe9c296,
-          )
-        }
-      return
-    }
+    if (kind === 'van') return
     if (kind === 'column') {
       sill(x, h / 2, z, w, h, d)
       box(x, 1.5, z, w + 0.15, 1, d + 0.15, 0xc0862e)
@@ -545,7 +489,9 @@ function district(parent, textures, economy) {
       halves.push({ leaf, side, code })
     }
   const running = runningLine(parent, train, textures)
+  const fleet = mapStock(parent, stationItems(), { economy, shadows: false })
   return (g) => {
+    fleet(g)
     const q = g.tokyo
     const target = q ? tokyoTarget(g) : panels.I
     const state = trainState(g)

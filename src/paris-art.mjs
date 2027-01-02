@@ -1,3 +1,5 @@
+import { mapStock } from './map-stock.mjs'
+import { parisItems } from './map-sites.mjs'
 import { riverRain } from './airlight.mjs'
 import { precipitation } from './storm.mjs'
 import * as T from 'three'
@@ -17,10 +19,8 @@ import {
   bypass,
   hatches,
   trees,
-  vehicles,
   buildings,
   piers,
-  barricades,
   stalls,
   streetFurniture,
   undergroundWalls,
@@ -71,7 +71,9 @@ export function createParis(parent, textures, economy) {
   }
   const boat = rescueBoat(parent, textures, slip)
   b.flush()
+  const fleet = mapStock(parent, parisItems(), { economy })
   function update(g,settings) {
+    fleet(g)
     for (const obj of parent.children) if (obj.isLight || obj.userData.parisSky) obj.visible = true
     signals(g.paris)
     const time=settings?.motion===false?0:g.time

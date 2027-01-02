@@ -1,3 +1,5 @@
+import { mapStock } from './map-stock.mjs'
+import { alpsItems } from './map-sites.mjs'
 import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { batch } from './world-batch.mjs'
@@ -552,8 +554,10 @@ export function createAlps(parent, textures, economy, fog) {
   const gondola = transport(parent, b)
   b.flush()
   const helicopter = rescue(parent, textures)
+  const fleet = mapStock(parent, alpsItems(), { economy })
   function update(g, settings) {
     weather(g)
+    fleet(g)
     helicopter(g.time, g.extraction?.exit?.id === 'heli' ? g.extraction : null)
     gondola(g)
     lights(g.time, g.player, settings?.flashes)

@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { batch } from './world-batch.mjs'
 import { streetPlan } from './earth-light-plan.mjs'
+import { dress, regions } from './street-fleet.mjs'
 import { gallery } from './earth-altitude.mjs'
 
 const sides = [-1, 1]
@@ -33,125 +34,6 @@ function standard(b, lit, p, key) {
         0x4a4540,
         a,
       )
-  }
-}
-
-function furniture(b, p, map, key, economy) {
-  const { x, z, dx, dz, sign, seed, furniture: s } = p
-  const a = -Math.atan2(dz, dx)
-  const X = x + dx * s * 1.56,
-    Z = z + dz * s * 1.56,
-    Y = map.ground?.(X, Z) ?? 0.016
-  const box = (u, h, d, w, H, D, c, tilt = 0, roll = 0) =>
-    b.box(X + u * dx - sign * d * dz, Y + h, Z + u * dz + sign * d * dx, w, H, D, c, a, tilt * sign, roll)
-  const pipe = (u, h, d, w, H, c) =>
-    b.pipe(X + u * dx - sign * d * dz, Y + h, Z + u * dz + sign * d * dx, w, H, c)
-  const type = (seed >>> 8) % 8
-  if (type < 2 || (key === 'berlin' && type === 3)) {
-    // Slatted public benches. The backrest faces away from the carriageway.
-    for (const n of sides) {
-      for (const d of sides) box(0.64 * n, 0.193, d * 0.19, 0.074, 0.476, 0.074, metal)
-      box(0.64 * n, 0.37, 0, 0.086, 0.084, 0.5, metal)
-      box(0.64 * n, 0.587, 0.242, 0.067, 0.69, 0.067, metal, 0.136)
-    }
-    const timber = key === 'berlin' ? 0x6a4836 : 0x906649
-    const n = economy ? 2 : 4
-    for (let i = 0; i < n; i++) box(0, 0.448, ((i + 0.5) / n - 0.5) * 0.49, 1.77, 0.062, 0.46 / n, timber)
-    for (const h of [0.64, 0.795]) box(0, h, 0.206 + 0.136 * (h - 0.52), 1.77, 0.138, 0.047, timber, 0.136)
-  } else if (type === 2 || (key === 'nyc' && type === 3)) {
-    const c = key === 'nyc' ? 0x994535 : 0x956b32
-    pipe(0, 0.31, 0, 0.232, 0.72, c)
-    for (const h of [0.05, 0.286, 0.59]) pipe(0, h, 0, 0.305, 0.068, metal)
-    pipe(0, 0.712, 0, 0.106, 0.114, metal)
-    box(0, 0.433, 0, 0.438, 0.116, 0.147, metal)
-    for (const n of sides) box(0.23 * n, 0.433, 0, 0.056, 0.161, 0.161, c)
-  } else if (type === 4) {
-    // Abandoned hand truck with a loose container, below the sight line.
-    for (const n of sides) {
-      box(n * 0.21, 0.515, 0.1, 0.036, 1.11, 0.034, metal, 0.13)
-      box(n * 0.21, 1.045, 0.22, 0.036, 0.034, 0.14, metal)
-      box(n * 0.247, 0.092, 0.146, 0.087, 0.185, 0.17, 0x222621)
-    }
-    box(0, 0.085, -0.105, 0.478, 0.02, 0.47, 0x8c4a24)
-    box(0, 0.296, -0.1, 0.414, 0.376, 0.39, 0x997034)
-    box(0, 0.296, -0.1, 0.084, 0.38, 0.395, 0xb7ae8f)
-    for (let n = 0; n < 3; n++) box(0, 0.46 + n * 0.222, 0.092 + n * 0.031, 0.45, 0.042, 0.041, metal, 0.13)
-  } else if (type === 5) {
-    // Orange lane markers and a fallen warning board.
-    for (const n of sides) {
-      box(0.704 * n, 0.032, 0, 0.299, 0.068, 0.299, 0x313130)
-      pipe(0.704 * n, 0.196, 0, 0.168, 0.298, 0x913614)
-      pipe(0.704 * n, 0.372, 0, 0.106, 0.118, 0xf6d8b8)
-      pipe(0.704 * n, 0.479, 0, 0.067, 0.116, 0xb94f19)
-    }
-    box(0, 0.064, 0, 0.737, 0.055, 0.427, 0x955124)
-    box(0, 0.095, 0, 0.643, 0.009, 0.311, 0xcbbb9e)
-    for (let i = -1; i <= 1; i++) box(i * 0.168, 0.102, 0, 0.082, 0.01, 0.305, 0x883722)
-  } else {
-    const tone = key === 'utrecht' ? 0x33565c : key === 'nyc' ? 0x3c4748 : 0x395149
-    pipe(0, 0.39, 0, 0.52, 0.86, tone)
-    pipe(0, 0.816, 0, 0.554, 0.061, 0x242a26)
-    pipe(0, 0.852, 0, 0.418, 0.016, 0x181918)
-    if (!economy)
-      for (let j = 0; j < 7; j++) {
-        const d = (j * 2 * Math.PI) / 7
-        box(0.241 * Math.cos(d), 0.36, 0.241 * Math.sin(d), 0.066, 0.716, 0.066, metal)
-      }
-  }
-  if (!economy) {
-    for (let i = 0; i < 4; i++) {
-      const u = (((seed >>> (2 * i)) % 13) - 6) * 0.14,
-        d = i % 2 ? 0.377 : -0.392
-      const up = map.ground?.(X + u * dx - sign * d * dz, Z + u * dz + sign * d * dx) ?? 0.016
-      box(
-        u,
-        up - Y + 0.021,
-        d,
-        0.122 + i * 0.029,
-        0.013,
-        0.141,
-        i === 1 ? 0x746e57 : 0xb6ab95,
-        0,
-        (i - 1) * 0.067,
-      )
-    }
-  }
-}
-
-function furnishings(group, plan, map, key, economy) {
-  const cells = new Map()
-  for (const p of plan) {
-    if (!p.furniture) continue
-    const x = Math.floor(p.x / 64) * 64 + 32,
-      z = Math.floor(p.z / 64) * 64 + 32
-    const id = x + z * 1024
-    if (!cells.has(id)) cells.set(id, { x, z, items: [] })
-    cells.get(id).items.push(p)
-  }
-  return (g) => {
-    for (const cell of cells.values()) {
-      const { x, z } = cell
-      const near =
-        g.phase === 'earth' &&
-        Math.abs(g.player.x - x) < (economy ? 82 : 108) &&
-        Math.abs(g.player.z - z) < (economy ? 82 : 108)
-      if (near && !cell.mesh) {
-        const root = (cell.mesh = new T.Group())
-        root.position.set(x, 0, z)
-        root.name = 'Terre · trottoir'
-        group.add(root)
-        const tools = batch(root, {})
-        const b = {
-          box: (u, y, v, ...args) => tools.box(u - x, y, v - z, ...args),
-          pipe: (u, y, v, ...args) => tools.pipe(u - x, y, v - z, ...args),
-        }
-        for (const p of cell.items) furniture(b, p, map, key, economy)
-        tools.flush()
-        for (const mesh of root.children) mesh.castShadow = false
-        delete cell.items
-      }
-      if (cell.mesh) cell.mesh.visible = near
-    }
   }
 }
 
@@ -247,7 +129,8 @@ export function roadside(parent, b, map, key, economy, rows, posts, column) {
   parent.add(lights)
   const lit = batch(lights, {})
   for (const p of plan) standard(b, lit, p, key)
-  const furnishingsAt = furnishings(parent, plan, map, key, economy)
+  // Le mobilier rejoint le stock commun de la rue, rendu en un seul lot.
+  ;(map.dressing ??= new Map()).set(column?.left ?? 0, dress(map, plan, regions[key]))
   const flock = birds(parent, plan, map, economy, key)
   if (map.ground) {
     const len = (gallery.length - 3.6) / 22
@@ -297,7 +180,6 @@ export function roadside(parent, b, map, key, economy, rows, posts, column) {
     },
     update(g) {
       lights.visible = !!(g.earth?.night ?? g.earthNight)
-      furnishingsAt(g)
       flock(g)
     },
   }

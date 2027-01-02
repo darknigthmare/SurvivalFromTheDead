@@ -2,8 +2,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Box3, Group, Vector3 } from 'three'
 import { batch } from '../src/world-batch.mjs'
-import { cover } from '../src/world-city.mjs'
-import { car } from '../src/city-vehicles.mjs'
+import { solidItems } from '../src/map-fleet.mjs'
+import { portItems } from '../src/map-sites.mjs'
+import { maker, placed } from '../src/forge-stock.mjs'
 import { pallet, switchBox } from '../src/outer-port-art.mjs'
 import { stations, pad, connected, outerRoads, switchable } from '../src/outer-port.mjs'
 import { canExtract } from '../src/mission.mjs'
@@ -19,28 +20,54 @@ function game() {
 }
 test('Port · mesures sur les lots de rendu avec les rotations de rue', (t) => {
   for (const [kind, draw, style, tolerance] of [
-    ['car', car, 0, 0.14],
-    ['car', car, 1, 0.14],
-    ['car', car, 2, 0.14],
     ['pallet', pallet, 0, 0.001],
-    ['barrier', cover, 0, 0.04],
     ['switch', switchBox, 0, 0.17],
   ]) {
     const item = obstacles.find((p) => p.kind === kind && p.style === style)
-    for (const rotated of kind === 'car' || kind === 'barrier' ? [true, false] : [false]) {
-      const [w, d] = rotated ? [item.d, item.w] : [item.w, item.d]
-      const group = new Group(),
-        b = batch(group, {})
-      draw(b, { ...item, x: 0, z: 0, w, d }, () => 0.63)
-      b.flush()
-      const size = new Box3().setFromObject(group, true).getSize(new Vector3())
-      const lengths = size.toArray()
-      const expected = [w, kind === 'switch' ? 4.305 : kind === 'barrier' ? 1.09 : item.h, d]
-      t.diagnostic(kind + style + ' ' + lengths.map((x) => x.toFixed(3)).join(' × ') + ' m')
-      for (let i = 0; i < 3; i++)
-        assert.ok(Math.abs(lengths[i] - expected[i]) < tolerance, kind + ': ' + lengths)
-    }
+    const group = new Group(),
+      b = batch(group, {})
+    draw(b, { ...item, x: 0, z: 0 }, () => 0.63)
+    b.flush()
+    const lengths = new Box3().setFromObject(group, true).getSize(new Vector3()).toArray()
+    const expected = [item.w, kind === 'switch' ? 4.305 : item.h, item.d]
+    t.diagnostic(kind + style + ' ' + lengths.map((x) => x.toFixed(3)).join(' × ') + ' m')
+    for (let i = 0; i < 3; i++) assert.ok(Math.abs(lengths[i] - expected[i]) < tolerance, kind + ': ' + lengths)
   }
+})
+// Tout ce que le stock affiche à la place d'un volume solide tient dedans.
+// Les rétroviseurs d'une voiture dépassent : ils sont comptés à part.
+test('Port · voitures, caisses, conteneurs et séparateurs remplissent leur empreinte de collision', (t) => {
+  const solid = obstacles.filter((o) => ['car', 'crate', 'cargo', 'barrier'].includes(o.kind))
+  assert.ok(solid.length > 60)
+  const shapes = new Map()
+  const v = new Vector3()
+  for (const o of solid) {
+    const box = new Box3()
+    for (const item of solidItems(o, 'eu')) {
+      const kind = item.model ? 'vehicle' : 'shape',
+        id = item.model ?? item.shape + ':' + item.size.join(':')
+      if (!shapes.has(id)) shapes.set(id, maker(kind, id).make(false).geometry().attributes.position)
+      const p = shapes.get(id),
+        at = placed(item)
+      for (let i = 0; i < p.count; i++) {
+        v.fromBufferAttribute(p, i)
+        // Carrosserie seule, à mi-hauteur sous les vitres.
+        if (item.model && v.y > 0.72) continue
+        box.expandByPoint(v.applyMatrix4(at))
+      }
+    }
+    const size = box.getSize(new Vector3()),
+      middle = box.getCenter(new Vector3())
+    for (const [k, want] of [['x', o.w], ['z', o.d]]) {
+      assert.ok(Math.abs(size[k] - want) < 0.28, `${o.kind} ${o.x},${o.z} : ${size[k].toFixed(2)} pour ${want}`)
+      assert.ok(Math.abs(middle[k] - o[k]) < 0.1, `${o.kind} centré en ${middle[k]}`)
+    }
+    if (o.kind !== 'car') assert.ok(Math.abs(box.max.y - o.h) < 0.14, `${o.kind} haut de ${box.max.y}`)
+    assert.ok(box.min.y > -0.05 && box.min.y < 0.1)
+  }
+  const models = new Set(portItems().filter((o) => o.model).map((o) => o.model))
+  t.diagnostic(models.size + ' modèles de véhicule au port')
+  assert.ok(models.size >= 8)
 })
 test('400 × 280 m · accès routier et piéton aux deux entrées de chacun des trois postes', () => {
   const g = game()

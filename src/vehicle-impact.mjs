@@ -86,6 +86,7 @@ function clip(origin, dx, dz, eye, dy, [x, w, z, d, floor, roof]) {
     : Infinity
 }
 
+const one = [1, 1, 1]
 export function traceVehicle(g, p, end, eye, to) {
   let nearest = Infinity,
     vehicle
@@ -100,13 +101,20 @@ export function traceVehicle(g, p, end, eye, to) {
       : () => 0
     const origin = local(v, p),
       target = local(v, end)
+    // Le parc civil a les cotes de son modèle : on ramène le tir au gabarit.
+    const [fx, fy, fz] = v.fit ?? one
+    origin.x /= fx
+    target.x /= fx
+    origin.z /= fz
+    target.z /= fz
     for (const box of volumes[v.kind]) {
+      if (v.fit && box[5] > 2.5) continue
       const t = clip(
         origin,
         target.x - origin.x,
         target.z - origin.z,
-        eye - base(p),
-        to - eye + base(p) - base(end),
+        (eye - base(p)) / fy,
+        (to - eye + base(p) - base(end)) / fy,
         box,
       )
       if (t >= nearest) continue
@@ -146,17 +154,18 @@ export function impact(g, v, source, amount, cause = 'strike') {
   const z = clamp(coords.z, -v.length * 0.5, v.length * 0.5)
   const y = shot ? (source.y ?? 0.76) : 0.82
   const w = dimensions[v.kind]
+  const [fx, fy, fz] = v.fit ?? one
   const wheel =
     y <= 2 * w.radius &&
-    Math.abs(Math.abs(x) - w.side) < w.width + 0.09 &&
-    Math.abs(Math.abs(z) - w.offset) <= w.radius + 0.05
+    Math.abs(Math.abs(x) / fx - w.side) < w.width + 0.09 &&
+    Math.abs(Math.abs(z) / fz - w.offset) <= w.radius + 0.05
   const sideWindow = Math.abs(x) > 0.78 * v.radius
   const glass =
     shot &&
     v.kind !== 'bike' &&
-    y >= (v.kind === 'ambulance' ? 1.31 : 1.04) &&
-    y < (v.kind === 'ambulance' ? 1.97 : 1.49) &&
-    (v.kind === 'ambulance' ? z < -0.71 : Math.abs(z - 0.35) < 1.86)
+    y / fy >= (v.kind === 'ambulance' ? 1.31 : 1.04) &&
+    y / fy < (v.kind === 'ambulance' ? 1.97 : 1.49) &&
+    (v.kind === 'ambulance' ? z < -0.71 : Math.abs(z / fz - 0.35) < 1.86)
   const part = glass
     ? 'glass'
     : wheel

@@ -186,7 +186,7 @@ export class GameClient {
   addModel(mesh) {
     mesh.traverse((part) => {
       if (!part.isMesh || part.material.transparent || part.material.isMeshBasicMaterial) return
-      part.castShadow = !this.economy
+      part.castShadow = !this.economy && !part.userData.caster
       part.receiveShadow = true
     })
     this.scene.add(mesh)

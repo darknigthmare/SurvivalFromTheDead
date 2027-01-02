@@ -1,11 +1,12 @@
 import { flights, gallery, span } from './earth-altitude.mjs'
 import { distance, clear } from './sim-space.mjs'
 import { loot } from './match.mjs'
+import { assign, island } from './street-fleet.mjs'
 
 // A five-metre clear perimeter is tested on the ORIGINAL pedestrian graph.
 // Only cut an interior hole in a completely walkable square. Its perimeter
 // stays connected, including the metre-grid routing used by the horde.
-export function parkStreets(city, road, index, ground, route = [], shops = []) {
+export function parkStreets(city, road, index, ground, route = [], shops = [], region = 'eu') {
   const r = city.extent
   const cars = [],
     grid = new Map()
@@ -25,10 +26,36 @@ export function parkStreets(city, road, index, ground, route = [], shops = []) {
       const length = dx * c.dx + dz * c.dz,
         across = dz * c.dx - dx * c.dz
       if (Math.abs(length) > c.l + pad || Math.abs(across) > c.w + pad) continue
-      const cabin = length < c.l * 0.51 && length > -c.l * 0.92
-      const height = cabin ? (c.truck ? 2.16 : 1.55) : 1.04
+      const cabin = c.bulk || (length < c.l * 0.51 && length > -c.l * 0.92)
+      const height = cabin ? c.h : 1.04
       if (!h || h - (ground ? 128 : 0) <= c.y + c.slope * length + c.bank * across + height) return c
     }
+  }
+  // Inscrit dans la grille de recherche et retire les mètres occupés.
+  function settle(body, reach) {
+    const { x, z } = body
+    for (let i = Math.floor((x - reach) / 8); i <= Math.floor((x + reach) / 8); i++)
+      for (let j = Math.floor((z - reach) / 8); j <= Math.floor((z + reach) / 8); j++) {
+        const key = i + 2048 * j
+        if (!grid.has(key)) grid.set(key, [])
+        grid.get(key).push(body)
+      }
+    const n = Math.ceil(reach) - 1
+    for (let i = Math.round(x) - n; i <= Math.round(x) + n; i++)
+      for (let j = Math.round(z) - n; j <= Math.round(z) + n; j++)
+        if (carAt(i, j, 0.84)) road[index(i, j)] = 0
+  }
+  function surrounded(x, z, dx, dz, l, w) {
+    const n = Math.ceil(Math.hypot(l, w))
+    for (let i = -n; i <= n; i++)
+      for (let j = -n; j <= n; j++) {
+        const u = Math.round(x) + i,
+          v = Math.round(z) + j,
+          a = u - x,
+          b = v - z
+        if (Math.abs(a * dx + b * dz) < l && Math.abs(b * dx - a * dz) < w && !road[index(u, v)]) return false
+      }
+    return true
   }
   const avoid = [
     [0, 69, 12],
@@ -105,20 +132,47 @@ export function parkStreets(city, road, index, ground, route = [], shops = []) {
       yaw: Math.atan2(-dx, -dz),
       armed: id % 4 === 0,
       paint: Math.floor(rand() * 5),
-      boot: { x: x - dx * (l + 0.91), z: z - dz * (l + 0.91) },
     }
+    assign(car, region)
+    car.boot = { x: x - dx * (car.l + 0.91), z: z - dz * (car.l + 0.91) }
     cars.push(car)
-    for (let i = Math.floor((x - 5) / 8); i <= Math.floor((x + 5) / 8); i++)
-      for (let j = Math.floor((z - 5) / 8); j <= Math.floor((z + 5) / 8); j++) {
-        const key = i + 2048 * j
-        if (!grid.has(key)) grid.set(key, [])
-        grid.get(key).push(car)
-      }
-    for (let i = Math.round(x) - 4; i <= Math.round(x) + 4; i++)
-      for (let j = Math.round(z) - 4; j <= Math.round(z) + 4; j++)
-        if (carAt(i, j, 0.84)) road[index(i, j)] = 0
+    settle(car, 5)
   }
-  return { cars, carAt }
+  // Bus, camions, barrages et kiosques : même règle, périmètre à leur taille.
+  const heavy = []
+  const limit = Math.min(30, Math.round(r * 0.08))
+  for (const { x, z, angle } of candidates.slice().reverse()) {
+    if (heavy.length >= limit) break
+    const body = island(x, z, region, heavy.length)
+    const room = Math.hypot(body.l, body.w)
+    const dx = Math.cos(angle),
+      dz = Math.sin(angle)
+    if (cars.some((c) => (x - c.x) ** 2 + (z - c.z) ** 2 < (room + 7) ** 2)) continue
+    if (heavy.some((c) => (x - c.x) ** 2 + (z - c.z) ** 2 < (room + 20) ** 2)) continue
+    if (avoid.some(([u, v, radius]) => (x - u) ** 2 + (z - v) ** 2 < (radius + room) ** 2)) continue
+    if (Math.max(Math.abs(x), Math.abs(z)) + room + 3 > bounds) continue
+    if (!surrounded(x, z, dx, dz, body.l + 2.7, body.w + 2.7)) continue
+    const at = (d, k) => ground?.(x + dx * d - dz * k, z + dz * d + dx * k) ?? 0
+    const slope = (at(body.l, 0) - at(-body.l, 0)) / (2 * body.l),
+      bank = (at(0, body.w) - at(0, -body.w)) / (2 * body.w)
+    if (Math.abs(slope) > 0.1 || Math.abs(bank) > 0.06) continue
+    const entry = {
+      ...body,
+      bulk: true,
+      id: heavy.length,
+      x,
+      z,
+      y: ground?.(x, z) ?? 0,
+      dx,
+      dz,
+      slope,
+      bank,
+      yaw: Math.atan2(-dx, -dz),
+    }
+    heavy.push(entry)
+    settle(entry, room + 1)
+  }
+  return { cars, heavy, carAt }
 }
 export function bootUse(g, input) {
   const q = g.earth,
@@ -134,7 +188,7 @@ export function bootUse(g, input) {
     return true
   }
   const noisy = near.armed && !q.recovered.includes('B')
-  const label = near.truck ? 'Fourgon' : 'Break'
+  const label = near.label
   const reward = near.truck ? 26 : 14
   if (!input.use) {
     g.prompt = {

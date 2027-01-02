@@ -1,4 +1,5 @@
 import { parkStreets, rejoinRoad } from './earth-parking.mjs'
+import { regions } from './street-fleet.mjs'
 import { fitShops } from './earth-shops.mjs'
 import data from './art/earth.json' with { type: 'json' }
 import west from './art/earth-west.json' with { type: 'json' }
@@ -141,6 +142,7 @@ export function earthSpace(key) {
         ]
       : [],
     shops,
+    regions[key],
   )
   const street = (x, z) => {
     const bounded = (v) => Math.max(1 - r, Math.min(r - 1, Math.round(v)))

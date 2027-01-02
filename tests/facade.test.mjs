@@ -1,8 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Group } from 'three'
+import { Group, Mesh, MeshBasicMaterial, Raycaster, Vector3 } from 'three'
 import { building } from '../src/city-blocks.mjs'
-import { car } from '../src/city-vehicles.mjs'
+import { Forge, M } from '../src/forge.mjs'
 import { depth, opening, relief } from '../src/city-facade.mjs'
 import { detail } from '../src/smoothing.mjs'
 import { batch } from '../src/world-batch.mjs'
@@ -76,17 +76,25 @@ test('Chaque retour de façade regarde le creux, jamais la maçonnerie', () => {
 })
 
 test('Les branches des jantes se voient de l’extérieur, des deux côtés', () => {
-  const quads = []
-  const skip = () => {}
-  const before = detail.fine
-  detail.fine = true
-  try {
-    const b = { box: skip, beam: skip, pipe: skip, wall: skip, quad: (v, tint) => tint === 0xa9adad && quads.push(v) }
-    car(b, { x: 0, z: 0, w: 2, d: 4.4, style: 0 }, () => 0.5)
-  } finally {
-    detail.fine = before
+  for (const s of [-1, 1]) {
+    const f = new Forge(true)
+    f.wheel(s * 0.8, 0.32, 0, 0.32, 0.2, 'alloy', s)
+    const g = f.geometry()
+    const mesh = new Mesh(g, new MeshBasicMaterial())
+    // Un regard depuis la rue : la première face touchée est bien tournée
+    // vers lui, et les branches couvrent une part nette de la roue.
+    let metal = 0,
+      seen = 0
+    for (let i = 0; i < 120; i++) {
+      const a = i * 2.39996,
+        q = 0.19 * Math.sqrt((i + 0.5) / 120)
+      const ray = new Raycaster(new Vector3(s * 3, 0.32 + q * Math.cos(a), q * Math.sin(a)), new Vector3(-s, 0, 0))
+      const [hit] = ray.intersectObject(mesh)
+      if (!hit) continue
+      seen++
+      assert.ok(hit.face.normal.x * s > 0)
+      if (Math.abs(g.attributes.color.getX(hit.face.a) - M.alloy[0]) < 0.02) metal++
+    }
+    assert.ok(seen > 110 && metal > 45 && metal < seen, `${metal} sur ${seen}`)
   }
-  const faces = quads.filter((q) => Math.abs(normal(q)[0]) > 0.95)
-  for (const s of [-1, 1]) assert.ok(faces.filter((q) => q[0][0] * s > 0).length >= 10)
-  for (const q of faces) assert.ok(normal(q)[0] * q[0][0] > 0)
 })

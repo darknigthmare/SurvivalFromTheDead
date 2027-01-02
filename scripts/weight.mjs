@@ -6,7 +6,10 @@ import { pathToFileURL } from 'node:url'
 
 // 0.21 : +1,45 Mo bruts et +1,2 Mo compressés de corps, de vêtements et de
 // peaux. C'est le prix de vrais humains à la place des volumes modelés.
-export const budget = { raw: 22_600_000, gzip: 9_950_000 }
+// 0.22 : +1,75 Mo bruts et +1,25 Mo compressés. Presque tout vient des
+// nouveaux corps, tenues et coiffures ; les 139 véhicules et 110 objets du
+// catalogue sont calculés par le code et n'ajoutent aucune image ni modèle.
+export const budget = { raw: 24_400_000, gzip: 11_250_000 }
 export function weigh(bytes, limits = budget) {
   const size = { raw: bytes.length, gzip: gzipSync(bytes).length }
   return { ...size, over: Object.keys(limits).filter((key) => size[key] > limits[key]) }

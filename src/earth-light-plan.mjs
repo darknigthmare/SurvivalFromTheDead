@@ -131,6 +131,17 @@ export function streetPlan(map, rows, posts, column = null) {
             break
           }
         }
+        // Places libres pour le mobilier, loin du pied du lampadaire.
+        entry.spots = []
+        for (const s of [-1, 1])
+          for (const d of width > 2 ? [1.7, 4.6, 7.4] : [1.7, 5]) {
+            const back = width > 4 ? 0.35 : 0.1
+            const a = X + dx * d * s - dz * back * sign,
+              b = Z + dz * d * s + dx * back * sign
+            if (blocked(a, b, way) || map.solid(a, b, 0.85)) continue
+            if (Math.abs(floor - (map.ground?.(a, b) ?? 0)) > 0.16 * Math.max(1, d / 2)) continue
+            entry.spots.push({ x: a, z: b, face: { x: dz * sign, z: -dx * sign } })
+          }
         result.push(entry)
         poles.place(entry, X, Z, X, Z, 12)
         break

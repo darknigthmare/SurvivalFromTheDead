@@ -193,6 +193,7 @@ export function fragments(actor, mesh, far, b, lod) {
       }
       mesh.geometry = lost ? split(nearSource, lost) : nearSource
       far.geometry = lost ? split(farSource, lost) : farSource
+      if (mesh.userData.caster) mesh.userData.caster.geometry = far.geometry
       if (!lost) {
         for (const entry of active) actor.remove(entry.part)
         active.length = 0
