@@ -1,8 +1,25 @@
 # Feuille de route et critères de validation
 
-## Dix priorités après Massilia 0.19
+## Dix priorités après Massilia 0.20
 
-[État de la livraison](MASSILIA19.md) · [Bible](GAME_BIBLE.md) · [Horizons](HORIZONS19.md)
+[État de la livraison](MASSILIA20.md) · [Bible](GAME_BIBLE.md)
+
+| N° | Amélioration proposée | Essai décisif |
+| --- | --- | --- |
+| 1 | Mesurer le rendu sur de vraies machines | Comparer le 95e centile du temps d’image en Haute sur trois GPU, 0.19 contre 0.20. |
+| 2 | Observer de vrais joueurs sur les pistes | Dix débutants, sans aide. Noter la première sortie choisie, la durée et la cause de la mort. |
+| 3 | Étendre le rythme à l’Escouade | Une tension par groupe, partagée par le serveur, sans avantage pour un joueur isolé. |
+| 4 | Étendre le rythme à la Nuit des hordes et à Survie extrême | Mêmes garanties testées, avec des réglages propres à chaque mode. |
+| 5 | Donner un visage aux façades | Encadrements, génoises et balcons en relief, à nombre d’appels constant. |
+| 6 | Varier les caches | Trois dispositions par piste, tirées par la graine et soumises aux mêmes tests. |
+| 7 | Donner une voix aux phases | Nappe sonore pour la montée, la poussée et l’accalmie, avec sous-titre. |
+| 8 | Donner un temps de vol aux tirs en simulation | Impact sur cible mobile à 10, 50 et 150 m, serveur et deux postes. |
+| 9 | Alléger les ombres | Volumes simples dans la passe d’ombre, sans différence visible à l’écran. |
+| 10 | Éprouver le service distant | Tenir 45 minutes sur deux hôtes WSS avec de vrais joueurs. |
+
+## Historique des dix priorités après Massilia 0.19
+
+[État de la livraison](MASSILIA19.md) · [Guide](GUIDE_PARCOURS.md) · [Horizons](HORIZONS19.md)
 
 Les points 4 à 8 de la liste précédente sont jouables. Les mesures sur plusieurs GPU, la reprise après une coupure Internet réelle et la répétition par des joueurs indépendants restent à réaliser.
 
@@ -21,7 +38,7 @@ Les points 4 à 8 de la liste précédente sont jouables. Les mesures sur plusie
 
 ## Historique des dix priorités après Massilia 0.18
 
-[État de la livraison](MASSILIA18.md) · [Bible](GAME_BIBLE.md) · [Rues](TERRE.md) · [Appuis](APPUIS18.md)
+[État de la livraison](MASSILIA18.md) · [Guide](GUIDE_PARCOURS.md) · [Rues](TERRE.md) · [Appuis](APPUIS18.md)
 
 | N° | Étape | Critère de vérification |
 | --- | --- | --- |
@@ -38,7 +55,7 @@ Les points 4 à 8 de la liste précédente sont jouables. Les mesures sur plusie
 
 ## Objectifs précédents de la 0.17
 
-[Bilan des quarante chantiers](MASSILIA17.md) · [Bible](GAME_BIBLE.md) · [Terre](TERRE.md) · [Rendu](RENDU.md)
+[Bilan des quarante chantiers](MASSILIA17.md) · [Guide](GUIDE_PARCOURS.md) · [Terre](TERRE.md) · [Rendu](RENDU.md)
 
 | N° | Étape | Critère de vérification |
 | --- | --- | --- |
@@ -68,7 +85,7 @@ Les points 4 à 8 de la liste précédente sont jouables. Les mesures sur plusie
 | 9 | Étalonner le rendu sur trois cartes physiques | Rejouer foule et travelling à résolution identique en Léger et Haute. Mesurer la mémoire vidéo, la régularité et les temps GPU valides. |
 | 10 | Qualifier le serveur sur Internet | Deux hôtes indépendants, 45 minutes à chacun des paliers 16, 32, 64 et 100 avec panne, reconnexion et vérification de chaque règlement. |
 
-[Résultats de la 0.16](MASSILIA.md) · [Bible](GAME_BIBLE.md) · [Terre](TERRE.md) · [Mesures](RENDU.md)
+[Résultats de la 0.16](MASSILIA.md) · [Guide](GUIDE_PARCOURS.md) · [Terre](TERRE.md) · [Mesures](RENDU.md)
 
 ## Objectifs initiaux de la 0.16
 
@@ -87,7 +104,7 @@ Les chantiers 4, 9 et 10 ont progressé sans remplir toutes les conditions maté
 | 9 | Étalonner les profils graphiques sur trois machines | Mesurer les images du même rassemblement, puis un parcours mobile hors charge. Publier la mémoire, les temps GPU disponibles, la stabilité et les écarts de qualité. |
 | 10 | Organiser l’endurance distante | Deux hôtes indépendants, 16, 32, 64 et 100 connexions pendant 45 minutes réelles par palier. Inclure une panne et vérifier tous les règlements. |
 
-[Résultats de la 0.15](MASSILIA.md) · [Bible](GAME_BIBLE.md) · [Rendu et mesures](RENDU.md)
+[Résultats de la 0.15](MASSILIA.md) · [Guide](GUIDE_PARCOURS.md) · [Rendu et mesures](RENDU.md)
 
 ## Objectifs initiaux de la 0.15
 
