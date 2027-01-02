@@ -1,3 +1,4 @@
+import { grenades, readGrenade } from './throwable-catalog.mjs'
 import { readWager } from './wager.mjs'
 import { ease } from './cabin-join.mjs'
 import { hearingText } from './cabin-acoustics.mjs'
@@ -267,13 +268,15 @@ function print(c, g, s, hud, f, large) {
     : g.phase === 'refuge'
       ? f.weapon + '  ' + p.ammo + ' / ∞'
       : p.ammo + ' / ' + p.reserve
+  // Engin emporté et nombre restant, à la suite de l'arme.
+  const pocket = p.grenades > 0 && g.phase !== 'refuge' ? '   ' + grenades[readGrenade(p.grenade)].short + ' ' + p.grenades : ''
   const first = driving
     ? 'ESS.  ' + Math.ceil(driving.fuel) + '%   /   COQUE  ' + Math.ceil(driving.hp) + '%'
     : g.decoy
       ? 'LEURRE   ' + Math.ceil(g.decoy.until - g.time) + ' s'
       : g.phase === 'plane'
         ? f.radio?.split('   ')[0]
-        : f.radio || f.weapon.toUpperCase()
+        : f.radio || f.weapon.toUpperCase() + pocket
   const voice = g.tx || (g.rx?.until > performance.now() && g.rx.text)
   const message = hud.messages.find((m) => m.until > g.time)
   const clock = g.phase === 'plane' ? f.radio?.split('   ')[1] : ''

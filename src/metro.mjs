@@ -397,7 +397,7 @@ export function electricity(g) {
 }
 
 export function metroFight(g, input, dt) {
-  if (!input.melee) return combat(g, input, dt)
+  if (!input.melee && !g.player.melee) return combat(g, input, dt)
   const actors = g.actors
   g.actors = actors.filter((a) => clear(g.player, a, 1, 1, 0, g))
   combat(g, input, dt)

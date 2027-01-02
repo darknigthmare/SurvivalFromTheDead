@@ -3,6 +3,8 @@ import { audible } from './survival.mjs'
 import { workshopAt } from './outer-port.mjs'
 import { cockpitPath } from './cockpit.mjs'
 import { low } from './stance.mjs'
+import { hidden } from './senses.mjs'
+import { bladeOf } from './blade-catalog.mjs'
 
 const clamp = (v, n) => Math.max(-n, Math.min(n, v))
 const angle = (a, p) => Math.atan2(a.x - p.x, a.z - p.z)
@@ -86,14 +88,16 @@ export function listen(g, a, dt) {
 }
 
 export function quietRetreat(p) {
-  return low(p) > 0.55 && p.speed < 2.6 && !p.melee && !(p.recoil > 0.01)
+  return low(p) > 0.55 && p.speed < 2.6 && !(p.melee && bladeOf(p).wake > 2) && !(p.recoil > 0.01)
 }
 
 function visible(g, a, p, d) {
   if (!(d < 17)) return false
   if (!clear(a, p, 0, 0, Math.min(a.radius, p.radius) - 0.02, g.phase === 'plane' ? g : walkingSpace(g)))
     return false
-  if (d < 2.05 || a.target === p || p.speed > 5) return true
+  if (d < 2.05) return true
+  if (hidden(g, a, p)) return false
+  if (a.target === p || p.speed > 5) return true
   const sector = low(p) > 0.55 ? 0.67 : 1.04
   return Math.abs(arc(angle(a, p) - a.yaw - (a.listen || 0))) < sector
 }

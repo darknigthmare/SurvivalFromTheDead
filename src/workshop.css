@@ -75,7 +75,7 @@ dialog:has(.bench-root, .rack) .panel-top {
   gap: 16px;
 }
 .rack-tabs {
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-columns: repeat(7, minmax(0, 1fr));
 }
 .rack-tabs button {
   align-self: stretch;
@@ -337,7 +337,7 @@ dialog:has(.bench-root, .rack) .panel-top {
 }
 @media (max-width: 860px) {
   .rack-tabs {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(5, minmax(0, 1fr));
   }
   .bench {
     grid-template-columns: minmax(0, 1fr);
@@ -398,6 +398,10 @@ dialog:has(.bench-root, .rack) .panel-top {
   }
 }
 @media (max-width: 470px) {
+  .rack-tabs button {
+    font-size: 12px;
+    letter-spacing: 0;
+  }
   .bench-sets {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }

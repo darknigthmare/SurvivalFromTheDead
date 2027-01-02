@@ -28,6 +28,7 @@ import { join } from 'node:path'
 import { fieldHooks } from '../src/vehicles.mjs'
 import { vehicleFor } from '../src/vehicle-seats.mjs'
 import { navigator } from '../src/sim-space.mjs'
+import { restoreGear, restoreThrows } from '../src/throwables.mjs'
 import { weapons } from '../src/simulation.mjs'
 import { restoreMetroSpace } from '../src/metro.mjs'
 import { newBase, production } from '../src/outpost.mjs'
@@ -110,7 +111,11 @@ export function decode(text) {
     )
   )
     throw Error('Relais de partie invalide')
-  for (const p of g.squad) p.disconnected = false
+  for (const p of g.squad) {
+    p.disconnected = false
+    restoreGear(p)
+  }
+  restoreThrows(g)
   g.player = g.squad.find((p) => !p.left && p.hp > 0)
   if (!g.player) throw Error('Partie terminée')
   g.raid = g.player.raid

@@ -14,6 +14,7 @@ const taps = [
   'tablet',
   'aid',
   'carry',
+  'grenade',
 ]
 export class Controls {
   constructor(canvas, settings, pause) {
@@ -32,6 +33,7 @@ export class Controls {
           ['jump', 'ArrowUp', 'Sauter'],
           ['use', 'Hand', 'Interagir'],
           ['melee', 'Swords', 'Frapper'],
+          ['grenade', 'Bomb', 'Lancer l’engin'],
           ['heal', 'Cross', 'Soin'],
           ['aid', 'Cross', 'Comprimer la plaie du coéquipier'],
           ['reload', 'RotateCw', 'Recharger'],
@@ -59,7 +61,7 @@ export class Controls {
           this.cycle = true
           return
         }
-        if (['aim', 'fire', 'reload', 'heal', 'tablet', 'antidote', 'aid', 'melee'].includes(a)) this.inspect = false
+        if (['aim', 'fire', 'reload', 'heal', 'tablet', 'antidote', 'aid', 'melee', 'grenade'].includes(a)) this.inspect = false
         if (a === 'view') settings.third = !settings.third
         if (a === 'torch') this.torch = !this.torch
         if (taps.includes(a)) this.press[a] = true
