@@ -71,8 +71,10 @@ export function createHazardArt(scene) {
     flames.count = 0
     light.intensity = 0
     let near = 24
-    if (g.phase === 'ground')
-      for (const fire of g.fires || []) {
+    if (g.fires?.length)
+      for (const fire of g.fires) {
+        // Hors du port, seuls brûlent les foyers jetés sur place.
+        if (g.phase !== 'ground' && !fire.place) continue
         const d = Math.hypot(fire.x - g.player.x, fire.z - g.player.z)
         if (d > 85) continue
         for (let i = 0; i < 6; i++) {
@@ -81,13 +83,13 @@ export function createHazardArt(scene) {
           tmp.position.set(fire.x + Math.sin(a) * r, 0, fire.z + Math.cos(a) * r)
           tmp.rotation.y = g.player.yaw + Math.sin(a) * 0.67
           tmp.scale.set(1.32 * fire.radius, fire.radius * (1.12 + 0.32 * Math.sin(g.time * 7 + i)), 1)
-          tmp.position.y = tmp.scale.y / 2
+          tmp.position.y = (fire.y || 0) + tmp.scale.y / 2
           tmp.updateMatrix()
           flames.setMatrixAt(flames.count++, tmp.matrix)
         }
         if (!economy && d < near) {
           near = d
-          light.position.set(fire.x, 1.25, fire.z)
+          light.position.set(fire.x, (fire.y || 0) + 1.25, fire.z)
           light.intensity = fire.radius * (10 + Math.sin(g.time * 22))
         }
       }

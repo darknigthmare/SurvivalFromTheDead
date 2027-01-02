@@ -20,6 +20,7 @@ import { supplyAmmo } from './scavenger-raid.mjs'
 import { assignBreaches, orders, batter } from './sim-breach.mjs'
 import { clear, distance, move, street, traceCover, walkingSpace, navigator } from './sim-space.mjs'
 import { rivalPack, scavenge, treatRival } from './sim-supplies.mjs'
+import { hidden, stunned, veil } from './senses.mjs'
 import { busy, infected, pursue, waveKind } from './infected.mjs'
 
 const traits = {
@@ -120,7 +121,7 @@ function decide(g, a) {
   if (inFlight) {
     // The cabin has one continuous aisle. Reach the nearest cross-aisle
     // before turning into either door, without using the city pathfinder.
-    const sight = clear(a, p, 0, 0, g.flight ? a.radius : Math.min(a.radius, p.radius) - 0.02, g)
+    const sight = !hidden(g, a, p) && clear(a, p, 0, 0, g.flight ? a.radius : Math.min(a.radius, p.radius) - 0.02, g)
     // A quiet occupant behind the bulkhead cannot steer an enemy remotely.
     // The enemy can inspect an old contact but must reacquire the person.
     if (!sight && d > 1.15 && quietRetreat(p)) {
@@ -149,7 +150,7 @@ function decide(g, a) {
   const heard =
     g.noise && g.noise.until > g.time && distance(g.noise, a) < audible(g, 52 * (g.noise.radius ?? 1))
   const visible = visibility(g, p, a)
-  const camo = concealment(g, p)
+  const camo = Math.max(concealment(g, p), veil(g, a, p))
   const directed = a.enlisted || a.sector || a.raider || g.extraction || g.phase === 'heights'
   const scanning =
     camo < 0.1 &&
@@ -185,6 +186,7 @@ function decide(g, a) {
       const range = distance(a, other)
       if (
         range < nearest &&
+        !(ranged && hidden(g, a, other)) &&
         clear(
           a,
           other,
@@ -277,7 +279,7 @@ function decide(g, a) {
 function attack(g, a, target, cabin, contact = false) {
   const range = distance(a, target)
   if (armed(a)) {
-    if (range > 42 || !clear(a, target, 1.35, target.y + 1.35 - 0.42 * low(target), 0, g)) return
+    if (range > 42 || !clear(a, target, 1.35, target.y + 1.35 - 0.42 * low(target), 0, g) || hidden(g, a, target)) return
     const gun = a.weapon
     updateWeapon(gun, g.time)
     if (!gun.ammo) {
@@ -405,7 +407,7 @@ export function updateActors(g, dt) {
       if (!a.sleep) settle(g, a, dt, true, cabin)
       continue
     }
-    const locked = committed(g, a, dt, attack)
+    const locked = stunned(a, dt) || committed(g, a, dt, attack)
     if (
       !locked &&
       (a.think <= 0 ||

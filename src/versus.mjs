@@ -90,6 +90,7 @@ function insertion(g, p, reentry) {
     p.ammo = mag
     p.reserve = mag * 2
     p.medkits = 1
+    p.grenades = Math.max(1, p.grenades ?? 0)
   }
 }
 
@@ -132,11 +133,11 @@ function playerTurn(g, p, input, select) {
   if (input.build && !p.parkour?.busy) buildCover(g)
   if (!p.parkour?.busy && !revive(g, p, input, dt)) {
     if (!g.ferry || !boardingAction(g, p, input)) interact(g, input)
-    if (input.fire || input.melee) p.protection = 0
+    if (input.fire || input.melee || input.grenade) p.protection = 0
     const actors = g.actors
     // Les volumes des autres joueurs n'existent que pour le rayon du tir.
     // Le serveur est seul à calculer la portée, la cadence et la pénétration.
-    if ((input.fire || input.melee || p.burstLeft) && !underPact(g.duel.pact))
+    if ((input.fire || input.melee || p.melee || p.burstLeft) && !underPact(g.duel.pact))
       g.actors = [...actors, ...g.squad.filter((q) => q.side !== p.side && q.hp && !q.left)]
     try {
       combat(g, input, dt)

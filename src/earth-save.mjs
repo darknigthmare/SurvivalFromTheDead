@@ -6,6 +6,7 @@ import { earthSpace } from './earth-space.mjs'
 import { navigator } from './sim-space.mjs'
 import { weapons, readMods } from './armory.mjs'
 import { catalog } from './scavenger-inventory.mjs'
+import { restoreGear, restoreThrows } from './throwables.mjs'
 
 // A separate single-player checkpoint. This never withdraws another kit,
 // credits the stash or copies a spatial cache into browser storage.
@@ -31,6 +32,10 @@ const fields = [
   'halo',
   'insert',
   'flared',
+  'throws',
+  'throwSeq',
+  'clouds',
+  'fires',
 ]
 const transient = new Set(['target', 'navigate', 'waypoint', 'obstruction'])
 function snapshot(g) {
@@ -53,14 +58,14 @@ function bag(b) {
     Object.entries(b.items).every(([k, n]) => Object.hasOwn(catalog, k) && Number.isSafeInteger(n) && n >= 0)
   )
 }
+const point = (o) =>
+  o && Number.isFinite(o.x) && o.x >= -5380 && o.x <= 246 && Number.isFinite(o.z) && Math.abs(o.z) <= 246
 function read(storage) {
   const data = contents(storage),
     s = data?.state,
     p = s?.player,
     t = s?.earth?.trail
   if (data?.version !== 1 || typeof data?.id !== 'string' || !Number.isSafeInteger(data?.revision)) return
-  const point = (o) =>
-    o && Number.isFinite(o.x) && o.x >= -5380 && o.x <= 246 && Number.isFinite(o.z) && Math.abs(o.z) <= 246
   const q = s?.earth
   if(!validStreetState(q))return
   if (
@@ -181,6 +186,11 @@ export function resumeTrails(g, storage) {
     if (map.solid(p.x, p.z, 0.32)) return false
     p.mods = readMods(p.mods)
     p.trigger = false
+    restoreGear(p)
+    restoreThrows(state)
+    if (!Array.isArray(state.fires) || state.fires.length > 16 || !state.fires.every((f) => point(f) && f.life > 0))
+      state.fires = []
+    if (!point(state.decoy) || !(state.decoy.until > state.time)) state.decoy = null
     for (const a of state.actors) a.think = 0
     Object.assign(g, snapshot(state), {
       phase: 'earth',
@@ -196,6 +206,7 @@ export function resumeTrails(g, storage) {
     })
     attachCycle(g)
     g.navigate = navigator(g)
+    if (g.decoy) g.decoy.navigate = navigator(g)
     if (!g.earth.locals) localLife(g, g.dispatches, true)
     for (const a of g.actors) if (a.rally) a.rally.navigate = g.navigate
     return true

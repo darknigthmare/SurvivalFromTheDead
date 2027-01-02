@@ -1,3 +1,4 @@
+import { blades } from './blade-catalog.mjs'
 import { ambience, drizzle } from './microclimate.mjs'
 // Original sound design. The noise buffer, oscillators and envelopes are generated
 // locally. Effects use audio time, while footsteps and alarms follow simulation time.
@@ -292,7 +293,52 @@ export class Sound {
         snap(1.21, 1.35)
         break
       case 'melee':
+        if (event.blade) {
+          // Plus l'arme est longue et lourde, plus le sifflement est grave et tardif.
+          const b = blades[event.blade]
+          const pace = Math.min(1, (b.time - 0.3) / 0.9)
+          play('bandpass', 620 - 330 * pace, 3100 - 1700 * pace, 0.62, b.time * 0.62, b.time * b.contact * 0.35)
+          break
+        }
         play('bandpass', 340, 2500, 0.74, 0.57)
+        break
+      case 'bladeHit': {
+        const b = blades[event.blade]
+        const blunt = b?.stagger || b?.noise > 0.3
+        if (event.hard) {
+          thud(0.9)
+          play('triangle', blunt ? 620 : 1850, blunt ? 210 : 940, 0.13, 0.24, 0.005)
+        } else {
+          play('lowpass', blunt ? 760 : 1500, 130, blunt ? 0.86 : 0.55, 0.15)
+          if (!blunt) play('bandpass', 2900 * jitter(), 1100, 0.24, 0.09, 0.012)
+          else thud(0.62)
+        }
+        break
+      }
+      case 'pin':
+        snap(0, 0.42)
+        play('triangle', 2900, 2100, 0.05, 0.11, 0.05)
+        break
+      case 'toss':
+        play('bandpass', 420, 1700, 0.42, 0.3)
+        play('triangle', 3300, 2500, 0.035, 0.1, 0.06)
+        break
+      case 'clink':
+        play('bandpass', 2600 * jitter(), 900, 0.3, 0.06)
+        play('triangle', event.kind === 'incendiaire' ? 3100 : 1500, 900, 0.07, 0.1)
+        break
+      case 'blaze':
+        play('highpass', 6200, 2300, 0.42, 0.28)
+        play('lowpass', 1300, 190, 0.66, 1.1, 0.05)
+        break
+      case 'smoke':
+        play('highpass', 5200, 2600, 0.3, 2.6)
+        play('bandpass', 1700, 620, 0.14, 3.2, 0.08)
+        break
+      case 'flash':
+        play('highpass', 7200, 1800, 0.8, 0.16)
+        play('lowpass', 2100, 70, 0.8, 0.5)
+        play('sine', 3900, 3820, 0.05, 1.6, 0.06)
         break
       case 'damage':
         thud(1.5)

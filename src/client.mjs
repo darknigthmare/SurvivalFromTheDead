@@ -40,6 +40,9 @@ import { tuned, zoomFov } from './armory.mjs'
 import { Controls } from './input.mjs'
 import { Tracers } from './tracers.mjs'
 import { Effects } from './effects.mjs'
+import { bladeOf } from './blade-catalog.mjs'
+import { contactFit, contactRig } from './models-contact.mjs'
+import { createThrowArt, immersion } from './throw-art.mjs'
 import { handAction, procedure } from './models-reach.mjs'
 import { Receiver } from './terminal.mjs'
 import { HUD } from './hud.mjs'
@@ -103,6 +106,7 @@ export class GameClient {
     this.gunScene.add(this.keylight, this.fill, this.flare)
     this.destruction = createDestruction(this.scene)
     this.hazards = createHazardArt(this.scene)
+    this.throwables = createThrowArt(this.scene)
     this.countFrames = 0
     this.counter = document.createElement('output')
     this.counter.className = 'frame-meter'
@@ -136,6 +140,7 @@ export class GameClient {
       this.night = night
     }
     this.effects.reset()
+    this.throwables.reset()
     this.tracers?.reset()
     this.gesture = null
     this.looting = null
@@ -285,6 +290,8 @@ export class GameClient {
         }
         if (e.type === 'hit' || e.type === 'sever')
           this.effects.hit(e, g.time, g, this.settings.gore !== false)
+        this.throwables.event(e, g.time)
+        if (e.type === 'bladeHit' && e.hard) this.effects.hit({ ...e, plated: true }, g.time)
         this.sound.fx(e.type, e, g)
         this.hud.event(e, g.time, g)
       }
@@ -339,6 +346,7 @@ export class GameClient {
     this.effects.update(g, this.sound, s.gore !== false)
     this.destruction.update(g)
     this.hazards(g, this.economy)
+    this.throwables?.update(g, { economy: this.economy, flashes: s.flashes, light: this.night ? 0.34 : g.vault || g.phase === 'metro' ? 0.5 : 1 - 0.3 * (g.weather?.rain || 0) })
     updatePost(this, g)
     updateTrails(this, g)
     camera.aspect = this.gunCamera.aspect = aspect
@@ -647,6 +655,10 @@ export class GameClient {
         const mesh=this.models.get(actor)
         ;(mesh.userData.fittings??=wear(mesh))(actor,null,false,tuned(actor.gun,actor.mods),g.time)
       }
+      if (actor.blade && !this.visit) {
+        const mesh = this.models.get(actor)
+        ;(mesh.userData.contact ??= contactFit(mesh, this.economy))(actor)
+      }
     }
     for (const crate of g.crates) {
       if(!showSelf&&p.haul?.id===crate.id)continue
@@ -682,6 +694,7 @@ export class GameClient {
         this.models.get(p).quaternion.copy(this.models.get(g.vehicle).quaternion)
       const body=this.models.get(p)
       if(!g.turned)(body.userData.fittings??=wear(body,true))(p,g.raid?.bag,first,gunSpec,g.time)
+      if (!g.turned && !this.visit) (body.userData.contact ??= contactFit(body, this.economy))(p, first)
       body.visible = first || showSelf || (onPier && body.position.distanceTo(camera.position) > 2.05) || g.vehicle?.kind === 'bike'
     }
     for (const [body, obj] of this.models) {
@@ -727,6 +740,8 @@ export class GameClient {
       this.gun.userData.animate({
         ...p,
         ...hand,
+        // Une vraie lame a son propre geste : l'arme à feu s'efface seulement.
+        ...(bladeOf(p).contact ? { melee: 0 } : {}),
         flashes: s.flashes,
         time: g.time,
         aspect,
@@ -777,6 +792,15 @@ export class GameClient {
       if(p.haul||this.burden)(this.burden??=burdenRig(this.gunScene))(p,g.time,s.motion)
       this.gun.visible=!p.haul
       if (!locateGun) animateWeapon()
+      const away = p.melee > 0 || p.toss > 0 || this.contact
+        ? (this.contact ??= contactRig(this.gunScene)).update(p, { economy: this.economy, aspect })
+        : 0
+      if (away) {
+        this.gun.position.y -= 0.34 * away
+        this.gun.position.x += 0.05 * away
+        this.gun.rotation.x -= 0.55 * away
+        this.gun.visible &&= away < 0.97
+      }
       renderer.clearDepth()
       renderer.render(this.gunScene, this.gunCamera)
     }
@@ -786,6 +810,7 @@ export class GameClient {
       this.fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)
       gl.flush()
     }
+    this.hud.fogged = immersion(g, camera.position)
     this.hud.draw(g, camera, showSelf, laserPoint)
     if (g.drill || (g.crossing && !this.controls.inspect && !this.controls.hold.listen)) this.nextPing = 0
     else if (s.diegetic) (this.receiver ??= new Receiver()).draw(this)

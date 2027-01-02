@@ -1,3 +1,4 @@
+import { bladeOf } from './blade-catalog.mjs'
 import { hearAisle } from './infected-search.mjs'
 import { hearCabin, listenToCabin } from './cabin-acoustics.mjs'
 import { cargoFloor } from './air-contact.mjs'
@@ -110,7 +111,7 @@ function stimulus(g, a, crew, sounds, dt) {
     if (p.left || p.hp <= 0) continue
     const d = distance(a, p)
     if (d < (p.crouch > 0.55 ? 0.59 : 2.14)) return 'présence'
-    if (p.melee > 0 && d < 4.2) return 'bruit'
+    if (p.melee > 0 && d < bladeOf(p).wake) return 'bruit'
   }
   return listenToCabin(g, a, sounds, dt)
 }

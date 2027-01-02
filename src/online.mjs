@@ -190,6 +190,7 @@ export function joinSquad(selection, status, ready, failed, finished, sound) {
         'tablet',
         'carry',
         'build',
+        'grenade',
         'fire',
       ])
         if (input[k]) queue[k] = true

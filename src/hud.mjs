@@ -1,3 +1,4 @@
+import { grenades, readGrenade } from './throwable-catalog.mjs'
 import { readWager } from './wager.mjs'
 import {fatigueOverlay} from './operator.mjs'
 import { previewCase, nameOf } from './salvage.mjs'
@@ -81,6 +82,27 @@ export class HUD {
       this.messages.length = Math.min(3, this.messages.length)
     }
   }
+  // Fumée autour de l'œil et éblouissement, sous les informations vitales.
+  haze(g, w, h) {
+    const smoky = this.fogged || 0,
+      dazzle = g.player.dazzle || 0
+    this.hazeStyle = smoky > 0.02 || dazzle > 0 ? [smoky, dazzle, w, h] : null
+  }
+  paintHaze() {
+    if (!this.hazeStyle) return
+    const [smoky, dazzle, w, h] = this.hazeStyle,
+      c = this.ctx
+    if (smoky > 0.02) {
+      c.fillStyle = 'rgba(126,131,130,' + Math.min(0.72, smoky * 0.72) + ')'
+      c.fillRect(0, 0, w, h)
+    }
+    if (dazzle > 0) {
+      // Sans éclairs, le voile reste gris et sourd : même gêne, sans choc.
+      const k = Math.min(1, dazzle / 1.5)
+      c.fillStyle = this.settings.flashes === false ? 'rgba(96,101,104,' + 0.86 * k + ')' : 'rgba(244,246,240,' + 0.95 * k + ')'
+      c.fillRect(0, 0, w, h)
+    }
+  }
   draw(g, camera, third, laserPoint) {
     const { orange, mint, ally, danger } = tactical(this.settings.palette)
     const c = this.ctx,
@@ -93,6 +115,7 @@ export class HUD {
       h = innerHeight,
       x = w / 2,
       y = h / 2
+    this.haze(g, w, h)
     const moment = this.score.read(movement(g), g.phaseTime)
     if (moment && this.settings.captions)
       this.subtitle = { text: score[moment].caption, type: 'phase', until: t + 2.8 }
@@ -103,6 +126,7 @@ export class HUD {
     c.setTransform(ratio, 0, 0, ratio, 0, 0)
     c.clearRect(0, 0, w, h)
     if (g.railFilm) return
+    this.paintHaze()
     if (g.ferryFilm) return drawDeparture(g, c, w, h)
     const small = w < 760 || h < 500,
       compact = w < 540,
@@ -681,6 +705,17 @@ export class HUD {
           white,
           align,
         )
+      if (p.grenade && g.phase !== 'refuge' && (p.grenades > 0 || p.toss)) {
+        const text = grenades[readGrenade(p.grenade)].short + '  × ' + p.grenades
+        label(
+          this.mobile ? text : text + '   [' + key('grenade') + ']',
+          ax,
+          h - edge - (this.mobile ? 27 : small ? 66 : 82),
+          size - 4,
+          mint,
+          align,
+        )
+      }
       if (p.reload) {
         label('RECHARGEMENT', x, y + 49, 15, white, 'center')
         rect(x - 50, y + 61, p.reload * 100, 3, orange)

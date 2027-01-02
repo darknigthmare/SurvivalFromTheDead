@@ -67,6 +67,7 @@ import {
 import { filterAction, syncCarry } from './field-actions.mjs'
 import { previewCase, readSelection, salvage } from './salvage.mjs'
 import { streetTick } from './street-damage.mjs'
+import { stepThrows } from './throwables.mjs'
 import { fieldHooks } from './vehicles.mjs'
 import { initRider, reconcileSeats, vehicleFor } from './vehicle-seats.mjs'
 import { distance, clamp, street, navigator } from './sim-space.mjs'
@@ -87,6 +88,7 @@ const taps = [
   'tablet',
   'carry',
   'build',
+  'grenade',
 ]
 export function readCommand(input, prev = {}) {
   if (!input || typeof input !== 'object' || Array.isArray(input)) input = {}
@@ -355,6 +357,7 @@ function markDown(g) {
       speed: 0,
       recoil: 0,
       melee: 0,
+      toss: 0,
       reload: 0,
       aim: 0,
       y:
@@ -434,6 +437,7 @@ export function teamStep(g, commands = []) {
   const team = g.squad.filter(alive)
   roadPulse(g)
   stepRounds(g, traceShot, dt, select)
+  stepThrows(g, dt, select)
   if (g.duel)
     return versusStep(
       g,
@@ -588,7 +592,7 @@ export function teamStep(g, commands = []) {
 
 // État de rendu uniquement. Ne pas sérialiser le graphe de navigation ou les cibles IA.
 const actorKeys =
-  'id kind hp x y z floor yaw speed crouch lean attack dead hit plates scars dash climb sleep scream height radius limp impact lost severAt sever fall turned revival opened windup recover stagger latent crawl alert brace rest rise handle converted litter trauma seatOrigin listen fever injuries stumble deflect suspicion tracking ram'.split(
+  'id kind hp x y z floor yaw speed crouch lean attack dead hit plates scars dash climb sleep scream height radius limp impact lost severAt sever fall turned revival opened windup recover stagger latent crawl alert brace rest rise handle converted litter trauma seatOrigin listen fever injuries stumble deflect suspicion tracking ram dazed'.split(
     ' ',
   )
 const actorState = (a) => {
@@ -668,6 +672,9 @@ export function snapshot(g, slot, cache, events = g.events) {
         down: a.down,
         attack: a.recoil,
         melee: a.melee,
+        blade: a.blade,
+        toss: a.toss,
+        grenade: a.grenade,
         reload: a.reload,
         dead: a.down && !a.carryPose ? 0.92 : 0,
         carryPose: a.carryPose,
@@ -728,6 +735,8 @@ export function snapshot(g, slot, cache, events = g.events) {
     rain: g.alps && p.thermal?.sheltered ? 0 : (g.rain ?? 0),
     flood: g.flood ?? 0,
     fires: g.fires ?? [],
+    throws: g.throws ?? [],
+    clouds: g.clouds ?? [],
     // La portée du fusil le plus long est de 95 m. Conserver une marge pour le déplacement.
     ...duelView(g, p),
     actors: g.actors
@@ -751,6 +760,9 @@ export function snapshot(g, slot, cache, events = g.events) {
                   reload: q.reload,
                   pitch: q.pitch,
                   melee: q.melee,
+                  blade: q.blade,
+                  toss: q.toss,
+                  grenade: q.grenade,
                 })),
               )
           : [],

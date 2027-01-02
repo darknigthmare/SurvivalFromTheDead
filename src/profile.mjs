@@ -1,3 +1,5 @@
+import { defaultBlade, readBlade } from './blade-catalog.mjs'
+import { defaultGrenade, readGrenade } from './throwable-catalog.mjs'
 import { exitBonus } from './port-routes.mjs'
 import { casesOf, records } from './aster-record.mjs'
 import { knownDispatches, recordDispatches } from './earth-records.mjs'
@@ -213,6 +215,7 @@ export const initialBindings = {
   aid: 'KeyN',
   speak: 'KeyY',
   radio: 'KeyU',
+  grenade: 'Digit3',
 }
 const count = (n) => (Number.isSafeInteger(n) && n >= 0 ? n : 0)
 export function profile(data = {}) {
@@ -293,6 +296,8 @@ export function profile(data = {}) {
     northBank: 0,
     riverTeam: 0,
     weapon: 'rifle',
+    blade: defaultBlade,
+    grenade: defaultGrenade,
     vest: false,
     kit: false,
     claimed: [],
@@ -349,6 +354,8 @@ export function profile(data = {}) {
   if (Object.hasOwn(modes, data.mode)) p.mode = data.mode
   if (['civil', 'aid'].includes(data.flight)) p.flight = data.flight
   p.weapon = selectGun(data.weapon)
+  p.blade = readBlade(data.blade)
+  p.grenade = readGrenade(data.grenade)
   if (Array.isArray(data.claimed)) p.claimed = data.claimed.filter(Number.isInteger)
   const s = data.settings && typeof data.settings === 'object' ? data.settings : {}
   for (const k in p.settings) {
@@ -375,6 +382,7 @@ export function profile(data = {}) {
     'leanLeft',
     'leanRight',
     'listen',
+    'grenade',
   ]) {
     const i = Object.keys(initialBindings).indexOf(action)
     if (!s.keys?.[action] && keys.some((v, j) => v === keys[i] && j !== i))
@@ -407,6 +415,8 @@ export function loadout(p) {
     coop = p.mode === 'coop'
   return {
     weapon: p.weapon,
+    blade: p.blade,
+    grenade: p.grenade,
     mode: p.mode,
     sector: p.sector,
     ...(p.mode === 'earth' ? { dispatches: p.dispatches, earthNight: p.settings.earthNight } : {}),

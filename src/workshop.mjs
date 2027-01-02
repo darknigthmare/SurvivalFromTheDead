@@ -4,6 +4,7 @@ import { planLimit, planSlots } from './weapon-plans.mjs'
 import { weapons, compatible, standard, tuned } from './armory.mjs'
 import { families, familyGuns, fireModes } from './weapon-catalog.mjs'
 import { shelves, recipes, configure } from './workshop-items.mjs'
+import { contactPanel, contactTabs } from './contact-rack.mjs'
 
 const plates = import.meta.glob('./art/armory/*.webp', { query: '?url', import: 'default', eager: true })
 let choice = 0,
@@ -23,7 +24,7 @@ const change = (v) => (v > 1 ? '+' : '') + format((v - 1) * 100) + ' %'
 const qty = (s) => (s.pellets > 1 ? s.damage + ' × ' + s.pellets : String(s.damage))
 
 export function browseFamily(key) {
-  if (Object.hasOwn(families, key)) catalog = key
+  if (Object.hasOwn(families, key) || Object.hasOwn(contactTabs, key)) catalog = key
 }
 export function modAction(p, value) {
   if (/^slot[0-8]$/.test(value)) choice = +value[4]
@@ -46,12 +47,26 @@ function tabs(family, bench = false) {
       ([key, title]) =>
         `<button type="button" data-action="${bench ? 'mod-family' : 'rack-'}${key}" aria-pressed="${key === family}">${title}</button>`,
     )
+    .concat(
+      Object.entries(contactTabs).map(
+        ([key, title]) =>
+          `<button type="button" data-action="rack-${key}" aria-pressed="${key === family}">${title}</button>`,
+      ),
+    )
     .join('')}</div>`
 }
 
 export function arsenal(p) {
   const current = weapons[p.weapon]
   const key = catalog ?? current.family
+  const contact = Object.hasOwn(contactTabs, key) && contactPanel(key, p)
+  if (contact)
+    return `<div class="rack">
+  ${tabs(key)}
+  <div class="rack-cards">${contact.rows}</div>
+  <p>${contact.note}</p>
+  <div class="rack-footer"><button data-action="workshop">Personnaliser · ${current.name}</button><button data-action="close" class="primary">Valider le paquetage</button></div>
+ </div>`
   const rows = familyGuns(key)
     .map((id) => {
       const s = tuned(id, p.mods),

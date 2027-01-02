@@ -10,6 +10,8 @@ import { resultFor } from '../src/versus.mjs'
 import { largePacket } from './large-packet.mjs'
 import { broadcastCache, createTeam, dispatchFerry, teamStep, readCommand, snapshot } from '../src/team.mjs'
 import { weapons } from '../src/simulation.mjs'
+import { readBlade } from '../src/blade-catalog.mjs'
+import { readGrenade } from '../src/throwable-catalog.mjs'
 
 import { gather } from '../src/team-refuge.mjs'
 import { readVoiceRules, routeVoice } from '../src/voice-route.mjs'
@@ -157,6 +159,8 @@ export function attachSquads(server, accounts = null, host = null) {
       id: randomUUID(),
       weapon: msg.weapon,
       mods: readMods(msg.mods),
+      blade: readBlade(msg.blade),
+      grenade: readGrenade(msg.grenade),
       flight: !assault && ['civil', 'aid'].includes(msg.flight) ? msg.flight : 'cargo',
       input: {},
       received: 0,
@@ -182,6 +186,7 @@ export function attachSquads(server, accounts = null, host = null) {
         for (const [i, s] of room.seats.entries()) {
           if (room.g.halo) room.g.squad[i].autoDeploy = s.autoDeploy
           fitMods(room.g.squad[i], s.weapon, s.mods)
+          Object.assign(room.g.squad[i], { blade: s.blade, grenade: s.grenade })
         }
         if (ferry) dispatchFerry(room.g)
       }
@@ -372,6 +377,7 @@ export function attachSquads(server, accounts = null, host = null) {
             'antidote',
             'carry',
             'build',
+            'grenade',
             'beacon',
             'salvage',
           ])

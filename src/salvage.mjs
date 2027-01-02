@@ -1,3 +1,4 @@
+import { restock } from './throwables.mjs'
 import { trailOpened } from './port-routes.mjs'
 import { divideReward } from './operations.mjs'
 import { action, actionOrder } from './field-actions.mjs'
@@ -167,6 +168,8 @@ function earned(g, c, cash, taken, given = {}) {
   if (Object.keys(taken).length) rewards.push(describe({ items: taken }))
   // Déposer un objet ne suffit pas : il faut prendre quelque chose.
   if (c.trail && rewards.length) trailOpened(g, c)
+  const extra = restock(g, p, c)
+  if (extra) rewards.push(extra)
   if (Object.keys(given).length) rewards.push('Déposé · ' + describe({ items: given }))
   equip(p, g.raid.bag)
   if (!rewards.length) {

@@ -305,6 +305,10 @@ kbd {
   bottom: 8%;
   right: calc(4% + 118px);
 }
+#touch [data-control='grenade'] {
+  bottom: calc(8% + 59px);
+  right: calc(4% + 118px);
+}
 #touch [data-control='heal'] {
   bottom: 8%;
   left: 5%;
@@ -755,5 +759,11 @@ dialog.field-kit {
 @media (orientation: landscape) and (max-height: 360px) {
   #touch [data-control='aid'] {
     left: 34%;
+  }
+}
+@media (max-height: 500px) {
+  #touch [data-control='grenade'] {
+    bottom: 9%;
+    right: calc(4% + 177px);
   }
 }
