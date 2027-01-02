@@ -712,6 +712,8 @@ export function snapshot(g, slot, cache, events = g.events) {
     metro: metroSnapshot(g.metro),
     front: frontSnapshot(g),
     tension: tensionView(g),
+    trails: g.trails ?? null,
+    trailPlan: g.trailPlan ?? null,
     heights: heightsSnapshot(g, p),
     rescues: g.rescues,
     pursuit: pursuitView(g),
@@ -753,9 +755,10 @@ export function snapshot(g, slot, cache, events = g.events) {
           : [],
       ),
     crates: g.crates
-      .filter((c) => distance(c, p) <= 112)
+      // Les caches des pistes figurent sur la carte de tous, sans leur contenu.
+      .filter((c) => c.trail || distance(c, p) <= 112)
       .map(
-        project(cache?.crates, ({ id, kind, x, y, z, floor, flight, yaw, rev, bearer }) => ({
+        project(cache?.crates, ({ id, kind, x, y, z, floor, flight, yaw, rev, bearer, trail }) => ({
           ...(bearer !== undefined ? { bearer } : {}),
           id,
           kind,
@@ -766,6 +769,7 @@ export function snapshot(g, slot, cache, events = g.events) {
           ...(yaw ? { yaw } : {}),
           ...(flight ? { flight } : {}),
           ...(rev ? { rev } : {}),
+          ...(trail ? { trail } : {}),
         })),
       ),
     player: {

@@ -1,4 +1,5 @@
 import { trailOpened } from './port-routes.mjs'
+import { divideReward } from './operations.mjs'
 import { action, actionOrder } from './field-actions.mjs'
 import { catalog, weight } from './scavenger-inventory.mjs'
 import { describe } from './scavenger-raid.mjs'
@@ -152,9 +153,16 @@ function earned(g, c, cash, taken, given = {}) {
       p.trauma.tablets = (p.trauma.tablets ?? 0) + 1
       rewards.push('1 antidote et 1 comprimé')
     }
-    p.loot += cash
-    if (g.phase !== 'plane') loot(g.match, 'local', cash)
-    rewards.push('+' + cash + ' CR')
+    // Les crédits d'une cache de piste vont à parts égales à l'équipe présente,
+    // une seule fois : la caisse ne les contient déjà plus.
+    if (c.trail && g.squad) {
+      divideReward(g, cash)
+      rewards.push(cash + ' CR partagés')
+    } else {
+      p.loot += cash
+      if (g.phase !== 'plane') loot(g.match, 'local', cash)
+      rewards.push('+' + cash + ' CR')
+    }
   }
   if (Object.keys(taken).length) rewards.push(describe({ items: taken }))
   // Déposer un objet ne suffit pas : il faut prendre quelque chose.

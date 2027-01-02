@@ -3,6 +3,7 @@ import { mkdirSync, existsSync, readFileSync, writeFileSync, renameSync, copyFil
 import { join } from 'node:path'
 
 import { catalog, add } from '../src/scavenger-inventory.mjs'
+import { exitBonus } from '../src/port-routes.mjs'
 import { marketAt } from './market.mjs'
 const names = ['games', 'evacs', 'kills', 'credits', 'trains']
 export function parseAccount(raw) {
@@ -113,7 +114,7 @@ export function accountsAt(dir, now, store) {
         games: state.games + 1,
         evacs: state.evacs + Number(win),
         kills: state.kills + p.infectedKills,
-        credits: state.credits + (win ? p.loot + 50 : champion ? p.loot + 200 : 0),
+        credits: state.credits + (win ? p.loot + 50 + exitBonus(game) : champion ? p.loot + 200 : 0),
         wins: (state.wins ?? 0) + Number(champion),
         trains: state.trains + Number(win && game.extraction?.exit?.kind === 'train'),
       }

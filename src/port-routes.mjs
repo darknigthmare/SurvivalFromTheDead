@@ -59,6 +59,13 @@ export const trails = [
 ]
 export const PREMIUM = 30
 
+// Survie classique en solo et Escouade au port, jusqu'à quatre. Les Douanes
+// gardent leur unique sortie, les duels leurs propres règles.
+export const trailed = (g) =>
+  g.squad
+    ? !g.assault && g.squad.length <= 4 && (g.operation ?? 'port') === 'port'
+    : g.mode === 'classic'
+
 const placed = (t, layout) => t.layouts[layout].map(([x, z], i) => ({ x, z, ...t.stock[i] }))
 export const layoutsOf = (t) => t.layouts.map((_, i) => placed(t, i))
 
@@ -98,6 +105,20 @@ export function trailOpened(g, crate) {
   return true
 }
 
+// Un relais modifié ne peut pas compter deux fois la même cache.
+export const validTrails = (g) =>
+  !g.trails ||
+  trails.every(({ id, stock }) => {
+    const opened = g.trails[id]
+    return (
+      Array.isArray(opened) &&
+      new Set(opened).size === opened.length &&
+      opened.every((stage) => Number.isInteger(stage) && stage >= 0 && stage < stock.length) &&
+      [0, 1, 2].includes(g.trailPlan?.[id] ?? 0)
+    )
+  })
+
+// Prime de sortie, par personne évacuée, comme le forfait d'évacuation.
 export const exitBonus = (g, exit = g.extraction?.exit) => {
   const t = exit && g.trails && trails.find((t) => t.exit === exit.name)
   return t ? g.trails[t.id].length * PREMIUM : 0

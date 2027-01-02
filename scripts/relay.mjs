@@ -1,4 +1,5 @@
 import { validWard } from '../src/aster-record.mjs'
+import { validTrails } from '../src/port-routes.mjs'
 import { validCouriers } from '../src/manhattan-couriers.mjs'
 import { restoreMonaco } from '../src/monaco-team.mjs'
 import { restoreDispatch } from '../src/dispatch.mjs'
@@ -97,6 +98,7 @@ export function decode(text) {
     !validWard(g) ||
     !validCrossing(g) ||
     !validCouriers(g) ||
+    !validTrails(g) ||
     !restoreDispatch(g) ||
     !g.squad.every(
       (p, i) =>

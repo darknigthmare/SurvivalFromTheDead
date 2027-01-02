@@ -337,7 +337,7 @@ function print(c, g, s, hud, f, large) {
         : g.phase === 'plane' && g.flight
           ? 'Évacués ' + g.flight.saved + ' / 4    ·    ' + g.flight.altitude + ' m'
           : (g.mates
-              ? 'ESCOUADE   /   ' + (g.mates.length + 1)
+              ? 'ESCOUADE   /   ' + (g.mates.length + 1) + (wager ? '   /   ' + wager.text : '')
               : g.phase === 'refuge'
                 ? 'SIRÈNE   /   04'
                 : (wager?.text ?? (p.kills ?? 0) + ' ÉLIM.    /    ' + (p.loot ?? 0) + ' CR')) +

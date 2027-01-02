@@ -27,7 +27,7 @@ import { transform, hunt } from './turn.mjs'
 import { roadPulse } from './pursuit.mjs'
 import { advanceFront, callFront } from './sim-front.mjs'
 import { createTension, nextWave, paced, rhythmic, stepTension } from './tension.mjs'
-import { exitBonus, placeTrails } from './port-routes.mjs'
+import { exitBonus, placeTrails, trailed } from './port-routes.mjs'
 import { reveal, staminaRecovery } from './survival.mjs'
 import { initialRoutes, portAction, stepRoutes } from './evac-routes.mjs'
 import { hospitalTransfer, openChannel, followContact, helpContact } from './channels.mjs'
@@ -330,7 +330,7 @@ function land(g) {
     }
   }
   if (rhythmic(g)) g.tension = createTension()
-  if (g.mode === 'classic' && !g.squad) placeTrails(g, g.origin)
+  if (trailed(g)) placeTrails(g, g.origin)
   // The specialised infected guard side streets, away from the initial
   // beacon. Steering the parachute there still guarantees room to land.
   for (const [kind, x, z] of [
