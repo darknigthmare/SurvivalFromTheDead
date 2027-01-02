@@ -66,6 +66,21 @@ export function forgeMaterial(economy = false, hurt = false) {
     : new T.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0 })
   const grime = { value: grimeMap() }
   const wear = (material.userData.wear = { value: 1 })
+  const sieve = { value: 0 }
+  // La couverture lit l'alpha ; le fondu réécrit la couleur telle quelle et garde
+  // l'alpha de l'image, sinon la page se verrait à travers le canevas.
+  Object.assign(material, {
+    alphaToCoverage: true,
+    blending: T.CustomBlending,
+    blendSrc: T.OneFactor,
+    blendDst: T.ZeroFactor,
+    blendSrcAlpha: T.ZeroFactor,
+    blendDstAlpha: T.OneFactor,
+  })
+  material.onBeforeRender = (renderer) => {
+    const target = renderer.getRenderTarget()
+    sieve.value = +!(target ? target.samples : renderer.getContextAttributes().antialias)
+  }
   const scorch = { value: new T.Vector4(0, 0, 0, 2.2) },
     panes = { value: 0 },
     hit = { value: new T.Vector4(0, 0, 0, 0) },
@@ -75,7 +90,7 @@ export function forgeMaterial(economy = false, hurt = false) {
     material.side = T.DoubleSide
   }
   material.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, { grime, wear })
+    Object.assign(shader.uniforms, { grime, wear, sieve })
     if (hurt) Object.assign(shader.uniforms, { scorch, panes, hit, paint })
     shader.vertexShader =
       (hurt ? 'uniform vec4 hit;\nuniform vec4 scorch;\nuniform vec3 paint;\n' : '') +
@@ -115,15 +130,14 @@ export function forgeMaterial(economy = false, hurt = false) {
         )
     shader.fragmentShader =
       (hurt ? 'uniform vec4 hit;\nuniform vec4 scorch;\nuniform float panes;\n' : '') +
-      'uniform sampler2D grime;\nuniform float wear;\nvarying vec3 vEye;\nvarying vec4 vFinish;\nvarying vec3 vSpot;\nvarying vec3 vUp;\nvarying float vSeed;\n' +
+      'uniform sampler2D grime;\nuniform float wear;\nuniform float sieve;\nvarying vec3 vEye;\nvarying vec4 vFinish;\nvarying vec3 vSpot;\nvarying vec3 vUp;\nvarying float vSeed;\n' +
       (economy ? '' : CABIN) +
       shader.fragmentShader
         .replace(
           '#include <color_fragment>',
           `#include <color_fragment>
           // Une vitre d'habitacle range ses cotes dans la couleur et la finition.
-          // Vitre mince : trois points sur quatre laissent voir derrière, sans tri ni second lot.
-          if(vFinish.y<-.5&&vFinish.x>.045&&mod(floor(gl_FragCoord.x),2.)+mod(floor(gl_FragCoord.y),2.)>.5)discard;
+          bool film=vFinish.y<-.5&&vFinish.x>.045;
           bool cab=vFinish.x<.045;
           vec4 fin=cab?vec4(.05,0.,0.,0.):max(vFinish,0.);
           vec3 inside=${economy ? 'vec3(.018,.022,.026)' : 'cab?cabin(vSpot,normalize(vSpot-vEye),vColor.rgb,vFinish.yzw,vSeed):vec3(0.)'};
@@ -169,6 +183,18 @@ export function forgeMaterial(economy = false, hurt = false) {
         .replace(
           '#include <emissivemap_fragment>',
           '#include <emissivemap_fragment>\ntotalEmissiveRadiance+=diffuseColor.rgb*fin.w*1.6;',
+        )
+        // Vitre mince : l'alpha devient une couverture d'échantillons, donc une teinte
+        // lisse sans tri ni second lot. Sans multi-échantillonnage, un bruit fin à la place.
+        .replace(
+          '#include <opaque_fragment>',
+          `float veil=1.;
+          if(film){
+            float graze=1.-abs(dot(normalize(normal),normalize(vViewPosition)));
+            veil=clamp(.25+.4*graze*graze*graze*graze+.12*max(outgoingLight.g-1.,0.),.25,.7);
+            if(sieve>.5&&fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))>veil)discard;
+          }
+          gl_FragColor=vec4(outgoingLight,veil);`,
         )
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=mix(fin.x,.94,soiled);')
         .replace('#include <metalnessmap_fragment>', 'float metalnessFactor=fin.y*(1.-soiled);')

@@ -1,4 +1,7 @@
 import { Forge, M, along, matter, steps } from './forge.mjs'
+import { pane, serial } from './motor-parts.mjs'
+import { bike, quad } from './motor-cycles.mjs'
+import { plant } from './motor-plant.mjs'
 
 // Ateliers par famille. Repère commun : avant vers -z, sol à y = 0, mètres.
 // L, W, H : longueur, largeur, hauteur hors tout. E : empattement. R : roue.
@@ -21,7 +24,6 @@ const SHAPES = {
 
 // Vitre d'habitacle : ses sept nombres sont les cotes de l'intérieur, lues par
 // le matériau de forge-stock. `wall` : cloison pleine derrière les sièges.
-const pane = (seat, belt, roof, half, rear, pitch, { wall, right } = {}) => [seat, belt, roof, 0.03, wall ? -half : half, rear, right ? -pitch : pitch]
 const righty = (o) => o.narrow || ['jp', 'oc'].includes(o.where?.[0]) || o.deck2 || o.id === 'taxi-noir'
 // Cuve ouverte vers le ciel : benne de pick-up, habitacle décapoté.
 function tub(f, hull, x, z0, z1, top, floor, mat) {
@@ -114,15 +116,6 @@ const both = (fn) => {
 // Inscription peinte sur les deux flancs.
 function badge(f, o, flank, z, y, h) {
   f.sides((s) => f.text(o.word, s * (Math.max(flank(z, y), flank(z, y + h / 2), flank(z, y - h / 2)) + 0.008), y, z, h, o.ink ?? M.black, { yaw: (s * Math.PI) / 2, bold: 0.2 }))
-}
-// Immatriculations fictives, propres à chaque modèle, au format de sa région.
-const PLATE = 'ABCDEFGHJKLMNPRSTVWXYZ'
-function serial(o) {
-  let n = 7
-  for (const c of o.id ?? '') n = (Math.imul(n, 31) + c.charCodeAt(0)) >>> 0
-  const L = (k) => PLATE[(n >>> k) % PLATE.length],
-    d = String(100 + (n % 900))
-  return o.narrow ? `${d.slice(1)}-${10 + ((n >>> 9) % 90)}` : o.where?.[0] === 'na' ? L(3) + L(8) + L(13) + ' ' + d + ((n >>> 7) % 10) : L(3) + L(8) + '-' + d + '-' + L(13) + L(18)
 }
 // `z` : face de la coque au droit de la plaque, tournée vers l'avant (-1) ou l'arrière.
 function plate(f, y, z, s, o = {}, pitch = 0) {
@@ -1161,200 +1154,6 @@ export function bus(f, o) {
 }
 
 // Deux et trois roues
-export function bike(f, o) {
-  const { L, E, R } = o
-  const kind = o.kind
-  const za = -E / 2 - (o.shift ?? 0),
-    zb = za + E
-  const rr = o.rear ?? R
-  const tw = o.tyre ?? 0.13
-  const rim = o.rim ?? 'sport'
-  const seat = o.seat ?? 0.8
-  const paint = M.paint
-  f.wheel(0, R, za, R, tw, rim, 1)
-  if (!o.twin) f.wheel(0, rr, zb, rr, tw * (kind === 'bicycle' ? 1 : 1.25), rim, 1)
-  const head = [0, o.head ?? seat + 0.12, za + (o.rake ?? 0.36)]
-  const bar = [0, o.bar ?? head[1] + 0.14, head[2] + 0.06]
-  f.sides((s) => {
-    const x = s * (tw / 2 + (kind === 'bicycle' ? 0.025 : 0.045))
-    f.tube([[x, R, za], [x, head[1], head[2] - 0.02]], kind === 'bicycle' ? 0.012 : 0.026, kind === 'bicycle' ? paint : M.chrome, 8)
-  })
-  f.box(0, head[1] - 0.04, head[2] - 0.02, tw + 0.12, 0.05, 0.08, M.iron)
-  const wide = o.wide ?? 0.36
-  f.tube([[-wide, bar[1] - 0.02, bar[2] + 0.13], [-wide * 0.45, bar[1], bar[2]], [wide * 0.45, bar[1], bar[2]], [wide, bar[1] - 0.02, bar[2] + 0.13]], 0.013, M.iron, 7)
-  f.sides((s) => f.tube([[s * wide, bar[1] - 0.02, bar[2] + 0.13], [s * (wide - 0.13), bar[1] - 0.012, bar[2] + 0.085]], 0.02, M.black, 7))
-
-  if (kind === 'bicycle') {
-    const bb = [0, 0.29, za + E * 0.57],
-      st = [0, seat - 0.12, bb[2] + 0.17]
-    const hd = [0, head[1] - 0.05, head[2]]
-    const low = o.step ? [0, 0.42, za + E * 0.42] : null
-    f.tube(low ? [hd, low, bb] : [[0, hd[1] - 0.1, hd[2]], bb], 0.02, paint, 8)
-    if (!low) f.tube([hd, st], 0.017, paint, 8)
-    f.tube([bb, [0, seat - 0.05, st[2] + 0.03]], 0.016, paint, 8)
-    f.sides((s) => {
-      f.tube([[s * 0.02, st[1], st[2]], [s * 0.05, rr, zb]], 0.009, paint, 6)
-      f.tube([[s * 0.02, bb[1], bb[2]], [s * 0.05, rr, zb]], 0.01, paint, 6)
-      f.box(s * 0.13, bb[1] + s * 0.16, bb[2], 0.09, 0.02, 0.07, M.black)
-      f.box(s * 0.07, bb[1] + s * 0.08, bb[2], 0.014, 0.17, 0.02, M.steel)
-    })
-    f.at(0.045, bb[1], bb[2], () => f.spin([[0.09, -0.004], [0.09, 0.004]], M.iron, 14))
-    f.ball(0, seat, st[2] + 0.06, 0.07, 0.03, 0.13, M.black, 10)
-    if (o.fenders !== false)
-      for (const [z, r] of [[za, R], [zb, rr]])
-        f.tube(steps(0.15, 2.3, 7).map((a) => [0, r + Math.sin(a) * (r + 0.03), z + Math.cos(a) * (r + 0.03)]), 0.018, paint, 5)
-    if (o.basket) {
-      f.box(0, bar[1] - 0.13, za + 0.06, 0.34, 0.03, 0.26, M.wood)
-      for (const [x, z, w, d] of [[0, -0.07, 0.36, 0.02], [0, 0.19, 0.36, 0.02], [0.17, 0.06, 0.02, 0.27], [-0.17, 0.06, 0.02, 0.27]]) f.box(x, bar[1] - 0.02, za + z, w, 0.22, d, M.wood)
-    }
-    if (o.rackBox) f.box(0, rr * 2 + 0.28, zb - 0.02, 0.42, 0.4, 0.42, o.rackBox, { r: 0.04 })
-    if (o.cargo) {
-      // Biporteur : caisse en bois entre la roue avant et la selle.
-      const z = za + 0.72
-      f.box(0, 0.3, z, 0.6, 0.05, 0.85, M.plank)
-      f.sides((s) => f.box(s * 0.3, 0.52, z, 0.03, 0.44, 0.86, M.plank))
-      for (const t of [-0.42, 0.42]) f.box(0, 0.52, z + t, 0.6, 0.44, 0.03, M.plank)
-      f.tube([[0, R + 0.15, za + 0.16], [0, 0.26, z - 0.42], [0, 0.26, z + 0.5], bb], 0.03, paint, 8)
-    }
-    if (o.battery) f.box(0, 0.5, st[2] - 0.15, 0.08, 0.32, 0.11, M.black, { pitch: -0.2 })
-    return
-  }
-  if (kind === 'kick') return
-
-  if (kind === 'scooter') {
-    const floor = 0.27
-    // Tablier, plancher, coque arrière
-    f.loft(steps(0, 1, f.fine ? 7 : 3).map((t) => {
-      const y = floor + (head[1] + 0.02 - floor) * t,
-        z = za + 0.34 + 0.09 * t - 0.06 * Math.sin(t * Math.PI),
-        w = (0.2 + 0.04 * Math.sin(t * Math.PI)) * (o.fat ?? 1)
-      return [[-w, y, z + 0.1], [-w * 0.6, y, z], [0, y, z - 0.05], [w * 0.6, y, z], [w, y, z + 0.1], [w * 0.5, y, z + 0.13], [-w * 0.5, y, z + 0.13]]
-    }), paint, { crease: 60 })
-    f.box(0, floor, za + E * 0.47, 0.36 * (o.fat ?? 1), 0.07, 0.42, M.black, { r: 0.03 })
-    f.loft(steps(0, 1, f.fine ? 9 : 4).map((t) => {
-      const z = za + E * 0.56 + t * (L / 2 + 0.02 - (za + E * 0.56) - 0.08)
-      const h = seat - 0.06 - 0.05 * t,
-        b = floor + 0.02 + 0.3 * t,
-        w = (0.17 + 0.05 * Math.sin(Math.min(1, t * 1.3) * Math.PI)) * (o.fat ?? 1) * (t > 0.9 ? 0.7 : 1)
-      return [[-w * 0.7, b, z], [w * 0.7, b, z], [w, (b + h) / 2, z], [w * 0.75, h, z], [-w * 0.75, h, z], [-w, (b + h) / 2, z]]
-    }), paint, { crease: 60 })
-    f.box(0, seat - 0.02, za + E * 0.56 + 0.38, 0.3, 0.1, 0.72, M.leather, { r: 0.045 })
-    f.ball(0, head[1] + 0.06, head[2] - 0.02, 0.15, 0.11, 0.13, paint, 12)
-    f.ball(0, head[1] + 0.06, head[2] - 0.11, 0.075, 0.065, 0.05, M.lamp, 10)
-    f.tube(steps(0.5, 2.5, 6).map((a) => [0, R + Math.sin(a) * (R + 0.03), za + Math.cos(a) * (R + 0.03)]), 0.065, paint, 8)
-    f.box(0, seat - 0.16, L / 2 - 0.02, 0.14, 0.07, 0.05, M.tail)
-    f.at(0.14, rr + 0.02, zb - 0.05, () => f.spin([[0.11, -0.05], [0.11, 0.05]], M.iron, 12))
-    f.tube([[0.16, 0.24, zb - 0.3], [0.17, 0.28, zb + 0.2]], [0.03, 0.05], M.steel, 8)
-  } else {
-    // Moto : bloc-moteur, réservoir, selle, échappement
-    const mid = (za + zb) / 2 - 0.02
-    f.box(0, 0.36, mid, 0.26, 0.28, 0.36, M.iron, { r: 0.05 })
-    f.sides((s) => f.at(s * 0.14, 0.36, mid + 0.06, () => f.spin([[0.11, -0.03], [0.11, 0.025], [0.07, 0.04]], M.steel, 14)))
-    const v = o.vee ? [-0.5, 0.42] : [-0.28]
-    for (const a of v)
-      f.at(0, 0.5, mid - 0.04, () => {
-        for (let i = 0; i < (f.fine ? 6 : 2); i++) f.box(0, 0.05 + i * (f.fine ? 0.035 : 0.1), 0, o.vee ? 0.17 : 0.3, 0.016, 0.19, M.steel, { r: 0 })
-        f.box(0, 0.14, 0, o.vee ? 0.12 : 0.24, 0.24, 0.14, M.iron)
-        f.box(0, 0.27, 0, o.vee ? 0.16 : 0.27, 0.07, 0.17, M.steel, { r: 0.02 })
-      }, { pitch: -a })
-    f.tube([[0, head[1] - 0.05, head[2]], [0, 0.44, mid - 0.24], [0, 0.22, mid - 0.06], [0, 0.24, mid + 0.24], [0, seat - 0.12, mid + 0.34]], 0.022, o.frame ?? M.black, 8)
-    f.sides((s) => f.tube([[s * 0.09, 0.36, mid + 0.2], [s * (tw * 0.7 + 0.05), rr, zb]], 0.03, M.iron, 8))
-    const t0 = head[2] + 0.06,
-      t1 = mid + 0.16
-    const k = o.tank ?? 1
-    f.loft(steps(0, 1, f.fine ? 9 : 4).map((t) => {
-      const z = t0 + (t1 - t0) * t,
-        r = Math.sin(Math.min(1, 0.12 + t * 1.02) * Math.PI * 0.86) ** 0.6
-      const top = head[1] + 0.03 * k + 0.09 * k * r - 0.1 * t,
-        b = seat - 0.06 - 0.03 * r,
-        w = 0.16 * r * k + 0.02
-      return Array.from({ length: f.fine ? 12 : 6 }, (_, i) => {
-        const a = (i / (f.fine ? 12 : 6)) * 2 * Math.PI
-        return [w * Math.cos(a), (top + b) / 2 + ((top - b) / 2) * Math.sin(a), z]
-      })
-    }), paint, { crease: 70 })
-    const s1 = o.solo ? t1 + 0.38 : Math.min(zb + 0.18, L / 2 - 0.15)
-    const kick = o.kick ?? 0.05
-    f.loft(steps(0, 1, f.fine ? 7 : 3).map((t) => {
-      const z = t1 - 0.05 + (s1 - t1 + 0.05) * t,
-        y = seat - 0.03 + kick * t * t,
-        w = (0.11 + 0.05 * Math.sin(Math.min(1, t * 1.4) * Math.PI)) * (t > 0.95 ? 0.6 : 1)
-      return [[-w, y - 0.05, z], [w, y - 0.05, z], [w * 0.95, y + 0.02, z], [w * 0.4, y + 0.045, z], [-w * 0.4, y + 0.045, z], [-w * 0.95, y + 0.02, z]]
-    }), M.leather, { crease: 60 })
-    f.loft(steps(0, 1, f.fine ? 5 : 2).map((t) => {
-      const z = t1 + 0.1 + (Math.max(s1, zb) + 0.12 - t1 - 0.1) * t,
-        y = seat - 0.1 + kick * t,
-        w = 0.12 - 0.07 * t
-      return [[-w, y - 0.07 + 0.05 * t, z], [w, y - 0.07 + 0.05 * t, z], [w, y + 0.03, z], [-w, y + 0.03, z]]
-    }), paint, { crease: 50 })
-    for (const [z, r, a0, a1, w] of [[za, R, 0.7, 2.5, tw * 0.55], [zb, rr, 0.5, o.fender ? 2.4 : 1.3, tw * 0.72]])
-      if (kind !== 'cross' || z === zb) f.tube(steps(a0, a1, 6).map((a) => [0, r + Math.sin(a) * (r + 0.025), z + Math.cos(a) * (r + 0.025)]), w, paint, 7)
-    if (kind === 'cross') f.box(0, R * 2 + 0.14, za - 0.02, 0.16, 0.025, 0.62, paint, { pitch: -0.12 })
-    f.box(0, seat - 0.07 + kick, Math.max(s1, zb) + 0.13, 0.14, 0.055, 0.05, M.tail)
-    const px = 0.17
-    f.tube([[px * 0.6, 0.52, mid - 0.26], [px, 0.26, mid - 0.16], [px, 0.24, mid + 0.24], [px + 0.02, o.pipe ?? 0.32, zb - 0.05], [px + 0.02, (o.pipe ?? 0.32) + 0.05, zb + 0.24]], [0.025, 0.025, 0.028, 0.05, 0.05], M.chrome, 10)
-    const front = [0, head[1] - 0.02, head[2] - 0.13]
-    if (kind === 'sportbike' || o.fairing) {
-      const tall = o.fairing ?? 1
-      f.loft(steps(0, 1, f.fine ? 8 : 4).map((t) => {
-        const z = za + 0.06 + 0.6 * t,
-          e = Math.sin(Math.min(1, t * 1.5 + 0.1) * Math.PI * 0.5)
-        const top = head[1] + 0.02 + 0.13 * e * tall,
-          b = head[1] - 0.06 - (kind === 'sportbike' ? 0.52 : 0.22) * e
-        const w = 0.07 + 0.17 * e
-        return [[-w * 0.45, b, z], [w * 0.45, b, z], [w, (b + top) * 0.5, z], [w * 0.7, top, z], [-w * 0.7, top, z], [-w, (b + top) * 0.5, z]]
-      }), paint, { crease: 45 })
-      f.at(0, head[1] + 0.2 * tall, za + 0.32, () => f.box(0, 0, 0, 0.32, 0.02, 0.36 * tall, M.film, { r: 0.01 }), { pitch: 0.85 })
-      f.sides((s) => f.ball(s * 0.075, head[1] - 0.01, za + 0.09, 0.05, 0.035, 0.05, M.lamp, 8))
-    } else {
-      f.ball(0, front[1], front[2], 0.1, 0.1, 0.1, o.chrome ? M.chrome : M.black, 12)
-      f.ball(0, front[1], front[2] - 0.05, 0.085, 0.085, 0.06, M.lamp, 12)
-      f.box(0, front[1] + 0.13, front[2] + 0.06, 0.16, 0.07, 0.06, M.black)
-    }
-  }
-  f.sides((s) => {
-    f.tube([[s * (wide - 0.16), bar[1], bar[2] + 0.06], [s * (wide - 0.08), bar[1] + 0.09, bar[2] + 0.02]], 0.007, M.iron, 5)
-    f.ball(s * (wide - 0.05), bar[1] + 0.12, bar[2] + 0.02, 0.075, 0.045, 0.018, M.black, 8)
-    f.ball(s * 0.17, head[1] - 0.08, head[2] - 0.06, 0.03, 0.022, 0.03, M.amber, 6)
-  })
-  f.tube([[-0.1, 0.24, 0.05], [-0.25, 0.02, 0.12]], 0.011, M.iron, 5)
-  const e = o.extra ?? ''
-  const back = Math.max(zb, 0.3)
-  if (e.includes('cases')) f.sides((s) => f.box(s * 0.33, 0.62, back - 0.02, 0.2, 0.36, 0.48, o.caseMat ?? M.steel, { r: 0.04 }))
-  if (e.includes('top')) f.box(0, seat + 0.27, back + 0.14, 0.42, 0.3, 0.38, o.caseMat ?? M.black, { r: 0.06 })
-  if (e.includes('pizza')) f.box(0, seat + 0.32, back + 0.08, 0.5, 0.48, 0.48, o.caseMat ?? M.red, { r: 0.03 })
-  if (e.includes('siren')) {
-    f.box(0, seat + 0.5, back + 0.3, 0.1, 0.12, 0.1, M.blue)
-    f.tube([[0, seat + 0.05, back + 0.3], [0, seat + 0.45, back + 0.3]], 0.012, M.iron, 5)
-  }
-  if (e.includes('screen')) f.at(0, bar[1] + 0.24, bar[2] - 0.05, () => f.box(0, 0, 0, 0.42, 0.5, 0.012, M.film), { pitch: -0.35 })
-  if (e.includes('bags')) f.sides((s) => f.box(s * 0.25, 0.55, back - 0.1, 0.16, 0.3, 0.42, M.leather, { r: 0.05 }))
-  if (e.includes('sidecar')) {
-    f.at(0.92, 0, 0.05, () => {
-      f.loft(steps(0, 1, f.fine ? 10 : 5).map((t) => {
-        const r = Math.sin((0.08 + t * 0.84) * Math.PI) ** 0.45
-        return [[-0.27 * r, 0.3, -0.95 + 1.9 * t], [0.27 * r, 0.3, -0.95 + 1.9 * t], [0.32 * r, 0.52, -0.95 + 1.9 * t], [0.26 * r, 0.3 + 0.48 * r, -0.95 + 1.9 * t], [-0.26 * r, 0.3 + 0.48 * r, -0.95 + 1.9 * t], [-0.32 * r, 0.52, -0.95 + 1.9 * t]]
-      }), paint, { crease: 60 })
-      f.box(0, 0.79, 0.2, 0.46, 0.05, 0.6, M.leather)
-      f.box(0, 0.98, 0.5, 0.44, 0.36, 0.08, M.leather)
-      f.at(0, 0.95, -0.2, () => f.box(0, 0, 0, 0.44, 0.3, 0.012, M.film), { pitch: -0.4 })
-      f.wheel(0.42, R, 0.35, R, tw, rim, 1)
-    })
-    for (const z of [-0.3, 0.4]) f.tube([[0.1, 0.34, z], [0.7, 0.34, z]], 0.02, M.iron, 6)
-  }
-  if (o.twin) {
-    // Triporteur ou trike : essieu arrière double et benne.
-    f.sides((s) => f.wheel(s * o.twin, rr, zb, rr, tw * 1.2, rim, s))
-    f.tube([[-o.twin, rr, zb], [o.twin, rr, zb]], 0.03, M.iron, 6)
-    if (o.tray) {
-      f.box(0, rr * 2 + 0.1, zb, o.twin * 2 + 0.22, 0.06, o.tray, M.plank)
-      f.sides((s) => f.box(s * (o.twin + 0.1), rr * 2 + 0.27, zb, 0.03, 0.34, o.tray, paint))
-      for (const t of [-1, 1]) f.box(0, rr * 2 + 0.27, zb + (t * o.tray) / 2, o.twin * 2 + 0.2, 0.34, 0.03, paint)
-      for (const [x, z, h] of [[-0.25, -0.2, 0.34], [0.28, 0.12, 0.42]]) f.box(x, rr * 2 + 0.13 + h / 2, zb + z, 0.42, h, 0.4, M.canvas, { r: 0.05, yaw: x })
-    }
-  }
-}
-
 // Petits véhicules ouverts : tuk-tuk, voiturette, quad, buggy.
 export function light(f, o) {
   const { L, W, H, E, kind } = o
@@ -1362,18 +1161,7 @@ export function light(f, o) {
   const za = -E / 2,
     zb = E / 2,
     half = W / 2
-  if (kind === 'quad') {
-    for (const z of [za, zb]) f.sides((s) => f.wheel(s * (half - 0.13), R, z, R, 0.24, 'fat', s))
-    f.box(0, R + 0.08, 0, 0.34, 0.26, E * 0.9, M.iron, { r: 0.05 })
-    f.ball(0, R + 0.36, -0.15, 0.2, 0.16, 0.38, M.paint, 12)
-    f.box(0, R + 0.44, 0.35, 0.3, 0.12, 0.7, M.leather, { r: 0.05 })
-    for (const z of [za, zb]) f.sides((s) => f.loft(steps(0.25, 2.9, 6).map((a) => [[s * 0.14, R + Math.sin(a) * (R + 0.06), z + Math.cos(a) * (R + 0.08)], [s * (half - 0.01), R + Math.sin(a) * (R + 0.05), z + Math.cos(a) * (R + 0.08)], [s * (half - 0.01), R + 0.03 + Math.sin(a) * (R + 0.06), z + Math.cos(a) * (R + 0.1)], [s * 0.14, R + 0.03 + Math.sin(a) * (R + 0.07), z + Math.cos(a) * (R + 0.1)]]), M.paint, { crease: 60 }))
-    f.tube([[-0.38, R + 0.86, -0.16], [0, R + 0.8, -0.26], [0.38, R + 0.86, -0.16]], 0.016, M.black, 7)
-    f.tube([[0, R + 0.2, -0.45], [0, R + 0.8, -0.26]], 0.03, M.iron, 6)
-    for (const z of [za - 0.05, zb + 0.08]) for (let i = -2; i <= 2; i++) f.box(i * 0.13, R * 2 + 0.16, z, 0.02, 0.02, 0.42, M.black, { r: 0 })
-    f.sides((s) => f.ball(s * 0.16, R + 0.3, za - 0.24, 0.07, 0.055, 0.05, M.lamp, 8))
-    return
-  }
+  if (kind === 'quad') return quad(f, { ...o, R })
   if (kind === 'buggy') {
     for (const z of [za, zb]) f.sides((s) => f.wheel(s * (half - 0.14), R, z, R, 0.26, 'fat', s))
     f.box(0, R + 0.02, 0, W * 0.5, 0.1, E, M.iron)
@@ -1444,171 +1232,6 @@ export function light(f, o) {
   f.sides((s) => f.box(s * (half - 0.14), 0.6, zb + 0.42, 0.1, 0.14, 0.03, M.tail))
 }
 
-// Engins de chantier, agricoles et de piste.
-export function plant(f, o) {
-  const { L, W, H, E, kind } = o
-  const half = W / 2
-  const cab = (x, y, z, w, h, d) => {
-    f.box(x, y + h / 2, z, w * 0.94, h - 0.12, d * 0.94, pane(z + d * 0.22, y + 0.42, y + h, Math.abs(x) + w * 0.47, z + d * 0.47, 9), { r: 0.05 })
-    for (const s of [-1, 1]) for (const t of [-1, 1]) f.box(x + s * (w / 2 - 0.03), y + h / 2, z + t * (d / 2 - 0.03), 0.07, h, 0.07, M.black)
-    f.box(x, y + h, z, w + 0.08, 0.09, d + 0.1, M.paint, { r: 0.04 })
-    f.box(x, y + 0.18, z, w, 0.4, d, M.paint, { r: 0.04 })
-  }
-  const tracks = (len, r, w, x) =>
-    f.sides((s) => {
-      const n = f.fine ? 9 : 5
-      const path = [...steps(-Math.PI / 2, Math.PI / 2, n).map((a) => [r + Math.sin(a) * r, len / 2 - r + Math.cos(a) * r]), ...steps(Math.PI / 2, 1.5 * Math.PI, n).map((a) => [r + Math.sin(a) * r, -len / 2 + r + Math.cos(a) * r])]
-      f.loft([-0.5, 0.5].map((k) => path.map(([y, z]) => [s * x + k * w, y, z])), M.rubber, { crease: 40 })
-      f.box(s * x, r, 0, w + 0.03, r * 0.9, len - r * 2, M.iron, { r: 0.05 })
-      if (f.fine) {
-        for (let i = 0; i < 5; i++) f.at(s * (x + w / 2), r * 0.6, (i / 4 - 0.5) * (len - r * 2.2), () => f.spin([[r * 0.34, -0.03], [r * 0.34, 0.04]], M.steel, 12))
-        const m = Math.round(len / 0.19)
-        for (let i = 0; i < m; i++) for (const y of [0.01, r * 2]) f.box(s * x, y, ((i + 0.5) / m - 0.5) * (len - r * 1.7), w + 0.02, 0.05, 0.07, M.iron, { r: 0 })
-      }
-    })
-  const bucket = (y, z, w, d, turn = 0) =>
-    f.at(0, y, z, () => f.loft([-1, 1].map((s) => [[0.0, 0.45], [-0.15, 0.1], [-0.05, -0.2], [0.3, -0.3], [-0.72, -0.32], [-0.38, 0.05], [-0.2, 0.5]].slice(0, 7).map(([q, h]) => [(s * w) / 2, h * d, q * d])), M.iron, { crease: 30 }), { pitch: turn })
-  if (kind === 'forklift') {
-    f.sides((s) => {
-      f.wheel(s * (half - 0.12), 0.32, -E / 2, 0.32, 0.22, 'fat', s)
-      f.wheel(s * (half - 0.14), 0.24, E / 2, 0.24, 0.18, 'fat', s)
-      for (const z of [-0.35, 0.55]) f.tube([[s * (half - 0.1), 0.8, z], [s * (half - 0.14), H, z * 0.8]], 0.035, M.black, 7)
-      f.box(s * 0.28, 1.05, -E / 2 - 0.34, 0.09, 1.95, 0.12, M.iron)
-      f.box(s * 0.26, 0.07, -E / 2 - 0.95, 0.12, 0.045, 1.05, M.steel)
-      f.box(s * 0.26, 0.35, -E / 2 - 0.44, 0.12, 0.6, 0.05, M.steel)
-    })
-    f.box(0, 0.5, 0.05, W * 0.92, 0.5, E * 1.05, M.paint, { r: 0.07 })
-    f.box(0, 0.72, E / 2 + 0.12, W * 0.94, 0.72, 0.5, M.iron, { r: 0.14 })
-    f.box(0, H, 0.08, W * 0.86, 0.06, 1.05, M.black)
-    f.box(0, 0.86, 0.3, 0.5, 0.14, 0.5, M.leather, { r: 0.05 })
-    f.box(0, 1.15, 0.54, 0.48, 0.5, 0.1, M.leather, { r: 0.05 })
-    for (const y of [0.55, 1.3, 1.98]) f.box(0, y, -E / 2 - 0.34, 0.6, 0.08, 0.08, M.iron)
-  } else if (kind === 'excavator') {
-    const r = o.mini ? 0.24 : 0.44
-    tracks(o.mini ? 1.6 : 3.7, r, o.mini ? 0.26 : 0.55, half - (o.mini ? 0.13 : 0.28))
-    const y = r * 2 + 0.18
-    f.turn(0, r * 2 - 0.05, 0, [[half * 0.55, 0], [half * 0.55, 0.22]], M.iron, 18)
-    const k = o.mini ? 0.5 : 1
-    f.box(0, y + 0.45 * k, 0.75 * k, W * 0.94, 0.95 * k, 2.7 * k, M.paint, { r: 0.1 })
-    f.box(0, y + 0.45 * k, 2.2 * k, W * 0.9, 0.85 * k, 0.5 * k, M.iron, { r: 0.12 })
-    cab(-half * 0.5, y, -0.7 * k, 0.95 * (o.mini ? 0.75 : 1), H - y - 0.1, 1.4 * (o.mini ? 0.6 : 1))
-    const a = [0.32 * k, y + 0.4 * k, -0.9 * k],
-      b = [0.32 * k, y + 1.72 * k, -3.0 * k],
-      c = [0.32 * k, y + 1.25 * k, -5.6 * k],
-      d = [0.32 * k, y - (o.mini ? 0.62 : 0.4) * k, -5.4 * k]
-    f.tube([a, [0.32 * k, y + 1.35 * k, -1.7 * k], b, c], [0.2 * k, 0.25 * k, 0.24 * k, 0.16 * k], M.paint, 4)
-    f.tube([[c[0], c[1] + 0.35 * k, c[2] - 0.3 * k], c, d], [0.1 * k, 0.17 * k, 0.11 * k], M.paint, 4)
-    f.tube([[0.32 * k, y + 0.5 * k, -1.35 * k], [0.32 * k, y + 1.45 * k, -2.5 * k]], 0.06 * k, M.chrome, 8)
-    f.tube([[0.32 * k, y + 2.0 * k, -3.2 * k], [0.32 * k, y + 1.65 * k, -5.75 * k]], 0.055 * k, M.chrome, 8)
-    f.at(0.32 * k, 0, 0, () => bucket(d[1] - 0.25 * k, d[2] + 0.1 * k, 0.9 * k, 0.95 * k, 0.6))
-  } else if (kind === 'loader' || kind === 'backhoe' || kind === 'tractor') {
-    const big = o.R ?? 0.72,
-      small = kind === 'loader' ? big : (o.Rf ?? big * 0.66)
-    f.sides((s) => {
-      f.wheel(s * (half - 0.2), small, -E / 2, small, kind === 'loader' ? 0.45 : 0.28, 'fat', s)
-      f.wheel(s * (half - 0.22), big, E / 2, big, 0.45, 'fat', s)
-      if (kind !== 'loader') f.loft(steps(0.1, 2.6, 7).map((a) => [half - 0.46, half].flatMap((x) => [[s * x, big + Math.sin(a) * (big + 0.07), E / 2 + Math.cos(a) * (big + 0.07)], [s * x, big + Math.sin(a) * (big + 0.12), E / 2 + Math.cos(a) * (big + 0.12)]]).map((p, i, q) => q[[0, 1, 3, 2][i]])), M.paint, { crease: 60 })
-    })
-    const y = small + 0.25
-    const nose = -E / 2 - 0.72
-    if (kind === 'loader') {
-      f.box(0, big + 0.55, E / 2 + 0.25, W * 0.56, 0.9, 2.3, M.paint, { r: 0.12 })
-      f.box(0, big + 0.15, E / 2 + 1.3, W * 0.6, 0.5, 0.3, M.iron, { r: 0.06 })
-      f.box(0, big + 0.1, -E / 4, W * 0.34, 0.5, E * 0.7, M.iron)
-      cab(0, big + 0.5, -0.1, W * 0.5, H - big - 0.6, 1.3)
-    } else {
-      f.box(0, y + 0.35, (nose + 0.25) / 2, W * 0.34, 0.68, 0.25 - nose, M.paint, { r: 0.09 })
-      f.box(0, y + 0.35, nose - 0.01, W * 0.29, 0.56, 0.05, M.seal)
-      f.sides((s) => f.ball(s * W * 0.11, y + 0.52, nose - 0.02, 0.07, 0.06, 0.04, M.lamp, 8))
-      f.box(0, big * 0.9, E / 2 - 0.2, W * 0.4, 0.6, 1.4, M.iron)
-      f.tube([[0.28, y + 0.6, nose + 0.6], [0.28, y + 1.25, nose + 0.6]], 0.04, M.black, 8)
-      if (o.open) {
-        f.box(0, big * 1.55, E / 2 - 0.1, 0.46, 0.1, 0.42, M.black, { r: 0.04 })
-        f.box(0, big * 1.55 + 0.26, E / 2 + 0.14, 0.44, 0.42, 0.08, M.black, { r: 0.04 })
-        f.tube([[0, y + 0.62, 0.15], [0, y + 0.95, 0.42]], 0.022, M.black, 6)
-        f.at(0, y + 0.97, 0.43, () => f.spin([[0.2, -0.014], [0.2, 0.014]], M.black, 14), { roll: Math.PI / 2, pitch: 0.5 })
-      } else cab(0, big * 1.25, E / 2 - 0.3, W * 0.58, H - big * 1.25, 1.25)
-    }
-    if (kind !== 'tractor' || o.bucket) {
-      const z = -E / 2 - small - (kind === 'loader' ? 0.8 : 1)
-      f.sides((s) => f.tube([[s * W * 0.24, y + 0.75, kind === 'loader' ? -0.75 : -0.1], [s * W * 0.3, y + 0.55, -E / 2 - 0.35], [s * W * 0.3, 0.45, z + 0.1]], 0.085, M.paint, 4))
-      bucket(0.36, z + 0.1, W * 1.02, kind === 'loader' ? 1.1 : 0.85, 0)
-    }
-    if (kind === 'backhoe') {
-      const z = E / 2 + big + 0.25
-      f.tube([[0, 1, z], [0, 2.75, z + 0.6], [0, 2.2, z + 1.35], [0, 0.9, z + 1.4]], [0.16, 0.15, 0.13, 0.1], M.paint, 4)
-      f.at(0, 0, 0, () => bucket(0.6, z + 1.3, 0.6, 0.65, 2.6))
-      f.sides((s) => f.box(s * half * 0.8, 0.6, z - 0.05, 0.2, 1.1, 0.2, M.paint))
-    }
-  } else if (kind === 'dozer') {
-    tracks(o.L * 0.66, 0.42, 0.5, half - 0.3)
-    f.box(0, 1.15, -0.65, W * 0.4, 0.8, 1.9, M.paint, { r: 0.08 })
-    f.box(0, 1.15, -1.62, W * 0.36, 0.7, 0.05, M.seal)
-    f.box(0, 0.95, 0.7, W * 0.62, 0.7, 1.3, M.paint, { r: 0.08 })
-    cab(0, 1.3, 0.45, 1.25, H - 1.3, 1.3)
-    f.tube([[0.3, 1.5, -0.9], [0.3, 2.2, -0.9]], 0.05, M.black, 8)
-    f.loft([-1, 1].map((s) => [[0.35, 0.05], [0.08, 0.3], [0, 0.65], [0.12, 1.15], [0.2, 1.15], [0.1, 0.65], [0.2, 0.25], [0.42, 0.05]].map(([z, y]) => [s * half * 1.03, y, z - L / 2])), M.paint, { crease: 50 })
-    f.sides((s) => f.tube([[s * half * 0.9, 0.45, 0.3], [s * half * 0.9, 0.5, -L / 2 + 0.3]], 0.09, M.paint, 4))
-    // Défonceuse arrière : poutre et trois dents.
-    f.box(0, 0.72, L / 2 - 0.35, W * 0.56, 0.24, 0.26, M.iron, { r: 0.04 })
-    f.box(0, 0.72, 1.6, W * 0.3, 0.2, 0.7, M.paint)
-    for (const x of [-0.5, 0, 0.5]) f.tube([[x, 0.85, L / 2 - 0.22], [x, 0.45, L / 2 - 0.08], [x, 0.12, L / 2 - 0.24]], [0.06, 0.06, 0.03], M.iron, 5)
-  } else if (kind === 'roller') {
-    f.at(0, 0.62, -E / 2, () => f.spin([[0.58, -half * 0.96], [0.62, -half * 0.94], [0.62, half * 0.94], [0.58, half * 0.96], [0.1, half * 0.93]], M.steel, 26))
-    f.sides((s) => {
-      f.box(s * half * 0.98, 0.72, -E / 2 + 0.25, 0.09, 0.34, 1.35, M.paint)
-      f.wheel(s * (half - 0.28), 0.62, E / 2, 0.62, 0.5, 'fat', s)
-    })
-    f.box(0, 0.78, -E / 2 - 0.84, W, 0.32, 0.14, M.paint)
-    f.sides((s) => f.box(s * half * 0.98, 0.78, -E / 2 - 0.55, 0.09, 0.2, 0.6, M.paint))
-    f.box(0, 1.1, E / 2 + 0.16, W * 0.62, 0.75, 1.95, M.paint, { r: 0.1 })
-    f.box(0, 0.66, E / 2 + 1, W * 0.66, 0.3, 0.3, M.iron, { r: 0.05 })
-    f.box(0, 0.95, 0, W * 0.5, 0.4, 0.9, M.iron)
-    f.box(0, 1.35, 0.1, 0.5, 0.12, 0.45, M.black)
-    f.sides((s) => f.tube([[s * 0.6, 1.1, -0.2], [s * 0.6, H, -0.1]], 0.03, M.black, 7))
-    f.sides((s) => f.tube([[s * 0.6, 1.1, 0.75], [s * 0.6, H, 0.7]], 0.03, M.black, 7))
-    f.box(0, H, 0.3, W * 0.72, 0.06, 1.3, M.paint)
-  } else if (kind === 'harvester') {
-    f.sides((s) => {
-      f.wheel(s * (half - 0.35), 0.85, -E / 2, 0.85, 0.6, 'fat', s)
-      f.wheel(s * (half - 0.3), 0.55, E / 2, 0.55, 0.4, 'fat', s)
-    })
-    f.hull([[-E / 2 - 0.5, 0.9], [-E / 2, 1], [E / 2 + 0.9, 1], [E / 2 + 1.95, 0.78]].map(([z, k]) => [z, [[0, 1.1], [half * 0.8, 1.1], [half * 0.92, 1.9], [half * 0.9 * k, 2.9 * k], [half * 0.7 * k, 3.1 * k], [0, 3.15 * k]]]), M.paint, { crease: 35 })
-    cab(0, 1.9, -E / 2 - 0.9, 1.7, H - 2, 1.5)
-    f.box(0, 1, -E / 2 - 1.5, 1.2, 0.7, 1.6, M.iron, { pitch: 0.3 })
-    const z = -L / 2 + 0.55
-    f.box(0, 0.5, z + 0.35, W * 1.16, 0.8, 0.12, M.paint)
-    f.at(0, 0.95, z, () => {
-      for (let i = 0; i < 6; i++) f.box(0, Math.cos((i * Math.PI) / 3) * 0.5, Math.sin((i * Math.PI) / 3) * 0.5, W * 1.12, 0.05, 0.05, M.yellow)
-      f.sides((s) => f.at(s * W * 0.56, 0, 0, () => f.spin([[0.52, -0.02], [0.52, 0.02]], M.iron, 6)))
-    })
-    f.tube([[half * 0.9, 2.9, 0], [half * 1.02, 3.2, 1.8], [half * 1.02, 3.1, 3]], 0.16, M.paint, 10)
-  } else if (kind === 'tug') {
-    f.sides((s) => {
-      f.wheel(s * (half - 0.14), 0.36, -E / 2, 0.36, 0.26, 'truck', s)
-      f.wheel(s * (half - 0.14), 0.36, E / 2, 0.36, 0.26, 'truck', s)
-    })
-    f.box(0, 0.58, 0, W * 0.96, 0.55, L * 0.96, M.paint, { r: 0.08 })
-    f.box(0, 0.62, L / 2 - 0.02, W * 0.9, 0.2, 0.06, M.seal)
-    f.box(0, 0.4, -L / 2 - 0.02, W * 0.9, 0.22, 0.14, M.black)
-    f.box(0, 0.98, 0.25, W * 0.8, 0.14, 0.6, M.black, { r: 0.04 })
-    f.box(0, 1.22, 0.58, W * 0.8, 0.44, 0.1, M.black, { r: 0.04 })
-    if (o.cab) cab(0, 0.85, 0.1, W * 0.84, H - 0.9, 1.3)
-    f.sides((s) => f.ball(s * half * 0.66, 0.66, -L / 2 - 0.01, 0.09, 0.07, 0.04, M.lamp, 8))
-    f.turn(0.35, o.cab ? H - 0.02 : 0.85, o.cab ? 0.1 : L / 2 - 0.3, [[0.06, 0], [0.06, 0.12]], M.orange, 10)
-  } else if (kind === 'sweeper') {
-    f.sides((s) => {
-      f.wheel(s * (half - 0.14), 0.36, -E / 2, 0.36, 0.24, 'steel', s)
-      f.wheel(s * (half - 0.14), 0.36, E / 2, 0.36, 0.24, 'steel', s)
-      f.turn(s * half * 0.58, 0.02, -L / 2 + 0.25, [[0.36, 0], [0.3, 0.1], [0.1, 0.14], [0.08, 0.22]], M.black, 16)
-      f.tube([[s * half * 0.58, 0.2, -L / 2 + 0.25], [s * half * 0.4, 0.42, -L / 2 + 0.6]], 0.035, M.yellow, 6)
-    })
-    f.box(0, 1.15, 0.55, W * 0.94, 1.35, L * 0.6, M.paint, { r: 0.12 })
-    cab(0, 0.5, -L / 2 + 0.75, W * 0.92, H - 0.55, 1.2)
-    f.turn(0, 1.8, 1, [[0.1, 0], [0.1, 0.14]], M.orange, 10)
-  }
-}
-
 export function trailer(f, o) {
   const { L, W, H } = o
   const R = o.R ?? 0.33
@@ -1663,4 +1286,4 @@ export function forgeVehicle(spec, fine = true) {
   SHOPS[spec.build](f, spec)
   return f
 }
-export { matter, M }
+export { bike, plant, matter, M }

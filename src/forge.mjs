@@ -57,6 +57,16 @@ export const M = {
 }
 
 // Caractères tracés au trait sur une grille de 4 sur 6 : plaques, enseignes.
+// Un angle aigu (N, V, W, 4) se coupe en deux traits : son onglet sortirait de la lettre.
+const unfold = (line) => {
+  const out = [[line[0]]]
+  line.slice(1).forEach((p, i) => {
+    out.at(-1).push(p)
+    const [a, q] = [line[i], line[i + 2]]
+    if (q && (p[0] - a[0]) * (q[0] - p[0]) + (p[1] - a[1]) * (q[1] - p[1]) < -1e-6) out.push([p])
+  })
+  return out
+}
 const ROUND = '103041453616050110'
 const GLYPHS = Object.fromEntries(
   `A:0004264440,0242 B:00063645443303,3342413000 C:4130100105163645 D:00062644422000 E:40000646,0333 F:000646,0333 G:45361605011030414323 H:0006,4046,0343 I:2026 J:0110304146 K:0006,4602,1340 L:060040 M:0006234640 N:00064046 O:${ROUND} P:00063645443303 Q:${ROUND},2240 R:00063645443303,2340 S:011030414233130405163645 T:2026,0646 U:060110304146 V:062046 W:0610233046 X:0046,0640 Y:0623,4623,2320 Z:06460040 0:${ROUND} 1:052620 2:05163645440040 3:0516364544334241301001,1333 4:30360242 5:460603334241301001 6:4536160501103041423303 7:064610 8:10304142331304051636454433,13020110 9:0110304145361605041343 -:1333`
@@ -293,18 +303,30 @@ export class Forge {
     let pen = -width / 2
     for (const c of string) {
       const left = pen + (wide(c) - 4 * u * slim) / 2
-      for (const line of GLYPHS[c] ?? [])
-        for (let i = 1; i < line.length; i++) {
-          const [[ax, ay], [bx, by]] = [line[i - 1], line[i]].map(([p, q]) => [left + p * u * slim, (q - 3) * u])
-          const d = Math.hypot(bx - ax, by - ay),
-            dx = ((bx - ax) / d) * t,
-            dy = ((by - ay) / d) * t
-          const k = P.length / 3
-          P.push(ax - dx * 0.7 - dy, ay - dy * 0.7 + dx, 0, ax - dx * 0.7 + dy, ay - dy * 0.7 - dx, 0)
-          P.push(bx + dx * 0.7 + dy, by + dy * 0.7 - dx, 0, bx + dx * 0.7 - dy, by + dy * 0.7 + dx, 0)
-          N.push(0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1)
-          I.push(k, k + 1, k + 2, k, k + 2, k + 3)
-        }
+      for (const line of (GLYPHS[c] ?? []).flatMap(unfold)) {
+        // Trait continu : onglet aux angles, bout carré aux extrémités.
+        const q = line.map(([a, b]) => [left + a * u * slim, (b - 3) * u])
+        const e = q.length - 1,
+          ring = e > 2 && line[0][0] === line[e][0] && line[0][1] === line[e][1]
+        const run = q.slice(1).map(([a, b], i) => {
+          const d = Math.hypot(a - q[i][0], b - q[i][1])
+          return [(a - q[i][0]) / d, (b - q[i][1]) / d]
+        })
+        const k = P.length / 3
+        q.forEach(([a, b], i) => {
+          const g = run[i - 1] ?? (ring ? run[e - 1] : run[0]),
+            h = run[i] ?? (ring ? run[0] : run[e - 1])
+          const s = t / (1 + g[0] * h[0] + g[1] * h[1])
+          const mx = -(g[1] + h[1]) * s,
+            my = (g[0] + h[0]) * s
+          const cap = ring || (i && i < e) ? 0 : (t * (1 - Math.min(Math.abs(h[0]), Math.abs(h[1]))) * (i ? 1 : -1)) / Math.max(Math.abs(h[0]), Math.abs(h[1]))
+          const cx = a + h[0] * cap,
+            cy = b + h[1] * cap
+          P.push(cx + mx, cy + my, 0, cx - mx, cy - my, 0)
+          N.push(0, 0, 1, 0, 0, 1)
+          if (i) I.push(k + i * 2 - 2, k + i * 2 - 1, k + i * 2 + 1, k + i * 2 - 2, k + i * 2 + 1, k + i * 2)
+        })
+      }
       pen += wide(c)
     }
     this.at(x, y, z, () => this.emit(P, N, I, mat), { yaw, pitch })
