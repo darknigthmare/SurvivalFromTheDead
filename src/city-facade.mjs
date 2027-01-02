@@ -37,7 +37,7 @@ export function relief(b, at, { width, height, base, columns, tint }) {
       patch(o.left, o.right, o.high, 1, depth.wall)
       // Retours : les tableaux de la baie, puis l'épaisseur des saillies.
       const edge = (s0, t0, s1, t1, n0, n1, color) =>
-        b.quad([at(u(s0), y(t0), n0), at(u(s1), y(t1), n0), at(u(s1), y(t1), n1), at(u(s0), y(t0), n1)], color, 'rough', 0.1, 0.1)
+        b.quad([at(u(s0), y(t0), n1), at(u(s1), y(t1), n1), at(u(s1), y(t1), n0), at(u(s0), y(t0), n0)], color, 'rough', 0.1, 0.1)
       const frame = (s0, s1, t0, t1, n0, n1, color, inward) => {
         const loop = [
           [s0, t0, s0, t1],

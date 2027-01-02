@@ -150,7 +150,7 @@ export function car(b, { x, z, w, d, style }, random) {
       const a = (i / 5) * 2 * Math.PI + v
       const at = (r, w, u) => point(s * u, y + Math.sin(a) * r + Math.cos(a) * w, v + Math.cos(a) * r - Math.sin(a) * w)
       const spoke = [at(0.04, -0.034, 0.975), at(0.2, -0.024, 0.965), at(0.2, 0.024, 0.965), at(0.04, 0.034, 0.975)]
-      b.quad(s === 1 ? spoke : spoke.slice().reverse(), alloy)
+      b.quad(s === 1 ? spoke.slice().reverse() : spoke, alloy)
       for (const w of [-1, 1]) {
         const wall = [at(0.04, 0.034 * w, 0.975), at(0.2, 0.024 * w, 0.965), at(0.2, 0.024 * w, 0.9), at(0.04, 0.034 * w, 0.9)]
         b.quad(s * w === 1 ? wall.reverse() : wall, 0x6c7072)

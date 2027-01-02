@@ -2,7 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Group } from 'three'
 import { building } from '../src/city-blocks.mjs'
-import { depth, opening } from '../src/city-facade.mjs'
+import { car } from '../src/city-vehicles.mjs'
+import { depth, opening, relief } from '../src/city-facade.mjs'
 import { detail } from '../src/smoothing.mjs'
 import { batch } from '../src/world-batch.mjs'
 
@@ -41,4 +42,51 @@ test('La vitre recule, le mur reste plein et rien ne dépasse du trottoir', () =
   }
   assert.ok(glass >= 4 * 4 * 3 && wall > glass)
   assert.ok(depth.glass < depth.wall && opening.left < opening.right)
+})
+
+const normal = ([a, b, c]) => {
+  const [u, v] = [b, c].map((p) => p.map((n, i) => n - a[i]))
+  const n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]]
+  const size = Math.hypot(...n)
+  return n.map((k) => k / size)
+}
+
+test('Chaque retour de façade regarde le creux, jamais la maçonnerie', () => {
+  const quads = []
+  relief({ quad: (v) => quads.push(v) }, (u, y, n) => [u, y, n], {
+    width: 6, height: 9, base: 3, columns: 2, tint: 0xffffff,
+  })
+  const flat = quads.filter((q) => q.every((p) => p[2] === q[0][2]))
+  const level = (x, y) =>
+    Math.max(
+      ...flat
+        .filter((q) => x > q[0][0] && x < q[1][0] && y > q[0][1] && y < q[2][1])
+        .map((q) => q[0][2]),
+    )
+  for (const q of flat) assert.ok(normal(q)[2] > 0.99)
+  const edges = quads.filter((q) => !flat.includes(q))
+  assert.equal(edges.length, 2 * 2 * 16)
+  for (const q of edges) {
+    const n = normal(q)
+    const [x, y] = [0, 1].map((k) => q.reduce((sum, p) => sum + p[k], 0) / 4)
+    const ahead = level(x + n[0] * 0.01, y + n[1] * 0.01),
+      behind = level(x - n[0] * 0.01, y - n[1] * 0.01)
+    assert.ok(ahead < behind, `${x.toFixed(2)},${y.toFixed(2)}`)
+  }
+})
+
+test('Les branches des jantes se voient de l’extérieur, des deux côtés', () => {
+  const quads = []
+  const skip = () => {}
+  const before = detail.fine
+  detail.fine = true
+  try {
+    const b = { box: skip, beam: skip, pipe: skip, wall: skip, quad: (v, tint) => tint === 0xa9adad && quads.push(v) }
+    car(b, { x: 0, z: 0, w: 2, d: 4.4, style: 0 }, () => 0.5)
+  } finally {
+    detail.fine = before
+  }
+  const faces = quads.filter((q) => Math.abs(normal(q)[0]) > 0.95)
+  for (const s of [-1, 1]) assert.ok(faces.filter((q) => q[0][0] * s > 0).length >= 10)
+  for (const q of faces) assert.ok(normal(q)[0] * q[0][0] > 0)
 })

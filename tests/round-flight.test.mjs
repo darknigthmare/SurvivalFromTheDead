@@ -121,3 +121,39 @@ test('Vol · quitter la rue vide les balles en cours', () => {
   assert.equal(g.rounds.length, 0)
   step(g, {}, 0)
 })
+
+test('Vol · le mitrailleur dégage les flancs de son propre véhicule', () => {
+  const g = createTeam(['rifle', 'rifle'], 9)
+  deploy(g)
+  land(g)
+  g.actors.length = 0
+  const v = g.vehicles.find((c) => c.kind === 'truck')
+  const p = (g.player = g.squad[1])
+  Object.assign(p, { vehicleId: v.id, role: 'gunner', x: v.x, z: v.z, y: v.gunHeight - 1.6 })
+  // À droite de la caisse, au contact de la tôle.
+  const yaw = v.yaw - Math.PI / 2,
+    d = v.radius + 1
+  const a = spawn(g, 'walker', { x: v.x - Math.sin(yaw) * d, z: v.z - Math.cos(yaw) * d })
+  Object.assign(a, { hp: 1e4, plates: 0, lean: 0 })
+  const pitch = Math.atan2(1.1 - v.gunHeight, d)
+  launchRound(g, traceShot, gun, yaw, pitch, true, dt)
+  assert.ok(a.hp < 1e4)
+  p.vehicleId = null
+  a.hp = 1e4
+  launchRound(g, traceShot, gun, yaw, pitch, true, dt)
+  assert.equal(a.hp, 1e4, 'un piéton, lui, touche bien le véhicule')
+})
+
+test('Vol · un coureur de face ne traverse jamais une balle bien visée', () => {
+  for (const speed of [3, 7])
+    for (let d = 8; d < 22; d += 0.05) {
+      const g = solo()
+      const a = target(g, d)
+      launchRound(g, traceShot, gun, 0, -0.01, true, dt)
+      for (let i = 0; i < 6; i++) {
+        a.z += speed * dt
+        stepRounds(g, traceShot, dt)
+      }
+      assert.ok(a.hp < 1e4, speed + ' m/s à ' + d.toFixed(2) + ' m')
+    }
+})

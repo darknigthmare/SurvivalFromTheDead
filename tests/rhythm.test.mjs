@@ -226,6 +226,16 @@ test('Escouade · une seule tension, sans avantage pour un joueur isolé', () =>
   assert.ok(g.tension.value < 0.2)
 })
 
+test('Escouade · le départ d’un équipier valide n’est pas une blessure', () => {
+  const g = crew(2)
+  const [fit, hurt] = g.squad
+  hurt.hp = 40
+  for (let i = 0; i < 30; i++) stepTension(g, 1 / 60)
+  fit.left = true
+  for (let i = 0; i < 30; i++) stepTension(g, 1 / 60)
+  assert.equal(g.tension.wound, 0)
+})
+
 test('Escouade · tous lisent la même menace, l’échéance reste au serveur', () => {
   const g = crew(3)
   g.tension.value = 0.8

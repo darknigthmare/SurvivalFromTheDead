@@ -67,6 +67,9 @@ export function stepTension(g, dt) {
   // Le groupe partage la moyenne de ce que vivent ses membres. Un joueur isolé
   // ne peut ni ouvrir seul une accalmie, ni l'empêcher en se tenant à l'écart.
   const health = crew.reduce((n, p) => n + Math.max(0, p.hp), 0) / crew.length
+  // Un départ change la moyenne sans blesser personne.
+  if (t.crew !== crew.length) t.hp = null
+  t.crew = crew.length
   if (t.hp != null && health < t.hp) t.wound = Math.min(60, t.wound + t.hp - health)
   t.hp = health
   t.wound *= Math.exp(-dt / 7)

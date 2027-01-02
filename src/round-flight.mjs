@@ -23,10 +23,15 @@ export const speedOf = (gun) => muzzle[gun.family] ?? 800
 export const ballistic = (g) =>
   g.phase === 'ground' && !g.assault && !g.duel && (g.mode === 'hardcore' || (g.mode === 'coop' && !!g.squad))
 
+// Une cible qui court vers le tireur peut dépasser la balle entre deux pas.
+// Chaque rayon repart donc un peu en arrière, sur un trajet déjà libre.
+const OVERLAP = 0.15
+const start = (round) => Math.max(0, round.done - OVERLAP)
+
 // Tireur figé au point atteint par la balle, à hauteur de son axe.
 function at(round) {
-  const ghost = { crouch: 0, lean: 0, yaw: round.yaw, mods: null }
-  const d = round.done
+  const ghost = { crouch: 0, lean: 0, yaw: round.yaw, mods: null, vehicleId: round.vehicleId }
+  const d = start(round)
   ghost.x = round.x - Math.sin(round.yaw) * d
   ghost.z = round.z - Math.cos(round.yaw) * d
   ghost.y = round.y + Math.tan(round.pitch) * d - eyeLine(ghost)
@@ -50,9 +55,8 @@ function advance(g, trace, round, dt) {
   const { yaw, pitch } = round
   const reach = Math.min(round.range - round.done, round.speed * Math.cos(pitch) * dt)
   const ray = from(round, trace)
-  // Deux centimètres de recouvrement : aucune cible ne passe entre deux pas.
-  if (ray(g, yaw, pitch, { range: reach + 0.02 })) {
-    round.range -= round.done
+  if (ray(g, yaw, pitch, { range: round.done - start(round) + reach + 0.02 })) {
+    round.range -= start(round)
     return { contact: projectile(g, ray, round, yaw, pitch, round.aim) }
   }
   round.done += reach
@@ -66,6 +70,8 @@ export function launchRound(g, trace, gun, yaw, pitch, aim, dt) {
   const p = shoulder(g.player)
   const round = {
     slot: g.player.slot ?? 0,
+    // Le mitrailleur tire par-dessus son propre toit, même s'il descend ensuite.
+    vehicleId: g.player.vehicleId ?? null,
     x: p.x,
     y: p.y + eyeLine(p),
     z: p.z,
