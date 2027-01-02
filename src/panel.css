@@ -305,6 +305,10 @@ kbd {
   bottom: 8%;
   right: calc(4% + 118px);
 }
+#touch [data-control='grenade'] {
+  bottom: calc(8% + 59px);
+  right: calc(4% + 118px);
+}
 #touch [data-control='heal'] {
   bottom: 8%;
   left: 5%;
@@ -755,5 +759,33 @@ dialog.field-kit {
 @media (orientation: landscape) and (max-height: 360px) {
   #touch [data-control='aid'] {
     left: 34%;
+  }
+}
+@media (max-height: 500px) {
+  #touch [data-control='grenade'] {
+    bottom: 9%;
+    right: calc(4% + 177px);
+  }
+}
+
+#touch :is([data-control='swap'], [data-control='flare'])[hidden] {
+  display: none;
+}
+#touch [data-control='swap'] {
+  bottom: calc(8% + 118px);
+  right: calc(4% + 118px);
+}
+#touch [data-control='flare'] {
+  bottom: calc(8% + 59px);
+  right: calc(4% + 177px);
+}
+@media (max-height: 500px) {
+  #touch [data-control='swap'] {
+    bottom: 9%;
+    right: calc(4% + 236px);
+  }
+  #touch [data-control='flare'] {
+    bottom: calc(9% + 59px);
+    right: calc(4% + 236px);
   }
 }

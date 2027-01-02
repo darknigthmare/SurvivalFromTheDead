@@ -23,7 +23,8 @@ export const faceA = 0,
   camo = 5,
   metal = 6,
   nylon = 7,
-  skin = 8
+  skin = 8,
+  glass = 9
 
 let atlas
 export function surfaceMap() {
@@ -50,7 +51,31 @@ export class Surface extends Assembly {
   }
   rail(c, x, y, z, w, h, d, bevel) {
     if (this.distant) super.box(c, x, y, z, w, h, d)
+    else if (this.figure && Math.min(w, h) > 0.029) this.pad(c, x, y, z, w, h, d)
     else super.rail(c, x, y, z, w, h, d, bevel)
+  }
+  // Poche ou boîtier rembourré : section en superellipse, bouts fondus.
+  pad(c, x, y, z, w, h, d) {
+    const r = Math.min(w, h, d) * 0.3
+    const rows = [
+      [0.5 * d, 0.78],
+      [0.5 * d - 0.3 * r, 0.94],
+      [0.5 * d - r, 1],
+      [r - 0.5 * d, 1],
+      [0.3 * r - 0.5 * d, 0.94],
+      [-0.5 * d, 0.78],
+    ]
+    const bend = (t) => Math.sign(t) * Math.abs(t) ** 0.42
+    this.sweep(c, rows, 16, ([t, k], u) => {
+      const a = (u - 0.5) * 2 * Math.PI
+      const inset = (1 - k) * r * 2.2
+      const px = bend(Math.sin(a)) * (w / 2 - inset),
+        py = -bend(Math.cos(a)) * (h / 2 - inset)
+      const p = [x + px, y + py, z + t]
+      p.uv = [oscillate((px + t) * 4), oscillate((py + t * 0.3) * 4)]
+      p.shade = 0.92 + 0.08 * k
+      return p
+    })
   }
   tube(c, a, b, r, n, tip) {
     super.tube(c, a, b, r, this.distant ? 4 : n, tip)
@@ -59,7 +84,7 @@ export class Surface extends Assembly {
   // of curves. A split UV seam on the back allows wraparound clothing.
   sweep(c, rows, n, makePoint, closeBase = true) {
     if (this.distant) {
-      n = Math.min(8, n)
+      n = Math.min(11, n)
       rows = rows.filter((_, i) => i === 0 || i === rows.length - 1 || i % 3 === 1)
     }
     const rings = rows.map((row, j) =>
@@ -97,7 +122,7 @@ export class Surface extends Assembly {
     if (closeBase) this.face(tint(c, 0.73), ...rings[0].slice(0, n))
     this.face(c, ...rings.at(-1).slice(0, n).reverse())
   }
-  loft(c, sections, count = 12) {
+  loft(c, sections, count = this.figure ? 18 : 12) {
     const min = sections[0][1],
       height = Math.max(0.001, sections.at(-1)[1] - min)
     this.sweep(c, sections, count, ([x, y, z, w, d, wrinkle = 0], u, j) => {
@@ -122,14 +147,14 @@ export class Surface extends Assembly {
   }
   // Limb and sleeve profiles are specified along their bone, with variable
   // widths, compressed folds and a consistent weave along the long axis.
-  sleeve(c, start, end, rows, count = 12) {
+  sleeve(c, start, end, rows, count = this.figure ? 16 : 12) {
     const origin = new T.Vector3(...start)
     const axis = new T.Vector3(...end).sub(origin)
     const v = new T.Vector3().crossVectors(new T.Vector3(1, 0, 0), axis).normalize()
     const right = new T.Vector3().crossVectors(axis, v).normalize()
     // Keep eight samples around the face and trunk. Distant sleeves
     // and legs occupy only a handful of pixels across the elbow or knee.
-    this.sweep(c, rows, this.distant ? 6 : count, ([along, r, crease = 0], u, j) => {
+    this.sweep(c, rows, this.distant ? 9 : count, ([along, r, crease = 0], u, j) => {
       const a = u * Math.PI * 2
       const wave = Math.sin(4 * a + j * 0.94) + Math.cos(a * 3 - j * 0.17)
       // Pronator and extensor masses taper to the radial and ulnar ridges.
@@ -160,7 +185,7 @@ export class Surface extends Assembly {
         p.index = undefined
         normal.setXYZ(i, p.normal.x, p.normal.y, p.normal.z)
       }
-      const [x, y, x2, y2] = islands[p.tile]
+      const [x, y, x2, y2] = islands[p.tile === glass ? metal : p.tile]
       const u = p.uv?.[0] ?? oscillate(uv.getX(i) + 0.51)
       const v = p.uv?.[1] ?? oscillate(uv.getY(i) + 0.47)
       const border = p.tile < 3 ? 0.004 : 0.037
@@ -175,12 +200,14 @@ export class Surface extends Assembly {
     // Reuse vertices across adjacent faces with continuous normals and UVs.
     // The renderer only has to skin each shared point once per cache line.
     const remap = new Uint32Array(this.vertices.length)
+    const glassy = []
     let count = 0
     geometry.setIndex(
       this.vertices.map((p, i) => {
         if (p.normal && p.index !== undefined) return p.index
         if (p.normal) p.index = count
         remap[count] = i
+        if (p.tile === glass) glassy[count] = 13
         return count++
       }),
     )
@@ -196,6 +223,7 @@ export class Surface extends Assembly {
         }
         geometry.setAttribute(name, new T.BufferAttribute(compact, itemSize, attr.normalized))
       }
+    geometry.userData.kinds = glassy
     return geometry
   }
 }

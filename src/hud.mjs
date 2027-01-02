@@ -1,3 +1,5 @@
+import { grenades, readGrenade } from './throwable-catalog.mjs'
+import { readWager } from './wager.mjs'
 import {fatigueOverlay} from './operator.mjs'
 import { previewCase, nameOf } from './salvage.mjs'
 import { treatmentAction, treatmentLabel } from './treatment.mjs'
@@ -26,10 +28,13 @@ import { PLANE_TIME, traceShot, weapons } from './simulation.mjs'
 import { tuned, braced, shotCone } from './armory.mjs'
 import { fireModes } from './weapon-catalog.mjs'
 import { distance } from './sim-space.mjs'
+import { bladeOf } from './blade-catalog.mjs'
 import { drawMap } from './map.mjs'
 
 import { tactical } from './tactical.mjs'
 import { caption } from './acoustics.mjs'
+import { Score, score } from './rhythm-score.mjs'
+import { movement } from './tension.mjs'
 import { duration, radio } from './outpost.mjs'
 const white = '#fffcf4'
 const keyLabel = (k) =>
@@ -41,6 +46,7 @@ export class HUD {
     this.settings = settings
     this.mobile = mobile
     this.messages = []
+    this.score = new Score()
   }
   event(e, t, g) {
     if (g && this.settings.captions) {
@@ -77,6 +83,27 @@ export class HUD {
       this.messages.length = Math.min(3, this.messages.length)
     }
   }
+  // Fumée autour de l'œil et éblouissement, sous les informations vitales.
+  haze(g, w, h) {
+    const smoky = this.fogged || 0,
+      dazzle = g.player.dazzle || 0
+    this.hazeStyle = smoky > 0.02 || dazzle > 0 ? [smoky, dazzle, w, h] : null
+  }
+  paintHaze() {
+    if (!this.hazeStyle) return
+    const [smoky, dazzle, w, h] = this.hazeStyle,
+      c = this.ctx
+    if (smoky > 0.02) {
+      c.fillStyle = 'rgba(126,131,130,' + Math.min(0.72, smoky * 0.72) + ')'
+      c.fillRect(0, 0, w, h)
+    }
+    if (dazzle > 0) {
+      // Sans éclairs, le voile reste gris et sourd : même gêne, sans choc.
+      const k = Math.min(1, dazzle / 1.5)
+      c.fillStyle = this.settings.flashes === false ? 'rgba(96,101,104,' + 0.86 * k + ')' : 'rgba(244,246,240,' + 0.95 * k + ')'
+      c.fillRect(0, 0, w, h)
+    }
+  }
   draw(g, camera, third, laserPoint) {
     const { orange, mint, ally, danger } = tactical(this.settings.palette)
     const c = this.ctx,
@@ -89,6 +116,10 @@ export class HUD {
       h = innerHeight,
       x = w / 2,
       y = h / 2
+    this.haze(g, w, h)
+    const moment = this.score.read(movement(g), g.phaseTime)
+    if (moment && this.settings.captions)
+      this.subtitle = { text: score[moment].caption, type: 'phase', until: t + 2.8 }
     if (canvas.width !== Math.round(w * ratio) || canvas.height !== Math.round(h * ratio)) {
       canvas.width = Math.round(w * ratio)
       canvas.height = Math.round(h * ratio)
@@ -96,6 +127,7 @@ export class HUD {
     c.setTransform(ratio, 0, 0, ratio, 0, 0)
     c.clearRect(0, 0, w, h)
     if (g.railFilm) return
+    this.paintHaze()
     if (g.ferryFilm) return drawDeparture(g, c, w, h)
     const small = w < 760 || h < 500,
       compact = w < 540,
@@ -571,7 +603,7 @@ export class HUD {
         : `${g.rivals + 1} EN VIE`
     label(counters, right, compact ? top + 39 : top, size, white, 'right')
     label(
-      `${p.kills} ÉLIM.  /  ${p.loot} CR`,
+      readWager(g)?.text ?? `${p.kills} ÉLIM.  /  ${p.loot} CR`,
       right,
       compact ? top + 58 : top + size + 5,
       size - 2,
@@ -674,6 +706,29 @@ export class HUD {
           white,
           align,
         )
+      if (p.grenade && g.phase !== 'refuge' && (p.grenades > 0 || p.toss)) {
+        const text = grenades[readGrenade(p.grenade)].short + '  × ' + p.grenades
+        label(
+          this.mobile ? text : text + '   [' + key('grenade') + ']',
+          ax,
+          h - edge - (this.mobile ? 27 : small ? 66 : 82),
+          size - 4,
+          mint,
+          align,
+        )
+      }
+      // Bretelle, lame usée et fusées : une ligne chacune, seulement si portées.
+      if (g.phase !== 'refuge') {
+        const b = bladeOf(p),
+          flares = g.raid?.bag?.items.flare ?? 0
+        const lines = [
+          p.spare && weapons[p.spare.id].name + (this.mobile ? '' : '   [' + key('swap') + ']'),
+          b.wear && b.name + '  ' + Math.max(1, Math.round(((p.edge ?? b.wear) / b.wear) * 100)) + ' %',
+          flares && 'FUSÉE  × ' + flares + (this.mobile ? '' : '   [' + key('flare') + ']'),
+        ].filter(Boolean)
+        const first = (this.mobile ? 27 : small ? 66 : 82) + (p.grenade && (p.grenades > 0 || p.toss) ? size + 4 : 0)
+        lines.forEach((text, i) => label(text, ax, h - edge - first - i * (size + 2), size - 4, mint, align))
+      }
       if (p.reload) {
         label('RECHARGEMENT', x, y + 49, 15, white, 'center')
         rect(x - 50, y + 61, p.reload * 100, 3, orange)
@@ -735,7 +790,7 @@ export class HUD {
       (g.decoy || g.raid.bag.items.parts >= 2)
     ) {
       const message = g.decoy
-        ? 'LEURRE   ' + Math.ceil(g.decoy.until - t) + ' s'
+        ? (g.decoy.flare ? 'FUSÉE   ' : 'LEURRE   ') + Math.ceil(g.decoy.until - t) + ' s'
         : (this.mobile ? 'SAC' : '[' + key('decoy') + ']') + '   LEURRE'
       label(message, right, top + size * 2 + 10, size - 2, orange, 'right')
     }

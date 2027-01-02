@@ -51,8 +51,52 @@ function tile(name) {
   ]
 }
 
+// Verre, laque et optiques brillent, le bois et la pierre non. Un seul matériau
+// suffit : l'éclat se lit dans la case de l'atlas.
+const gloss = { window: [0.07, 0.3], enamel: [0.3, 0.12], front: [0.12, 0.2], rear: [0.16, 0.1], plate: [0.4, 0], drain: [0.5, 0.4] }
+export function lacquer(material) {
+  const compile = material.onBeforeCompile,
+    cells = Object.entries(gloss).map(([name, [rough, metal]]) => {
+      const i = opaque.indexOf(name)
+      return `if(place.x==${(i % 4).toFixed(1)}&&place.y==${(3 - Math.floor(i / 4)).toFixed(1)}){shine=${rough.toFixed(2)};alloy=${metal.toFixed(2)};}`
+    })
+  material.onBeforeCompile = function (shader, renderer) {
+    compile?.call(this, shader, renderer)
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <roughnessmap_fragment>',
+        `float roughnessFactor=roughness;
+        float alloy=0.;
+        float glare=0.;
+        {
+          vec2 place=floor(vMapUv*4.);
+          float shine=-1.;
+          ${cells.join('\n          ')}
+          // La rouille et la poussière ternissent la laque là où le motif fonce.
+          float worn=1.-smoothstep(.25,.72,dot(texture2D(map,vMapUv).rgb,vec3(.333)));
+          if(shine>0.){glare=shine<.1?4.2:1.7*(1.-.7*worn);}
+          if(shine>0.)roughnessFactor=mix(shine,min(1.,shine+.45),shine<.1?0.:worn);
+        }`,
+      )
+      .replace('#include <metalnessmap_fragment>', 'float metalnessFactor=alloy;')
+      // La rue assombrit l'ambiance, pas le ciel reflété dans une vitre.
+      .replace(
+        '#include <aomap_fragment>',
+        '#include <aomap_fragment>\nreflectedLight.indirectSpecular*=1.+glare;',
+      )
+  }
+  material.customProgramCacheKey = () => 'laque'
+  return material
+}
+
 export function face(b, vertices, name, color = 0xffffff) {
   b.quad(vertices, color, ...tile(name))
+}
+// Une portion [u0, v0, u1, v1] du motif. Une tôle découpée en bandes garde
+// ainsi un seul dessin continu.
+export function strip(b, vertices, name, color, [u0, v0, u1, v1]) {
+  const [key, w, h, ox, oy] = tile(name)
+  b.quad(vertices, color, key, w * (u1 - u0), h * (v1 - v0), ox + w * u0, oy + h * v0)
 }
 export function decal(b, name, x, y, z, w, h, yaw, color = 0xffffff) {
   b.wall(x, y, z, w, h, yaw, color, ...tile(name))

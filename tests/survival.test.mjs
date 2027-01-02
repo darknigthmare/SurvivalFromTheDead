@@ -1,4 +1,4 @@
-import test from 'node:test';import assert from 'node:assert/strict';import {perceive} from '../src/perception.mjs';import {rollLoot,tables} from '../src/loot.mjs';import {createVehicle,drive,impact} from '../src/vehicle.mjs';import {createHealth,wound,tickHealth,bandage,alive} from '../src/health.mjs';
+import test from 'node:test';import assert from 'node:assert/strict';import {perceive} from '../src/prototypes/perception.mjs';import {rollLoot,tables} from '../src/prototypes/loot.mjs';import {createVehicle,drive,impact} from '../src/prototypes/vehicle.mjs';import {createHealth,wound,tickHealth,bandage,alive} from '../src/prototypes/health.mjs';
 test('noise can reveal occluded target',()=>{assert.equal(perceive({x:0,y:0},[{id:'a',x:20,y:0,noise:1}],{visible:()=>false})[0].heard,true)});
 test('weighted loot deterministic',()=>{assert.equal(rollLoot(tables.hospital,()=>0),'bandage');assert.equal(rollLoot(tables.hospital,()=>.99),'medkit')});
 test('vehicle consumes fuel and stops accelerating when destroyed',()=>{let v=drive(createVehicle(),1,1);assert.ok(v.fuel<40);assert.ok(drive(impact(v,100),1,1).speed<v.speed)});

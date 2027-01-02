@@ -22,10 +22,12 @@ export function floodAt(g, x, z) {
   }
   return 0
 }
-export function ignite(g, c) {
+// `extra` situe un feu jeté ailleurs que sur la chaussée du port : hauteur
+// du sol et lieu. Sans lui, le feu appartient à la ville comme auparavant.
+export function ignite(g, c, extra) {
   const list = (g.fires ??= [])
   if (list.length >= 16 || list.some((f) => distance(f, c) < 0.9)) return
-  list.push({ x: c.x, z: c.z, kind: 'fire', life: 13, radius: 1.55, next: 0 })
+  list.push({ x: c.x, z: c.z, kind: 'fire', life: 13, radius: 1.55, next: 0, ...extra })
 }
 export function advanceHazards(g, dt) {
   g.rain = g.weather.rain
@@ -33,10 +35,17 @@ export function advanceHazards(g, dt) {
   g.flood = clamp(prev + dt * (g.rain > 0.6 ? 0.048 * g.rain : -0.029), 0, 1)
   if (prev < 0.45 && g.flood >= 0.45)
     g.events.push({ type: 'message', text: 'Crue sur les quais · Adhérence réduite' })
+  advanceFires(g, dt)
+}
+export function advanceFires(g, dt) {
   if (!g.fires?.length) return
+  const rain = g.rain ?? 0
   for (let i = g.fires.length - 1; i >= 0; i--) {
-    const f = g.fires[i]
-    f.life -= dt * (1 + 3 * g.rain + 10 * floodAt(g, f.x, f.z))
+    const f = g.fires[i],
+      base = f.y ?? 0
+    // Un foyer du port attend dehors pendant que l'on se bat ailleurs.
+    if (g.phase !== 'ground' && !f.place) continue
+    f.life -= dt * (1 + 3 * rain + 10 * floodAt(g, f.x, f.z))
     if (f.life <= 0) {
       g.fires.splice(i, 1)
       continue
@@ -46,12 +55,14 @@ export function advanceHazards(g, dt) {
     if (f.next > 0) continue
     f.next = 0.5
     for (const a of [...(g.squad ?? [g.player]), ...g.actors]) {
-      if (!a.hp || a.left || a.y > 1.3 || distance(a, f) > f.radius || !clear(f, a, 0.5, 1, 0, g)) continue
+      if (!a.hp || a.left || Math.abs(a.y - base) > 1.3 || distance(a, f) > f.radius || !clear(f, a, base + 0.5, base + 1, 0, g)) continue
       wound(g, f, a, g.squad?.includes(a) || a === g.player ? 4 : 15)
     }
-    for (const c of g.destructibles) {
+    if (base) continue
+    for (const c of g.destructibles ?? []) {
       if (!c.hp || c.kind === 'glass' || distance(c, f) > f.radius + 1 || !clear(f, c, 0.6, 0.7)) continue
-      if (damageCover(g, c, 22, f) && c.kind !== 'barrel' && g.rain < 0.6) ignite(g, c)
+      if (damageCover(g, c, 22, f) && c.kind !== 'barrel' && rain < 0.6)
+        ignite(g, c, f.place && { place: f.place })
     }
   }
 }

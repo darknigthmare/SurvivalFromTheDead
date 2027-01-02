@@ -1,3 +1,4 @@
+import { veil } from './senses.mjs'
 import { litStreet } from './outer-port.mjs'
 import { low } from './stance.mjs'
 import { clamp, clear, walkingSpace } from './sim-space.mjs'
@@ -24,6 +25,7 @@ function still(g, p, s, rain, dt) {
     p.speed < 2.67 &&
     !p.reload &&
     !p.melee &&
+    !p.toss &&
     !p.vy &&
     p.vehicleId == null &&
     !p.carryPose &&
@@ -130,7 +132,7 @@ export function visibility(g, p, a) {
   const rain = weather(g)
   const damp = a.kind === 'nocturnal' ? 0.13 : a.kind === 'rival' ? 0.42 : 0.32
   const conceal = concealment(g, p) * (a.kind === 'nocturnal' ? 0.52 : 0.74)
-  return (1 - damp * rain + Number(lightning(g)) * 0.39) * (1 - conceal)
+  return (1 - damp * rain + Number(lightning(g)) * 0.39) * (1 - conceal) * (1 - veil(g, a, p))
 }
 export function audible(g, range) {
   return range * (1 - 0.33 * weather(g))

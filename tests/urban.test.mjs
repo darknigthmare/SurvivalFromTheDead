@@ -1,4 +1,4 @@
-import test from 'node:test';import assert from 'node:assert/strict';import {route} from '../src/navigation.mjs';import {createWeapon,fire,reload,updateWeapon} from '../src/combat.mjs';import {createBarrier,damageBarrier,blocks} from '../src/barricades.mjs';
+import test from 'node:test';import assert from 'node:assert/strict';import {route} from '../src/prototypes/navigation.mjs';import {createWeapon,fire,reload,updateWeapon} from '../src/combat.mjs';import {createBarrier,damageBarrier,blocks} from '../src/barricades.mjs';
 test('navigation avoids walls',()=>{assert.deepEqual(route([[0,1,0],[0,0,0]],[0,0],[2,0]),[[0,0],[0,1],[1,1],[2,1],[2,0]])});
 test('weapon cadence and reload',()=>{const w=createWeapon({capacity:2,reserve:3});assert.equal(fire(w,0),25);assert.equal(fire(w,.01),0);assert.equal(fire(w,1),25);assert.equal(reload(w,2),true);assert.equal(fire(w,3),0);updateWeapon(w,4);assert.equal(w.ammo,2);assert.equal(w.reserve,1)});
 test('barrier destruction opens route',()=>{const b=createBarrier({id:'door'});assert.equal(blocks(b),true);damageBarrier(b,100);assert.equal(blocks(b),false)});

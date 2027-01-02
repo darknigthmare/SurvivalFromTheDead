@@ -67,7 +67,7 @@ La 0.16 fonctionne dans le HTML autonome servi localement puis testé hors conne
 
 La CLI Vercel a refusé la 0.16 avec `api-deployments-free-per-day`. L’inspection du [domaine de production](https://survival-from-the-dead.vercel.app) confirme que la 0.14 est encore en place. Le site statique ne prend pas en charge les connexions persistantes de l’Escouade.
 
-[Bible à jour](GAME_BIBLE.md) · [Dix prochaines priorités](ROADMAP.md)
+[Bible à jour](GUIDE_PARCOURS.md) · [Dix prochaines priorités](ROADMAP.md)
 
 
 ---
@@ -126,7 +126,7 @@ COOP_PACKAGE=dist-coop npm run smoke:pair
 
 La vérification des itinéraires et de leurs temps de parcours utilise [Level Design Master, révision 027a641](https://github.com/darknigthmare/Skills-LevelDesignMaster/tree/027a64122f07f68fec7fc7a672990c8b4e0202de). Les temps d’itinéraire du port sont mesurés entre objectifs avec les commandes du jeu, hors combats et lecture des indications.
 
-[Bible du jeu](GAME_BIBLE.md) · [Dix prochaines priorités](ROADMAP.md)
+[Bible du jeu](GUIDE_PARCOURS.md) · [Dix prochaines priorités](ROADMAP.md)
 
 ---
 
@@ -457,7 +457,7 @@ Pour les tests du serveur compilé, utiliser `npm run build:coop` puis préfixer
 - Les sept escortes de `tests/channels.test.mjs` vérifient l’arrivée de chaque témoin par un trajet praticable, sans combat. Une autre épreuve couvre la mise à terre, la réanimation, la mort et la perte du témoignage. La difficulté de ces trajets sous la pression d’une horde demande des essais humains.
 - Les captures WebGL sont produites dans Chromium avec rendu logiciel, parfois à partir d’un état de partie ou d’une caméra préparés. Les essais ne qualifient pas le photoréalisme, les performances sur GPU physique, le comportement sur mobile réel ni les lanceurs sur un bureau Windows ou macOS.
 
-La [bible de jeu](GAME_BIBLE.md) et la [feuille de route](ROADMAP.md) distinguent le contenu livré des objectifs à atteindre. Les vérifications de parcours utilisent [Level Design Master 9152722](https://github.com/darknigthmare/Skills-LevelDesignMaster/tree/9152722b1e9949e9b0beed80fcf79d127e9e0e2e) et les guides audio et sauvegardes accessibles depuis le projet.
+La [bible de jeu](GUIDE_PARCOURS.md) et la [feuille de route](ROADMAP.md) distinguent le contenu livré des objectifs à atteindre. Les vérifications de parcours utilisent [Level Design Master 9152722](https://github.com/darknigthmare/Skills-LevelDesignMaster/tree/9152722b1e9949e9b0beed80fcf79d127e9e0e2e) et les guides audio et sauvegardes accessibles depuis le projet.
 
 ## Historique de la 0.7
 
@@ -618,7 +618,7 @@ Trois balises vertes appellent un hélicoptère et une bleue appelle un bateau �
 
 Le mode PvE de jour impose la pluie et une transmission avant le départ. La boîte noire près de l’épave M-217 active un seul des trois relais selon le nombre de bandes déjà rapportées. L’utilisation exige une ligne de vue et une distance de 2,6 m au plus. La défense du relais demande six secondes dans un rayon de 4 m avec une ligne de vue dégagée. Perdre le contact annule la transmission. L’évacuation au sas des douanes demande ensuite huit secondes dans un rayon de 5 m. Le sas et le relais font du bruit.
 
-Les balises, l’ouverture du sas et le règlement de fin de partie respectent les règles du mode. Une mort après transmission ne débloque aucune bande. Les missions des autres modes restent facultatives. En Survie extrême, le lot et les renforts restent au refuge. Le dossier [Bible du jeu](GAME_BIBLE.md) décrit les règles de chaque mode.
+Les balises, l’ouverture du sas et le règlement de fin de partie respectent les règles du mode. Une mort après transmission ne débloque aucune bande. Les missions des autres modes restent facultatives. En Survie extrême, le lot et les renforts restent au refuge. Le dossier [Bible du jeu](GUIDE_PARCOURS.md) décrit les règles de chaque mode.
 
 ### Secteur et navigation
 
@@ -747,7 +747,7 @@ La cabine, les quais, les coques des cargos et les rues sont construits en mètr
 - Les deux niveaux de détail des personnages utilisent le même squelette. Les poses de cri, réveil, charge et escalade traduisent l’état de la simulation. Les impacts réduisent la protection du blindé. Le matériel porté et les visages se construisent avec `models-body.mjs` et `models-fieldkit.mjs`.
 - Dans les nouveaux sites, les sols carrelés combinent joints, traces de passage, usure et ombres de contact peintes. Deux lumières ponctuelles éclairent le site proche hors mode économique. Des surfaces translucides simulent les faisceaux de poussière aux ouvertures orientées vers le soleil. Ces faisceaux s’atténuent sous la pluie et disparaissent la nuit.
 - La pluie modifie la rugosité et la teinte de l’asphalte. Le programme de rendu de `storm.mjs` masque les précipitations sous les quatre toits à partir des empreintes de `districts`. Les détails intérieurs sont masqués au-delà de 57 m du centre du site.
-- `models-tailoring.mjs` associe des valeurs de rugosité et de métallisation aux zones de l’atlas des personnages. `models-motion.mjs` calcule les articulations des jambes et le mouvement de la main pendant le rechargement. `models-view.mjs` réemploie cette chronologie pour la vue subjective.
+- `models-finish.mjs` associe des valeurs de rugosité et de métallisation aux zones de l’atlas des personnages. `models-motion.mjs` calcule les articulations des jambes et le mouvement de la main pendant le rechargement. `models-view.mjs` réemploie cette chronologie pour la vue subjective.
 - `fleet-art.mjs` réutilise les coques et les roues du fichier Blender exporté, anime la direction et la rotation des roues et incline la moto en virage. En qualité élevée, les bas de caisse reçoivent des salissures procédurales.
 
 ### Vérification reproductible

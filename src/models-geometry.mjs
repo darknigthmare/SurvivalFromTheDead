@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { creaseNormals } from './smoothing.mjs'
 
 // Shapes are baked to vertex colours and normals, so even articulated models
 // use one geometry, one material and one draw call for all their solid parts.
@@ -71,6 +72,16 @@ export class Assembly {
     )
   }
   oval(c, x, y, z, w, h, d, n = 8) {
+    if (!this.distant) {
+      const steps = this.figure
+        ? [-0.5, -0.43, -0.25, 0.25, 0.43, 0.5]
+        : [-0.5, -0.455, -0.38, -0.26, 0, 0.26, 0.38, 0.455, 0.5]
+      const rows = steps.map((t) => {
+        const k = Math.max(0.42, (1 - Math.abs(2 * t) ** 2.7) ** (1 / 2.7))
+        return [x, y + t * h, z, w * k, d * k]
+      })
+      return this.loft(c, rows, Math.max(n, this.figure ? 12 : 14))
+    }
     this.loft(
       c,
       [
@@ -112,10 +123,45 @@ export class Assembly {
       [l + v, a, t],
       [l, a + v, t],
     ]
+    if (!this.distant && !this.figure && Math.min(w, h) > 0.009 && v > 0) {
+      // Angles vraiment arrondis et bouts adoucis, sans filet clair artificiel.
+      const turns = Math.min(w, h) > 0.022 ? 3 : 2
+      const soft = Math.min(v * 0.7, d * 0.2, 0.006)
+      const round = (t, inset) => {
+        const points = []
+        for (const [cx, cy, from] of [
+          [l + v, b - v, Math.PI],
+          [r - v, b - v, Math.PI / 2],
+          [r - v, a + v, 0],
+          [l + v, a + v, -Math.PI / 2],
+        ])
+          for (let i = 0; i <= turns; i++) {
+            const angle = from - (i * Math.PI) / 2 / turns
+            points.push([cx + Math.cos(angle) * (v - inset), cy + Math.sin(angle) * (v - inset), t])
+          }
+        return points
+      }
+      const worn = tint(c, 1.1)
+      return this.solid(
+        c,
+        [
+          round(z - d / 2, soft),
+          round(z - d / 2 + soft, 0),
+          round(z + d / 2 - soft, 0),
+          round(z + d / 2, soft),
+        ],
+        (i) => (i % (turns + 1) === turns ? c : worn),
+      )
+    }
     const edge = tint(c, 1.3)
     this.solid(c, [ring(z - d / 2), ring(z + d / 2)], (i) => (i % 2 ? c : edge))
   }
   tube(c, a, b, radius, count = 8, endRadius = radius) {
+    // Une section visible de près garde un contour rond. Les fils restent légers.
+    if (!this.distant && count > 5)
+      count = this.figure
+        ? Math.max(count, radius < 0.014 ? 7 : 14)
+        : Math.max(count, radius < 0.006 ? 8 : radius < 0.016 ? 14 : 22)
     const axis = vector(b).sub(vector(a)).normalize()
     const u = new THREE.Vector3(Math.abs(axis.x) > 0.85 ? 0 : 1, Math.abs(axis.x) > 0.85 ? 1 : 0, 0)
     const v = new THREE.Vector3().crossVectors(u, axis).normalize()
@@ -156,6 +202,8 @@ export class Assembly {
       }
       geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
     }
+    // Les UV planaires lisent les faces d'origine. Le lissage vient ensuite.
+    geometry.setAttribute('normal', new THREE.BufferAttribute(creaseNormals(this.positions, null, 50), 3))
     return geometry
   }
 }

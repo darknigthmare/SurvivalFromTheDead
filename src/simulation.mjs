@@ -1,3 +1,5 @@
+import { drawing, swapGun } from './arms.mjs'
+import { bump, looseStep } from './loose.mjs'
 import { shotInStreet, streetTick } from './street-damage.mjs'
 import { cityUse } from './city-services.mjs'
 import { reportShot, shotEnd } from './shot-path.mjs'
@@ -7,7 +9,6 @@ import { shoreline } from './crossing-shore.mjs'
 import { pierAction, stepCrossing } from './crossing.mjs'
 import { yardAction } from './outer-port-action.mjs'
 import { cockpitAction, cockpitClock, cockpitDrop, cockpitLanded } from './cockpit.mjs'
-import { knock } from './infected-search.mjs'
 import { crossStep } from './cabin-dynamics.mjs'
 import { cargoPatients, wakeCabin } from './cabin-wake.mjs'
 import { shoulder, peek } from './lean.mjs'
@@ -26,6 +27,8 @@ import { formPatrols, controlRelay } from './factions.mjs'
 import { transform, hunt } from './turn.mjs'
 import { roadPulse } from './pursuit.mjs'
 import { advanceFront, callFront } from './sim-front.mjs'
+import { createTension, nextWave, paced, rhythmic, staged, stageTension, stepTension } from './tension.mjs'
+import { exitBonus, placeTrails, trailed } from './port-routes.mjs'
 import { reveal, staminaRecovery } from './survival.mjs'
 import { initialRoutes, portAction, stepRoutes } from './evac-routes.mjs'
 import { hospitalTransfer, openChannel, followContact, helpContact } from './channels.mjs'
@@ -35,7 +38,8 @@ import { flyParis, landParis, stepParis } from './paris.mjs'
 import { flyAlps, landAlps, stepAlps, alpineSight } from './alps.mjs'
 import { stepHeights } from './heights.mjs'
 import { roadGate, roadControl } from './heights-transit.mjs'
-import { projectile, traceSurface } from './combat-ballistics.mjs'
+import { traceSurface } from './combat-ballistics.mjs'
+import { launchRound, stepRounds } from './round-flight.mjs'
 import { boarding, recordFlight, stepFlight } from './flight.mjs'
 import { cargoDuration } from './flight-layout.mjs'
 import { approach } from './flight-aid.mjs'
@@ -47,14 +51,14 @@ import { floodAt } from './hazards.mjs'
 import { doorAction } from './sim-cover.mjs'
 import { begin, board, createMatch, jump, loot, settle } from './match.mjs'
 import { exits, bounds } from './world-layout.mjs'
-import { clamp, clear, distance, move, navigator, street, traceCover, walkingSpace } from './sim-space.mjs'
-import { random, safeSpawn, spawn, spawnPack, updateActors, wound } from './sim-actors.mjs'
+import { clamp, clear, distance, move, navigator, street, walkingSpace } from './sim-space.mjs'
+import { random, safeSpawn, spawn, spawnPack, updateActors } from './sim-actors.mjs'
 import { consume, createRaid, supplyAmmo } from './scavenger-raid.mjs'
 import { filterAction, syncCarry, seatMagazine, shotWear, stoppage } from './field-actions.mjs'
 import { pickup, salvage } from './salvage.mjs'
 import { equip, infect, placeCrate, ration, treatPlayer } from './sim-supplies.mjs'
 import { createSiege, startSiege, stepSiege } from './sim-siege.mjs'
-import { initCover, damageCover, buildCover } from './sim-cover.mjs'
+import { initCover, buildCover } from './sim-cover.mjs'
 import { initMission, missionStep, missionInteract, canExtract } from './mission.mjs'
 
 import { rememberStep, returnInfected, readIdentity, tracksIdentity } from './identity.mjs'
@@ -63,7 +67,11 @@ export const PLANE_TIME = cargoDuration
 export const DROP_TIME = 6
 export const EXTRACTION_TIME = 8
 export const EXTRACTION_RADIUS = 5
-import { weapons, fitMods, tuned, selectGun } from './armory.mjs'
+import { allotment, spare, weapons, fitMods, tuned, issueGun } from './armory.mjs'
+import { issueBlade } from './blade-catalog.mjs'
+import { issued, readGrenade } from './throwable-catalog.mjs'
+import { advanceStrike, beginStrike } from './melee.mjs'
+import { stepThrows, throwStep } from './throwables.mjs'
 import { triggerStep, wantsShot, discharge, pattern } from './weapon-action.mjs'
 export { weapons }
 
@@ -87,6 +95,8 @@ export function createGame({
   flight,
   weapon = 'rifle',
   mods,
+  blade,
+  grenade,
   seed = Date.now(),
   armor = 25,
   medkits = 2,
@@ -98,7 +108,7 @@ export function createGame({
   hooks = {},
   actorBudget = mode === 'siege' ? 72 : 40,
 } = {}) {
-  weapon = selectGun(weapon)
+  weapon = issueGun(weapon)
   const { mag } = weapons[weapon]
   const g = {
     mode,
@@ -115,6 +125,8 @@ export function createGame({
     memory: tracksIdentity(mode) ? readIdentity(memory) : null,
     actorBudget: Number.isFinite(actorBudget) ? clamp(Math.round(actorBudget), 16, 112) : 40,
     seed: seed >>> 0,
+    // `seed` avance à chaque tirage. L'origine, elle, nomme la partie.
+    origin: seed >>> 0,
     match: createMatch(),
     raid: raid ?? createRaid(),
     time: 0,
@@ -162,7 +174,7 @@ export function createGame({
       trauma: traumaState(),
       medkits,
       ammo: mag,
-      reserve: mag * 4,
+      reserve: allotment(weapon) - mag,
       kills: 0,
       rivalKills: 0,
       infectedKills: 0,
@@ -170,6 +182,10 @@ export function createGame({
       aim: 0,
       sprint: 0,
       melee: 0,
+      blade: issueBlade(blade),
+      grenade: readGrenade(grenade),
+      grenades: issued(mode),
+      toss: 0,
       reload: 0,
       recoil: 0,
       cooldown: 0,
@@ -255,9 +271,11 @@ function land(g) {
   g.nextPack = 10
   emit(g, 'land')
   cockpitLanded(g)
-  if (g.pilotFlight) pilotLanding(g, weapons[g.weapon].mag)
+  if (g.pilotFlight) pilotLanding(g, spare(weapons[g.weapon]))
   if (g.earth) {
     landEarth(g)
+    // Utrecht est une longue traversée, sans alarme de ville.
+    if (['nyc', 'monaco'].includes(g.earth.id)) stageTension(g, !g.manhattan)
     approach(g)
     return
   }
@@ -324,6 +342,8 @@ function land(g) {
       addCrate(kinds[i % kinds.length], loc, Math.floor(i / kinds.length))
     }
   }
+  if (rhythmic(g)) g.tension = createTension()
+  if (trailed(g)) placeTrails(g, g.origin)
   // The specialised infected guard side streets, away from the initial
   // beacon. Steering the parachute there still guarantees room to land.
   for (const [kind, x, z] of [
@@ -446,10 +466,11 @@ function movePlayer(g, input, dt) {
   if (g.phase === 'ground' && parkour(g, input, dt, dx, dz)) return
   const drift = g.phase === 'plane' ? crossStep(g, p, dt, sprint) : 0
   move(p, dx + drift, dz, g.phase === 'plane', g)
+  bump(g, p, { x, z })
   p.speed = Math.hypot(p.x - x, p.z - z) / dt
   p.sprint += (Number(Boolean(sprint)) - p.sprint) * Math.min(dt * 9, 1)
   p.aim +=
-    (Number(Boolean(input.aim && !p.reload && !p.melee)) - p.aim) *
+    (Number(Boolean(input.aim && !p.reload && !p.melee && !p.toss)) - p.aim) *
     Math.min(dt * tuned(g.weapon, p.mods).ads, 1)
   const regeneration = (p.infection >= 75 ? 6 : p.infection >= 45 ? 9 : 12) * staminaRecovery(p)
   p.stamina = clamp(p.stamina + (sprint && p.speed > 0 ? -16 : regeneration) * dt, 0, 100)
@@ -559,65 +580,17 @@ export function traceShot(g, yaw, pitch, gun, excluded) {
 }
 
 function combat(g, input, dt) {
+  looseStep(g, input)
   const p = g.player,
     gun = tuned(g.weapon, p.mods)
   const held = !!p.trigger
   const credit = triggerStep(p, input, g.time, dt)
-  if (p.melee) {
-    p.melee += dt / 0.56
-    if (p.melee >= 1) p.melee = 0
-    return
-  }
-  if (input.melee) {
-    reveal(g, p)
-    p.melee = 0.001
-    p.reload = 0
-    p.nextSleeve = null
-    emit(g, 'melee')
-    if (p.pitch < -0.22) {
-      // Only a deliberate downward strike can select a body on the ground.
-      // Cover, vehicles and standing actors keep their usual precedence.
-      const contact = traceShot(g, p.yaw, p.pitch, { range: 2.45 })
-      if (contact?.hit?.dead && Math.abs(contact.hit.y - p.y) < 0.88) {
-        wound(g, p, contact.hit, 55, contact.headshot, contact.impact)
-        return
-      }
-    }
-    let closest,
-      reach = 2.5
-    for (const a of g.actors) {
-      const d = distance(p, a)
-      if (!a.hp || d >= reach || a.y > p.y + 0.8) continue
-      const facing = (p.x - a.x) * Math.sin(p.yaw) + (p.z - a.z) * Math.cos(p.yaw)
-      if (g.alps && !alpineSight(g, p, a, p.y + 1, a.y + 1)) continue
-      if (g.phase === 'plane' && !clear(p, a, 1, 1, 0, g, a.rest ? a : null)) continue
-      if (g.phase === 'heights' && (Math.abs(a.y - p.y) > 0.88 || !clear(p, a, p.y + 1, a.y + 1, 0, g)))
-        continue
-      if (
-        facing < d * 0.4 ||
-        ((g.phase === 'tokyo' ||
-          g.phase === 'paris' ||
-          g.phase === 'earth' ||
-          g.phase === 'ground' ||
-          g.phase === 'bunker') &&
-          !clear(p, a, g.earth ? p.y + 1 : 1, g.earth ? a.y + 1 : 1, 0, g))
-      )
-        continue
-      closest = a
-      reach = d
-    }
-    if (g.phase === 'ground' || g.phase === 'bunker') {
-      const end = { x: p.x - Math.sin(p.yaw) * reach, z: p.z - Math.cos(p.yaw) * reach }
-      const blocked = traceCover(g, p, end, 1, 1, 0.08)
-      if (blocked) {
-        damageCover(g, blocked.cover, 55)
-        knock(g, blocked, p)
-        return
-      }
-    }
-    if (closest) wound(g, p, closest, 55)
-    return
-  }
+  if (p.melee) return advanceStrike(g, traceShot, dt)
+  if (!p.toss && input.melee) return beginStrike(g, traceShot)
+  if (throwStep(g, input, dt)) return
+  // L'arme change de main : rien ne part avant qu'elle soit épaulée.
+  if (input.swap) swapGun(g, p)
+  if (drawing(g, p)) return
   if (p.haul || p.fabricating || stoppage(g, p, input, dt)) return
   if (p.reload) {
     p.reload += dt / (gun.reload * (p.trauma?.relief ? 1 : p.trauma?.digit ? 1.8 : p.trauma?.arm ? 1.55 : 1))
@@ -649,7 +622,7 @@ function combat(g, input, dt) {
   g.noise = { x: p.x, z: p.z, until: g.time + gun.noise, radius: gun.radius }
   const event = reportShot(g, gun)
   pattern(g, gun, input.aim, (yaw, pitch) => {
-    const contact = projectile(g, traceShot, gun, yaw, pitch, input.aim)
+    const contact = launchRound(g, traceShot, gun, yaw, pitch, input.aim, dt)
     shotEnd(g, event, yaw, pitch, gun.range, contact)
   })
 }
@@ -703,7 +676,9 @@ function interact(g, input) {
       } else {
         g.prompt = {
           action: 'use',
-          text: exit.kind === 'boat' ? 'Appeler le bateau' : 'Appeler l’hélicoptère',
+          text:
+            (exit.kind === 'boat' ? 'Appeler le bateau' : 'Appeler l’hélicoptère') +
+            (exitBonus(g, exit) ? ' · Prime +' + exitBonus(g, exit) + ' CR' : ''),
         }
       }
       return
@@ -747,7 +722,14 @@ function groundRules(g, dt) {
   }
   if (g.siege) return stepSiege(g)
   advanceFront(g)
+  if (paced(g)) stepTension(g, dt)
   if (g.phaseTime >= g.nextPack) {
+    const plan = paced(g) ? nextWave(g) : null
+    if (plan?.radio) emit(g, 'radio', plan.radio)
+    if (plan && !plan.amount) {
+      g.nextPack = g.phaseTime + plan.wait
+      return
+    }
     ++g.wave
     if (g.mode === 'endless') {
       g.portWave = g.wave
@@ -766,8 +748,9 @@ function groundRules(g, dt) {
         }
       }
     }
-    g.nextPack += g.mode === 'endless' ? Math.max(4, 11 - g.wave * 0.5) : Math.max(6, 16 - g.wave)
-    const amount = Math.min(12, g.wave + (g.mode === 'horde' ? 6 : 3))
+    g.nextPack +=
+      plan?.wait ?? (g.mode === 'endless' ? Math.max(4, 11 - g.wave * 0.5) : Math.max(6, 16 - g.wave))
+    const amount = plan?.amount ?? Math.min(12, g.wave + (g.mode === 'horde' ? 6 : 3))
     // At the end of a competitive raid, fire from the remaining rivals also
     // draws a flank of the wave. Only actual infected can harm survivors.
     const rival =
@@ -825,6 +808,7 @@ export function step(g, input, dt) {
   }
   input = filterAction(g, input)
   roadPulse(g)
+  stepThrows(g, dt)
   if (stepHeights(g, input, dt)) return
   if (stepMetro(g, input, dt)) return
   if (g.phase === 'bunker') return stepBunker(g, input, dt)
@@ -832,6 +816,7 @@ export function step(g, input, dt) {
   g.time += dt
   g.phaseTime += dt
   streetTick(g,dt)
+  stepRounds(g, traceShot, dt)
   if (
     g.phase === 'ground' ||
     g.phase === 'alps' ||
@@ -870,6 +855,7 @@ export function step(g, input, dt) {
     const outcome = act(g, input, dt, pickup, distraction)
     if (!g.earth?.bike?.mounted && g.tokyo?.journey?.stage !== 'boarding') combat(g, input, dt)
     updateActors(g, dt)
+    if (staged(g)) stepTension(g, dt)
     if (!p.hp || outcome) finish(g, p.hp ? outcome : 'dead')
     return
   }

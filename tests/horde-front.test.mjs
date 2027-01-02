@@ -1,4 +1,4 @@
-import test from 'node:test';import assert from 'node:assert/strict';import {createFront,sectorAt,migrate,materialize,retire,kill,census} from '../src/horde-front.mjs';
+import test from 'node:test';import assert from 'node:assert/strict';import {createFront,sectorAt,migrate,materialize,retire,kill,census} from '../src/prototypes/horde-front.mjs';
 test('migration conserves population and moves inward',()=>{const f=createFront({width:5,height:5,population:1000});migrate(f,{rate:.5});assert.ok(f.cells.filter(c=>c.x>0&&c.x<4&&c.z>0&&c.z<4).some(c=>c.reserve>0));assert.equal(census(f).reserve,1000)});
 test('blocked sectors remain empty',()=>{const f=createFront({width:5,height:5,population:1000});migrate(f,{rate:1,blocked:[6,7,8,11,12,13,16,17,18]});assert.equal(f.cells[6].reserve,0)});
 test('materialization and cross-sector retirement conserve counts',()=>{const f=createFront({population:100});const a=f.cells[0],b=f.cells[1];assert.equal(materialize(a),true);assert.equal(retire(a,b),true);assert.equal(materialize(b),true);assert.equal(kill(b),true);assert.deepEqual(census(f),{reserve:99,active:0,eliminated:1});assert.equal(sectorAt(f,0,0).id,40)});

@@ -8,17 +8,20 @@ import { notices, settle, sidestep, approachSpeed } from './infected-motion.mjs'
 import { listen, investigate, facePassage, quietRetreat } from './infected-search.mjs'
 import { cockpitPath } from './cockpit.mjs'
 import { committed, prepare, strikes } from './infected-attack.mjs'
+import { skirt, solidScenes } from './loose.mjs'
 import { low } from './stance.mjs'
 import { grade } from './alps-layout.mjs'
 import { order } from './factions.mjs'
 import { audible, visibility, followScent, concealment } from './survival.mjs'
 import { bounds } from './world-layout.mjs'
-import { aimAt, wound } from './sim-damage.mjs'
+import { aimAt, rivalDamage, worn, wound } from './sim-damage.mjs'
+import { ballistic, launchRival } from './round-flight.mjs'
 import { createWeapon, fire, reload, updateWeapon } from './combat.mjs'
 import { supplyAmmo } from './scavenger-raid.mjs'
 import { assignBreaches, orders, batter } from './sim-breach.mjs'
 import { clear, distance, move, street, traceCover, walkingSpace, navigator } from './sim-space.mjs'
 import { rivalPack, scavenge, treatRival } from './sim-supplies.mjs'
+import { hidden, stunned, veil } from './senses.mjs'
 import { busy, infected, pursue, waveKind } from './infected.mjs'
 
 const traits = {
@@ -119,7 +122,7 @@ function decide(g, a) {
   if (inFlight) {
     // The cabin has one continuous aisle. Reach the nearest cross-aisle
     // before turning into either door, without using the city pathfinder.
-    const sight = clear(a, p, 0, 0, g.flight ? a.radius : Math.min(a.radius, p.radius) - 0.02, g)
+    const sight = !hidden(g, a, p) && clear(a, p, 0, 0, g.flight ? a.radius : Math.min(a.radius, p.radius) - 0.02, g)
     // A quiet occupant behind the bulkhead cannot steer an enemy remotely.
     // The enemy can inspect an old contact but must reacquire the person.
     if (!sight && d > 1.15 && quietRetreat(p)) {
@@ -148,7 +151,7 @@ function decide(g, a) {
   const heard =
     g.noise && g.noise.until > g.time && distance(g.noise, a) < audible(g, 52 * (g.noise.radius ?? 1))
   const visible = visibility(g, p, a)
-  const camo = concealment(g, p)
+  const camo = Math.max(concealment(g, p), veil(g, a, p))
   const directed = a.enlisted || a.sector || a.raider || g.extraction || g.phase === 'heights'
   const scanning =
     camo < 0.1 &&
@@ -184,6 +187,7 @@ function decide(g, a) {
       const range = distance(a, other)
       if (
         range < nearest &&
+        !(ranged && hidden(g, a, other)) &&
         clear(
           a,
           other,
@@ -276,7 +280,7 @@ function decide(g, a) {
 function attack(g, a, target, cabin, contact = false) {
   const range = distance(a, target)
   if (armed(a)) {
-    if (range > 42 || !clear(a, target, 1.35, target.y + 1.35 - 0.42 * low(target), 0, g)) return
+    if (range > 42 || !clear(a, target, 1.35, target.y + 1.35 - 0.42 * low(target), 0, g) || hidden(g, a, target)) return
     const gun = a.weapon
     updateWeapon(gun, g.time)
     if (!gun.ammo) {
@@ -295,7 +299,8 @@ function attack(g, a, target, cabin, contact = false) {
       ? { x: target.x, y: target.y + target.height * (random(g) < 0.64 ? 0.69 : 0.35), z: target.z }
       : undefined
     g.events.push(rivalShot(a, target, hit, impact))
-    if (hit) wound(g, a, target, survivor ? 9 : damage, false, impact)
+    if (ballistic(g)) launchRival(g, a, target, hit, damage, impact)
+    else if (hit) wound(g, a, target, rivalDamage(g, target, damage), false, impact)
   } else {
     if (
       range > a.radius + (strikes[a.kind]?.reach ?? 1.34) ||
@@ -307,7 +312,8 @@ function attack(g, a, target, cabin, contact = false) {
     if (!contact) a.cooldown = cabin ? 2 : 1.28 + random(g) * 0.34
     const rival = a.kind === 'rival'
     g.events.push({ type: rival ? 'melee' : 'growl', x: a.x, z: a.z })
-    wound(g, a, target, rival ? 12 : Math.round((cabin ? 5 : a.damage) * (1 - gripLoss(a))))
+    const blow = rival ? 12 : Math.round((cabin ? 5 : a.damage) * (1 - gripLoss(a)))
+    wound(g, a, target, worn(g, target, blow))
   }
   a.attack = 1
 }
@@ -360,6 +366,7 @@ function separate(a, grid) {
 
 export function updateActors(g, dt) {
   watchYards(g, spawn)
+  const scenes = solidScenes(g, g.player, 14)
   const panes =
     g.phase === 'ground' &&
     g.destructibles?.filter(
@@ -402,7 +409,7 @@ export function updateActors(g, dt) {
       if (!a.sleep) settle(g, a, dt, true, cabin)
       continue
     }
-    const locked = committed(g, a, dt, attack)
+    const locked = stunned(a, dt) || committed(g, a, dt, attack)
     if (
       !locked &&
       (a.think <= 0 ||
@@ -454,6 +461,7 @@ export function updateActors(g, dt) {
     const beforeX = a.x,
       beforeZ = a.z
     move(a, a.vx * dt, a.vz * dt, cabin, g)
+    if (scenes.length && !a.rest) skirt(g, a, scenes, dt)
     if (cabin && !g.flight) a.y = cargoFloor(g, a.z)
     if (g.alps) a.y = grade(a.z)
     if (g.earth && g.baseSpace.ground) a.y = g.baseSpace.ground(a.x, a.z)

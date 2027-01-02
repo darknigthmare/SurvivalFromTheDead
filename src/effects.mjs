@@ -91,15 +91,17 @@ export class Effects {
       const frac = Math.min(1, (t - d.start) / 0.6)
       this.beacon.position.set(
         d.originX + (d.x - d.originX) * frac,
-        (1 - frac) * (1.36 + frac * 8),
+        (d.y || 0) + (1 - frac) * (1.36 + frac * 8),
         d.originZ + (d.z - d.originZ) * frac,
       )
       this.pulse.visible = frac === 1
+      // Une balise lancée garde son propre modèle, dessiné avec les engins.
+      for (const part of this.beacon.children) if (part !== this.pulse) part.visible = !d.beacon
       const cycle = (t - d.start) % 0.6
       this.pulse.material.opacity = 1 - cycle / 0.6
       this.pulse.scale.setScalar(0.2 + cycle * 4)
       if (frac === 1 && t >= this.beep) {
-        sound.fx('decoy', d, g)
+        if (!d.flare) sound.fx('decoy', d, g)
         this.beep = t + 0.6
       }
     }

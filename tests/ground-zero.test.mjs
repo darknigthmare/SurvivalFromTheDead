@@ -1,4 +1,4 @@
-import test from 'node:test';import assert from 'node:assert/strict';import {createDescent,descend} from '../src/parachute.mjs';import {createBag,addItem,settleBag} from '../src/inventory.mjs';import {director} from '../src/director.mjs';
+import test from 'node:test';import assert from 'node:assert/strict';import {createDescent,descend} from '../src/prototypes/parachute.mjs';import {createBag,addItem,settleBag} from '../src/prototypes/inventory.mjs';import {director} from '../src/prototypes/director.mjs';
 test('parachute landing',()=>{let p=createDescent({altitude:30});for(let i=0;i<10&&!p.landed;i++)p=descend(p,1,{deploy:true});assert.equal(p.landed,true);assert.equal(p.injury,0)});
 test('inventory weight and settlement',()=>{const b=createBag(5),s=[];assert.equal(addItem(b,{id:'a',weight:4}),true);assert.equal(addItem(b,{id:'b',weight:2}),false);settleBag(b,s,'extracted');settleBag(b,s,'extracted');assert.equal(s.length,1);assert.equal(b.items.length,0)});
 test('director pressure rises',()=>{assert.ok(director({elapsed:600,players:2,horde:100}).pressure>director({elapsed:0,players:2,horde:0}).pressure)});

@@ -11,6 +11,8 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
+      - run: npm run weight
+      - run: npm run balance -- 20
       - run: npm run build:coop
       - run: npm run smoke:relay
         env:

@@ -1,7 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { gunIds } from '../src/armory.mjs'
 import { Vector3, Box3 } from 'three'
-import { weapons, readMods, tuned, fitMods, zoomFov } from '../src/armory.mjs'
+import { allotment, weapons, readMods, tuned, fitMods, zoomFov } from '../src/armory.mjs'
 import { profile, loadout } from '../src/profile.mjs'
 import { createGame, combat, movement, traceShot } from '../src/simulation.mjs'
 import { busy } from '../src/infected.mjs'
@@ -53,7 +54,7 @@ test('Les 972 configurations sont finies, bornées et reconstruites depuis le co
 
 test('Sauvegarde et déploiement conservent les trois réglages et la dotation de chaque mode', () => {
   const mods = { rifle: '12212', smg: '21021', shotgun: '20123' }
-  for (const weapon of Object.keys(weapons)) {
+  for (const weapon of gunIds) {
     const saved = profile(JSON.parse(JSON.stringify({ ...profile(), weapon, mods })))
     for (const [mode, count] of [
       ['classic', 5],
@@ -63,17 +64,17 @@ test('Sauvegarde et déploiement conservent les trois réglages et la dotation d
       const { player: p } = createGame({ ...loadout(saved), mode, seed: 808 })
       assert.deepEqual(p.mods, mods)
       assert.equal(p.ammo, count ? tuned(weapon, mods).mag : 0)
-      assert.equal(p.ammo + p.reserve, weapons[weapon].mag * count)
+      assert.equal(p.ammo + p.reserve, count ? allotment(weapon, count / 5) : 0)
       p.ammo = Math.min(p.ammo, 2)
       p.reserve = 0
       fitMods(p, weapon, mods)
-      assert.equal(p.ammo, count ? 2 : 0)
+      assert.equal(p.ammo, count ? Math.min(2, weapons[weapon].mag) : 0)
     }
   }
 })
 
 test('Le tir, la visée, le bruit et le rechargement utilisent les valeurs montées', () => {
-  for (const weapon of Object.keys(weapons))
+  for (const weapon of gunIds)
     for (const code of ['12212', '21021', '20123']) {
       const g = createGame({ weapon, mods: { [weapon]: code }, seed: 201 })
       const p = g.player
@@ -91,7 +92,7 @@ test('Le tir, la visée, le bruit et le rechargement utilisent les valeurs mont�
       assert.equal(p.ammo, spec.mag - 1)
       combat(g, {}, 0.025)
       assert.equal(p.ammo, spec.mag)
-      assert.equal(p.reserve, weapons[weapon].mag * 5 - spec.mag - 1)
+      assert.equal(p.reserve, allotment(weapon) - spec.mag - 1)
     }
   const view = (code) => zoomFov(75, 1, 0, tuned('rifle', { rifle: code }))
   assert.equal(view('00000'), 53)

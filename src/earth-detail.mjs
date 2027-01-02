@@ -398,7 +398,23 @@ export function streetFronts(parent, b, map, key, economy, bay) {
         const dx = ((k + 0.5) * w) / n - w * 0.5
         part(dx, height + 0.147 * by, 0.08, (w / n) * 0.598, 0.126, 0.203, trim)
         if (key === 'utrecht') part(dx, height + 0.912 * by, 0.036, (w / n) * 0.587, 0.157, 0.18, 0xe3ccaf)
+        // Appuis en relief, puis vie des étages : stores à demi baissés,
+        // climatiseurs et jardinières, tirés de la même graine que la façade.
+        for (let l = 0; l < Math.min(floors, 5); l++) {
+          const foot = height + l * by
+          if (l && l < 3) part(dx, foot + 0.147 * by, 0.07, (w / n) * 0.598, 0.1, 0.17, trim)
+          const life = (seed * 31 + k * 17 + l * 53 + k * l * 7) % 13
+          if (life < 3) part(dx, foot + (0.78 - life * 0.07) * by, 0.018, (w / n) * 0.44, (0.2 + life * 0.14) * by, 0.03, [0xcfc3a8, 0x8f8a7c, 0x6e5a48][life])
+          else if (life === 4 && key === 'nyc') part(dx, foot + 0.27 * by, 0.19, 0.62, 0.38, 0.44, 0xa9a89f)
+          else if (life === 5 && key !== 'nyc') {
+            part(dx, foot + 0.215 * by, 0.17, (w / n) * 0.44, 0.17, 0.2, 0x7b4630)
+            part(dx, foot + 0.285 * by, 0.17, (w / n) * 0.4, 0.14, 0.24, 0x4f5f35)
+          }
+        }
       }
+      // Corniche à deux ressauts et bandeau d'étage.
+      part(0, h - 0.42, 0.045, w + 0.04, 0.16, 0.22, trim)
+      if (floors > 3) part(0, height + 2 * by + 0.02, 0.035, w + 0.03, 0.13, 0.12, trim)
     }
   }
   function finish() {

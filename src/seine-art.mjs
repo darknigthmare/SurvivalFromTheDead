@@ -1,3 +1,5 @@
+import { mapStock } from './map-stock.mjs'
+import { seineItems } from './map-sites.mjs'
 import { riverRain } from './airlight.mjs'
 import { precipitation } from './storm.mjs'
 import * as T from 'three'
@@ -5,7 +7,7 @@ import { batch } from './world-batch.mjs'
 import { planeTrees } from './paris-art.mjs'
 import { localTextures, architecture } from './paris-facades.mjs'
 import { daylight, lattice, river } from './paris-river.mjs'
-import { roadblocks, sign } from './paris-street.mjs'
+import { sign } from './paris-street.mjs'
 import { rescueBoat } from './rescue-boat.mjs'
 import { paint, randomSource } from './world-art.mjs'
 import { access, barriers, entries, relay, pier, gate } from './seine-layout.mjs'
@@ -357,35 +359,6 @@ function crossings(b, economy) {
   }
 }
 
-function freight(b) {
-  const { box, wall } = b
-  roadblocks(
-    b,
-    barriers.filter((obj) => obj.kind === 'wall'),
-    barriers.filter((obj) => obj.kind === 'car' || obj.kind === 'bus'),
-  )
-  for (const { x, z, w, d, h, kind } of barriers) {
-    if (kind !== 'box') continue
-    box(x, h / 2, z, w, h, d, 0x807766, 0, 0, 0, 'rough')
-    for (const side of sides) {
-      for (const level of [0.11, h - 0.11]) box(x, level, z, w + 0.017, 0.08, d + 0.068, steel)
-      box(x + side * w * 0.38, h / 2, z, 0.12, h + 0.038, d + 0.08, bronze)
-      box(x, h / 2, z + side * d * 0.36, w + 0.061, h + 0.065, 0.065, brass)
-      wall(
-        x,
-        h * 0.56,
-        z + side * (0.008 + d / 2),
-        1.24,
-        0.19,
-        side > 0 ? 0 : Math.PI,
-        0xffffff,
-        'caution',
-        3,
-      )
-    }
-  }
-}
-
 function blockade(parent, maps) {
   const group = new T.Group()
   group.name = 'seine-gate'
@@ -533,7 +506,6 @@ export function createSeine(parent, textures, economy) {
   roads(parent, b, random, economy)
   riverfront(parent, b, random, economy)
   crossings(b, economy)
-  freight(b)
   notices(parent, b)
   const guide = waypoints(parent, b, maps)
   b.flush()
@@ -552,7 +524,9 @@ export function createSeine(parent, textures, economy) {
   sun.shadow.bias = -0.00015
   sun.shadow.normalBias = 0.063
   parent.add(sun, fill)
+  const fleet = mapStock(parent, seineItems(), { economy })
   function update(g,settings) {
+    fleet(g)
     const closed = !!g.paris?.closed
     if (gateGroup.visible !== closed) sun.shadow.needsUpdate = true
     gateGroup.visible = closed

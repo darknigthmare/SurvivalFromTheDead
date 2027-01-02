@@ -1,6 +1,6 @@
 {
   "name": "survival-from-the-dead",
-  "version": "0.19.0",
+  "version": "0.25.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -35,6 +35,8 @@
     "smoke:audio": "node scripts/sound-smoke.mjs",
     "serve:coop": "node scripts/serve.mjs",
     "build": "vite build",
+    "weight": "node scripts/weight.mjs",
+    "balance": "node scripts/balance.mjs",
     "build:coop": "npm run build:web && node scripts/pack-coop.mjs",
     "build:bench": "node scripts/bench-build.mjs",
     "build:web": "vite build --mode web",
@@ -52,6 +54,7 @@
     "ws": "8.23.4"
   },
   "devDependencies": {
+    "meshoptimizer": "^1.3.0",
     "playwright-core": "1.62.1",
     "vite": "7.3.8",
     "vite-plugin-singlefile": "2.3.4"

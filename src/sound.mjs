@@ -1,15 +1,20 @@
+import { blades } from './blade-catalog.mjs'
 import { ambience, drizzle } from './microclimate.mjs'
 // Original sound design. The noise buffer, oscillators and envelopes are generated
 // locally. Effects use audio time, while footsteps and alarms follow simulation time.
 import { engineMask } from './cabin-acoustics.mjs'
 import { acousticPath, roomResponse, reverbSend, positionEffect } from './acoustics.mjs'
 import { tuned } from './armory.mjs'
+import { Score, score } from './rhythm-score.mjs'
+import { movement } from './tension.mjs'
 const jitter = () => 0.94 + Math.random() * 0.12
 
 export class Sound {
   constructor(settings) {
     this.settings = settings
     this.loops = []
+    this.beds = []
+    this.score = new Score()
     this.lastHit = -1
   }
 
@@ -255,7 +260,15 @@ export class Sound {
           game?.weapon,
           game?.phase === 'refuge' && !game?.range ? undefined : game?.player?.mods,
         )
-        const heavy = !far && ['scatter', 'precision', 'support'].includes(gun.family)
+        if (!far && gun.silent) {
+          // Claquement de la corde, vibration des branches, carreau qui siffle.
+          play('triangle', 190 * jitter(), 62, 0.5, 0.09)
+          play('bandpass', 980, 330, 0.34, 0.07)
+          play('sine', 118, 96, 0.13, 0.27, 0.02)
+          play('highpass', 5200, 2400, 0.07, 0.16, 0.03)
+          break
+        }
+        const heavy = !far && ['scatter', 'precision', 'support', 'twin'].includes(gun.family)
         const compact = !far && ['pistol', 'pdw'].includes(gun.family)
         const quiet = far ? !!event.quiet : [1, 4].includes(gun.muzzle)
         const tail = (heavy ? 0.54 : compact ? 0.16 : 0.29) * (quiet ? 0.42 : 1)
@@ -271,6 +284,9 @@ export class Sound {
         if (!far && gun.mode === 'bolt') {
           snap(0.21, 0.85)
           snap(0.5, 0.61)
+        } else if (!far && gun.mode === 'lever') {
+          snap(0.13, 0.78)
+          snap(0.27, 1.05)
         }
         play('lowpass', 1350 * jitter(), 95, 0.88 * punch, tail * 1.7, 0.018)
         play('bandpass', 1300, 660, 0.22, tail, 0.11)
@@ -288,7 +304,63 @@ export class Sound {
         snap(1.21, 1.35)
         break
       case 'melee':
+        if (event.blade) {
+          // Plus l'arme est longue et lourde, plus le sifflement est grave et tardif.
+          const b = blades[event.blade]
+          const pace = Math.min(1, (b.time - 0.3) / 0.9)
+          play('bandpass', 620 - 330 * pace, 3100 - 1700 * pace, 0.62, b.time * 0.62, b.time * b.contact * 0.35)
+          break
+        }
         play('bandpass', 340, 2500, 0.74, 0.57)
+        break
+      case 'bladeHit': {
+        const b = blades[event.blade]
+        const blunt = b?.stagger || b?.noise > 0.3
+        if (event.hard) {
+          thud(0.9)
+          play('triangle', blunt ? 620 : 1850, blunt ? 210 : 940, 0.13, 0.24, 0.005)
+        } else {
+          play('lowpass', blunt ? 760 : 1500, 130, blunt ? 0.86 : 0.55, 0.15)
+          if (!blunt) play('bandpass', 2900 * jitter(), 1100, 0.24, 0.09, 0.012)
+          else thud(0.62)
+        }
+        break
+      }
+      case 'skyflare':
+        play('highpass', 1500, 6800, 0.5, 1.25)
+        play('lowpass', 900, 210, 0.5, 0.2)
+        play('lowpass', 420, 90, 0.5, 0.5, 1.45)
+        play('highpass', 5200, 3600, 0.1, 3.2, 1.5)
+        break
+      case 'snap':
+        play('bandpass', 2300 * jitter(), 480, 0.6, 0.09)
+        play('triangle', 1700, 320, 0.16, 0.12, 0.01)
+        thud(0.5, 0.05)
+        break
+      case 'pin':
+        snap(0, 0.42)
+        play('triangle', 2900, 2100, 0.05, 0.11, 0.05)
+        break
+      case 'toss':
+        play('bandpass', 420, 1700, 0.42, 0.3)
+        play('triangle', 3300, 2500, 0.035, 0.1, 0.06)
+        break
+      case 'clink':
+        play('bandpass', 2600 * jitter(), 900, 0.3, 0.06)
+        play('triangle', event.kind === 'incendiaire' ? 3100 : 1500, 900, 0.07, 0.1)
+        break
+      case 'blaze':
+        play('highpass', 6200, 2300, 0.42, 0.28)
+        play('lowpass', 1300, 190, 0.66, 1.1, 0.05)
+        break
+      case 'smoke':
+        play('highpass', 5200, 2600, 0.3, 2.6)
+        play('bandpass', 1700, 620, 0.14, 3.2, 0.08)
+        break
+      case 'flash':
+        play('highpass', 7200, 1800, 0.8, 0.16)
+        play('lowpass', 2100, 70, 0.8, 0.5)
+        play('sine', 3900, 3820, 0.05, 1.6, 0.06)
         break
       case 'damage':
         thud(1.5)
@@ -419,16 +491,32 @@ export class Sound {
     }
   }
 
+  // Fondu entre deux nappes. Le reste du décor sonore continue.
+  bed(moment) {
+    const now = this.ctx.currentTime
+    for (const { src, volume } of this.beds) {
+      volume.setTargetAtTime(0, now, 0.7)
+      src.stop(now + 3.5)
+    }
+    const kept = this.loops
+    this.loops = []
+    for (const [shape, hz, gain, pulse, pan] of score[moment]?.bed ?? [])
+      this.voice(shape, hz, hz, gain, 0, 0, pan, pulse)
+    this.beds = this.loops
+    this.loops = kept
+  }
+
   stop() {
     this.scene = null
     this.nextMotor = 0
     if (!this.ctx) return
     const now = this.ctx.currentTime
-    for (const { src, volume } of this.loops) {
+    for (const { src, volume } of [...this.loops, ...this.beds]) {
       volume.setTargetAtTime(0, now, 0.03)
       src.stop(now + 0.17)
     }
-    this.loops.length = 0
+    this.loops.length = this.beds.length = 0
+    this.bedded = null
   }
 
   update(game) {
@@ -458,6 +546,10 @@ export class Sound {
       const hz = game.vehicle.hp && game.vehicle.fuel ? 42 + Math.abs(game.vehicle.v) * 4 : 0
       if (hz) this.voice('triangle', hz, hz * 0.92, 0.17, 0.19, 0, 0, 0, this.effects)
     } else if (!game.vehicle && !game.crossing) this.nextMotor = 0
+    const entered = this.score.read(movement(game), game.phaseTime)
+    if (entered)
+      for (const [shape, hz, to, gain, seconds, delay, pan] of score[entered].cue)
+        this.voice(shape, hz, to, gain, seconds, delay, pan)
     const transport = game.extraction?.exit.kind
     const scene = game.crossing
       ? 'crossing'
@@ -544,6 +636,10 @@ export class Sound {
           loop('bandpass', 1250, 0.26, 18.4)
         }
       }
+    }
+    if (this.bedded !== this.score.now) {
+      this.bedded = this.score.now
+      this.bed(this.bedded)
     }
     if (scene === 'plane' && time >= this.nextSurge) {
       this.nextSurge = time + 0.192

@@ -1,3 +1,4 @@
+import { isHandgun } from './weapon-catalog.mjs'
 import * as T from 'three'
 import { Surface, nylon, metal, surfaceMap } from './models-surface.mjs'
 import { supplyMesh } from './loot-art.mjs'
@@ -130,7 +131,7 @@ export function wear(actor, local = false) {
     const items = bag?.items
     const count = Math.ceil((p.reserve ?? 0) / (spec?.mag || 30))
     hard.visible = (p.armor ?? 0) > 0
-    belt.visible = spec?.family !== 'pistol'
+    belt.visible = !isHandgun(spec)
     for (let i = 0; i < 3; i++) {
       const m = mags[i]
       m.visible = i < count

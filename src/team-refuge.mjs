@@ -1,4 +1,4 @@
-import { weapons, tuned } from './armory.mjs'
+import { allotment, spare, weapons, tuned } from './armory.mjs'
 import { visitStep } from './refuge.mjs'
 import { tasks, visitors } from './hangar.mjs'
 import { add } from './scavenger-inventory.mjs'
@@ -36,15 +36,15 @@ export function gather(g) {
 }
 function equip(p) {
   const mag = tuned(p.choice, p.mods).mag
-  const bonus = p.ammo + p.reserve - weapons[p.gun].mag * 5
-  p.reserve = weapons[p.choice].mag * 5 - mag + Math.max(0, bonus)
+  const bonus = p.ammo + p.reserve - allotment(p.gun)
+  p.reserve = allotment(p.choice) - mag + Math.max(0, bonus)
   p.ammo = mag
   p.gun = p.choice
   const bag = p.raid.bag
   if (p.kit === 'medic') ++p.medkits
   if (p.kit === 'antidote') ++p.trauma.doses
   if (p.kit === 'mechanic') add(bag, 'parts', 3)
-  if (p.kit === 'quartermaster') p.reserve += mag
+  if (p.kit === 'quartermaster') p.reserve += spare(tuned(p.choice, p.mods))
   if (p.kit === 'gear') p.armor += 20
   if (p.kit === 'bed') {
     add(bag, 'food')

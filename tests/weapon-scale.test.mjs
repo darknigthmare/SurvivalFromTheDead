@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { Box3, Vector3 } from 'three'
 import { createActor } from '../src/models-actors.mjs'
 import { createWeapon } from '../src/models-weapons.mjs'
-import { gunIds, tuned } from '../src/armory.mjs'
+import { gunIds, isHandgun, isStockless, tuned } from '../src/armory.mjs'
 import { factoryLength, lengthLabel } from '../src/weapon-scale.mjs'
 
 const mm = (v) => Math.round(v * 1000)
@@ -21,10 +21,15 @@ function limits(gun) {
     front = Math.min(front, z)
     rear = Math.max(rear, z)
   }
+  // Les canons d'un juxtaposé basculent : ils forment une pièce séparée.
+  if (gun.userData.hinged) {
+    const { array } = gun.getObjectByName('pump').geometry.attributes.position
+    for (let i = 2; i < array.length; i += 3) front = Math.min(front, array[i])
+  }
   return { front, rear }
 }
 
-test('Les 24 fiches mesurent les maillages de série au millimètre, en atelier, FPS et TPS', () => {
+test('Les 36 fiches mesurent les maillages de série au millimètre, en atelier, FPS et TPS', () => {
   assert.deepEqual(Object.keys(factoryLength).sort(), [...gunIds].sort())
   for (const id of gunIds) {
     const spec = tuned(id)
@@ -44,7 +49,7 @@ test('Les 24 fiches mesurent les maillages de série au millimètre, en atelier,
     const wrist = player.getObjectByName('hand1').getWorldPosition(new Vector3())
     const handle = tps.localToWorld(new Vector3(0, -0.11, 0.109))
     assert.ok(wrist.distanceTo(handle) < 0.002, id)
-    if (spec.family !== 'pistol')
+    if (!isHandgun(spec) && !isStockless(spec))
       assert.ok(Math.abs(tps.parent.position.z + tps.position.z + limits(tps).rear + 0.046) < 0.001, id)
     preview.userData.dispose()
     fps.userData.dispose()

@@ -2,9 +2,51 @@
 
 Jeu de survie et d’extraction en 3D, en français. Préparez votre équipement au refuge, traversez la soute d’un cargo contaminé par le NEX-13 et sautez sur le port de Massilia. Les tirs attirent des hordes qui circulent entre les obstacles. Vous pouvez les détourner, les combattre ou prendre une autre rue. Aucun cercle de dégâts ne vous force à avancer.
 
-Massilia 0.19 propose **16 modes solo et 54 contrats**. Les expéditions se jouent à deux, trois ou quatre. Deux camps peuvent aussi se disputer le carrefour ou les places de la dernière vedette. Pour les ombres dynamiques et les reflets du ciel, choisissez **Paramètres → Qualité graphique → Haute**. Le photoréalisme et les parties longues à 100 restent des objectifs de la [bible du jeu](docs/GAME_BIBLE.md).
+Massilia 0.25 propose **16 modes solo et 54 contrats**. Les expéditions se jouent à deux, trois ou quatre. Deux camps peuvent aussi se disputer le carrefour ou les places de la dernière vedette. Pour les ombres dynamiques et les reflets du ciel, choisissez **Paramètres → Qualité graphique → Haute**. Le photoréalisme et les parties longues à 100 restent des objectifs de la [bible du jeu](docs/GAME_BIBLE.md).
 
-## Nouveautés de la 0.19
+## Nouveautés de la 0.25
+
+[Notes et mesures](docs/MASSILIA25.md) · [Butin](docs/BUTIN.md) · [Prochaines priorités](docs/ROADMAP.md)
+
+**Les intérieurs se fouillent** : appartements, caves, métro, bunker, magasins et bâtiments de Manhattan ont des objets posés sur leurs meubles (**E**). **Établis et étals** sont solides. **Les rayons** montrent de vraies conserves, bouteilles et cartons. **Deux-roues et engins de chantier** sont redessinés.
+
+## Nouveautés de la 0.24
+
+[Notes et mesures](docs/MASSILIA24.md) · [Butin](docs/BUTIN.md) · [Prochaines priorités](docs/ROADMAP.md)
+
+**La rue se fouille** : armes, accessoires, soins, vivres et outils sont posés dans neuf scènes cohérentes (**E**). **Une deuxième arme** se porte à la bretelle (**2**). **Aux établis**, montez vos accessoires ou fabriquez armes de fortune, cartouches et bandages. **Les fusées** éclairent et attirent la horde (**5**). **Véhicules, fret et mobilier** sont remis à l’échelle.
+
+## Nouveautés de la 0.23
+
+[Notes et mesures](docs/MASSILIA23.md) · [Armurerie](docs/ARMES.md) · [Prochaines priorités](docs/ROADMAP.md)
+
+**L’armurerie** compte **36 armes** : revolvers, carabines à levier, doubles canons et arbalètes rejoignent le râtelier. **Au corps à corps**, neuf armes blanches remplacent au choix le coup de crosse (**F**). **Cinq grenades** se lancent avec **3** : fragmentation, incendiaire, fumigène, aveuglante et balise sonore.
+
+## Nouveautés de la 0.22
+
+[Notes et mesures](docs/MASSILIA22.md) · [Bible](docs/GAME_BIBLE.md) · [Prochaines priorités](docs/ROADMAP.md)
+
+**Toutes les cartes** sont meublées par un catalogue commun : **139 types de véhicules**, de la moto au semi-remorque, et **110 objets**. Sur Terre, le parc change avec la ville.
+
+**Les pistes** s’ouvrent à l’Escouade de deux à quatre, avec un partage unique des crédits. **Les rivaux** n’ont plus d’impact immédiat en Survie extrême et en Escouade. **Manhattan, Monaco et Tokyo** alternent poussée et accalmie après chaque alarme.
+
+## Nouveautés de la 0.21
+
+[Notes et mesures](docs/MASSILIA21.md) · [Bible](docs/GAME_BIBLE.md) · [Prochaines priorités](docs/ROADMAP.md)
+
+**Les personnages** ont de vrais corps, visages, mains et vêtements. **Les façades** sont en relief, avec génoises, et les voitures ont des roues modelées.
+
+**Le rythme** de montée, de poussée et d’accalmie gagne la Survie extrême, la Nuit des hordes, Sans répit et l’Escouade. Il s’entend, et se lit si les sous-titres sont actifs. **Les pistes** ont trois dispositions chacune. **En Survie extrême et en Escouade**, une balle met un temps à arriver : visez devant une cible qui court.
+
+## Nouveautés de la 0.20
+
+[Notes et mesures](docs/MASSILIA20.md) · [Bible](docs/GAME_BIBLE.md) · [Guide des parcours](docs/GUIDE_PARCOURS.md) · [Prochaines priorités](docs/ROADMAP.md)
+
+**En Survie classique**, la horde réagit à vos gestes. Le bruit, le butin et le temps la font grossir. Une accalmie suit chaque poussée. Trois pistes marquées **O**, **E** et **N** sur la carte mènent à des sorties mieux payées que le Quai Nord. Le récepteur affiche la valeur du sac et la menace.
+
+**À l’image**, les arêtes du décor sont adoucies et les voitures, palmiers, personnages et armes ont des courbes continues. Le profil **Basse** garde un décor léger.
+
+## Parcours de la 0.19
 
 [Première sortie et vérifications](docs/MASSILIA19.md) · [Bible](docs/GAME_BIBLE.md) · [Prochaines priorités](docs/ROADMAP.md)
 
@@ -131,14 +173,14 @@ Pour appeler le bateau, dépassez le Quai Nord et poursuivez jusqu’à la balis
 - Enregistrez trois plans par arme dans l’atelier. Essayez vos modifications sur la cible au stand solo. Consultez la dispersion des dix derniers tirs.
 
 - [Vol et parachute](docs/VOL.md) décrivent la séquence en temps réel, la position du saut et la mission facultative du blessé d’Aster 07.
-- [Armurerie](docs/ARMES.md) présente les 24 armes, le choix des pièces et les commandes de l’atelier 3D.
+- [Armurerie](docs/ARMES.md) présente les 36 armes, les armes blanches, les grenades, le choix des pièces et les commandes de l’atelier 3D.
 - En [expédition](docs/OPERATIONS-COOP.md), votez séparément pour le vol et le terrain. Le port, les douanes et les Alpes sont ouverts à deux, trois ou quatre joueurs.
 - Le passage des [Hautes-Terres](docs/HAUTEURS.md) permet d’ouvrir une façade ou de contourner un escalier effondré. Les patrouilles des zones déjà visitées continuent de circuler hors champ.
 
 
 - **[White Death](docs/ALPES.md)**. À l’infirmerie N, récupérez Noor. Gardez-la près de vous pendant la copie du registre R. Le générateur F ouvre une sortie plus courte par T. L’héliport H reste utilisable sans courant.
 - **[Dernière consigne](docs/BUNKER.md)**. Après la transmission, tenez le sas S pendant huit secondes. Sous les douanes, cherchez G puis L. Les archives P prolongent le délai de fermeture du monte-charge X. La galerie Y reste accessible. Évitez les zones rayées sous les dalles fissurées.
-- Dans **[Armurerie → Personnaliser](docs/ARMES.md)**, inspectez chaque arme en 3D. Choisissez parmi 24 armes de huit familles. Comparez les effets des 42 accessoires sur la visée, le bruit, le recul et la capacité, puis appliquez l’une des six finitions supplémentaires. Les pièces restent équipées sur ce navigateur.
+- Dans **[Armurerie → Personnaliser](docs/ARMES.md)**, inspectez chaque arme en 3D. Choisissez parmi 36 armes de douze familles. Comparez les effets des 42 accessoires sur la visée, le bruit, le recul et la capacité, puis appliquez l’une des six finitions supplémentaires. Les pièces restent équipées sur ce navigateur.
 - Au port, le fourgon F à l’ouest attire une horde pendant la fouille. Sur l’A7, des poursuivants conservent leurs blessures d’un secteur à l’autre.
 
 - Dans **Mode de jeu**, choisissez le vol civil ML 218 pour secourir quatre passagers ou le vol humanitaire Aster 07 pour évacuer les blessés et larguer des colis. **M** affiche le plan de cabine. [Guide des vols](docs/VOL.md).
@@ -295,4 +337,4 @@ Le test sert le HTML et les fichiers de `dist-web/assets` avec leurs types MIME.
 - [Feuille de route](docs/ROADMAP.md)
 - [Récupération et extraction](docs/SCAVENGER_RAIDS.md)
 
-Les essais précédents restent accessibles sous `prototype.html`, `fps.html`, `unified.html` et `world3d.html`. Servez la racine du dépôt avec `python3 -m http.server 5174 --bind 127.0.0.1` pour les consulter. Le prototype `world3d.html` charge Three.js depuis un CDN et ses commandes diffèrent de celles de Massilia.
+Les essais précédents restent accessibles sous `prototype.html`, `fps.html`, `unified.html` et `world3d.html`. Servez la racine du dépôt avec `python3 -m http.server 5174 --bind 127.0.0.1` pour les consulter. Leur code est dans `src/prototypes/`. Le prototype `world3d.html` charge Three.js depuis un CDN et ses commandes diffèrent de celles de Massilia.

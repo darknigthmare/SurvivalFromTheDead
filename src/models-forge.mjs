@@ -1,3 +1,5 @@
+import { nailer } from './models-makeshift.mjs'
+import { isHandgun } from './weapon-catalog.mjs'
 import { CircleGeometry, Mesh, RingGeometry } from 'three'
 import { tint } from './models-geometry.mjs'
 import { collar } from './models-accessories.mjs'
@@ -15,7 +17,7 @@ export const finish = (spec) =>
   [spec.finish, 0x484f35, 0x38414b, 0xedece3, 0x9c7951, 0x242832, 0x7d4230][spec.paint]
 export function tubeEnd(spec) {
   const shift = [0, -0.074, 0.095, 0.028, 0.052][spec.barrel]
-  return -(spec.length + (spec.family === 'pistol' ? shift * 0.43 : shift))
+  return -(spec.length + (isHandgun(spec) ? shift * 0.43 : shift))
 }
 
 function screw(g, s, y, z, x = 0.037) {
@@ -28,6 +30,7 @@ function screw(g, s, y, z, x = 0.037) {
 // separate magazine inserted into the grip. Co-ordinates match the FPS hand.
 export function handgun(g, slide, action, s, c, inspect, z) {
   const v = s.variant
+  if (v === 3) return nailer(g, slide, action, c, z, inspect)
   const w = v === 2 ? 0.061 : v === 1 ? 0.044 : 0.052
   const len = 0.147 - z - 0.022
   const center = 0.147 - len / 2
@@ -295,10 +298,10 @@ export function fittings(g, slide, action, s, c, z, inspect, lid = g, belt = g, 
   if (s.grip === 4) bipod(g, z + 0.158, inspect, legs)
 }
 
-export const gripAnchor = (spec, z) => (spec.family === 'pistol' ? 0.104 : Math.max(-0.203, z + 0.142))
+export const gripAnchor = (spec, z) => (isHandgun(spec) ? 0.104 : Math.max(-0.203, z + 0.142))
 export function accessoryRails(g, s, z, moving = g) {
   let laserSocket
-  const pistol = s.family === 'pistol'
+  const pistol = isHandgun(s)
   const grip = s.grip
   const fore = gripAnchor(s, z)
   if (grip && grip !== 4) {
@@ -435,7 +438,7 @@ export function focusScope(g, gun, axis, s, m) {
 
 export function irons(g, gun, axis, s, m, z) {
   const front = Math.max(z + 0.055, -0.404)
-  const back = s.family === 'pistol' ? 0.109 : 0.145
+  const back = isHandgun(s) ? 0.109 : 0.145
   g.rail(iron, 0, 0.052, back, 0.061, 0.018, 0.035, 0.005)
   for (const side of sides) {
     g.rail(black, side * 0.019, 0.071, back, 0.014, 0.046, 0.023, 0.005)

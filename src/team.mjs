@@ -1,3 +1,4 @@
+import { looseWire } from './loose.mjs'
 import { flyMonaco, monacoLanded, monacoUse, teamMonacoStep, monacoFrame } from './monaco-team.mjs'
 import { readBeacon, rendezvous } from './earth-beacon.mjs'
 import { stepCrossing, readyToLaunch, pierAction } from './crossing.mjs'
@@ -21,6 +22,8 @@ import { altitudeStep, alpineUse, teamAlpsStep, alpineView } from './alps-team.m
 import { grade } from './alps-layout.mjs'
 import { roadPulse, pursuitView } from './pursuit.mjs'
 import { startVersus, versusStep, duelView } from './versus.mjs'
+import { nextWave, paced, staged, stepTension, tensionView } from './tension.mjs'
+import { stepRounds } from './round-flight.mjs'
 import { boarding, flightClock, cabinUse, recordFlight } from './flight.mjs'
 import { advanceFront, callFront, frontSnapshot } from './sim-front.mjs'
 import { portAction, stepRoutes } from './evac-routes.mjs'
@@ -35,6 +38,7 @@ import {
   pickup,
   movement,
   combat,
+  traceShot,
   interact,
   deploy,
   land,
@@ -64,6 +68,7 @@ import {
 import { filterAction, syncCarry } from './field-actions.mjs'
 import { previewCase, readSelection, salvage } from './salvage.mjs'
 import { streetTick } from './street-damage.mjs'
+import { stepThrows } from './throwables.mjs'
 import { fieldHooks } from './vehicles.mjs'
 import { initRider, reconcileSeats, vehicleFor } from './vehicle-seats.mjs'
 import { distance, clamp, street, navigator } from './sim-space.mjs'
@@ -84,6 +89,9 @@ const taps = [
   'tablet',
   'carry',
   'build',
+  'grenade',
+  'swap',
+  'flare',
 ]
 export function readCommand(input, prev = {}) {
   if (!input || typeof input !== 'object' || Array.isArray(input)) input = {}
@@ -352,6 +360,7 @@ function markDown(g) {
       speed: 0,
       recoil: 0,
       melee: 0,
+      toss: 0,
       reload: 0,
       aim: 0,
       y:
@@ -430,6 +439,8 @@ export function teamStep(g, commands = []) {
   streetTick(g,dt)
   const team = g.squad.filter(alive)
   roadPulse(g)
+  stepRounds(g, traceShot, dt, select)
+  stepThrows(g, dt, select)
   if (g.duel)
     return versusStep(
       g,
@@ -550,6 +561,7 @@ export function teamStep(g, commands = []) {
     return
   }
   select(g, survivor)
+  if (staged(g)) stepTension(g, dt)
   if (g.phase === 'bunker') return teamBunkerStep(g, dt)
   if (g.phase === 'tokyo') return teamTokyoStep(g, dt)
   if (g.phase === 'earth' && g.operation === 'monaco') return teamMonacoStep(g, dt)
@@ -566,17 +578,24 @@ export function teamStep(g, commands = []) {
   if (!service) rescue(g)
   if (g.phase !== 'ground') return
   advanceFront(g)
+  if (paced(g)) stepTension(g, dt)
   if (!g.outcome && g.phaseTime >= g.nextPack) {
+    const plan = paced(g) ? nextWave(g) : null
+    if (plan?.radio) g.events.push({ type: 'radio', text: plan.radio })
+    if (plan && !plan.amount) {
+      g.nextPack = g.phaseTime + plan.wait
+      return
+    }
     g.wave++
-    g.nextPack += Math.max(7, 15 - g.wave)
-    const count = Math.min(14, 3 + g.wave + g.squad.filter((p) => !p.left).length)
+    g.nextPack += plan?.wait ?? Math.max(7, 15 - g.wave)
+    const count = plan?.amount ?? Math.min(14, 3 + g.wave + g.squad.filter((p) => !p.left).length)
     if (!callFront(g, count)) spawnPack(g, count, survivor, 19)
   }
 }
 
 // État de rendu uniquement. Ne pas sérialiser le graphe de navigation ou les cibles IA.
 const actorKeys =
-  'id kind hp x y z floor yaw speed crouch lean attack dead hit plates scars dash climb sleep scream height radius limp impact lost severAt sever fall turned revival opened windup recover stagger latent crawl alert brace rest rise handle converted litter trauma seatOrigin listen fever injuries stumble deflect suspicion tracking ram'.split(
+  'id kind hp x y z floor yaw speed crouch lean attack dead hit plates scars dash climb sleep scream height radius limp impact lost severAt sever fall turned revival opened windup recover stagger latent crawl alert brace rest rise handle converted litter trauma seatOrigin listen fever injuries stumble deflect suspicion tracking ram dazed'.split(
     ' ',
   )
 const actorState = (a) => {
@@ -656,6 +675,10 @@ export function snapshot(g, slot, cache, events = g.events) {
         down: a.down,
         attack: a.recoil,
         melee: a.melee,
+        blade: a.blade,
+        toss: a.toss,
+        ...(a.flare ? { flare: true } : {}),
+        grenade: a.grenade,
         reload: a.reload,
         dead: a.down && !a.carryPose ? 0.92 : 0,
         carryPose: a.carryPose,
@@ -700,6 +723,9 @@ export function snapshot(g, slot, cache, events = g.events) {
     transport: g.transport,
     metro: metroSnapshot(g.metro),
     front: frontSnapshot(g),
+    tension: tensionView(g),
+    trails: g.trails ?? null,
+    trailPlan: g.trailPlan ?? null,
     heights: heightsSnapshot(g, p),
     rescues: g.rescues,
     pursuit: pursuitView(g),
@@ -713,6 +739,10 @@ export function snapshot(g, slot, cache, events = g.events) {
     rain: g.alps && p.thermal?.sheltered ? 0 : (g.rain ?? 0),
     flood: g.flood ?? 0,
     fires: g.fires ?? [],
+    throws: g.throws ?? [],
+    skyflare: g.skyflare ?? null,
+    looseSeen: looseWire(g, p),
+    clouds: g.clouds ?? [],
     // La portée du fusil le plus long est de 95 m. Conserver une marge pour le déplacement.
     ...duelView(g, p),
     actors: g.actors
@@ -736,14 +766,18 @@ export function snapshot(g, slot, cache, events = g.events) {
                   reload: q.reload,
                   pitch: q.pitch,
                   melee: q.melee,
+                  blade: q.blade,
+                  toss: q.toss,
+                  grenade: q.grenade,
                 })),
               )
           : [],
       ),
     crates: g.crates
-      .filter((c) => distance(c, p) <= 112)
+      // Les caches des pistes figurent sur la carte de tous, sans leur contenu.
+      .filter((c) => c.trail || distance(c, p) <= 112)
       .map(
-        project(cache?.crates, ({ id, kind, x, y, z, floor, flight, yaw, rev, bearer }) => ({
+        project(cache?.crates, ({ id, kind, x, y, z, floor, flight, yaw, rev, bearer, trail }) => ({
           ...(bearer !== undefined ? { bearer } : {}),
           id,
           kind,
@@ -754,6 +788,7 @@ export function snapshot(g, slot, cache, events = g.events) {
           ...(yaw ? { yaw } : {}),
           ...(flight ? { flight } : {}),
           ...(rev ? { rev } : {}),
+          ...(trail ? { trail } : {}),
         })),
       ),
     player: {

@@ -1,3 +1,4 @@
+import { stockShelf } from './shelf-goods.mjs'
 import { sign } from './paris-street.mjs'
 const displays = {
   medical: [0x1b6362, 'FIRST AID'],
@@ -108,29 +109,24 @@ export function openShop(root, b, room, w, h, yaw, tint, economy) {
   box(-side * 1.98, 1, 2.65, 1.17, 0.085, 2.73, 0xab9883, 'rough')
   box(-side * 1.97, 1.2, 2.08, 0.54, 0.35, 0.32, 0x454947)
   box(-side * 1.97, 1.24, 1.91, 0.4, 0.18, 0.018, 0x779c8b, 'lit')
+  let seed = 8117 + room.i * 977
+  const rand = () => (seed = (Math.imul(seed, 48271) >>> 0) % 2147483647) / 2147483647
   for (let row = 0; row < 4; row++) {
     const y = 0.32 + row * 0.46
     box(side * (width / 2 - 0.75), y, depth / 2, 0.2, 0.043, depth - 1.52, 0xa9a59b)
-    for (let n = 0; n < (economy ? 4 : 9); n++) {
-      const k = n + row * 13 + room.i
-      if (k % 5 === 1) continue
-      const c =
-        kind === 'medical'
-          ? [0xd6d0bc, 0x659393, 0xb4bbb4]
-          : kind === 'ammo'
-            ? [0x87836c, 0x433f35, 0x825c40]
-            : [0xcfbfa1, 0x995942, 0x88793b]
-      const h = 0.14 + 0.029 * (k % 6)
-      box(
-        side * (width / 2 - 0.76),
-        y + h / 2 + 0.02,
-        1.36 + ((depth - 2.72) * n) / (economy ? 3 : 8),
-        0.19,
-        h,
-        0.34,
-        c[k % 3],
-      )
+    const shelf = side * (width / 2 - 0.77)
+    const put = {
+      box: (u, y, v, W, H, D, color) => box(shelf + side * v, y, depth / 2 + u, D, H, W, color),
+      crisp(u, y, v, W, H, D, color) {
+        const p = local(shelf + side * v, depth / 2 + u)
+        b.crisp(p.x, y, p.z, D, H, W, color, yaw)
+      },
+      pipe(u, y, v, W, H, color) {
+        const p = local(shelf + side * v, depth / 2 + u)
+        b.pipe(p.x, y, p.z, W, H, color)
+      },
     }
+    stockShelf(put, { run: depth - 1.6, room: 0.4, y: y + 0.022, kind, rand, fill: economy ? 0.4 : 0.76 })
   }
 }
 

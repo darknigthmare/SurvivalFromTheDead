@@ -27,6 +27,7 @@ import { spawn, updateActors, wound } from './sim-actors.mjs'
 import { advanceTrauma, antidote } from './medical.mjs'
 
 const floor = createSpace(metroSolids, 0, 6)
+export { floor as metroFloor }
 const coach = createSpace(coachSolids, terminal.x, -6)
 const through = createSpace(throughSolids, terminal.x, -6)
 // Grilles immuables partagées. Elles n'entrent ni dans les trames de jeu
@@ -397,7 +398,7 @@ export function electricity(g) {
 }
 
 export function metroFight(g, input, dt) {
-  if (!input.melee) return combat(g, input, dt)
+  if (!input.melee && !g.player.melee) return combat(g, input, dt)
   const actors = g.actors
   g.actors = actors.filter((a) => clear(g.player, a, 1, 1, 0, g))
   combat(g, input, dt)

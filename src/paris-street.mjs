@@ -10,9 +10,7 @@ import {
   line,
   hatches,
   trees,
-  vehicles,
   piers,
-  barricades,
   stalls,
   streetFurniture,
   stacks,
@@ -330,57 +328,6 @@ function galleries(parent, b) {
   }
 }
 
-export function roadblocks(b, walls = barricades, cars = vehicles) {
-  const { box } = b
-  for (const { x, z, w, d, h } of walls) {
-    box(x, h * 0.5, z, w, h, d, 0x918a7f, 0, 0, 0, 'rough')
-    box(x, h * 0.78, z, w + 0.055, 0.27, d + 0.062, ink)
-    const n = Math.floor(Math.max(w, d) * 1.5)
-    for (let i = 0; i < n; i++) {
-      const t = (i + 0.5) / n - 0.5
-      if (w > d) box(x + w * t, h * 0.78, z, 0.31, 0.282, d + 0.089, orange, 0, 0, -0.34)
-      else box(x, h * 0.78, z + d * t, w + 0.076, 0.27, 0.31, orange, 0, 0.32)
-    }
-  }
-  for (const { x, z, w, d, h, kind } of cars) {
-    const bus = kind === 'bus'
-    const s = w > d
-    const width = Math.min(w, d),
-      len = Math.max(w, d),
-      angle = s ? Math.PI * 0.5 : 0
-    const paint = bus ? 0x407066 : [0x65727a, 0x544d4e, 0xaba9a3, 0x843d35][Math.abs(Math.floor(z + x)) % 4]
-    const part = (a, y, f, W, H, D, color, key = '') =>
-      box(x + (s ? f : a), y, z + (s ? -a : f), W, H, D, color, angle, 0, 0, key)
-    part(0, 0.74, 0, width, 0.75, len, paint)
-    part(0, 0.42, 0, width - 0.05, 0.24, len + 0.08, ink)
-    part(0, bus ? 1.84 : 1.24, 0, width * 0.91, bus ? 1.53 : 0.59, len * (bus ? 0.97 : 0.59), 0x1a3039)
-    part(0, h - 0.101, 0, width * 0.89, 0.21, len * (bus ? 1 : 0.56), bus ? ivory : paint)
-    for (const a of [-1, 1]) {
-      for (const f of [-1, 1]) {
-        part(a * width * 0.36, 0.84, f * len * 0.5, 0.34, 0.19, 0.091, f > 0 ? ivory : scarlet)
-        const X = a * (width * 0.5 - 0.088),
-          Z = f * len * 0.323,
-          Y = bus ? 0.449 : 0.362
-        const tread = (r, depth, color) => {
-          const left = s ? [x + Z, Y, z - X + depth] : [x + X - depth, Y, z + Z]
-          const right = s ? [x + Z, Y, z - X - depth] : [x + X + depth, Y, z + Z]
-          b.beam(...left, ...right, r, color, r, '', true)
-        }
-        tread(bus ? 0.92 : 0.72, 0.147, ink)
-        tread(bus ? 0.56 : 0.4, 0.16, 0x777878)
-      }
-      if (bus) {
-        part(a * width * 0.46, 1.21, 0, 0.18, 0.51, len, ivory)
-        for (let i = 0; i < 9; i++) part(a * width * 0.462, 1.95, len * (i / 8 - 0.5), 0.09, 2, 0.16, iron)
-        part(a * width * 0.31, 2.62, len * 0.49, 0.21, 0.33, 0.13, amber, 'lit')
-      } else {
-        part(a * width * 0.43, 1.32, 0, 0.124, 0.52, 0.11, paint)
-        part(a * width * 0.492, 1.18, 0.79, 0.235, 0.127, 0.266, paint)
-      }
-    }
-    if (bus) part(0, 2.74, len * 0.5, 1.26, 0.16, 0.053, amber, 'lit')
-  }
-}
 function monuments(parent, b) {
   const { box, pipe } = b
   for (const { x, z, kind } of streetFurniture)
@@ -425,7 +372,6 @@ function monuments(parent, b) {
 export function streetScene(parent, b) {
   triumph(parent, b)
   galleries(parent, b)
-  roadblocks(b)
   monuments(parent, b)
   portals(parent, b, false)
   return radios(parent, b, false)

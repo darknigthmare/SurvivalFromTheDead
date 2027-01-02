@@ -1,3 +1,5 @@
+import { mapStock } from './map-stock.mjs'
+import { wardItems } from './map-sites.mjs'
 import { rescue } from './world-aircraft.mjs'
 import { rescueBoat } from './rescue-boat.mjs'
 import { planeTrees } from './paris-art.mjs'
@@ -105,34 +107,6 @@ function tower(b, o, pool) {
       pool(u + Math.sin(a) * 5, v + Math.cos(a) * 5, axis ? 14 : 10, axis ? 10 : 14, col)
     }
   }
-}
-function container(b, o) {
-  const { x, z, w, h, d, tone } = o
-  b.box(x, h / 2, z, w, h, d, cargo[tone])
-  for (const a of [-1, 1]) {
-    const u = x + (a * w) / 2,
-      v = z + (a * d) / 2
-    for (let j = 0; j <= h; j += 2.7) {
-      b.box(x, j, v, w, 0.12, 0.17, metal)
-      b.box(u, j, z, 0.17, 0.12, d, metal)
-    }
-    for (let j = -3; j <= 3; j++) b.box(x + (j * w) / 8, h / 2, v, 0.08, h, 0.15, metal)
-    for (let j = -5; j <= 5; j++) b.box(u, h / 2, z + (j * d) / 12, 0.15, h, 0.09, cargo[tone])
-    b.box(x + w * 0.28, h * 0.7, v, 1.34, 0.66, 0.17, 0xe5e4d1)
-  }
-}
-function vehicle(b, { x, z, w, h, d, tone }, pool) {
-  b.box(x, 1.47, z, w, h - 0.34, d - 0.2, tone % 2 ? 0x7b898d : 0x465565)
-  b.box(x, 1.56, z - 2.37, w + 0.03, 0.85, 1.14, ink)
-  b.box(x, 0.46, z, w + 0.01, 0.33, d, 0x212e39)
-  for (const side of [-1, 1]) {
-    for (const dz of [-1.77, 1.77])
-      b.beam(x + side * 1.01, 0.44, z + dz, x + side * 1.29, 0.44, z + dz, 0.87, ink, 0.87, '', true)
-    lit(b, x + side * 0.85, 0.79, z + 2.96, 0.29, 0.26, 0.1, 0xff4433)
-    lit(b, x + side * 0.72, 0.85, z - 2.97, 0.59, 0.22, 0.11, 0xf4ddbe)
-    b.box(x + side * 0.55, 1.77, z + 2.92, 0.93, 0.87, 0.08, ink)
-  }
-  pool(x, z + 3.4, 3.8, 5, 0xff5d46)
 }
 function crane(b, x, z) {
   const yellow = 0xac6235
@@ -400,9 +374,8 @@ export function wardDistrict(root, mat, economy, route) {
     const b = tile(o.x, o.z)
     if (o.kind === 'tree') continue
     if (o.kind === 'shop' || o.kind === 'hangar') tower(b, o, pool)
-    else if (o.kind === 'van') vehicle(b, o, pool)
-    else if (o.kind === 'container') container(b, o)
-    else landmark(o.kind === 'pavilion' || o.kind === 'stop' ? b : pavement, o, port)
+    else if (o.kind === 'van') pool(o.x, o.z + 3.4, 3.8, 5, 0xff5d46)
+    else if (o.kind !== 'container') landmark(o.kind === 'pavilion' || o.kind === 'stop' ? b : pavement, o, port)
   }
   if (layout.gardens.length) {
     planeTrees(
@@ -471,7 +444,9 @@ export function wardDistrict(root, mat, economy, route) {
   moon.position.set(45, 76, -30)
   root.add(hem, moon, task)
   const evac = port ? rescueBoat(root, mat, posts.Z) : rescue(root, mat)
+  const fleet = mapStock(root, wardItems(route), { economy, shadows: false })
   return (g) => {
+    fleet(g)
     const goal = wardTarget(g)
     const open = wardChoices(g)
     for (const { chunk, x, z } of patches.values()) {

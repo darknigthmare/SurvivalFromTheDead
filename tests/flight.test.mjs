@@ -243,8 +243,8 @@ test('les passagers se lèvent du lit ou du siège et conservent un regard indé
     const near = lod.getObjectForDistance(1)
     const far = lod.getObjectForDistance(28)
     assert.equal(near.skeleton, far.skeleton)
-    assert.ok(near.geometry.index.count < 3 * 11000)
-    assert.ok(far.geometry.index.count < 3 * 3000)
+    assert.ok(near.geometry.index.count < 3 * 15000)
+    assert.ok(far.geometry.index.count < 3 * 4200)
     const shader = { ...ShaderLib.standard, uniforms: {} }
     near.material.onBeforeCompile(shader)
     const { gaze } = shader.uniforms

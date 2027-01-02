@@ -101,8 +101,11 @@ function receive(mesh, uniforms, kind, key) {
     }
     mesh.geometry.setAttribute('wallValue', new T.BufferAttribute(seeds, 1))
   }
-  mat.customProgramCacheKey = () => 'terre18-' + kind + (facade ? key : '')
-  mat.onBeforeCompile = (shader) => {
+  // Conserver le chanfrein déjà posé, une seule fois par matériau partagé.
+  const prior = (mat.userData.beforeEvening ??= [mat.onBeforeCompile, mat.customProgramCacheKey])
+  mat.customProgramCacheKey = () => 'terre18-' + kind + (facade ? key : '') + prior[1].call(mat)
+  mat.onBeforeCompile = (shader, renderer) => {
+    prior[0].call(mat, shader, renderer)
     Object.assign(shader.uniforms, uniforms)
     shader.vertexShader =
       `

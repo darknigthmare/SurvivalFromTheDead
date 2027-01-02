@@ -249,3 +249,32 @@ dialog #loot-tray .pick-commands button {
   height: clamp(124px, 24vh, 226px);
   margin: 0.4rem 0;
 }
+
+/* Table de modification et fabrication */
+#field-actions .modtable {
+  border: 1px solid #d59a4a66;
+  background: #d59a4a12;
+  padding: 0 0.6rem 0.45rem;
+  margin: 0.4rem 0;
+}
+#field-actions .modtable > summary {
+  padding-left: 0;
+}
+#field-actions .gain {
+  color: #9ad7b2;
+}
+#field-actions .short {
+  color: #f09a7a;
+}
+#field-actions .ready {
+  float: right;
+  font-style: normal;
+  font-weight: 500;
+  font-size: 0.85rem;
+  color: #9ad7b2;
+}
+#field-actions article em {
+  display: block;
+  font-style: normal;
+  opacity: 0.72;
+}

@@ -1,3 +1,4 @@
+import { isHandgun, isLoose } from './weapon-catalog.mjs'
 import { gesture } from './models-reach.mjs'
 import { Vector3, Quaternion } from 'three'
 
@@ -90,11 +91,12 @@ const feedBeat = {
   precision: 0.592,
   support: 0.635,
   burst: 0.704,
+  revolver: 0.62,
 }
 export function feedCurve(progress, out, weapon, ammo) {
   const seat = feedBeat[weapon?.family] ?? 0.68
   const time = progress < seat ? progress * (0.68 / seat) : 0.68 + (progress - seat) * (0.32 / (1 - seat))
-  if (weapon?.family === 'scatter') {
+  if (isLoose(weapon)) {
     // Animate up to three complete reaches even on extended tubes. The
     // authoritative magazine still changes only at the end of the action.
     const count = Math.max(1, Math.min(3, weapon.mag - (ammo ?? 4)))
@@ -113,7 +115,7 @@ export function feedCurve(progress, out, weapon, ammo) {
 }
 
 export function supportHand(b, feed, weapon, grabbing = 0, phase = 0, medical = false) {
-  const pistol = weapon?.family === 'pistol'
+  const pistol = isHandgun(weapon)
   const compact = weapon?.family === 'pdw'
   const machine = weapon?.family === 'support'
   const arm = b['arm-1'],
@@ -126,7 +128,7 @@ export function supportHand(b, feed, weapon, grabbing = 0, phase = 0, medical = 
     -0.117 + feed.away * 0.082,
   )
   mag.rotation.set(-0.212 * feed.away, 0, -0.17 * feed.pull)
-  const scatter = weapon?.family === 'scatter'
+  const scatter = isLoose(weapon)
   const grasp = scatter ? feed.reach : feed.grasp
   const vertical = weapon?.grip === 1 || weapon?.grip === 2 || weapon?.grip === 3
   if (weapon) {
@@ -284,11 +286,12 @@ export function contactHeight(mesh, skipArms = false) {
   let min = Infinity
   for (let i = 0, k = 0; i < p.length; i += 3, k += 4) {
     if (idx[k] >= firstArm || geometry.userData.omit?.[idx[k]]) continue
-    const j = 4 * idx[k],
-      l = 4 * idx[k + 1]
-    let y = p[i] * rows[j] + p[i + 1] * rows[j + 1] + p[i + 2] * rows[j + 2] + rows[j + 3]
-    if (w[k + 1])
-      y += w[k + 1] * (p[i] * rows[l] + p[i + 1] * rows[l + 1] + p[i + 2] * rows[l + 2] + rows[l + 3] - y)
+    let y = 0
+    for (let n = k; n < k + 4; n++) {
+      if (!w[n]) break
+      const j = 4 * idx[n]
+      y += w[n] * (p[i] * rows[j] + p[i + 1] * rows[j + 1] + p[i + 2] * rows[j + 2] + rows[j + 3])
+    }
     if (y < min) min = y
   }
   return min

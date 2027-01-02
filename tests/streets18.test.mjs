@@ -140,13 +140,25 @@ test('Utrecht · la reprise conserve le coursier, les papiers et les coffres dé
   assert.equal(data, JSON.stringify(previous))
 })
 
-test('Virage au pare-chocs · le premier pas reprend le graphe côté joueur', () => {
-  const map = earthSpace('nyc')
-  const a = { x: -160.6874863064487, z: 33.64432415556851, radius: 0.34 }
-  const b = { x: -30, z: -194 }
-  const n = map.navigate()(a, b, 0)
-  assert.ok(distance(a, n) > 0.2)
-  assert.ok(map.visible(a, n, 0, 0, a.radius))
+test('Virage au pare-chocs · le premier pas reprend le graphe côté joueur, autour de chaque véhicule', () => {
+  for (const key of ['nyc', 'berlin', 'monaco', 'utrecht']) {
+    const map = earthSpace(key),
+      b = map.street(-30, -100),
+      next = map.navigate()
+    let count = 0
+    for (const c of [...map.parking.cars, ...map.parking.heavy])
+      for (const [s, t] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]) {
+        const along = s * (c.l + 0.345),
+          across = t * (c.w + 0.345)
+        const a = { x: c.x + c.dx * along - c.dz * across, z: c.z + c.dz * along + c.dx * across, radius: 0.34 }
+        if (map.solid(a.x, a.z, 0.34) || distance(a, b) < 20) continue
+        const n = next(a, b, 0)
+        assert.ok(distance(a, n) > 0.2, key + ' bloqué')
+        assert.ok(map.visible(a, n, 0, 0, a.radius), key + ' traverse')
+        count++
+      }
+    assert.ok(count > 200)
+  }
 })
 
 test('Un envol retardé avertit du passage d’un infecté, puis le groupe se repose', async () => {

@@ -9,7 +9,7 @@ const mm = (v) => Math.round(v * 1000) / 1000
 export function reportShot(g, gun) {
   const p = shoulder(g.player)
   const e = { type: 'shot', path: [mm(p.x), mm(p.y + eyeLine(p)), mm(p.z)] }
-  if (gun?.muzzle === 1 || gun?.muzzle === 4) e.quiet = gun.radius
+  if (gun?.silent || gun?.muzzle === 1 || gun?.muzzle === 4) e.quiet = gun.radius
   g.events.push(e)
   return e
 }

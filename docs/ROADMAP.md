@@ -1,8 +1,101 @@
 # Feuille de route et critères de validation
 
-## Dix priorités après Massilia 0.19
+## Dix priorités après Massilia 0.25
 
-[État de la livraison](MASSILIA19.md) · [Bible](GAME_BIBLE.md) · [Horizons](HORIZONS19.md)
+[État de la livraison](MASSILIA25.md) · [Bible](GAME_BIBLE.md)
+
+La 0.25 a livré les points 4 et 9 de la liste de la 0.24. Le point 6 l’est pour les déplacements, pas pour les tirs.
+
+| N° | Amélioration proposée | Essai décisif |
+| --- | --- | --- |
+| 1 | Mesurer le rendu sur de vraies machines | Comparer le 95e centile du temps d’image en Haute sur trois GPU, 0.24 contre 0.25. |
+| 2 | Observer de vrais joueurs sur les pistes | Dix débutants, sans aide. Noter la première sortie choisie, la durée et la cause de la mort. |
+| 3 | Éprouver le service distant | Tenir 45 minutes sur deux hôtes WSS avec de vrais joueurs. |
+| 4 | Ouvrir une cinquième ville de Terre hors d’Europe | Données cartographiques sous licence, parc et mobilier propres à sa région. |
+| 5 | Conduire un véhicule du catalogue | Une moto et un utilitaire, avec portes, sièges et dégâts par pièce. |
+| 6 | Arrêter les balles sur les scènes solides | S’abriter derrière des sacs de sable, même résultat chez tous les joueurs. |
+| 7 | Meubler Paris, Tokyo et les Alpes | Butin sur comptoirs et bancs, chaque objet accessible. |
+| 8 | Mesurer la Survie extrême au banc | 200 parties par piste, puis l’effet du butin sur la durée. |
+| 9 | Régler corps à corps et pistolets-mitrailleurs | Deux écarts visibles au banc, confirmés par dix joueurs. |
+| 10 | Filmer des gestes de référence autorisés | Comparer marche, saisie et chute aux prises, avec accords de diffusion conservés. |
+
+## Historique des dix priorités après Massilia 0.24
+
+[État de la livraison](MASSILIA24.md) · [Bible](GAME_BIBLE.md)
+
+La 0.24 a ajouté le butin au sol, la table de modification, la fabrication et les fusées. De la liste de la 0.23, le point 9 est livré. Le point 8 l’est pour l’arsenal, pas pour la Survie extrême.
+
+| N° | Amélioration proposée | Essai décisif |
+| --- | --- | --- |
+| 1 | Mesurer le rendu sur de vraies machines | Comparer le 95e centile du temps d’image en Haute sur trois GPU, 0.23 contre 0.24. |
+| 2 | Observer de vrais joueurs sur les pistes | Dix débutants, sans aide. Noter la première sortie choisie, la durée et la cause de la mort. |
+| 3 | Éprouver le service distant | Tenir 45 minutes sur deux hôtes WSS avec de vrais joueurs. |
+| 4 | Poser du butin dans les intérieurs | Comptoirs et rayons en relief, chaque objet accessible, à nombre d’appels constant. |
+| 5 | Ouvrir une cinquième ville de Terre hors d’Europe | Données cartographiques sous licence, parc et mobilier propres à sa région. |
+| 6 | Rendre quelques objets solides | Abri derrière une benne ou un établi, mêmes collisions chez tous les joueurs. |
+| 7 | Conduire un véhicule du catalogue | Une moto et un utilitaire, avec portes, sièges et dégâts par pièce. |
+| 8 | Mesurer la Survie extrême au banc | 200 parties par piste, puis l’effet du butin au sol sur la durée. |
+| 9 | Adoucir les deux-roues et les engins | Silhouette comparée à des cotes publiées, à poids de fichier mesuré. |
+| 10 | Filmer des gestes de référence autorisés | Comparer marche, saisie et chute aux prises, avec accords de diffusion conservés. |
+
+## Historique des dix priorités après Massilia 0.23
+
+[État de la livraison](MASSILIA23.md) · [Bible](GAME_BIBLE.md)
+
+La 0.23 a ajouté douze armes, neuf armes blanches et cinq grenades. Avant elle, les points 4 à 9 de la liste de la 0.21 ont été livrés. Pour le point 9, le mobilier de rue et les conteneurs sont faits ; les comptoirs et l’intérieur des bâtiments restent ouverts. Les points 1, 2, 3 et 10 demandent du matériel ou des personnes.
+
+| N° | Amélioration proposée | Essai décisif |
+| --- | --- | --- |
+| 1 | Mesurer le rendu sur de vraies machines | Comparer le 95e centile du temps d’image en Haute sur trois GPU, 0.22 contre 0.23. |
+| 2 | Observer de vrais joueurs sur les pistes | Dix débutants, sans aide. Noter la première sortie choisie, la durée et la cause de la mort. |
+| 3 | Éprouver le service distant | Tenir 45 minutes sur deux hôtes WSS avec de vrais joueurs. |
+| 4 | Meubler les intérieurs avec le catalogue | Comptoirs, étals et rayons en relief, à nombre d’appels constant. |
+| 5 | Ouvrir une cinquième ville de Terre hors d’Europe | Un parc et un mobilier propres à sa région, sans nouveau code de placement. |
+| 6 | Rendre quelques objets solides | Abri derrière une benne ou un kiosque, mêmes collisions chez tous les joueurs. |
+| 7 | Conduire un véhicule du catalogue | Une moto et un utilitaire, avec portes, sièges et dégâts par pièce. |
+| 8 | Mesurer la Survie extrême et le nouvel arsenal au banc | 200 parties par mode, puis par famille d’armes et avec grenades. |
+| 9 | Adapter les alarmes de Monaco et de Manhattan en solo | Effectif réduit si le joueur est blessé, testé comme à Tokyo. |
+| 10 | Filmer des gestes de référence autorisés | Comparer marche, saisie et chute aux prises, avec accords de diffusion conservés. |
+
+## Historique des dix priorités après Massilia 0.21
+
+[État de la livraison](MASSILIA21.md) · [Bible](GAME_BIBLE.md)
+
+Les points 3 à 9 de la liste précédente sont jouables et testés. Les points 1, 2 et 10 demandent du matériel ou des personnes, ils restent ouverts.
+
+| N° | Amélioration proposée | Essai décisif |
+| --- | --- | --- |
+| 1 | Mesurer le rendu sur de vraies machines | Comparer le 95e centile du temps d’image en Haute sur trois GPU, 0.19 contre 0.21. |
+| 2 | Observer de vrais joueurs sur les pistes | Dix débutants, sans aide. Noter la première sortie choisie, la durée et la cause de la mort. |
+| 3 | Éprouver le service distant | Tenir 45 minutes sur deux hôtes WSS avec de vrais joueurs. |
+| 4 | Donner aux rivaux le même temps de vol | Une cible mobile esquive un tir adverse à 40 m, avec la même règle pour les deux camps. |
+| 5 | Ouvrir les pistes à l’Escouade | Primes partagées sans double paiement, à deux, trois et quatre. |
+| 6 | Étendre le rythme aux autres destinations | Mêmes garanties testées à Manhattan, Monaco et Tokyo. |
+| 7 | Alléger l’ombre des personnages | Silhouette simple dans la passe d’ombre, sans différence visible à l’écran. |
+| 8 | Enrichir la foule | Quatre corps et six tenues de plus, à poids de fichier mesuré. |
+| 9 | Habiller les intérieurs et le mobilier de rue | Comptoirs, étals et conteneurs en relief, à nombre d’appels constant. |
+| 10 | Filmer des gestes de référence autorisés | Comparer marche, saisie et chute aux prises, avec accords de diffusion conservés. |
+
+## Historique des dix priorités après Massilia 0.20
+
+[État de la livraison](MASSILIA20.md)
+
+| N° | Amélioration proposée | Essai décisif |
+| --- | --- | --- |
+| 1 | Mesurer le rendu sur de vraies machines | Comparer le 95e centile du temps d’image en Haute sur trois GPU, 0.19 contre 0.20. |
+| 2 | Observer de vrais joueurs sur les pistes | Dix débutants, sans aide. Noter la première sortie choisie, la durée et la cause de la mort. |
+| 3 | Étendre le rythme à l’Escouade | Une tension par groupe, partagée par le serveur, sans avantage pour un joueur isolé. |
+| 4 | Étendre le rythme à la Nuit des hordes et à Survie extrême | Mêmes garanties testées, avec des réglages propres à chaque mode. |
+| 5 | Donner un visage aux façades | Encadrements, génoises et balcons en relief, à nombre d’appels constant. |
+| 6 | Varier les caches | Trois dispositions par piste, tirées par la graine et soumises aux mêmes tests. |
+| 7 | Donner une voix aux phases | Nappe sonore pour la montée, la poussée et l’accalmie, avec sous-titre. |
+| 8 | Donner un temps de vol aux tirs en simulation | Impact sur cible mobile à 10, 50 et 150 m, serveur et deux postes. |
+| 9 | Alléger les ombres | Volumes simples dans la passe d’ombre, sans différence visible à l’écran. |
+| 10 | Éprouver le service distant | Tenir 45 minutes sur deux hôtes WSS avec de vrais joueurs. |
+
+## Historique des dix priorités après Massilia 0.19
+
+[État de la livraison](MASSILIA19.md) · [Guide](GUIDE_PARCOURS.md) · [Horizons](HORIZONS19.md)
 
 Les points 4 à 8 de la liste précédente sont jouables. Les mesures sur plusieurs GPU, la reprise après une coupure Internet réelle et la répétition par des joueurs indépendants restent à réaliser.
 
@@ -21,7 +114,7 @@ Les points 4 à 8 de la liste précédente sont jouables. Les mesures sur plusie
 
 ## Historique des dix priorités après Massilia 0.18
 
-[État de la livraison](MASSILIA18.md) · [Bible](GAME_BIBLE.md) · [Rues](TERRE.md) · [Appuis](APPUIS18.md)
+[État de la livraison](MASSILIA18.md) · [Guide](GUIDE_PARCOURS.md) · [Rues](TERRE.md) · [Appuis](APPUIS18.md)
 
 | N° | Étape | Critère de vérification |
 | --- | --- | --- |
@@ -38,7 +131,7 @@ Les points 4 à 8 de la liste précédente sont jouables. Les mesures sur plusie
 
 ## Objectifs précédents de la 0.17
 
-[Bilan des quarante chantiers](MASSILIA17.md) · [Bible](GAME_BIBLE.md) · [Terre](TERRE.md) · [Rendu](RENDU.md)
+[Bilan des quarante chantiers](MASSILIA17.md) · [Guide](GUIDE_PARCOURS.md) · [Terre](TERRE.md) · [Rendu](RENDU.md)
 
 | N° | Étape | Critère de vérification |
 | --- | --- | --- |
@@ -68,7 +161,7 @@ Les points 4 à 8 de la liste précédente sont jouables. Les mesures sur plusie
 | 9 | Étalonner le rendu sur trois cartes physiques | Rejouer foule et travelling à résolution identique en Léger et Haute. Mesurer la mémoire vidéo, la régularité et les temps GPU valides. |
 | 10 | Qualifier le serveur sur Internet | Deux hôtes indépendants, 45 minutes à chacun des paliers 16, 32, 64 et 100 avec panne, reconnexion et vérification de chaque règlement. |
 
-[Résultats de la 0.16](MASSILIA.md) · [Bible](GAME_BIBLE.md) · [Terre](TERRE.md) · [Mesures](RENDU.md)
+[Résultats de la 0.16](MASSILIA.md) · [Guide](GUIDE_PARCOURS.md) · [Terre](TERRE.md) · [Mesures](RENDU.md)
 
 ## Objectifs initiaux de la 0.16
 
@@ -87,7 +180,7 @@ Les chantiers 4, 9 et 10 ont progressé sans remplir toutes les conditions maté
 | 9 | Étalonner les profils graphiques sur trois machines | Mesurer les images du même rassemblement, puis un parcours mobile hors charge. Publier la mémoire, les temps GPU disponibles, la stabilité et les écarts de qualité. |
 | 10 | Organiser l’endurance distante | Deux hôtes indépendants, 16, 32, 64 et 100 connexions pendant 45 minutes réelles par palier. Inclure une panne et vérifier tous les règlements. |
 
-[Résultats de la 0.15](MASSILIA.md) · [Bible](GAME_BIBLE.md) · [Rendu et mesures](RENDU.md)
+[Résultats de la 0.15](MASSILIA.md) · [Guide](GUIDE_PARCOURS.md) · [Rendu et mesures](RENDU.md)
 
 ## Objectifs initiaux de la 0.15
 
@@ -151,7 +244,7 @@ La [bible](GAME_BIBLE.md) sépare les fonctionnalités accessibles des travaux e
 | 2. Relief de Monaco | Introduire altitudes documentées, escaliers, murs de soutènement et tunnels. | Refaire les trois trajets de référence et inspecter dix points de contrôle géographiques. |
 | 3. New York en équipe | Ouvrir les intérieurs d’un dispensaire, d’un immeuble et d’une station. | Extraire à quatre par une rue ou le sous-sol, avec deux replis praticables en cas d’alarme. |
 | 4. Tokyo nocturne | Construire une première expédition Neon Graveyard autour d’une gare en panne. | Lisibilité des repères sans radar, deux trajets de durée différente et retour possible après la panne. |
-| 5. Capture des gestes | Enregistrer et adapter des clips de recharge et de brancard sous licence exploitable. | Vérifier les contacts des doigts, les magasins et les poignées sur les 24 armes et à deux porteurs. |
+| 5. Capture des gestes | Enregistrer et adapter des clips de recharge et de brancard sous licence exploitable. | Vérifier les contacts des doigts, les magasins et les poignées sur les 36 armes et à deux porteurs. |
 | 6. Le deuxième pilote | Poursuivre la piste du vol fantôme dans le métro du Fort. | Deux conclusions sauvegardées, avec dialogue et conséquence visible au refuge. |
 | 7. Pactes de sortie | Proposer une trêve révocable et afficher les embarqués pendant le départ de la vedette. | Accord explicite des deux camps, échéance lisible, aucun changement de reçu après la sortie. |
 | 8. Hordes régionales | Étendre les objectifs et la crue aux secteurs hors champ. | Une heure d’alternance surface, galerie et étage avec deux coupures, sans doublons de corps ni dégâts invisibles. |
@@ -169,7 +262,7 @@ Les parcours de vol, huit toits, le stand et les plans, le brancard d’Aster, l
 | 1. Sortie de cabine | Relier la première personne, la rampe et la chute par une animation continue de franchissement. | Aucun raccord brusque, obstacle traversé ou mouvement forcé en mode confort sur les trois vols. |
 | 2. Couverture nuageuse | Simuler des bancs à plusieurs altitudes et des trouées donnant sur le relief. | Port, Alpes et Paris restent reconnaissables depuis les deux côtés de la cabine. Mesurer le coût par niveau de qualité. |
 | 3. Atterrissage | Proposer des toits accessibles et modéliser la dérive au vent près des façades. | Cinq toits avec sortie praticable et sans correction de position visible. |
-| 4. Animations | Capturer le rechargement, les changements d’appui et le portage. | Vérifier les mains sur les neuf emplacements et les profils de crosse des huit familles. |
+| 4. Animations | Capturer le rechargement, les changements d’appui et le portage. | Vérifier les mains sur les neuf emplacements et les profils de crosse des douze familles. |
 | 5. Armurerie | Ajouter des configurations nommées et une cible de contrôle du groupement au stand. | Retrouver trois configurations par arme après reconnexion avec leur nom et leurs réglages. |
 | 6. Secours | Relier l’escorte d’Aster au véhicule sanitaire et au brancard en équipe. | Transférer le même patient du lit aux urgences, même après relève, sans prime en double. |
 | 7. Extraction disputée | Déployer deux équipes sur deux avions et limiter les places de la dernière vedette. | Un reçu unique par participant, y compris si un équipier se déconnecte au départ. |

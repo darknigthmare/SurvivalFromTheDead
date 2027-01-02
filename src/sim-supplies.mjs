@@ -55,7 +55,8 @@ export function scavenge(g, rival) {
     range = 10
   const free = rival.bag.capacity - weight(rival.bag)
   for (const crate of g.crates) {
-    if(crate.bearer!=null)continue
+    // Les caches des pistes sont scellées : seul le récepteur du joueur les ouvre.
+    if (crate.bearer != null || crate.trail) continue
     const d = distance(rival, crate)
     if (d >= range || !clear(rival, crate, 0, 0, rival.radius, g)) continue
     if (!crate.cash && !Object.keys(crate.bag.items).some((id) => catalog[id].mass <= free + 1e-9)) continue
@@ -96,7 +97,23 @@ export function treatPlayer(g, input, dt) {
   if (!input) return applyTreatment(g)
   const p = g.player
   if (!input.heal && !input.tablet && !p.treatment) return
-  treatmentStep(g, input, dt, p.medkits || g.raid.bag.items.medkit, (side) => applyTreatment(g, side))
+  treatmentStep(g, input, dt, p.medkits || g.raid.bag.items.medkit || softCare(p, g.raid.bag), (side) => applyTreatment(g, side))
+}
+// Un bandage couvre une plaie ou un bras. Une fracture demande une trousse.
+const softCare = (p, bag) => bag.items.bandage && !(p.trauma?.fracture && !p.trauma.bleed && !p.trauma.arm)
+// Garder les trousses pour ce qu'elles seules soignent : NEX-13 et le pire.
+const wrapFirst = (p, bag) =>
+  softCare(p, bag) &&
+  ((!p.medkits && !bag.items.medkit) || (!p.infection && (p.hp >= 60 || p.trauma?.bleed > 0) && !p.trauma?.fracture))
+function wrap(g, side) {
+  const p = g.player
+  consume(g.raid.bag, 'bandage')
+  if (side) dressWound(p, side)
+  else if (p.trauma) p.trauma.bleed = p.trauma.bleedSide = p.trauma.bruise = 0
+  p.hp = Math.min(100, p.hp + 20)
+  if (side == null && p.trauma)
+    p.trauma.procedure = { phase: g.phase, kind: 'patch', at: g.time, duration: 1.45, side: p.impact?.side || -1 }
+  g.events.push({ type: 'heal', completed: side != null, text: p.infection ? 'Bandage posé · Infection à traiter' : 'Bandage posé' })
 }
 function applyTreatment(g, side) {
   const p = g.player
@@ -113,6 +130,7 @@ function applyTreatment(g, side) {
     g.events.push({ type: 'heal', text: 'Ambulance · Soins complets · ' + clinic.kits + ' restants' })
     return
   }
+  if (wrapFirst(p, g.raid.bag)) return wrap(g, side)
   if (p.medkits) --p.medkits
   else if (!consume(g.raid.bag, 'medkit')) {
     g.events.push({ type: 'message', text: 'Aucun soin disponible' })

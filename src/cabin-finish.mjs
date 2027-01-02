@@ -1,5 +1,6 @@
 import { surfaceChannels } from './surface-channels.mjs'
 import * as T from 'three'
+import { bevelled, detail } from './smoothing.mjs'
 import { randomSource } from './world-art.mjs'
 
 // Weathering reads pixel data back into JS. Keep these small working
@@ -235,6 +236,7 @@ export function finishMetal(group, maps) {
         material.bumpScale = deck ? 0.009 : 0.004
         material.specularMap = old.map
       }
+      if (detail.fine) bevelled(material)
       replacements.set(old, material)
     }
     mesh.material = replacements.get(old)

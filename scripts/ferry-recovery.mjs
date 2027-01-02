@@ -225,7 +225,7 @@ async function untilRole(backup, role) {
     const res = await fetch(backup + '/sante', { redirect: 'error', signal: AbortSignal.timeout(3500) })
     const status = res.ok && (await res.json())
     if (
-      ['0.14', '0.15', '0.16', '0.17', '0.18', '0.19'].includes(status.version) &&
+      ['0.14', '0.15', '0.16', '0.17', '0.18', '0.19', '0.20', '0.21', '0.22', '0.23', '0.24'].includes(status.version) &&
       status.ready &&
       status.ledger &&
       status.role === role
@@ -242,7 +242,7 @@ export async function checkFerryPair(origin, backup, status) {
     backup === origin ||
     !status.paired ||
     !status.ledger ||
-    !['0.14', '0.15', '0.16', '0.17', '0.18', '0.19'].includes(status.version)
+    !['0.14', '0.15', '0.16', '0.17', '0.18', '0.19', '0.20', '0.21', '0.22', '0.23', '0.24'].includes(status.version)
   )
     throw Error('Deux origines HTTPS jumelées avec registre partagé sont nécessaires.')
   await untilRole(backup, 'standby')

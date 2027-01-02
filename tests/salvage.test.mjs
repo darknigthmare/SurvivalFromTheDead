@@ -39,7 +39,7 @@ test('Fouille · dépôt, reste, antidote et règlement unique de la sortie', ()
   order.counts[3] = -1
   step(g, { salvage: order }, 1 / 60)
   assert.deepEqual(bag.items, { medkit: 1 })
-  assert.deepEqual(c.bag.items, { medkit: 1, food: 2 })
+  assert.deepEqual(c.bag.items, { medkit: 1, food: 2, bandage: 2, alcohol: 1 })
   assert.equal(g.player.loot, 0)
   assert.equal(c.rev, 1)
   assert.equal(salvage(g, order), false)
@@ -52,7 +52,7 @@ test('Fouille · dépôt, reste, antidote et règlement unique de la sortie', ()
   assert.equal(g.player.trauma.doses, doses + 1)
   assert.ok(!g.crates.includes(c))
   const stash = settleRaid(g.raid, newStash(), 'extracted')
-  assert.deepEqual(stash.items, { medkit: 2, food: 2 })
+  assert.deepEqual(stash.items, { medkit: 2, food: 2, bandage: 2, alcohol: 1 })
   assert.equal(settleRaid(g.raid, stash, 'extracted'), null)
   const store = new Map()
   saveStash({ setItem: (k, v) => store.set(k, v) }, stash)
@@ -67,7 +67,7 @@ test('Fouille · les deux capacités sont vérifiées avant d’engager les piè
   assert.equal(c.cash, 25)
   assert.ok(Math.abs(weight(bag) - 15) < 1e-8)
   order.counts[5] = -3
-  c.bag.capacity = 1.6
+  c.bag.capacity = 2.2
   assert.equal(salvage(g, order), false)
   assert.equal(c.cash, 25)
   order.counts[5] = -2

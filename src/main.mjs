@@ -10,10 +10,12 @@ import './panel.css'
 import './flight.css'
 import { arsenal, browseFamily, workshop, modAction, inspectWeapon, planPanel } from './workshop.mjs'
 import { changePlan } from './weapon-plans.mjs'
+import { blades, issueBlade } from './blade-catalog.mjs'
+import { grenades, issued, readGrenade } from './throwable-catalog.mjs'
 import { equipRange } from './range-trial.mjs'
 import { startDrill, leaveDrill, isExercise } from './dodge.mjs'
 import { drillInfo, drillResult } from './dodge-ui.mjs'
-import { selectGun } from './armory.mjs'
+import { issueGun } from './armory.mjs'
 import { flights } from './flight-layout.mjs'
 import { altitudes, rescueHeight } from './deployment.mjs'
 import { flightResult } from './flight-panel.mjs'
@@ -85,6 +87,9 @@ const labels = {
   aid: 'Comprimer la plaie d’un allié',
   reload: 'Recharger',
   melee: 'Corps à corps',
+  grenade: 'Lancer l’engin',
+  swap: 'Changer d’arme',
+  flare: 'Fusée éclairante',
   map: 'Carte',
   view: 'Changer de vue',
   bag: 'Sac à dos',
@@ -311,7 +316,7 @@ const pages = {
     ${button('channels', icon('Users') + ' Réseau d’urgence · ' + p.reports + ' / 7')}
     ${button('archives', icon('Radio') + ' Archives NEX-13 · ' + Math.min(reports.length, p.archives) + ' / ' + reports.length)}
     ${['hardcore', 'zero', 'infected', 'coop'].includes(p.mode) ? '<p>Dans ce mode, le lot et les renforts achetés restent au refuge.</p>' : ''}
-    <h3>Équipement de départ</h3><p>${weapons[p.weapon].name} · ${loadout(p).armor} d’armure · ${loadout(p).medkits} soins</p>
+    <h3>Équipement de départ</h3><p>${weapons[p.weapon].name} · ${loadout(p).armor} d’armure · ${loadout(p).medkits} soins · ${blades[p.blade].name}${issued(p.mode) ? ' · ' + grenades[p.grenade].name + ' × ' + issued(p.mode) : ''}</p>
     ${Object.entries(upgrades)
       .map(
         ([id, [name, desc, cost]]) =>
@@ -422,6 +427,11 @@ const pages = {
         'Biohazard',
         'Survivre à la horde',
         'En visée, le FA-47 perce les vitres, le bois léger et les rideaux métalliques. Les tirs attirent les infectés. Deux pièces du sac permettent de lancer un leurre sonore. Pendant six secondes, les infectés proches se détournent, sauf ceux déjà au contact.',
+      ],
+      [
+        'Bomb',
+        'Armes blanches et grenades',
+        'L’armurerie propose neuf armes de contact et cinq engins. Un couteau reste discret et frappe fort dans le dos. Une masse repousse et s’entend. La fumée coupe le regard des infectés sans les blesser. Les éclats d’une grenade s’arrêtent aux murs et vous touchent aussi. Certaines caisses de munitions rendent un engin.',
       ],
       [
         'Hammer',
@@ -954,6 +964,8 @@ function action(value) {
         mods: p.mods,
         code,
         weapon: p.weapon,
+        blade: p.blade,
+        grenade: p.grenade,
         key: locked || undefined,
         vote: $('#postVote')?.value,
         voice: !!$('#teamVoice')?.checked,
@@ -1062,8 +1074,18 @@ function action(value) {
       browseFamily(v)
       open('arsenal')
       break
+    case 'blade':
+      p.blade = issueBlade(v)
+      save()
+      open('arsenal')
+      break
+    case 'throw':
+      p.grenade = readGrenade(v)
+      save()
+      open('arsenal')
+      break
     case 'gun':
-      p.weapon = selectGun(v)
+      p.weapon = issueGun(v)
       save()
       open('arsenal')
       break

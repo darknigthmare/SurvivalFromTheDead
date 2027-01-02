@@ -1,6 +1,8 @@
 import { validWard } from '../src/aster-record.mjs'
+import { validTrails } from '../src/port-routes.mjs'
 import { validCouriers } from '../src/manhattan-couriers.mjs'
 import { restoreMonaco } from '../src/monaco-team.mjs'
+import { unpark } from '../src/earth-parking.mjs'
 import { restoreDispatch } from '../src/dispatch.mjs'
 import { validCrossing } from '../src/crossing-team.mjs'
 import { validateTokyo, restoreTokyo } from '../src/tokyo-team.mjs'
@@ -26,6 +28,8 @@ import { join } from 'node:path'
 import { fieldHooks } from '../src/vehicles.mjs'
 import { vehicleFor } from '../src/vehicle-seats.mjs'
 import { navigator } from '../src/sim-space.mjs'
+import { restoreGear, restoreThrows } from '../src/throwables.mjs'
+import { restoreLoose } from '../src/loose.mjs'
 import { weapons } from '../src/simulation.mjs'
 import { restoreMetroSpace } from '../src/metro.mjs'
 import { newBase, production } from '../src/outpost.mjs'
@@ -97,6 +101,7 @@ export function decode(text) {
     !validWard(g) ||
     !validCrossing(g) ||
     !validCouriers(g) ||
+    !validTrails(g) ||
     !restoreDispatch(g) ||
     !g.squad.every(
       (p, i) =>
@@ -107,7 +112,12 @@ export function decode(text) {
     )
   )
     throw Error('Relais de partie invalide')
-  for (const p of g.squad) p.disconnected = false
+  for (const p of g.squad) {
+    p.disconnected = false
+    restoreGear(p)
+  }
+  restoreThrows(g)
+  restoreLoose(g)
   g.player = g.squad.find((p) => !p.left && p.hp > 0)
   if (!g.player) throw Error('Partie terminée')
   g.raid = g.player.raid
@@ -120,6 +130,7 @@ export function decode(text) {
   restoreParis(g)
   restoreManhattan(g)
   restoreMonaco(g)
+  if (g.phase === 'earth' && (!g.manhattan || g.manhattan.room === 'street')) unpark(g)
   restoreTokyo(g)
   g.navigate = navigator(g)
   const metro = g.metro ?? g.subway

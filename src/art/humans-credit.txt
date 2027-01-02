@@ -1,0 +1,8 @@
+MakeHuman, maillage de base, formes, squelette, peaux, yeux, dents, cheveux,
+vêtements et chaussures · CC0 1.0 (septembre 2020)
+Data Collection AB, Joel Palmius, Jonas Hauquier · http://www.makehumancommunity.org
+https://creativecommons.org/publicdomain/zero/1.0/
+Lus dans le paquet npm ara3d-data 1.4.0, dossier assets, licence CC0-1.0.
+Seuls ces maillages et textures sont utilisés, sans capture de mouvement.
+Modifications : scripts/bake-humans.mjs forme, habille, recale et simplifie les
+corps ; scripts/humans-atlas.py retire les logos, imprime les plis et l'usure.

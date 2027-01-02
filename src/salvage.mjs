@@ -1,9 +1,13 @@
+import { restock } from './throwables.mjs'
+import { trailOpened } from './port-routes.mjs'
+import { divideReward } from './operations.mjs'
 import { action, actionOrder } from './field-actions.mjs'
 import { catalog, weight } from './scavenger-inventory.mjs'
 import { describe } from './scavenger-raid.mjs'
 import { collect, equip } from './sim-supplies.mjs'
 import { clear, distance } from './sim-space.mjs'
 import { loot } from './match.mjs'
+import { cashPiece } from './loose.mjs'
 
 const ids = Object.keys(catalog)
 export const caseNames = {
@@ -19,6 +23,12 @@ export const itemNames = {
   parts: 'Pièces',
   armor: 'Plaque',
   medkit: 'Trousse',
+  bandage: 'Bandage',
+  cloth: 'Tissu',
+  tape: 'Ruban adhésif',
+  wood: 'Bois',
+  alcohol: 'Alcool à brûler',
+  flare: 'Fusée éclairante',
 }
 export const kg = (n) => n.toLocaleString('fr-FR', { maximumFractionDigits: 2 }) + ' kg'
 export const nameOf = (c) =>
@@ -108,12 +118,14 @@ export function readSelection(input) {
     !Number.isSafeInteger(input.rev) ||
     input.rev < 0 ||
     !Array.isArray(input.counts) ||
-    input.counts.length !== ids.length ||
-    !ids.every((_, i) => Number.isSafeInteger(input.counts[i]) && Math.abs(input.counts[i]) <= 5000)
+    // Un client plus ancien ne connaît que les six premiers objets.
+    input.counts.length < 6 ||
+    input.counts.length > ids.length ||
+    !input.counts.every((n) => Number.isSafeInteger(n) && Math.abs(n) <= 5000)
   )
     return
   if (!input.counts.some(Boolean) && input.cash !== true) return
-  return { id: input.id, rev: input.rev, cash: input.cash === true, counts: [...input.counts] }
+  return { id: input.id, rev: input.rev, cash: input.cash === true, counts: ids.map((_, i) => input.counts[i] ?? 0) }
 }
 // Positive counts move into the backpack. Negative counts move back into the
 // physical case. Evaluate both final capacities before committing either side.
@@ -151,11 +163,24 @@ function earned(g, c, cash, taken, given = {}) {
       p.trauma.tablets = (p.trauma.tablets ?? 0) + 1
       rewards.push('1 antidote et 1 comprimé')
     }
-    p.loot += cash
-    if (g.phase !== 'plane') loot(g.match, 'local', cash)
-    rewards.push('+' + cash + ' CR')
+    // Les crédits d'une cache de piste vont à parts égales à l'équipe présente,
+    // une seule fois : la caisse ne les contient déjà plus.
+    if (c.trail && g.squad) {
+      divideReward(g, cash)
+      rewards.push(cash + ' CR partagés')
+    } else {
+      p.loot += cash
+      if (g.phase !== 'plane') loot(g.match, 'local', cash)
+      rewards.push('+' + cash + ' CR')
+    }
   }
   if (Object.keys(taken).length) rewards.push(describe({ items: taken }))
+  // Déposer un objet ne suffit pas : il faut prendre quelque chose.
+  if (c.trail && rewards.length) trailOpened(g, c)
+  const extra = restock(g, p, c)
+  if (extra) rewards.push(extra)
+  const piece = cashPiece(g, p, c)
+  if (piece) rewards.push(piece)
   if (Object.keys(given).length) rewards.push('Déposé · ' + describe({ items: given }))
   equip(p, g.raid.bag)
   if (!rewards.length) {

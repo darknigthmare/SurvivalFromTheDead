@@ -200,7 +200,7 @@ export function atmosphere(parent, night, random, economy = false) {
   sky.name = economy ? 'Panorama' : 'Cumulus maritimes'
   water.name = economy ? 'Eau calme' : 'Houle côtière'
   parent.add(sky, water, mist)
-  return (time, inCabin, rain, flash, path, viewHeight = 0, boat, motion = true) => {
+  return (time, inCabin, rain, flash, path, viewHeight = 0, boat, motion = true, cellar = false) => {
     uniforms.flightShift.value.set(path?.x ?? 0, path?.y ?? 0, path?.z ?? 0)
     uniforms.surge.value = boat ? Math.min(1, Math.abs(boat.speed) / 8) : 0
     if (boat) uniforms.vessel.value.set(boat.x, boat.z, -Math.sin(boat.yaw), -Math.cos(boat.yaw))
@@ -210,7 +210,8 @@ export function atmosphere(parent, night, random, economy = false) {
     uniforms.t.value = motion ? time : 0
     uniforms.storm.value = rain
     uniforms.flash.value = flash
-    water.visible = !path || !['paris', 'alps'].includes(path.op)
+    // Les caves passent sous le niveau de la mer sans prendre l'eau.
+    water.visible = !cellar && (!path || !['paris', 'alps'].includes(path.op))
     water.position.y = path ? -path.y - 2 : -2
   }
 }

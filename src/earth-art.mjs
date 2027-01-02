@@ -64,7 +64,7 @@ function block(parent, b, textures, key, economy, map, city, lighting, posts) {
       for (const s of [-1, 1]) {
         const side = s * (w / 2 + 0.1)
         if (len > 5)
-          b.box(a - (side * dz) / len, 0.052, c + (side * dx) / len, len - 0.45, 0.098, 0.23, 0xbaafa2, yaw)
+          b.box(a - (side * dz) / len, 0.066, c + (side * dx) / len, len - 0.45, 0.13, 0.23, 0xbaafa2, yaw)
       }
       if (len > 5) {
         for (let d = 2; d < len - 2; d += 7)

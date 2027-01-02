@@ -15,6 +15,15 @@ export function aimAt(source, target) {
   return Math.atan2(source.x - target.x, source.z - target.z)
 }
 
+// Les rivaux s'usent lentement entre eux et face aux infectés. Sans cela, un
+// joueur immobile gagnait la partie en une minute. Ses propres tirs comptent plein.
+export const RIVAL_GRIT = 0.12
+export const worn = (g, target, amount) =>
+  g.tension && ['classic', 'hardcore'].includes(g.mode) && target.kind === 'rival' ? Math.max(1, Math.round(amount * RIVAL_GRIT)) : amount
+// Balle d'un rival : un survivant garde le temps de réagir.
+export const rivalDamage = (g, target, amount) =>
+  target === g.player || g.squad?.includes(target) ? 9 : worn(g, target, amount)
+
 export function wound(g, source, target, amount, headshot = false, impact) {
   const p = g.player
   if (target.hp <= 0) return strikeRemains(g, source, target, amount, impact)

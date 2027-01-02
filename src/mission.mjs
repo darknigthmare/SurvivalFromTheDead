@@ -1,3 +1,4 @@
+import { allotment } from './weapon-catalog.mjs'
 import { patrolAction, patrolTick } from './relay-aftermath.mjs'
 import { soak } from './microclimate.mjs'
 import { connected, switchable } from './outer-port.mjs'
@@ -39,7 +40,7 @@ export function initMission(g, archive) {
   if (g.mode === 'hardcore') {
     g.player.armor = 0
     g.player.medkits = 1
-    g.player.reserve = g.player.ammo
+    g.player.reserve = allotment(g.weapon, 0.4) - g.player.ammo
   }
   g.mission = {
     chapter: Number.isSafeInteger(archive) && archive >= 0 ? archive % reports.length : 0,

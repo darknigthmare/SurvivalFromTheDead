@@ -182,11 +182,25 @@ function shops(random) {
         }
         for (let j = 0; j < 3; j++) {
           c.save()
-          c.translate(75 + j * 150, 215 + random() * 94)
-          c.rotate((random() - 0.5) * 0.49)
-          rect('#c8bfaa', -36, -48, 72, 96)
-          rect('#873628', -31, -43, 62, 20)
-          for (let m = 0; m < 8; m++) rect('#41342f', -27, -17 + 6 * m, 37 + random() * 18, 3)
+          // Affiches au format A0 : la case couvre 93 px/m en large, 134 en haut.
+          c.translate(75 + j * 150, 236 + random() * 26)
+          c.rotate((random() - 0.5) * 0.05)
+          c.scale(0.69, 1)
+          const [ground, band, title, line] = [
+            ['#d8cfb8', '#873628', 'AVIS', 'GARE FERMÉE'],
+            ['#1f4257', '#d9a441', 'BAL', 'PLACE DU QUAI'],
+            ['#cfc8ae', '#2f5a4a', 'MARCHÉ', 'SAMEDI MATIN'],
+          ][(j + n) % 3]
+          rect('#17171766', -54, -76, 113, 159)
+          rect(ground, -57, -80, 113, 159)
+          rect(band, -50, -73, 99, 42)
+          c.fillStyle = '#f3ead2'
+          c.font = '900 27px sans-serif'
+          c.fillText(title, 0, -42, 92)
+          c.fillStyle = (j + n) % 3 === 1 ? '#f0dfb8' : '#33291f'
+          c.font = '700 14px sans-serif'
+          c.fillText(line, 0, -13, 98)
+          for (let m = 0; m < 8; m++) rect((j + n) % 3 === 1 ? '#c7b98a' : '#5a4c42', -48, 4 + 8 * m, 54 + random() * 40, 2)
           c.restore()
         }
       }

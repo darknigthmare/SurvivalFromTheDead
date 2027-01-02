@@ -13,7 +13,7 @@ const run = (g, n, input = {}) => {
   for (let i = 0; i < n; ++i) visitStep(g, input, dt)
 }
 
-test('Atelier · 72 configurations nommées retrouvent les pièces de leur arme, sans écrasement croisé', () => {
+test('Atelier · 108 configurations nommées retrouvent les pièces de leur arme, sans écrasement croisé', () => {
   const values = new Map()
   const storage = {
     getItem: (id) => values.get(id),
@@ -32,7 +32,7 @@ test('Atelier · 72 configurations nommées retrouvent les pièces de leur arme,
     assert.equal(p.plans[id][0].code, standard)
     assert.equal(p.plans[id][0].name, 'Sans accessoires')
   }
-  assert.equal(Object.keys(p.plans).length, 24)
+  assert.equal(Object.keys(p.plans).length, 36)
   assert.ok(store.save())
   const fresh = openStorage(storage).profile
   assert.deepEqual(fresh.plans, p.plans)

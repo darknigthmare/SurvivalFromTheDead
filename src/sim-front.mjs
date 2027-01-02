@@ -4,6 +4,7 @@ import { random, spawn } from './sim-actors.mjs'
 import { infected, waveKind } from './infected.mjs'
 import { floodAt } from './hazards.mjs'
 import { audible, concealment } from './survival.mjs'
+import { calm } from './tension.mjs'
 
 // Les renforts ordinaires traversent le port depuis six rues d'accès.
 // Les groupes contiennent une réserve, jamais une source de dégâts.
@@ -226,6 +227,8 @@ export function advanceFront(g) {
     front.converging = true
     g.events.push({ type: 'radio', text: 'Les colonnes convergent · Surveillez les flancs' })
   }
+  // Une demande en attente ne doit pas rompre l'accalmie annoncée.
+  if (calm(g)) front.requested = 0
   const cap = front.converging ? 2 : 1
   let n = 0
   for (let i = 0; i < groups.length && n < cap && front.requested && g.actors.length < g.actorBudget; i++) {

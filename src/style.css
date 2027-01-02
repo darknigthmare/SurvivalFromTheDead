@@ -663,6 +663,9 @@ footer svg {
     [data-control='bag'],
     [data-control='view'],
     [data-control='melee'],
+    [data-control='grenade'],
+    [data-control='swap'],
+    [data-control='flare'],
     [data-control='heal']
   ) {
   display: none;

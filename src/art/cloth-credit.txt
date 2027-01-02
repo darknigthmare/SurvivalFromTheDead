@@ -2,8 +2,8 @@ Fabric Pattern 07 · Poly Haven · CC0 1.0
 https://polyhaven.com/a/fabric_pattern_07
 https://polyhaven.com/license
 https://creativecommons.org/publicdomain/zero/1.0/
-Normal OpenGL + ARM, 1K, fichiers JPEG intacts. Couleurs et géométrie propres au jeu.
-Source des deux cartes
+Normal OpenGL + ARM, 1K, réencodées en WebP (qualité 90 et 86). Couleurs et géométrie propres au jeu.
+Source des deux cartes, avec les empreintes des JPEG d’origine
 https://github.com/godotengine/godot-demo-projects/tree/64e8cd6dd1495acf1dfa1461d632b9b18abeab0e/3d/soft_body_physics/textures/polyhaven
 fabric_pattern_07_arm_1k.jpg   57520f1383a41ea9d69a3f9c1d2a2b0cdc6ba85c579935c44a1281845ec11030
 fabric_pattern_07_nor_gl_1k.jpg   f6955bbdead9f023f2357f6f8808ed49627d10882cd2a3cb6b5a5ace155abc45

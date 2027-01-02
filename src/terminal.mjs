@@ -1,3 +1,5 @@
+import { grenades, readGrenade } from './throwable-catalog.mjs'
+import { readWager } from './wager.mjs'
 import { ease } from './cabin-join.mjs'
 import { hearingText } from './cabin-acoustics.mjs'
 import { rescueHeight } from './deployment.mjs'
@@ -266,13 +268,15 @@ function print(c, g, s, hud, f, large) {
     : g.phase === 'refuge'
       ? f.weapon + '  ' + p.ammo + ' / ∞'
       : p.ammo + ' / ' + p.reserve
+  // Engin emporté et nombre restant, à la suite de l'arme.
+  const pocket = p.grenades > 0 && g.phase !== 'refuge' ? '   ' + grenades[readGrenade(p.grenade)].short + ' ' + p.grenades : ''
   const first = driving
     ? 'ESS.  ' + Math.ceil(driving.fuel) + '%   /   COQUE  ' + Math.ceil(driving.hp) + '%'
     : g.decoy
-      ? 'LEURRE   ' + Math.ceil(g.decoy.until - g.time) + ' s'
+      ? (g.decoy.flare ? 'FUSÉE   ' : 'LEURRE   ') + Math.ceil(g.decoy.until - g.time) + ' s'
       : g.phase === 'plane'
         ? f.radio?.split('   ')[0]
-        : f.radio || f.weapon.toUpperCase()
+        : f.radio || f.weapon.toUpperCase() + pocket
   const voice = g.tx || (g.rx?.until > performance.now() && g.rx.text)
   const message = hud.messages.find((m) => m.until > g.time)
   const clock = g.phase === 'plane' ? f.radio?.split('   ')[1] : ''
@@ -322,6 +326,7 @@ function print(c, g, s, hud, f, large) {
     f.alert ? amber : ice,
     quiet ? 139 : 238,
   )
+  const wager = readWager(g)
   const status =
     f.urgent ||
     f.action ||
@@ -335,13 +340,11 @@ function print(c, g, s, hud, f, large) {
         : g.phase === 'plane' && g.flight
           ? 'Évacués ' + g.flight.saved + ' / 4    ·    ' + g.flight.altitude + ' m'
           : (g.mates
-              ? 'ESCOUADE   /   ' + (g.mates.length + 1)
+              ? 'ESCOUADE   /   ' + (g.mates.length + 1) + (wager ? '   /   ' + wager.text : '')
               : g.phase === 'refuge'
                 ? 'SIRÈNE   /   04'
-                : (p.kills ?? 0) + ' ÉLIM.    /    ' + (p.loot ?? 0) + ' CR') +
-            '     ' +
-            f.key('inspect') +
-            'Terminal')
+                : (wager?.text ?? (p.kills ?? 0) + ' ÉLIM.    /    ' + (p.loot ?? 0) + ' CR')) +
+            (wager && g.phaseTime > 20 ? '' : '     ' + f.key('inspect') + 'Terminal'))
   c.fillStyle = signal ? amber : '#1b3534'
   c.fillRect(0, 114, 332, 26)
   label(c, status, 166, 127, signal ? 19 : 15, signal ? '#151810' : green, 318, 'center')

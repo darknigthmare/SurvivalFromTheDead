@@ -8,6 +8,7 @@ import { interior, luggage } from './vehicle-interior.mjs'
 import { vehicleEffects } from './vehicle-effects.mjs'
 import { vehiclePose } from './vehicle-smoothing.mjs'
 import { clear, clamp, distance } from './sim-space.mjs'
+import { forgeMaterial, maker, shape } from './forge-stock.mjs'
 
 const source = new URL('./art/fleet.glb', import.meta.url).href
 let cache, loading
@@ -166,10 +167,44 @@ export function instantiateVehicle(v, economy, source = cache) {
   return root
 }
 
+// Véhicule du catalogue une fois touché : même forme, mais bosselée, noircie,
+// vitres brisées et affaissée sur ses pneus crevés.
+export function forgedCasualty(v, economy) {
+  const root = new T.Group()
+  const material = forgeMaterial(economy, true)
+  const { key, make } = maker('vehicle', v.model)
+  const shell = new T.Mesh(shape(key, make, !economy), material)
+  shell.receiveShadow = true
+  root.add(shell, shadow(v.radius * 3, v.length * 1.3))
+  const effects = vehicleEffects(root, v, economy)
+  const { scorch, panes, hit, paint } = material.userData
+  paint.value.setHex(v.tint)
+  root.userData.dispose = () => {
+    effects.dispose()
+    material.dispose()
+  }
+  root.userData.update = (g, settings, camera) => {
+    root.position.set(v.x, v.y + 0.02, v.z)
+    root.rotation.set(Math.atan(v.slope), v.yaw, Math.atan(v.bank), 'YXZ')
+    const flat = (i) => 1 - v.wheels[i] / 100
+    const age = v.contact ? g.time - v.contact.at : 1
+    const bounce =
+      settings.motion !== false && age <= 0.38 ? Math.sin(31 * age) * Math.exp(-age * 10) * 0.03 : 0
+    shell.position.y = (-0.1 * (flat(0) + flat(1) + flat(2) + flat(3))) / 4
+    shell.rotation.x = bounce + ((flat(2) + flat(3) - flat(0) - flat(1)) * 0.1) / v.length
+    shell.rotation.z = ((flat(0) + flat(2) - flat(1) - flat(3)) * 0.05) / v.radius
+    scorch.value.set(v.wreck ? 1 : 0, 1 - v.engine / 100, 1 - v.tank / 100, v.length / 2)
+    panes.value = v.panes || 0
+    if (v.contact) hit.value.set(v.contact.x, v.contact.y, v.contact.z, Math.min(1, 0.34 + (100 - v.hp) * 0.016))
+    effects.update(g, settings, camera)
+  }
+  return root
+}
+
 export function renderFleet(client, g, active) {
   if (cache && g.phase === 'earth') {
     if (g.manhattan && g.manhattan.room !== 'street') return
-    renderParking(client, g, active, cache)
+    renderParking(client, g, active)
     if (!g.earth?.damage) return
     for (const v of Object.values(g.earth.damage)) {
       if (distance(g.player, v) > (client.economy ? 83 : 135)) continue
@@ -179,7 +214,11 @@ export function renderFleet(client, g, active) {
       let obj = client.models.get(anchor)
       if (!obj) {
         const copy = { ...v }
-        obj = instantiateVehicle(copy, client.economy)
+        // Les vieilles sauvegardes ignorent le modèle : l'ancre le connaît.
+        for (const k of ['model', 'tint', 'l', 'w', 'h', 'fit']) copy[k] = anchor[k]
+        copy.length = anchor.l * 2
+        copy.radius = anchor.w
+        obj = forgedCasualty(copy, client.economy)
         obj.userData.parked = copy
         client.scene.add(obj)
         client.models.set(anchor, obj)

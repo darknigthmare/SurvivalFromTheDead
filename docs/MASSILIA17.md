@@ -11,7 +11,7 @@
 
 ## Les quarante axes
 
-Chaque ligne décrit ce qui est disponible dans la version. Les fiches associées donnent les restrictions par mode, les conditions d’essai et les écarts avec la cible de la [bible](GAME_BIBLE.md). Les contenus artistiques, les interactions et les environnements restent ceux d’un prototype.
+Chaque ligne décrit ce qui est disponible dans la version. Les fiches associées donnent les restrictions par mode, les conditions d’essai et les écarts avec la cible de la [bible](GUIDE_PARCOURS.md). Les contenus artistiques, les interactions et les environnements restent ceux d’un prototype.
 
 ### Infectés
 

@@ -1,3 +1,6 @@
+import { defaultBlade, issueBlade } from './blade-catalog.mjs'
+import { defaultGrenade, readGrenade } from './throwable-catalog.mjs'
+import { exitBonus } from './port-routes.mjs'
 import { casesOf, records } from './aster-record.mjs'
 import { knownDispatches, recordDispatches } from './earth-records.mjs'
 import { readBattle, debrief } from './relay-aftermath.mjs'
@@ -6,7 +9,7 @@ import { saveEntrances } from './yard-memory.mjs'
 import { readDodges } from './dodge-record.mjs'
 import { promote, recount } from './careers.mjs'
 import { readPlans } from './weapon-plans.mjs'
-import { readMods, selectGun } from './armory.mjs'
+import { readMods, issueGun } from './armory.mjs'
 import { channels } from './channels.mjs'
 import { lastBag, readIdentity, tracksIdentity } from './identity.mjs'
 import { readBase } from './base.mjs'
@@ -97,7 +100,7 @@ export const modes = {
   hardcore: [
     'Survie extrême',
     'Solo  ·  Hardcore',
-    'Un chargeur de réserve, un soin, aucune plaque au départ. Sans radar ni viseur central. Les renforts et le lot restent au refuge.',
+    'Un chargeur de réserve, un soin, aucune plaque au départ. Sans radar ni viseur central. Vos balles mettent un temps à arriver. Les renforts et le lot restent au refuge.',
   ],
 }
 export const contracts = [
@@ -212,6 +215,9 @@ export const initialBindings = {
   aid: 'KeyN',
   speak: 'KeyY',
   radio: 'KeyU',
+  grenade: 'Digit3',
+  swap: 'Digit2',
+  flare: 'Digit5',
 }
 const count = (n) => (Number.isSafeInteger(n) && n >= 0 ? n : 0)
 export function profile(data = {}) {
@@ -292,6 +298,8 @@ export function profile(data = {}) {
     northBank: 0,
     riverTeam: 0,
     weapon: 'rifle',
+    blade: defaultBlade,
+    grenade: defaultGrenade,
     vest: false,
     kit: false,
     claimed: [],
@@ -347,7 +355,9 @@ export function profile(data = {}) {
   p.dispatches = knownDispatches(data.dispatches)
   if (Object.hasOwn(modes, data.mode)) p.mode = data.mode
   if (['civil', 'aid'].includes(data.flight)) p.flight = data.flight
-  p.weapon = selectGun(data.weapon)
+  p.weapon = issueGun(data.weapon)
+  p.blade = issueBlade(data.blade)
+  p.grenade = readGrenade(data.grenade)
   if (Array.isArray(data.claimed)) p.claimed = data.claimed.filter(Number.isInteger)
   const s = data.settings && typeof data.settings === 'object' ? data.settings : {}
   for (const k in p.settings) {
@@ -374,6 +384,9 @@ export function profile(data = {}) {
     'leanLeft',
     'leanRight',
     'listen',
+    'grenade',
+    'swap',
+    'flare',
   ]) {
     const i = Object.keys(initialBindings).indexOf(action)
     if (!s.keys?.[action] && keys.some((v, j) => v === keys[i] && j !== i))
@@ -406,6 +419,8 @@ export function loadout(p) {
     coop = p.mode === 'coop'
   return {
     weapon: p.weapon,
+    blade: p.blade,
+    grenade: p.grenade,
     mode: p.mode,
     sector: p.sector,
     ...(p.mode === 'earth' ? { dispatches: p.dispatches, earthNight: p.settings.earthNight } : {}),
@@ -533,7 +548,7 @@ export function record(p, g) {
   p.rivals += g.player.rivalKills
   const secured = won || evac ? g.player.loot : 0
   p.loot += secured
-  const bonus = won ? 200 : evac ? 50 : 0
+  const bonus = won ? 200 : evac ? 50 + exitBonus(g) : 0
   p.credits += secured + bonus
   return { secured, bonus, recovered, archive, progress: promote(p, g) }
 }

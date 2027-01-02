@@ -33,4 +33,4 @@ node --test tests/halo18.test.mjs tests/halo.test.mjs tests/air-insertion.test.m
 SHOT_DIR=./captures node scripts/halo-smoke.mjs --software
 ```
 
-[Passage au-dessus des terrasses et commandes de vol](VOL.md) · [Bible](GAME_BIBLE.md)
+[Passage au-dessus des terrasses et commandes de vol](VOL.md) · [Bible](GUIDE_PARCOURS.md)

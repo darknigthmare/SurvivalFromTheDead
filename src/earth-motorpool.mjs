@@ -1,41 +1,51 @@
 import * as T from 'three'
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { shadow } from './models-geometry.mjs'
+import { forgeStock, stock } from './forge-stock.mjs'
+import { clearCrates } from './map-stock.mjs'
 
-// Preserve the licensed fleet's size, tyres and vertex colours. An entire
-// street uses a single submission per model. Never clone the fleet texture.
-function streetside(source) {
-  source.updateWorldMatrix(true, true)
-  const parts = []
-  source.traverse((m) => {
-    if (m.isMesh) parts.push(m.geometry.clone().applyMatrix4(m.matrixWorld))
-  })
-  const geometry = mergeGeometries(parts)
-  for (const geo of parts) geo.dispose()
-  const paint = source.material.clone()
-  paint.roughness = 0.69
-  paint.envMapIntensity = 0.84
-  paint.side = T.FrontSide
-  return { geometry, paint }
-}
+// Tout le parc de la ville et son mobilier tiennent dans un seul lot, quel
+// que soit le nombre de modèles différents.
 export const parkingPaint = [0xa39c89, 0xe7e9e9, 0x939597, 0x829bb2, 0xdfb2a1]
-const cap = 48
-export function renderParking(client, g, active, source) {
+const cap = 72
+// Ombre portée sous la caisse : un rectangle aux bords fondus, pas une tache.
+function underbody() {
+  const w = 32,
+    h = 64,
+    data = new Uint8Array(w * h * 4)
+  for (let i = 0; i < w * h; i++) {
+    const x = Math.min((i % w) + 0.5, w - 0.5 - (i % w)) / 7,
+      y = Math.min(((i / w) | 0) + 0.5, h - 0.5 - ((i / w) | 0)) / 6
+    const a = Math.min(1, x) * Math.min(1, y)
+    data.set([255, 255, 255, Math.round(255 * a * a * (3 - 2 * a))], i * 4)
+  }
+  const map = new T.DataTexture(data, w, h)
+  map.magFilter = map.minFilter = T.LinearFilter
+  map.needsUpdate = true
+  return new T.MeshBasicMaterial({ color: 0x0c0a0c, map, transparent: true, opacity: 0.78, depthWrite: false })
+}
+export function renderParking(client, g, active) {
   const lot = g.baseSpace?.parking
   if (!lot?.cars.length || g.phase !== 'earth') return
   active.add(lot)
   let root = client.models.get(lot)
   if (!root) {
-    root = parked(source)
+    root = parked(g.baseSpace, client.economy)
     client.models.set(lot, root)
     client.scene.add(root)
   }
-  root.userData.update(g, lot, client.economy)
+  root.userData.update(g, client.economy)
 }
-function parked(source) {
+export function parked(map, economy) {
+  const lot = map.parking
   const root = new T.Group()
-  root.name = 'Terre · véhicules immobilisés'
-  const own = []
+  root.name = 'Terre · véhicules immobilisés et mobilier'
+  const goods = forgeStock({ economy, shadows: false })
+  root.add(goods.root)
+  const bodies = []
+  for (const v of lot.cars) bodies.push({ v, item: stock(goods, { ...v, y: v.y + 0.02 }) })
+  for (const v of lot.heavy ?? [])
+    bodies.push({ v, item: stock(goods, { ...v, y: v.y + 0.02, yaw: v.yaw + v.turn }) })
+  const known = new Map()
+  const tidy = clearCrates()
   const batch = (geo, mat, n = cap) => {
     const mesh = new T.InstancedMesh(geo, mat, n)
     mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
@@ -44,18 +54,12 @@ function parked(source) {
     root.add(mesh)
     return mesh
   }
-  const fleet = ['car', 'truck'].map((name) => {
-    const { geometry, paint } = streetside(source.getObjectByName(name))
-    own.push(geometry, paint)
-    const group = batch(geometry, paint)
-    group.receiveShadow = true
-    return group
-  })
-  const decal = shadow(1, 1)
-  const contact = batch(decal.geometry, decal.material)
+  const plane = new T.PlaneGeometry(1, 1)
+  const soft = underbody()
+  const contact = batch(plane, soft)
+  contact.renderOrder = 1
   const plastic = new T.MeshBasicMaterial({ color: 0xffffff })
   const geo = new T.BoxGeometry(0.185, 0.068, 0.04)
-  own.push(geo, plastic)
   const lamps = batch(geo, plastic, cap * 2)
   const car = new T.Object3D()
   const helper = new T.Object3D()
@@ -68,45 +72,59 @@ function parked(source) {
     helper.matrix.premultiply(car.matrix)
     batch.setMatrixAt(batch.count++, helper.matrix)
   }
-  root.userData.update = (g, lot, economy) => {
-    for (const child of root.children) child.count = 0
-    const radius = economy ? 83 : 135
+  const near = []
+  root.userData.update = (g, economy) => {
+    // Les quartiers diffusés apportent leur mobilier en arrivant.
+    for (const [id, list] of map.dressing ?? [])
+      if (!known.has(id)) known.set(id, list.map((o) => tidy.watch(o, stock(goods, o))))
+    tidy.update(g.crates)
+    contact.count = lamps.count = 0
+    const radius = economy ? 60 : 105
     const eye = g.player
-    const visible = []
-    for (const v of lot.cars) {
-      const d = (eye.x - v.x) ** 2 + (eye.z - v.z) ** 2
-      if (d < radius * radius) visible.push({ d, v })
+    near.length = 0
+    for (const body of bodies) {
+      const { v, item } = body
+      // Un véhicule touché devient un modèle animé, du même type.
+      item.hidden = !v.bulk && !!g.earth.damage?.[v.id]
+      body.d = (eye.x - v.x) ** 2 + (eye.z - v.z) ** 2
+      if (body.d < radius * radius) near.push(body)
     }
-    if (visible.length > cap) visible.sort((a, b) => a.d - b.d)
-    for (const { v } of visible.slice(0, cap)) {
+    goods.update(eye)
+    if (near.length > cap) near.sort((a, b) => a.d - b.d)
+    for (const { v } of near.slice(0, cap)) {
       car.position.set(v.x, v.y + 0.048, v.z)
       car.rotation.set(Math.atan(v.slope), v.yaw, Math.atan(v.bank), 'YXZ')
       car.updateMatrix()
-      const shell = fleet[Number(v.truck)]
-      // Damaged vehicles are promoted to individual animated vehicles.
-      if(!g.earth.damage?.[v.id]){
-        shell.setMatrixAt(shell.count, car.matrix)
-        shell.setColorAt(shell.count++, color.setHex(parkingPaint[v.paint]))
-      }
-      draw(contact, 0, 0.027, 0, 3.8 * v.w, 2.77 * v.l, 1, -Math.PI / 2)
+      draw(contact, 0, 0.012, 0, 2 * v.w + 0.7, 2 * v.l + 0.7, 1, -Math.PI / 2)
+      if (v.bulk) continue
       const alarm = g.earth.alarm?.id === v.id && g.earth.alarm.until > g.time
-      const armed = !g.earth.damage?.[v.id]?.wreck && v.armed && !g.earth.boots?.includes(v.id) && !g.earth.recovered.includes('B')
-      if (alarm ? g.time % 1 < 0.52 : armed && (g.time + v.id * 0.57) % 3.2 < 0.35) {
+      const armed =
+        !g.earth.damage?.[v.id]?.wreck &&
+        v.armed &&
+        !g.earth.boots?.includes(v.id) &&
+        !g.earth.recovered.includes('B')
+      if (alarm ? g.time % 1 < 0.52 : armed && (g.time + v.id * 0.57) % 3.2 < 0.35)
         for (const sign of [-1, 1]) {
           lamps.setColorAt(lamps.count, color.setHex(alarm ? 0xff7f1e : 0xd43a1b))
-          draw(lamps, sign * v.w * 0.76, v.truck ? 0.93 : 0.79, v.l * 0.977, 1, 1, 1)
+          draw(lamps, sign * v.w * 0.76, v.truck ? 0.93 : 0.79, v.l * 0.985, 1, 1, 1)
         }
-      }
     }
-    for (const child of root.children) {
+    for (const child of [contact, lamps]) {
       child.visible = child.count > 0
       child.instanceMatrix.needsUpdate = true
       if (child.instanceColor) child.instanceColor.needsUpdate = true
     }
   }
+  root.userData.stock = goods
   root.userData.dispose = () => {
-    for (const part of own) part.dispose()
-    for (const child of root.children) child.dispose()
+    geo.dispose()
+    plane.dispose()
+    soft.map.dispose()
+    soft.dispose()
+    plastic.dispose()
+    contact.dispose()
+    lamps.dispose()
+    goods.dispose()
   }
   return root
 }

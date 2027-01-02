@@ -65,7 +65,9 @@ function split(source, mask, only = false) {
     owner = source.attributes.skinIndex
   const input = source.index.array
   for (let i = 0; i < input.length; i += 3) {
-    if (omit[owner.getX(input[i])] === only) index.push(input[i], input[i + 1], input[i + 2])
+    // Un triangle à cheval part avec le membre : la section reste nette.
+    const gone = omit[owner.getX(input[i])] || omit[owner.getX(input[i + 1])] || omit[owner.getX(input[i + 2])]
+    if (gone === only) index.push(input[i], input[i + 1], input[i + 2])
   }
   out.setIndex(index)
   table.set(key, out)
@@ -191,6 +193,7 @@ export function fragments(actor, mesh, far, b, lod) {
       }
       mesh.geometry = lost ? split(nearSource, lost) : nearSource
       far.geometry = lost ? split(farSource, lost) : farSource
+      if (mesh.userData.caster) mesh.userData.caster.geometry = far.geometry
       if (!lost) {
         for (const entry of active) actor.remove(entry.part)
         active.length = 0
