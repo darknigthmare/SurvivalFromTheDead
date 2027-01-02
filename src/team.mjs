@@ -22,6 +22,7 @@ import { grade } from './alps-layout.mjs'
 import { roadPulse, pursuitView } from './pursuit.mjs'
 import { startVersus, versusStep, duelView } from './versus.mjs'
 import { nextWave, paced, stepTension, tensionView } from './tension.mjs'
+import { stepRounds } from './round-flight.mjs'
 import { boarding, flightClock, cabinUse, recordFlight } from './flight.mjs'
 import { advanceFront, callFront, frontSnapshot } from './sim-front.mjs'
 import { portAction, stepRoutes } from './evac-routes.mjs'
@@ -36,6 +37,7 @@ import {
   pickup,
   movement,
   combat,
+  traceShot,
   interact,
   deploy,
   land,
@@ -431,6 +433,7 @@ export function teamStep(g, commands = []) {
   streetTick(g,dt)
   const team = g.squad.filter(alive)
   roadPulse(g)
+  stepRounds(g, traceShot, dt, select)
   if (g.duel)
     return versusStep(
       g,

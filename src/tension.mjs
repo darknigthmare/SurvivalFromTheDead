@@ -1,19 +1,20 @@
 import { infected } from './infected.mjs'
 import { weapons } from './weapon-catalog.mjs'
 
-// Rythme des arrivées : Survie classique, Nuit des hordes, Survie extrême et
-// Escouade jusqu'à quatre. La tension choisit quand et combien
+// Rythme des arrivées : Survie classique, Survie extrême, Nuit des hordes,
+// Sans répit et Escouade jusqu'à quatre. La tension choisit quand et combien
 // d'infectés arrivent. Elle n'inflige jamais de dégâts et ne fait disparaître
 // personne : seule une morsure blesse, comme dans les autres modes.
 const clamp01 = (n) => Math.max(0, Math.min(1, n))
 const mix = (a, b, t) => a + (b - a) * t
 
 export const RHYTHM = { peak: 0.68, surge: 42, interval: [13, 7], relief: [14, 8], size: [3, 13] }
-// Chaque mode garde son caractère. La nuit souffle moins longtemps, l'extrême
-// ne cesse de grossir et l'Escouade reçoit des groupes à sa taille.
+// Chaque mode garde son caractère. La nuit et l'extrême soufflent moins
+// longtemps, Sans répit ne cesse de grossir et l'Escouade reçoit des groupes à sa taille.
 export const rhythms = {
   classic: RHYTHM,
   horde: { peak: 0.74, surge: 34, interval: [11, 6], relief: [10, 6], size: [6, 14] },
+  hardcore: { peak: 0.72, surge: 36, interval: [12, 6], relief: [12, 7], size: [3, 14] },
   endless: { peak: 0.78, surge: 30, interval: [10, 4.5], relief: [9, 5], size: [4, 12], growth: 0.5 },
   coop: { peak: 0.66, surge: 40, interval: [13, 7], relief: [13, 8], size: [4, 11], mate: 1 },
 }

@@ -98,7 +98,7 @@ export const modes = {
   hardcore: [
     'Survie extrême',
     'Solo  ·  Hardcore',
-    'Un chargeur de réserve, un soin, aucune plaque au départ. Sans radar ni viseur central. Les renforts et le lot restent au refuge.',
+    'Un chargeur de réserve, un soin, aucune plaque au départ. Sans radar ni viseur central. Vos balles mettent un temps à arriver. Les renforts et le lot restent au refuge.',
   ],
 }
 export const contracts = [

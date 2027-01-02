@@ -31,7 +31,7 @@ test('Rythme · le premier renfort garde son délai et les vagues désactivées 
 })
 
 test('Rythme · les autres modes gardent leur cadence', () => {
-  for (const mode of ['signal', 'hardcore', 'rescue']) {
+  for (const mode of ['signal', 'rescue', 'royale']) {
     const g = ground(mode)
     assert.equal(g.tension, undefined)
     assert.equal(g.trails, undefined)
@@ -161,8 +161,9 @@ test('Rythme · une arme à petit chargeur n’est pas à court de munitions d�
   }
 })
 
-test('Rythme · Nuit des hordes et Survie extrême soufflent sans jamais s’arrêter', () => {
+test('Rythme · Survie extrême, Nuit des hordes et Sans répit soufflent sans jamais s’arrêter', () => {
   for (const [mode, silence] of [
+    ['hardcore', 27],
     ['horde', 24],
     ['endless', 22],
   ]) {
@@ -184,7 +185,7 @@ test('Rythme · Nuit des hordes et Survie extrême soufflent sans jamais s’arr
   }
 })
 
-test('Rythme · l’extrême grossit encore quand la rue est déjà brûlante', () => {
+test('Rythme · Sans répit grossit encore quand la rue est déjà brûlante', () => {
   const g = ground('endless')
   g.tension.heat = 1
   const sizes = [4, 12, 20].map((wave) => {

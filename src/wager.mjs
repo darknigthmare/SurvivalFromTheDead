@@ -4,7 +4,8 @@ import { threat } from './tension.mjs'
 // Partir maintenant ou continuer : ce que le sac vaut, ce que la sortie
 // ajoute et ce que la rue prépare. Aucune de ces valeurs n'est estimée.
 export function readWager(g) {
-  const danger = g.phase === 'ground' ? threat(g) : null
+  // La Survie extrême ne s'affiche pas : elle s'écoute.
+  const danger = g.phase === 'ground' && g.mode !== 'hardcore' ? threat(g) : null
   if (!danger) return null
   const bag = g.player.loot ?? 0
   const exit = g.extraction

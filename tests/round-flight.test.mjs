@@ -1,0 +1,123 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { createGame, deploy, land, step, traceShot } from '../src/simulation.mjs'
+import { ballistic, launchRound, muzzle, stepRounds } from '../src/round-flight.mjs'
+import { createTeam, snapshot, teamStep } from '../src/team.mjs'
+import { createSpace } from '../src/sim-space.mjs'
+import { obstacles } from '../src/world-layout.mjs'
+import { spawn } from '../src/sim-actors.mjs'
+import { weapons } from '../src/armory.mjs'
+
+const dt = 1 / 60
+// Terrain nu : seule la distance compte.
+function field(g) {
+  deploy(g)
+  land(g)
+  Object.assign(g, { nextPack: Infinity, destructibles: [], vehicles: [], baseSpace: createSpace([]) })
+  g.actors.length = g.crates.length = 0
+  if (!g.squad) g.hooks = {}
+  Object.assign(g.player, { x: 0, y: 0, z: 40, yaw: 0, pitch: 0 })
+  return g
+}
+const solo = (mode = 'hardcore') => field(createGame({ mode, seed: 4 }))
+const gun = { ...weapons.rifle, range: 170 }
+const target = (g, d) => {
+  const a = spawn(g, 'walker', { x: 0, z: 40 - d })
+  return Object.assign(a, { hp: 1e4, plates: 0 })
+}
+function flight(g, a) {
+  launchRound(g, traceShot, gun, 0, -0.002, true, dt)
+  let ticks = 1
+  while (a.hp === 1e4 && g.rounds?.length && ticks < 60) {
+    stepRounds(g, traceShot, dt)
+    ticks++
+  }
+  return a.hp < 1e4 ? ticks : Infinity
+}
+
+test('Vol · l’impact attend la distance à 10, 50 et 150 m', (t) => {
+  const g = solo()
+  const ticks = [10, 50, 150].map((d) => {
+    g.actors.length = 0
+    return flight(g, target(g, d))
+  })
+  t.diagnostic('pas de simulation : ' + ticks.join(', '))
+  for (const [i, d] of [10, 50, 150].entries()) assert.equal(ticks[i], Math.ceil(d / muzzle.assault / dt))
+})
+
+test('Vol · une cible qui traverse se vise en avance', () => {
+  const walk = 7
+  const shoot = (lead) => {
+    const g = solo()
+    const a = target(g, 90)
+    a.x = -walk * (90 / muzzle.assault) - dt * walk + (lead ? 0 : 0.8)
+    launchRound(g, traceShot, gun, 0, -0.002, true, dt)
+    for (let i = 0; i < 12; i++) {
+      a.x += walk * dt
+      stepRounds(g, traceShot, dt)
+    }
+    return a.hp < 1e4
+  }
+  assert.ok(shoot(true), 'la cible arrive au point visé avec la balle')
+  assert.ok(!shoot(false), 'déjà sur la ligne au départ, elle est passée à l’impact')
+})
+
+test('Vol · un mur arrête la balle et une cible derrière lui ne prend rien', () => {
+  const g = solo()
+  const wall = obstacles.find((o) => o.kind === 'building' && o.d < 20)
+  Object.assign(g.player, { x: wall.x, z: wall.z + wall.d / 2 + 20 })
+  const a = target(g, 0)
+  Object.assign(a, { x: wall.x, z: wall.z - wall.d / 2 - 3 })
+  launchRound(g, traceShot, gun, 0, 0, true, dt)
+  for (let i = 0; i < 30; i++) stepRounds(g, traceShot, dt)
+  assert.equal(a.hp, 1e4)
+  assert.equal(g.rounds.length, 0)
+})
+
+test('Vol · le mode classique garde l’impact immédiat', () => {
+  for (const mode of ['classic', 'horde', 'endless']) {
+    const g = solo(mode)
+    assert.equal(ballistic(g), false)
+    const a = target(g, 80)
+    launchRound(g, traceShot, gun, 0, -0.002, true, dt)
+    assert.ok(a.hp < 1e4, mode)
+    assert.equal(g.rounds, undefined)
+  }
+})
+
+test('Vol · le serveur compte le même impact pour les deux postes, même si le tireur tombe', () => {
+  const play = (fall) => {
+    const g = field(createTeam(['rifle', 'rifle'], 9))
+    const [shooter, mate] = g.squad
+    Object.assign(shooter, { x: 0, z: 40, y: 0, yaw: 0, pitch: -0.002 })
+    Object.assign(mate, { x: 6, z: 44, y: 0 })
+    const a = target(g, 80)
+    a.pace = 0
+    teamStep(g, [{ fire: true, aim: true, yaw: 0, pitch: -0.002 }, {}])
+    assert.equal(a.hp, 1e4, 'la balle est encore en vol')
+    assert.equal(g.rounds.length, 1)
+    // Une reprise du serveur conserve la balle.
+    g.rounds = JSON.parse(JSON.stringify(g.rounds))
+    if (fall) Object.assign(shooter, { hp: 0, down: 20 })
+    for (let i = 0; i < 12 && a.hp === 1e4; i++) {
+      g.events.length = 0
+      teamStep(g, [{ yaw: 0, pitch: -0.002 }, {}])
+    }
+    assert.ok(a.hp < 1e4)
+    const seen = [0, 1].map((slot) => snapshot(g, slot))
+    assert.equal(seen[0].actors[0].hp, seen[1].actors[0].hp)
+    assert.ok(seen[0].events.some((e) => e.type === 'hit') && !seen[1].events.some((e) => e.type === 'hit'))
+  }
+  play(false)
+  play(true)
+})
+
+test('Vol · quitter la rue vide les balles en cours', () => {
+  const g = solo()
+  launchRound(g, traceShot, gun, 0, 0, true, dt)
+  assert.equal(g.rounds.length, 1)
+  g.phase = 'bunker'
+  stepRounds(g, traceShot, dt)
+  assert.equal(g.rounds.length, 0)
+  step(g, {}, 0)
+})

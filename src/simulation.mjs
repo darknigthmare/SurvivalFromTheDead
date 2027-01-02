@@ -37,7 +37,8 @@ import { flyParis, landParis, stepParis } from './paris.mjs'
 import { flyAlps, landAlps, stepAlps, alpineSight } from './alps.mjs'
 import { stepHeights } from './heights.mjs'
 import { roadGate, roadControl } from './heights-transit.mjs'
-import { projectile, traceSurface } from './combat-ballistics.mjs'
+import { traceSurface } from './combat-ballistics.mjs'
+import { launchRound, stepRounds } from './round-flight.mjs'
 import { boarding, recordFlight, stepFlight } from './flight.mjs'
 import { cargoDuration } from './flight-layout.mjs'
 import { approach } from './flight-aid.mjs'
@@ -655,7 +656,7 @@ function combat(g, input, dt) {
   g.noise = { x: p.x, z: p.z, until: g.time + gun.noise, radius: gun.radius }
   const event = reportShot(g, gun)
   pattern(g, gun, input.aim, (yaw, pitch) => {
-    const contact = projectile(g, traceShot, gun, yaw, pitch, input.aim)
+    const contact = launchRound(g, traceShot, gun, yaw, pitch, input.aim, dt)
     shotEnd(g, event, yaw, pitch, gun.range, contact)
   })
 }
@@ -848,6 +849,7 @@ export function step(g, input, dt) {
   g.time += dt
   g.phaseTime += dt
   streetTick(g,dt)
+  stepRounds(g, traceShot, dt)
   if (
     g.phase === 'ground' ||
     g.phase === 'alps' ||
