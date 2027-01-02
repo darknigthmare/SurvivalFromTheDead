@@ -155,7 +155,7 @@ test('Cordon · ancrage, contact et amortissement à 60 Hz', () => {
   for (let i = 1; i < c.length; i++) assert.ok(Math.abs(c[i].now.distanceTo(c[i - 1].now) - 0.185) < 0.008)
 })
 test('Dead Identity · itinéraire borné aux derniers mètres et entrées falsifiées ignorées', () => {
-  const g = createGame()
+  const g = createGame({ seed: 5 })
   deploy(g)
   land(g)
   g.actors = []
