@@ -1,8 +1,8 @@
-# Armurerie de Massilia 0.16
+# Armurerie de Massilia 0.23
 
 ## Choisir une arme
 
-**Armurerie** présente huit familles de trois armes chacune. Parcourez les onglets, cliquez sur une fiche pour l’équiper, puis choisissez **Personnaliser** ou **Valider le paquetage**. Les images du catalogue montrent les armes de série. La longueur de série accompagne chaque image. Les performances affichées tiennent compte des accessoires sauvegardés.
+**Armurerie** présente douze familles de trois armes chacune. Parcourez les onglets, cliquez sur une fiche pour l’équiper, puis choisissez **Personnaliser** ou **Valider le paquetage**. Les images du catalogue montrent les armes de série. La longueur de série accompagne chaque image. Les performances affichées tiennent compte des accessoires sauvegardés.
 
 Dans **Atelier d’armes**, changer de famille équipe la première arme de cette famille. Sélectionnez ensuite une arme, un emplacement et sa pièce. Le profil mémorise chaque changement. L’aperçu affiche l’assemblage en cours. Faites glisser la souris ou le doigt pour le tourner. Avec le focus sur le modèle, les flèches permettent la rotation et la touche Début le recentrage. Les boutons + et − modifient le grossissement de l’aperçu.
 
@@ -18,7 +18,7 @@ Les cinq configurations servent de points de départ. Elles remplacent le régla
 
 ## Garder plusieurs montages
 
-Dans l’atelier, ouvrez **Mes configurations**. Chaque arme dispose de trois emplacements, soit 72 au total. Donnez à votre montage un nom distinct de 24 caractères au maximum puis choisissez **Enregistrer l’arme équipée**. Vous pouvez aussi garder une version de série.
+Dans l’atelier, ouvrez **Mes configurations**. Chaque arme dispose de trois emplacements, soit 108 au total. Donnez à votre montage un nom distinct de 24 caractères au maximum puis choisissez **Enregistrer l’arme équipée**. Vous pouvez aussi garder une version de série.
 
 - **Voir les neuf réglages** détaille les pièces du montage enregistré.
 - **Équiper** rappelle ces pièces. Les changements effectués ensuite dans l’atelier restent indépendants de la copie.
@@ -41,6 +41,9 @@ Dans le menu de pause du refuge, **Atelier d’armes** permet de changer de mont
 
 - **Automatique et pompe** — maintenez le tir pour enchaîner les coups. Sur le fusil à pompe, le cycle du garde-main sépare les tirs.
 - **Semi-automatique et verrou** — relâchez puis appuyez pour chaque tir. Le verrou impose son temps de manœuvre.
+- **Revolver, levier, double canon, arbalète** — un appui par tir. Le levier impose son aller-retour. Le double canon tire ses deux coups à la suite, puis s’ouvre.
+- **Arbalète** — presque aucun bruit et aucune flamme. En Survie extrême et en Escouade, le carreau vole à 92 m/s : visez nettement devant une cible qui court.
+- **Incidents** — l’encrassement ne bloque ni les revolvers, ni les doubles canons, ni les arbalètes.
 - **Rafale** — une pression lance trois tirs espacés. Relâcher laisse finir la rafale. Recharger, passer au corps à corps ou épuiser le chargeur l’interrompt.
 - **Visée** — le grossissement modifie le champ de vision de la caméra. Le réticule conserve le même axe. L’indication **APPUI** apparaît sur ordinateur quand le bipied stabilise la visée immobile. Il réduit alors le tremblement et la dispersion résiduelle. L’appui est simulé, sans recherche d’un rebord à proximité.
 - **Lampe** — la commande configurée, T par défaut, active le faisceau en jeu. Les modules changent son angle, sa couleur, sa portée et son intensité.
@@ -78,10 +81,22 @@ Les valeurs ci-dessous sont celles de la simulation. Les dégâts sont indiqués
 | Rafales | Caïre B3 | Rafale ×3 | 35 | 825 | 27 | 2,05 | 80 | 1 |
 | Rafales | Goéland C | Rafale ×3 | 29 | 975 | 33 | 1,64 | 65 | 1 |
 | Rafales | Arsin 72 | Rafale ×3 | 41 | 630 | 21 | 2,37 | 91 | 1 |
+| Revolvers | Gardian 6 | Coup par coup | 58 | 190 | 6 | 2,35 | 54 | 1 |
+| Revolvers | Corail 5 | Coup par coup | 44 | 235 | 5 | 1,9 | 38 | 1 |
+| Revolvers | Ventoux 44 | Coup par coup | 92 | 130 | 6 | 2,7 | 66 | 1 |
+| Leviers | Camargue 73 | Levier | 62 | 112 | 12 | 3,1 | 82 | 1 |
+| Leviers | Alpilles 30 | Levier | 88 | 84 | 7 | 2,9 | 94 | 1 |
+| Leviers | Sansouire C | Levier | 56 | 138 | 9 | 2,5 | 64 | 1 |
+| Doubles canons | Bartavelle 20 | Basculant | 19 × 10 | 240 | 2 | 1,95 | 40 | 1 |
+| Doubles canons | Garrigue C | Basculant | 20 × 11 | 300 | 2 | 1,75 | 22 | 1 |
+| Doubles canons | Sanglier 12 | Basculant | 23 × 9 | 200 | 2 | 2,15 | 46 | 1 |
+| Arbalètes | Sirocco | Corde | 118 | 60 | 1 | 2,45 | 62 | 1 |
+| Arbalètes | Martinet P | Corde | 72 | 75 | 1 | 1,55 | 34 | 1 |
+| Arbalètes | Libeccio X | Corde | 156 | 50 | 1 | 3,2 | 78 | 1 |
 
 ## Neuf emplacements
 
-Le catalogue propose **48 choix hors série**, soit **42 accessoires fonctionnels et six finitions**. En comptant la position de série de chacun des neuf emplacements, l’atelier contient 57 options. La ligne des crosses devient un choix de dosserets sur les pistolets. Ceux-ci acceptent les sangles et manchons, avec une sélection d’optiques courtes. Le bipied est également indisponible sur les fusils lisses.
+Le catalogue propose **48 choix hors série**, soit **42 accessoires fonctionnels et six finitions**. En comptant la position de série de chacun des neuf emplacements, l’atelier contient 57 options. La ligne des crosses devient un choix de dosserets sur les pistolets. Ceux-ci acceptent les sangles et manchons, avec une sélection d’optiques courtes. Le bipied est également indisponible sur les fusils lisses. Les quatre familles de la 0.23 refusent les pièces sans objet : pas de silencieux sur un barillet, une bascule ou une corde, et pas de montage (emplacement 8).
 
 | Position | Emplacement | Choix hors série | Références, par ordre du code |
 | ---: | --- | ---: | --- |
@@ -97,7 +112,7 @@ Le catalogue propose **48 choix hors série**, soit **42 accessoires fonctionnel
 
 Les coefficients des pièces se multiplient. Les écarts affichés comparent l’arme équipée à son modèle de série. Le rayon sonore utilise 52 m de référence par temps sec. Les dormeurs, les patrouilles, les groupes du siège et le front ont des seuils différents. Les infectés peuvent aussi repérer un joueur par la vue ou à l’odeur.
 
-Le mode classique fournit cinq chargeurs de série au total. Le mode Hardcore en fournit deux. Départ à zéro conserve les accessoires et retire les cartouches. L’alimentation choisie déplace des munitions depuis ou vers la réserve. Le stand solo reprend votre montage. Le stand partagé conserve son FA-47 de prêt. Le poste d’armurerie de l’escouade passe en revue les 24 armes. Au départ du groupe, chacun retrouve ses accessoires sur l’arme choisie, avec ses provisions éventuelles.
+Le mode classique fournit cinq chargeurs de série au total. Le mode Hardcore en fournit deux. Les doubles canons partent avec 28 cartouches et les arbalètes avec 24 carreaux, ou 12 et 10 en Hardcore. Départ à zéro conserve les accessoires et retire les cartouches. L’alimentation choisie déplace des munitions depuis ou vers la réserve. Le stand solo reprend votre montage. Le stand partagé conserve son FA-47 de prêt. Le poste d’armurerie de l’escouade passe en revue les 36 armes. Au départ du groupe, chacun retrouve ses accessoires sur l’arme choisie, avec ses provisions éventuelles.
 
 ## Sauvegarde et réseau
 
@@ -121,10 +136,14 @@ Les cotes concernent les modèles fictifs de Massilia. L’unité Three.js vaut 
 | Précision | Belvédère M | 1,259 m | Narval 11 | 1,343 m | Alcyon 7 | 1,152 m |
 | Mitrailleuses | Vigie 56 | 1,040 m | Émeraude L | 0,982 m | Balaruc 60 | 1,141 m |
 | Rafales | Caïre B3 | 0,916 m | Goéland C | 0,820 m | Arsin 72 | 1,057 m |
+| Revolvers | Gardian 6 | 0,281 m | Corail 5 | 0,181 m | Ventoux 44 | 0,371 m |
+| Leviers | Camargue 73 | 0,977 m | Alpilles 30 | 1,027 m | Sansouire C | 0,847 m |
+| Doubles canons | Bartavelle 20 | 1,046 m | Garrigue C | 0,466 m | Sanglier 12 | 1,087 m |
+| Arbalètes | Sirocco | 0,920 m | Martinet P | 0,404 m | Libeccio X | 0,950 m |
 
 En vue à l’épaule, la crosse repose contre l’épaule et les bras s’ajustent à la position de la poignée. La réduction globale à 82,5 % a été retirée. Les trois pistolets ont été recalibrés autour du point de prise. Leur optique, leur culasse et leurs accessoires suivent la même transformation, y compris les points d’émission du laser et de la flamme. Les mains gardent leur taille. Les dimensions visuelles ne modifient ni les dégâts ni la trajectoire des projectiles.
 
-Le test `tests/weapon-scale.test.mjs` compare le modèle complet du banc et les sommets du corps de l’arme en vue subjective et à l’épaule pour les 24 références. Il exclut les gants intégrés au même maillage. Il vérifie aussi le poignet de tir, la visée et plusieurs montages avec crosse, canon, silencieux et laser. La silhouette lointaine simplifiée reste hors mesure, comme les poses transitoires de rechargement.
+Le test `tests/weapon-scale.test.mjs` compare le modèle complet du banc et les sommets du corps de l’arme en vue subjective et à l’épaule pour les 36 références. Il exclut les gants intégrés au même maillage. Il vérifie aussi le poignet de tir, la visée et plusieurs montages avec crosse, canon, silencieux et laser. La silhouette lointaine simplifiée reste hors mesure, comme les poses transitoires de rechargement.
 
 ## Modèles et contrôles
 
@@ -136,7 +155,7 @@ La marche réutilise la capture FAIR du dépôt sous licence MIT pour le transfe
 
 Le laser utilise le tracé du tir et les volumes de collision du secteur. Les contacts sur les personnages sont approximés au bord de leur volume. Le test de profondeur masque le faisceau derrière les objets visibles. Le rendu ajoute au maximum deux appels de dessin et aucune lumière dynamique. Un trajet obstrué demande jusqu’à quinze subdivisions pour trouver la première surface. Le jeu vérifie au plus trois segments, de l’œil à la cible, de l’œil au module et du module à la cible.
 
-Les 24 vignettes WebP sont des rendus locaux des modèles d’origine. Pour les régénérer, lancer `node scripts/render-armory.mjs` avec Chromium installé. La variable `CHROMIUM_PATH` permet de choisir son chemin. La génération n’est pas nécessaire au lancement du jeu.
+Les 36 vignettes WebP sont des rendus locaux des modèles d’origine. Pour les régénérer, lancer `node scripts/render-armory.mjs` avec Chromium installé. Ajouter des identifiants, comme `gardian sirocco`, limite le rendu à ces armes. La variable `CHROMIUM_PATH` permet de choisir son chemin. La génération n’est pas nécessaire au lancement du jeu.
 
 ```sh
 node --test tests/armory*.test.mjs tests/weapon*.test.mjs tests/laser.test.mjs tests/models*.test.mjs tests/simulation.test.mjs tests/team-hub.test.mjs

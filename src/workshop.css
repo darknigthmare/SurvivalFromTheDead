@@ -75,7 +75,7 @@ dialog:has(.bench-root, .rack) .panel-top {
   gap: 16px;
 }
 .rack-tabs {
-  grid-template-columns: repeat(8, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
 }
 .rack-tabs button {
   align-self: stretch;
