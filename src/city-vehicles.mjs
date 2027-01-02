@@ -72,6 +72,45 @@ export function car(b, { x, z, w, d, style }, random) {
       [0, h + crown],
     ].map(([u, y]) => [u, Math.max(y, floor)])
   }
+  // Vitre bombée. Coins locaux : bas, bas, haut, haut, puis flèche du galbe.
+  const pane = (s, [a, c, d, e], [bu, bv]) => {
+    const nx = detail.fine ? 8 : 1,
+      ny = detail.fine ? 5 : 1
+    const at = (i, j) => {
+      const t = i / nx,
+        k = j / ny,
+        arch = (1 - (2 * t - 1) ** 2) * (0.35 + 0.65 * (1 - (2 * k - 1) ** 2))
+      const [u, y, v] = [0, 1, 2].map(
+        (n) => (a[n] * (1 - t) + c[n] * t) * (1 - k) + (e[n] * (1 - t) + d[n] * t) * k,
+      )
+      return point(u + bu * arch, y, v + bv * arch)
+    }
+    for (let i = 0; i < nx; i++)
+      for (let j = 0; j < ny; j++) {
+        const quad = [at(i, j), at(i + 1, j), at(i + 1, j + 1), at(i, j + 1)]
+        const [u0, v0, u1, v1] = [i / nx, j / ny, (i + 1) / nx, (j + 1) / ny]
+        if (s === 1) strip(b, quad, 'window', clear, [u0, v0, u1, v1])
+        else strip(b, quad.reverse(), 'window', clear, [u0, v1, u1, v0])
+      }
+  }
+  // Face avant et arrière cintrées en plan.
+  const bow = (u) => (detail.fine ? 0.05 * (1 - Math.min(1, Math.abs(u) / 0.76) ** 2) : 0)
+  // Bouclier à section ronde qui s'enroule sur les ailes.
+  const bumper = (s, v, y, height, depth, half, color) => {
+    const steps = detail.fine ? 16 : 4,
+      folds = detail.fine ? 6 : 2
+    const at = (i, j) => {
+      const u = half * ((2 * i) / steps - 1),
+        a = ((j / folds) * 2 - 1) * (Math.PI / 2)
+      const wrap = 0.3 * Math.max(0, (Math.abs(u) - half + 0.24) / 0.24) ** 2.4
+      return point(u, y + (Math.sin(a) * height) / 2, v + s * (bow(u) + Math.cos(a) * depth - wrap))
+    }
+    for (let i = 0; i < steps; i++)
+      for (let j = 0; j < folds; j++) {
+        const quad = [at(i, j), at(i + 1, j), at(i + 1, j + 1), at(i, j + 1)]
+        b.quad(s === 1 ? quad : quad.reverse(), color)
+      }
+  }
   let before = rib(-2.2)
   for (let i = 1; i <= stations; i++) {
     const v0 = -2.2 + (4.38 * (i - 1)) / stations,
@@ -111,13 +150,14 @@ export function car(b, { x, z, w, d, style }, random) {
       [0.32, 0.32, rear, 0.92, 0.97],
     ]
     for (const [i, [start, high, end, y0, y1]] of windows.entries()) {
-      const corner = [
-        point(s * 0.88, y1 - 0.012, i === 1 ? 1.85 : end),
-        point(s * 0.88, y0 - 0.012, start),
-        point(s * 0.72, top - 0.045, high),
-        point(s * 0.72, top - 0.045, end),
+      const local = [
+        [s * 0.88, y1 - 0.012, i === 1 ? 1.85 : end],
+        [s * 0.88, y0 - 0.012, start],
+        [s * 0.72, top - 0.045, high],
+        [s * 0.72, top - 0.045, end],
       ]
-      side(s, corner, 'window', clear)
+      const corner = local.map((c) => point(...c))
+      pane(s, local, [s * 0.022, 0])
       pillar(corner[0], corner[1], 0.03, steel)
       pillar(corner[1], corner[2], 0.054, tint)
       pillar(corner[3], corner[0], 0.056, tint)
@@ -168,16 +208,15 @@ export function car(b, { x, z, w, d, style }, random) {
     const base = s > 0 ? 1.85 : -1.22,
       edgeV = s > 0 ? rear : -0.44
     const baseY = s > 0 ? 0.97 : 0.89
-    side(
+    pane(
       s,
       [
-        point(-0.88, baseY - 0.01, base),
-        point(0.88, baseY - 0.01, base),
-        point(0.72, top - 0.045, edgeV),
-        point(-0.72, top - 0.045, edgeV),
+        [-0.88, baseY - 0.01, base],
+        [0.88, baseY - 0.01, base],
+        [0.72, top - 0.045, edgeV],
+        [-0.72, top - 0.045, edgeV],
       ],
-      'window',
-      clear,
+      [0, s * 0.085],
     )
     pillar(point(-0.726, top - 0.045, edgeV), point(0.726, top - 0.045, edgeV), 0.044, tint)
     for (const k of [-1, 1]) {
@@ -190,25 +229,33 @@ export function car(b, { x, z, w, d, style }, random) {
     const front = s === -1
     const v = s * (front ? 2.206 : 2.186),
       height = front ? 0.74 : 0.89
-    side(
-      s,
-      [point(-0.76, 0.22, v), point(0.76, 0.22, v), point(0.726, height, v), point(-0.726, height, v)],
-      'enamel',
-      tint,
-    )
-    panel(0, 0.34, v, 1.52, 0.185, 0.092, ink)
-    panel(0, 0.435, v, 1.55, 0.041, 0.093, steel)
-    if (front) decal(b, 'grille', ...point(0, 0.61, v - 0.013), 0.82, 0.198, yaw + Math.PI)
+    const facets = detail.fine ? 12 : 1
+    for (let i = 0; i < facets; i++) {
+      const [u0, u1] = [i, i + 1].map((n) => (2 * n) / facets - 1)
+      const quad = [
+        [u0 * 0.76, 0.22],
+        [u1 * 0.76, 0.22],
+        [u1 * 0.726, height],
+        [u0 * 0.726, height],
+      ].map(([u, y]) => point(u, y, v + s * bow(u)))
+      const from = i / facets,
+        to = (i + 1) / facets
+      if (s === 1) strip(b, quad, 'enamel', tint, [from, 0, to, 1])
+      else strip(b, quad.reverse(), 'enamel', tint, [from, 1, to, 0])
+    }
+    bumper(s, v, 0.34, 0.2, 0.052, 0.93, ink)
+    bumper(s, v, 0.435, 0.035, 0.06, 0.935, steel)
+    if (front) decal(b, 'grille', ...point(0, 0.61, v - 0.013 - bow(0)), 0.82, 0.198, yaw + Math.PI)
     decal(
       b,
       'plate',
-      ...point(0, front ? 0.39 : 0.613, v + s * 0.054),
+      ...point(0, front ? 0.39 : 0.613, v + s * (bow(0) + (front ? 0.066 : 0.02))),
       0.514,
       0.116,
       yaw + (front ? Math.PI : 0),
     )
     for (const k of [-1, 1]) {
-      const l = (u, y, vv) => point(u * k, y, v - s * vv)
+      const l = (u, y, vv) => point(u * k, y, v - s * (vv - bow(u) - (detail.fine ? 0.008 : 0)))
       const lh = front ? 0.689 : 0.813
       const verts = [
         l(0.389, lh - 0.18, -0.019),

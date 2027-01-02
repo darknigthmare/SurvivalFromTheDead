@@ -123,6 +123,36 @@ export class Assembly {
       [l + v, a, t],
       [l, a + v, t],
     ]
+    if (!this.distant && !this.figure && Math.min(w, h) > 0.009 && v > 0) {
+      // Angles vraiment arrondis et bouts adoucis, sans filet clair artificiel.
+      const turns = Math.min(w, h) > 0.022 ? 3 : 2
+      const soft = Math.min(v * 0.7, d * 0.2, 0.006)
+      const round = (t, inset) => {
+        const points = []
+        for (const [cx, cy, from] of [
+          [l + v, b - v, Math.PI],
+          [r - v, b - v, Math.PI / 2],
+          [r - v, a + v, 0],
+          [l + v, a + v, -Math.PI / 2],
+        ])
+          for (let i = 0; i <= turns; i++) {
+            const angle = from - (i * Math.PI) / 2 / turns
+            points.push([cx + Math.cos(angle) * (v - inset), cy + Math.sin(angle) * (v - inset), t])
+          }
+        return points
+      }
+      const worn = tint(c, 1.1)
+      return this.solid(
+        c,
+        [
+          round(z - d / 2, soft),
+          round(z - d / 2 + soft, 0),
+          round(z + d / 2 - soft, 0),
+          round(z + d / 2, soft),
+        ],
+        (i) => (i % (turns + 1) === turns ? c : worn),
+      )
+    }
     const edge = tint(c, 1.3)
     this.solid(c, [ring(z - d / 2), ring(z + d / 2)], (i) => (i % 2 ? c : edge))
   }
