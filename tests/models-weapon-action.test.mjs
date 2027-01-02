@@ -10,7 +10,7 @@ import { gripAnchor, tubeEnd } from '../src/models-forge.mjs'
 
 const socket = (o, x, y, z) => o.localToWorld(new Vector3(x, y, z))
 
-test('Les 24 mains FPS relâchent la prise avant le rechargement et retrouvent la pose initiale', () => {
+test('Les 36 mains FPS relâchent la prise avant le rechargement et retrouvent la pose initiale', () => {
   for (const id of gunIds) {
     const s = tuned(id, { [id]: '000005100' })
     const g = createWeapon(id, s)

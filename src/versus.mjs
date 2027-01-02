@@ -1,3 +1,4 @@
+import { spare } from './weapon-catalog.mjs'
 import { salvage } from './salvage.mjs'
 import { startAssists, advanceAssists } from './team-aid.mjs'
 import { pactClock, underPact } from './team-pact.mjs'
@@ -86,9 +87,9 @@ function insertion(g, p, reentry) {
     arrived: g.time,
   })
   if (reentry) {
-    const mag = tuned(p.gun, p.mods).mag
-    p.ammo = mag
-    p.reserve = mag * 2
+    const gun = tuned(p.gun, p.mods)
+    p.ammo = gun.mag
+    p.reserve = spare(gun) * 2
     p.medkits = 1
   }
 }

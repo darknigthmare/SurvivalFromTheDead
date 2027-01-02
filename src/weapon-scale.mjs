@@ -25,6 +25,18 @@ export const factoryLength = Object.freeze({
   caire: 916,
   goeland: 820,
   arsin: 1057,
+  gardian: 281,
+  corail: 181,
+  ventoux: 371,
+  camargue: 977,
+  alpilles: 1027,
+  sansouire: 847,
+  bartavelle: 1046,
+  garrigue: 466,
+  sanglier: 1087,
+  sirocco: 920,
+  martinet: 404,
+  libeccio: 950,
 })
 
 export const lengthLabel = (mm) => (mm / 1000).toFixed(3).replace('.', ',') + ' m'
@@ -37,6 +49,9 @@ const pistols = {
   silex: [0.58, 0.675],
   fario: [0.54, 0.68],
   maures: [0.64, 0.724],
+  gardian: [0.64, 0.72],
+  corail: [0.58, 0.66],
+  ventoux: [0.68, 0.78],
 }
 
 export function fitHandgun(gun, parts) {

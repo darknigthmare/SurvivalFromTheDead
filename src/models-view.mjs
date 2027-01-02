@@ -1,3 +1,5 @@
+import { isHandgun } from './weapon-catalog.mjs'
+import { feedPoint } from './models-rack.mjs'
 import { gripLoad } from './grasp.mjs'
 import { compression } from './models-dressing.mjs'
 import { gesture } from './models-reach.mjs'
@@ -31,11 +33,12 @@ export function animateView({
   lid,
   belt,
   rightHand,
+  drive,
 }) {
   const payload = gripLoad(hand, gripZ)
   let dress
   const spec = gun.userData.spec
-  const pistol = spec.family === 'pistol'
+  const pistol = isHandgun(spec)
   const machine = spec.family === 'support'
   const lever = new Vector3()
   const fist = new Vector3()
@@ -296,10 +299,12 @@ export function animateView({
       const { phase, push, reach } = feed
       const slide = spec.mode === 'pump' ? cock * 0.093 + feed.bolt * 0.074 : 0
       magazine.position.z = slide
-      target.set(-0.057, -0.183 + 0.099 * push, 0.023 - 0.04 * push)
+      if (!feedPoint(spec, target, push, reload))
+        target.set(-0.057, -0.183 + 0.099 * push, 0.023 - 0.04 * push)
       contact.copy(anchor).lerp(target, reach)
       contact.z += slide * (1 - reach)
-      round.visible = reach > 0.87 && phase > 0.083 && phase < 0.674
+      round.visible =
+        reach > 0.87 && phase > 0.083 && phase < 0.674 && (spec.family !== 'crossbow' || reload > 0.5)
       round.position.copy(contact)
       round.position.x += 0.051
       round.position.y += 0.018
@@ -442,6 +447,7 @@ export function animateView({
       lever.set(0.093, -0.035, 0.119).applyQuaternion(bolt.quaternion).add(bolt.position)
       rightHand.position.copy(lever).sub(fist).multiplyScalar(cycle)
     }
+    drive?.({ since, reload, ammo, recoil, aim })
     dress?.(treatment, grabbing)
     dot.visible = aim > 0.6 && hold < 0.08
     flash.visible = flashes && recoil > 0.68

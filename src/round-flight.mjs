@@ -17,6 +17,11 @@ export const muzzle = {
   support: 820,
   marksman: 830,
   precision: 880,
+  revolver: 340,
+  lever: 560,
+  twin: 390,
+  // Un carreau vole lentement : il faut viser devant une cible qui court.
+  crossbow: 92,
 }
 export const speedOf = (gun) => muzzle[gun.family] ?? 800
 

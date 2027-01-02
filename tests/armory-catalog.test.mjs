@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { Box3, Vector3 } from 'three'
 import { createWeapon } from '../src/models-weapons.mjs'
-import {
+import { allotment,
   tuned,
   readMods,
   gunIds,
@@ -24,15 +24,15 @@ import { createTeam, snapshot, teamStep } from '../src/team.mjs'
 import { newBase, provision } from '../src/outpost.mjs'
 import { gather } from '../src/team-refuge.mjs'
 
-test('24 armes en huit familles, silhouettes de série et fiches issues du catalogue', () => {
+test('36 armes en douze familles, silhouettes de série et fiches issues du catalogue', () => {
   const ids = Object.keys(families).flatMap((family) => {
     const guns = familyGuns(family)
     assert.equal(guns.length, 3)
     return guns
   })
-  assert.equal(ids.length, 24)
+  assert.equal(ids.length, 36)
   assert.deepEqual(new Set(ids), new Set(gunIds))
-  assert.equal(new Set(ids.map((id) => weapons[id].name)).size, 24)
+  assert.equal(new Set(ids.map((id) => weapons[id].name)).size, 36)
   for (const id of ids) {
     const w = tuned(id)
     assert.ok(fireModes[w.mode])
@@ -129,14 +129,14 @@ test('Prisme, laser, lampe, bipied et canon influencent les données utilisées 
   assert.ok(pierce(modified, barrier, 0, 0, 15) > pierce(stock, barrier, 0, 0, 15))
 })
 
-test('Le profil garde les 24 armes, le refuge retrouve la bonne et le réseau limite les pièces visibles', () => {
+test('Le profil garde les 36 armes, le refuge retrouve la bonne et le réseau limite les pièces visibles', () => {
   const p = profile()
   for (const id of gunIds) {
     configure(p, id)
     configure(p, 'tenue')
   }
   const saved = profile(JSON.parse(JSON.stringify(p)))
-  assert.equal(Object.keys(saved.mods).length, 24)
+  assert.equal(Object.keys(saved.mods).length, 36)
   assert.equal(new TextEncoder().encode(JSON.stringify(saved.mods)).length < 1024, true)
   for (const id of gunIds) {
     saved.weapon = id
@@ -144,7 +144,7 @@ test('Le profil garde les 24 armes, le refuge retrouve la bonne et le réseau li
     assert.equal(equip.weapon, id)
     const state = createGame({ ...equip, seed: 88 })
     assert.equal(state.player.ammo, tuned(id, saved.mods).mag)
-    assert.equal(state.player.ammo + state.player.reserve, weapons[id].mag * 5)
+    assert.equal(state.player.ammo + state.player.reserve, allotment(id))
   }
   const g = createTeam(['silex', 'emeraude'], 503)
   for (const s of g.squad) fitMods(s, s.gun, saved.mods)
@@ -157,10 +157,10 @@ test('Le profil garde les 24 armes, le refuge retrouve la bonne et le réseau li
   assert.deepEqual(view.player.mods, { emeraude: saved.mods.emeraude })
   assert.deepEqual(view.mates[0].mods, { narval: saved.mods.narval })
   assert.equal(view.mates[0].gun, 'narval')
-  assert.equal(Object.keys(g.squad[0].mods).length, 24)
+  assert.equal(Object.keys(g.squad[0].mods).length, 36)
 })
 
-test('Géométries d’atelier, optiques et cinématiques de chargement des 24 armes', () => {
+test('Géométries d’atelier, optiques et cinématiques de chargement des 36 armes', () => {
   const shapes = new Set()
   for (const [i, id] of gunIds.entries()) {
     const p = { weapon: id }
@@ -168,6 +168,8 @@ test('Géométries d’atelier, optiques et cinématiques de chargement des 24 a
     const bounds = new Box3().setFromObject(stock).getSize(new Vector3())
     if (weapons[id].family === 'pistol')
       assert.ok(bounds.z > 0.16 && bounds.z < 0.29 && bounds.y > 0.15 && bounds.y < 0.21, id)
+    else if (weapons[id].family === 'revolver')
+      assert.ok(bounds.z > 0.16 && bounds.z < 0.4 && bounds.y > 0.1 && bounds.y < 0.21, id)
     else assert.ok(bounds.z > 0.2 && bounds.z < 1.6 && bounds.y > 0.18, id)
     shapes.add([bounds.z, bounds.y, stock.getObjectByName('receiver').geometry.index.count].join('/'))
     stock.userData.dispose()
@@ -195,7 +197,7 @@ test('Géométries d’atelier, optiques et cinématiques de chargement des 24 a
     }
     gun.userData.dispose()
   }
-  assert.equal(shapes.size, 24)
+  assert.equal(shapes.size, 36)
 })
 
 test('Le changement de famille garde les anciens codes et retire les références absentes', () => {

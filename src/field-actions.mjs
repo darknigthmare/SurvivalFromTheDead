@@ -1,14 +1,14 @@
 import { add, transfer, catalog } from './scavenger-inventory.mjs'
 import { consume, labels } from './scavenger-raid.mjs'
 import { clear, distance } from './sim-space.mjs'
-import { tuned } from './armory.mjs'
+import { isLoose, tuned } from './armory.mjs'
 import { benches, trained } from './work-orders.mjs'
 import { obstacles, bounds, exits, relays } from './world-layout.mjs'
 import { stations, infirmary, pad } from './outer-port.mjs'
 const code = ['pass', 'make', 'inspect', 'load', 'lift', 'lower', 'laser', 'push', 'strip']
 const types = Object.keys(catalog)
 export const ids = types
-const independent = (gun) => gun.family !== 'scatter'
+const independent = (gun) => !isLoose(gun) && gun.family !== 'revolver'
 export function sleeves(p, gun) {
   if (!independent(gun) || !Number.isFinite(p.reserve)) return []
   if (
@@ -49,6 +49,8 @@ export function seatMagazine(p, gun) {
 }
 export function shotWear(g, p, gun) {
   if (g.phase === 'refuge' || g.duel || g.war || g.phase === 'plane') return
+  // Barillet, bascule et corde n'ont pas de culasse à coincer.
+  if (['revolver', 'twin', 'crossbow'].includes(gun.family)) return
   p.fouling = Math.min(
     100,
     (p.fouling ?? 0) + (gun.family === 'support' ? 0.58 : gun.family === 'precision' ? 2.5 : 1),

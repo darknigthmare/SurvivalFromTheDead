@@ -2,7 +2,8 @@ import './workshop.css'
 import { factoryLength, lengthLabel } from './weapon-scale.mjs'
 import { planLimit, planSlots } from './weapon-plans.mjs'
 import { weapons, compatible, standard, tuned } from './armory.mjs'
-import { families, familyGuns, fireModes } from './weapon-catalog.mjs'
+import { racked } from './models-rack.mjs'
+import { families, familyGuns, fireModes, isHandgun, allotment } from './weapon-catalog.mjs'
 import { shelves, recipes, configure } from './workshop-items.mjs'
 
 const plates = import.meta.glob('./art/armory/*.webp', { query: '?url', import: 'default', eager: true })
@@ -74,15 +75,16 @@ export function arsenal(p) {
 }
 
 function partName(s, k, j) {
+  if (k === 0 && j === 0 && racked(s)) return 'Hausse et guidon'
   if (k === 0 && j === 0)
     return s.family === 'precision'
       ? 'Série 3,2×'
       : s.family === 'marksman'
         ? 'Prisme 1,76×'
-        : s.family === 'pistol'
+        : isHandgun(s)
           ? 'Mini reflex'
           : 'Point rouge'
-  if (k === 3 && s.family === 'pistol')
+  if (k === 3 && isHandgun(s))
     return ['Série', 'Rainurée', 'Allégée', 'Lestée', 'Texturée', 'Souple'][j]
   return shelves[k][1][j][0]
 }
@@ -94,7 +96,7 @@ export function workshop(p) {
     centre()
     selectedGun = p.weapon
   }
-  const names = shelves.map(([name], k) => (k === 3 && s.family === 'pistol' ? 'Dosseret' : name))
+  const names = shelves.map(([name], k) => (k === 3 && isHandgun(s) ? 'Dosseret' : name))
   const available = shelves[choice][1]
   const current = available[s.parts[choice]]
   return `<div class="bench-root">
@@ -120,7 +122,7 @@ export function workshop(p) {
   ${line('Fatigue', change(s.fatigue / stock.fatigue), stock.fatigue - s.fatigue)}
   ${line('Écart au jugé', change(s.hip / stock.hip), stock.hip - s.hip)}
   </div>
-  <p>${fireModes[s.mode]} · ${weapons[s.id].mag * 5} coups au départ classique. Écarts par rapport au modèle de série.</p>
+  <p>${fireModes[s.mode]} · ${allotment(s.id)} coups au départ classique. Écarts par rapport au modèle de série.</p>
   </div><div class="bench-right">
   <div class="bench-parts" role="group" aria-label="Emplacements">
    ${names.map((name, k) => button('slot' + k, `<small>${name}</small><strong>${partName(s, k, s.parts[k])}</strong>`, choice === k)).join('')}
@@ -263,7 +265,7 @@ export function planPanel(p) {
             ? `<details><summary>Voir les neuf réglages</summary>${saved.parts
                 .map(
                   (j, k) =>
-                    `<div><span>${k === 3 && spec.family === 'pistol' ? 'Dosseret' : shelves[k][0]}</span><b>${partName(saved, k, j)}</b></div>`,
+                    `<div><span>${k === 3 && isHandgun(spec) ? 'Dosseret' : shelves[k][0]}</span><b>${partName(saved, k, j)}</b></div>`,
                 )
                 .join('')}</details>`
             : ''

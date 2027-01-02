@@ -259,7 +259,15 @@ export class Sound {
           game?.weapon,
           game?.phase === 'refuge' && !game?.range ? undefined : game?.player?.mods,
         )
-        const heavy = !far && ['scatter', 'precision', 'support'].includes(gun.family)
+        if (!far && gun.silent) {
+          // Claquement de la corde, vibration des branches, carreau qui siffle.
+          play('triangle', 190 * jitter(), 62, 0.5, 0.09)
+          play('bandpass', 980, 330, 0.34, 0.07)
+          play('sine', 118, 96, 0.13, 0.27, 0.02)
+          play('highpass', 5200, 2400, 0.07, 0.16, 0.03)
+          break
+        }
+        const heavy = !far && ['scatter', 'precision', 'support', 'twin'].includes(gun.family)
         const compact = !far && ['pistol', 'pdw'].includes(gun.family)
         const quiet = far ? !!event.quiet : [1, 4].includes(gun.muzzle)
         const tail = (heavy ? 0.54 : compact ? 0.16 : 0.29) * (quiet ? 0.42 : 1)
@@ -275,6 +283,9 @@ export class Sound {
         if (!far && gun.mode === 'bolt') {
           snap(0.21, 0.85)
           snap(0.5, 0.61)
+        } else if (!far && gun.mode === 'lever') {
+          snap(0.13, 0.78)
+          snap(0.27, 1.05)
         }
         play('lowpass', 1350 * jitter(), 95, 0.88 * punch, tail * 1.7, 0.018)
         play('bandpass', 1300, 660, 0.22, tail, 0.11)

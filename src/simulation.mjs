@@ -66,7 +66,7 @@ export const PLANE_TIME = cargoDuration
 export const DROP_TIME = 6
 export const EXTRACTION_TIME = 8
 export const EXTRACTION_RADIUS = 5
-import { weapons, fitMods, tuned, selectGun } from './armory.mjs'
+import { allotment, spare, weapons, fitMods, tuned, selectGun } from './armory.mjs'
 import { triggerStep, wantsShot, discharge, pattern } from './weapon-action.mjs'
 export { weapons }
 
@@ -167,7 +167,7 @@ export function createGame({
       trauma: traumaState(),
       medkits,
       ammo: mag,
-      reserve: mag * 4,
+      reserve: allotment(weapon) - mag,
       kills: 0,
       rivalKills: 0,
       infectedKills: 0,
@@ -260,7 +260,7 @@ function land(g) {
   g.nextPack = 10
   emit(g, 'land')
   cockpitLanded(g)
-  if (g.pilotFlight) pilotLanding(g, weapons[g.weapon].mag)
+  if (g.pilotFlight) pilotLanding(g, spare(weapons[g.weapon]))
   if (g.earth) {
     landEarth(g)
     // Utrecht est une longue traversée, sans alarme de ville.

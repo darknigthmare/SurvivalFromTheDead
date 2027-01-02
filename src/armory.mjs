@@ -1,5 +1,5 @@
-import { weapons, selectGun, gunIds } from './weapon-catalog.mjs'
-export { weapons, selectGun, gunIds } from './weapon-catalog.mjs'
+import { weapons, selectGun, gunIds, isHandgun } from './weapon-catalog.mjs'
+export { weapons, selectGun, gunIds, isHandgun, isLoose, allotment, spare } from './weapon-catalog.mjs'
 
 // Five-character saves stay byte-for-byte compatible. Extended codes append
 // foregrip, rail device, optic mounting and barrel. Wire input contains no stats.
@@ -12,6 +12,7 @@ export const compress = (code) =>
 export const slots = ['optic', 'muzzle', 'feed', 'stock', 'paint', 'grip', 'device', 'mount', 'barrel']
 export const limits = [7, 6, 4, 5, 6, 6, 6, 4, 4]
 
+const closed = { revolver: [1, 2, 3, 5, 7, 8], lever: [7], twin: [1, 2, 7], crossbow: [1, 2, 7, 8] }
 export function compatible(id, index, part) {
   if (
     !Number.isInteger(part) ||
@@ -24,7 +25,13 @@ export function compatible(id, index, part) {
     return false
   if (!part) return true
   const family = weapons[selectGun(id)].family
-  if (family === 'pistol') {
+  // Emplacements sans objet sur ces mécanismes : ni canon fileté, ni chargeur.
+  if (closed[family]?.includes(index)) return false
+  if (Object.hasOwn(closed, family)) {
+    if (index === 0 && part === 7) return false
+    if (index === 5 && part < 5) return false
+  }
+  if (isHandgun(weapons[selectGun(id)])) {
     if (index === 0 && [3, 5, 6].includes(part)) return false
     if (index === 5 && part < 5) return false
   }
@@ -33,7 +40,11 @@ export function compatible(id, index, part) {
 }
 function validate(id, code) {
   if (typeof code !== 'string') return standard
-  if (legacy.test(code)) return code
+  if (legacy.test(code)) {
+    // Les anciens codes restent lus tels quels, sauf sur les mécanismes fermés.
+    if (!Object.hasOwn(closed, weapons[id].family)) return code
+    return [...code].every((v, k) => compatible(id, k, +v)) ? code : standard
+  }
   if (!extended.test(code)) return standard
   if (![...code].every((v, k) => compatible(id, k, +v))) return standard
   return compress(code)
@@ -79,6 +90,10 @@ const aimScale = {
   burst: 1.02,
   pistol: 1.25,
   precision: 0.69,
+  revolver: 1.12,
+  lever: 0.98,
+  twin: 1.04,
+  crossbow: 0.88,
 }
 const hipScale = {
   assault: 1,
@@ -89,6 +104,10 @@ const hipScale = {
   burst: 0.96,
   pistol: 0.76,
   precision: 1.5,
+  revolver: 0.84,
+  lever: 1.05,
+  twin: 1,
+  crossbow: 1.1,
 }
 const heft = {
   assault: 1,
@@ -99,6 +118,10 @@ const heft = {
   burst: 0.99,
   pistol: 0.88,
   precision: 1.13,
+  revolver: 0.9,
+  lever: 1.02,
+  twin: 1,
+  crossbow: 0.97,
 }
 const zooms = [1, 1.76, 0.84, 2.4, 1.16, 4, 6, 0.94]
 const laser = [null, '#ff4534', '#61ff9a', null, null, '#ff4a38', '#79e7ff']
@@ -129,7 +152,7 @@ export function tuned(id, mods) {
         ? 1.76
         : 1
   const count = capacity(base, feed)
-  const radius = [1, 0.47, 1.18, 0.92, 0.6, 1.07, 1.14][muzzle] * [1, 1.09, 1, 0.96, 0.93][barrel]
+  const radius = (base.silent ? 0.14 : 1) * [1, 0.47, 1.18, 0.92, 0.6, 1.07, 1.14][muzzle] * [1, 1.09, 1, 0.96, 0.93][barrel]
   const ads =
     15 *
     aimScale[base.family] *
@@ -177,7 +200,7 @@ export function tuned(id, mods) {
     hip,
     kick: recoil,
     radius,
-    noise: [6, 2.4, 8, 4.9, 3.3, 7.2, 7.6][muzzle],
+    noise: base.silent ? 1.2 : [6, 2.4, 8, 4.9, 3.3, 7.2, 7.6][muzzle],
     range: Math.min(
       95,
       Math.round(
@@ -195,7 +218,7 @@ export function tuned(id, mods) {
       [1, 1, 1, 1.03, 1.05, 1.06, 1.02][device] *
       [1, 1.02, 0.985, 1.06, 1.09][mount] *
       [1, 0.92, 1.06, 0.94, 1.15][barrel],
-    flash: [1, 0.17, 1, 0.36, 0.25, 0.8, 0.93][muzzle],
+    flash: base.silent ? 0 : [1, 0.17, 1, 0.36, 0.25, 0.8, 0.93][muzzle],
     laser: laser[device],
     light: lights[device],
     bipod: grip === 4,

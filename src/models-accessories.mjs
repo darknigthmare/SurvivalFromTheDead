@@ -1,3 +1,4 @@
+import { isHandgun } from './weapon-catalog.mjs'
 import * as T from 'three'
 import { tint } from './models-geometry.mjs'
 import { metal, nylon } from './models-surface.mjs'
@@ -92,7 +93,7 @@ export function compact(g, gun, axis, materials) {
 }
 
 export function muzzle(g, spec, z) {
-  const y = spec.family === 'scatter' ? 0.01 : spec.family === 'pistol' ? 0.008 : 0
+  const y = spec.family === 'scatter' ? 0.01 : isHandgun(spec) ? 0.008 : 0
   if (!spec.muzzle) return z
   collar(g, y, z - 0.013, z + 0.04, 0.026, 0.015, iron)
   for (let i = 0; i < 4; i++) collar(g, y, z + i * 0.008, z + i * 0.008 + 0.003, 0.027, 0.025, steel)

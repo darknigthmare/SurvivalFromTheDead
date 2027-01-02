@@ -1,3 +1,5 @@
+import { isHandgun, isLoose } from './weapon-catalog.mjs'
+import { frontOf, mechanism, rack, racked, shellOf } from './models-rack.mjs'
 import { supportDigits, firingDigits, animateIndex, fieldGloveMaterial } from './models-gloves.mjs'
 import { fitHandgun } from './weapon-scale.mjs'
 import { tuned } from './armory.mjs'
@@ -678,8 +680,9 @@ function ejector(gun, pump, smg, fit) {
 }
 
 export function createWeapon(id, spec = tuned(id), inspect = false) {
-  const pump = spec.family === 'scatter',
-    pistol = spec.family === 'pistol',
+  const old = racked(spec)
+  const pump = isLoose(spec),
+    pistol = isHandgun(spec),
     smg = spec.family === 'pdw'
   const color = finish(spec)
   const end = tubeEnd(spec)
@@ -695,7 +698,10 @@ export function createWeapon(id, spec = tuned(id), inspect = false) {
     hands = new Surface(nylon)
   const action = new Surface(metal),
     fingers = new Surface(nylon)
-  if (pistol) handgun(main, slide, action, spec, color, inspect, end)
+  const plan = old ? rack(main, slide, action, spec, color, gun, materials) : undefined
+  if (plan) {
+    // La forme complète vient du râtelier.
+  } else if (pistol) handgun(main, slide, action, spec, color, inspect, end)
   else {
     receiver(main, color, smg, action)
     if (id === 'shotgun' && !spec.barrel) shotgunBarrel(main, slide)
@@ -708,7 +714,7 @@ export function createWeapon(id, spec = tuned(id), inspect = false) {
   const lidPanel = linked ? new Surface(metal) : undefined
   const beltLinks = linked ? new Surface(metal) : undefined
   const legs = spec.bipod && !inspect ? new Surface(metal) : null
-  fittings(main, slide, action, spec, color, end, inspect, lidPanel, beltLinks, legs || main)
+  if (!old) fittings(main, slide, action, spec, color, end, inspect, lidPanel, beltLinks, legs || main)
   gun.userData.laserSocket = accessoryRails(main, spec, end, spec.mode === 'pump' ? slide : main)
   const bipod = legs && mesh(legs, gun)
   if (bipod) {
@@ -717,8 +723,10 @@ export function createWeapon(id, spec = tuned(id), inspect = false) {
     bipod.position.set(0, -0.044, end + 0.158)
   }
   const optic = spec.optic || (spec.family === 'precision' ? 5 : spec.family === 'marksman' ? 1 : 0)
-  let dot
-  if (optic === 7) dot = irons(main, gun, axis, spec, materials, end)
+  let dot = plan?.dot
+  if (dot) {
+    // Hausse et guidon déjà montés.
+  } else if (optic === 7) dot = irons(main, gun, axis, spec, materials, end)
   else if ([3, 5, 6].includes(optic)) dot = focusScope(main, gun, axis, spec, materials)
   else if (optic === 1) dot = prism(main, gun, axis, materials)
   else if (optic === 2) dot = compact(main, gun, axis, materials)
@@ -729,15 +737,18 @@ export function createWeapon(id, spec = tuned(id), inspect = false) {
       for (const sign of [-1, 1]) main.rail(color, sign * 0.032, 0.083, 0.025, 0.007, 0.044, 0.032, 0.004)
     }
   } else dot = sight(main, gun, smg)
-  const crown = muzzle(main, spec, end)
+  gun.userData.hinged = spec.family === 'twin'
+  const sights = plan && !spec.optic ? plan.axis : axis
+  const nose = muzzle(main, spec, end)
+  const crown = old ? frontOf(main, slide, action) : nose
   const fit = pistol && fitHandgun(gun, [main, slide, action])
   const tip = fit ? fit.z(crown) : crown
   gun.userData.tip = tip
-  gun.userData.bore = fit ? fit.y(0.008) : pump ? 0.01 : 0
+  gun.userData.bore = plan ? (fit ? fit.y(plan.bore) : plan.bore) : fit ? fit.y(0.008) : pump ? 0.01 : 0
   gun.userData.receiverIndices = main.vertices.length
   if (inspect) {
     mesh(main, gun).name = 'receiver'
-    mesh(slide, gun).name = pump ? 'pump' : 'magazine'
+    mesh(slide, gun).name = spec.mode === 'pump' || old || pump ? 'pump' : 'magazine'
     mesh(action, gun).name = 'bolt'
     return gun
   }
@@ -766,12 +777,21 @@ export function createWeapon(id, spec = tuned(id), inspect = false) {
   const flash = fire(gun, tip)
   flash.name = 'muzzle-flash'
   flash.position.y = gun.userData.bore
-  const eject = ejector(gun, pump, smg, fit)
+  // Le revolver, le double et l'arbalète ne projettent pas d'étui au tir.
+  const eject = old && spec.family !== 'lever' ? () => {} : ejector(gun, pump && !old, smg, fit)
   const hand = mesh(fingers, gun, fieldGloveMaterial())
   articulateGlove(hand, digits, gripZ)
   const bolt = mesh(action, gun)
   let round
-  if (pump) {
+  let slack
+  if (plan?.slack) {
+    slack = mesh(plan.slack, gun)
+    slack.name = 'slack-cord'
+  }
+  if (old && pump) {
+    round = mesh(shellOf(spec), gun)
+    round.name = 'cartridge'
+  } else if (pump) {
     const shell = new Surface(metal)
     shell.tube(0xb22f21, [0, 0, -0.041], [0, 0, 0.018], 0.011, 12)
     shell.tube(brass, [0, 0, 0.018], [0, 0, 0.028], 0.0116, 12)
@@ -799,7 +819,7 @@ export function createWeapon(id, spec = tuned(id), inspect = false) {
     gun,
     pump,
     smg,
-    axis: fit ? fit.y(axis) : axis,
+    axis: fit ? fit.y(sights) : sights,
     dot,
     dial,
     flash,
@@ -816,6 +836,7 @@ export function createWeapon(id, spec = tuned(id), inspect = false) {
     lid,
     belt,
     rightHand,
+    drive: plan && mechanism(spec, plan, fit, { magazine, bolt, rightHand, slack }),
   })
   return gun
 }
@@ -828,7 +849,7 @@ export function equipModel(bones, spec) {
   // Seat the butt against the shoulder instead of shrinking the entire
   // assembly to hide it inside the chest. Keep a little bend at the elbow.
   const rear = new THREE.Box3().setFromObject(gun).max.z
-  bones.receiver.position.z = spec.family === 'pistol' ? -0.411 : 0.09 - rear - 0.046
+  bones.receiver.position.z = isHandgun(spec) ? -0.411 : 0.09 - rear - 0.046
   gun.name = 'field-weapon'
   gun.position.set(0, 0.067, -0.09)
   bones.receiver.add(gun)
@@ -854,8 +875,8 @@ export function equipModel(bones, spec) {
     glow,
     muzzle: new THREE.Vector3(0, gun.userData.bore, gun.userData.tip).add(gun.position),
     animate(recoil) {
-      bolt.position.z = recoil * 0.046
-      if (pump) pump.position.z = recoil * 0.075
+      if (!racked(spec)) bolt.position.z = recoil * 0.046
+      if (pump && !racked(spec)) pump.position.z = recoil * 0.075
     },
     dispose() {
       coating.dispose()

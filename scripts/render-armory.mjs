@@ -51,7 +51,9 @@ try {
       )
     }
   })
-  for (const id of gunIds) {
+  // Des noms en argument limitent le rendu aux seules armes modifiées.
+  const chosen = process.argv.slice(2)
+  for (const id of gunIds.filter((id) => !chosen.length || chosen.includes(id))) {
     const uri = await page.evaluate((id) => window.photo(id), id)
     const data = Buffer.from(uri.split(',')[1], 'base64')
     if (!uri.startsWith('data:image/webp') || data.length < 1400) throw Error('Empty frame ' + id)
