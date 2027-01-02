@@ -8,6 +8,10 @@ Le salon propose une **expédition** de deux à quatre joueurs ou deux opératio
 
 Au ponton, chaque membre confirme à **V**. L’ordre d’embarquement détermine les rôles. Le pilote manœuvre et livre le fret, le mécanicien réduit le régime ou relance le moteur, les vigies détournent les infectés avec leurs fusées. Le [guide de traversée](TRAVERSEE.md) décrit le partage du fret et le remorquage. Les [caisses et ateliers](BUTIN.md) sont partagés. Une caisse déjà modifiée par un équipier demande de vérifier le contenu avant de confirmer l’échange.
 
+### Pistes et caches
+
+Depuis la 0.22, les pistes **O**, **E** et **N** sont ouvertes au port pour deux à quatre joueurs. Les crédits d’une cache sont partagés une seule fois entre les membres qui n’ont pas quitté la partie, même à terre ou déconnectés. Les objets vont à la personne qui ouvre. Chaque évadé reçoit en entier la prime de 30 CR par cache ouverte. Une reprise du serveur conserve les caches déjà vidées.
+
 ## Tokyo à deux, trois ou quatre
 
 Choisissez **Tokyo · Ligne de nuit** en expédition. Le salon indique la destination en tête pendant que les autres arrivent. À égalité au salon, la première proposition l’emporte. Le vote du vol reste indépendant de celui de la destination.

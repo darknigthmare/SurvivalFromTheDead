@@ -430,7 +430,7 @@ export function createWorld(scene, { night = false, economy = false } = {}) {
       scene.background = oldBackground
     const resources = new Set(Object.values(textures))
     root.traverse((obj) => {
-      if (obj.isInstancedMesh) resources.add(obj)
+      if (obj.isInstancedMesh || obj.isBatchedMesh) resources.add(obj)
       if (obj.geometry) resources.add(obj.geometry)
       if (obj.material) {
         const mat = obj.material

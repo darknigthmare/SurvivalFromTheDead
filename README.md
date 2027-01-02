@@ -2,7 +2,15 @@
 
 Jeu de survie et d’extraction en 3D, en français. Préparez votre équipement au refuge, traversez la soute d’un cargo contaminé par le NEX-13 et sautez sur le port de Massilia. Les tirs attirent des hordes qui circulent entre les obstacles. Vous pouvez les détourner, les combattre ou prendre une autre rue. Aucun cercle de dégâts ne vous force à avancer.
 
-Massilia 0.21 propose **16 modes solo et 54 contrats**. Les expéditions se jouent à deux, trois ou quatre. Deux camps peuvent aussi se disputer le carrefour ou les places de la dernière vedette. Pour les ombres dynamiques et les reflets du ciel, choisissez **Paramètres → Qualité graphique → Haute**. Le photoréalisme et les parties longues à 100 restent des objectifs de la [bible du jeu](docs/GAME_BIBLE.md).
+Massilia 0.22 propose **16 modes solo et 54 contrats**. Les expéditions se jouent à deux, trois ou quatre. Deux camps peuvent aussi se disputer le carrefour ou les places de la dernière vedette. Pour les ombres dynamiques et les reflets du ciel, choisissez **Paramètres → Qualité graphique → Haute**. Le photoréalisme et les parties longues à 100 restent des objectifs de la [bible du jeu](docs/GAME_BIBLE.md).
+
+## Nouveautés de la 0.22
+
+[Notes et mesures](docs/MASSILIA22.md) · [Bible](docs/GAME_BIBLE.md) · [Prochaines priorités](docs/ROADMAP.md)
+
+**Toutes les cartes** sont meublées par un catalogue commun : **139 types de véhicules**, de la moto au semi-remorque, et **110 objets**. Sur Terre, le parc change avec la ville.
+
+**Les pistes** s’ouvrent à l’Escouade de deux à quatre, avec un partage unique des crédits. **Les rivaux** n’ont plus d’impact immédiat en Survie extrême et en Escouade. **Manhattan, Monaco et Tokyo** alternent poussée et accalmie après chaque alarme.
 
 ## Nouveautés de la 0.21
 

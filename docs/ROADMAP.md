@@ -1,6 +1,25 @@
 # Feuille de route et critères de validation
 
-## Dix priorités après Massilia 0.21
+## Dix priorités après Massilia 0.22
+
+[État de la livraison](MASSILIA22.md) · [Bible](GAME_BIBLE.md)
+
+Les points 4 à 9 de la liste précédente sont jouables et testés. Pour le point 9, le mobilier de rue et les conteneurs sont faits ; les comptoirs et l’intérieur des bâtiments restent ouverts. Les points 1, 2, 3 et 10 demandent du matériel ou des personnes.
+
+| N° | Amélioration proposée | Essai décisif |
+| --- | --- | --- |
+| 1 | Mesurer le rendu sur de vraies machines | Comparer le 95e centile du temps d’image en Haute sur trois GPU, 0.21 contre 0.22. |
+| 2 | Observer de vrais joueurs sur les pistes | Dix débutants, sans aide. Noter la première sortie choisie, la durée et la cause de la mort. |
+| 3 | Éprouver le service distant | Tenir 45 minutes sur deux hôtes WSS avec de vrais joueurs. |
+| 4 | Meubler les intérieurs avec le catalogue | Comptoirs, étals et rayons en relief, à nombre d’appels constant. |
+| 5 | Ouvrir une cinquième ville de Terre hors d’Europe | Un parc et un mobilier propres à sa région, sans nouveau code de placement. |
+| 6 | Rendre quelques objets solides | Abri derrière une benne ou un kiosque, mêmes collisions chez tous les joueurs. |
+| 7 | Conduire un véhicule du catalogue | Une moto et un utilitaire, avec portes, sièges et dégâts par pièce. |
+| 8 | Mesurer la Survie extrême au banc | 200 parties, avant et après le temps de vol des rivaux. |
+| 9 | Adapter les alarmes de Monaco et de Manhattan en solo | Effectif réduit si le joueur est blessé, testé comme à Tokyo. |
+| 10 | Filmer des gestes de référence autorisés | Comparer marche, saisie et chute aux prises, avec accords de diffusion conservés. |
+
+## Historique des dix priorités après Massilia 0.21
 
 [État de la livraison](MASSILIA21.md) · [Bible](GAME_BIBLE.md)
 

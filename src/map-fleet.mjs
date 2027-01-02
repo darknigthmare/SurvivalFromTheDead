@@ -142,7 +142,7 @@ export function verge(solids, hosts, { region, use, every = 7, avoid = [], limit
         if (Math.max(Math.abs(x), Math.abs(z)) > reach) continue
         if (!clear(x, z, p.size + 0.35, o)) continue
         if (avoid.some((a) => Math.hypot(a.x - x, a.z - z) < (a.keep ?? 4) + p.size)) continue
-        out.push({ prop: p.id, x, y: floor?.(x, z) ?? 0, z, yaw: Math.atan2(-nx, -nz) + (p.wall ? 0 : ((n >>> 11) % 30) * 0.01 - 0.15) })
+        out.push({ loose: p.size, prop: p.id, x, y: floor?.(x, z) ?? 0, z, yaw: Math.atan2(-nx, -nz) + (p.wall ? 0 : ((n >>> 11) % 30) * 0.01 - 0.15) })
       }
   return out
 }

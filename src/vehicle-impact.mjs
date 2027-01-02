@@ -1,3 +1,4 @@
+import { shellBoxes } from './vehicle-shell.mjs'
 import { clamp, clear, distance } from './sim-space.mjs'
 
 // Les véhicules regardent -Z. Toutes les zones et traces de choc restent dans
@@ -107,8 +108,8 @@ export function traceVehicle(g, p, end, eye, to) {
     target.x /= fx
     origin.z /= fz
     target.z /= fz
-    for (const box of volumes[v.kind]) {
-      if (v.fit && box[5] > 2.5) continue
+    const shell = v.fit && v.kind === 'truck' ? [...shellBoxes(v), ...volumes.truck.slice(3)] : volumes[v.kind]
+    for (const box of shell) {
       const t = clip(
         origin,
         target.x - origin.x,

@@ -175,10 +175,10 @@ export function forgedCasualty(v, economy) {
   const { key, make } = maker('vehicle', v.model)
   const shell = new T.Mesh(shape(key, make, !economy), material)
   shell.receiveShadow = true
-  material.color.setHex(v.tint)
   root.add(shell, shadow(v.radius * 3, v.length * 1.3))
   const effects = vehicleEffects(root, v, economy)
-  const { scorch, panes, hit } = material.userData
+  const { scorch, panes, hit, paint } = material.userData
+  paint.value.setHex(v.tint)
   root.userData.dispose = () => {
     effects.dispose()
     material.dispose()

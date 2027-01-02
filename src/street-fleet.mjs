@@ -102,6 +102,7 @@ export function dress(map, plan, region) {
       } else {
         const o = choices[(n >>> 5) % choices.length]
         out.push({
+          loose: extents[o.id] ? 0 : o.size,
           prop: o.id,
           x: s.x,
           y: ground + 0.02,

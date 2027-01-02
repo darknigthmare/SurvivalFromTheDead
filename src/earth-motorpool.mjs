@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { forgeStock, stock } from './forge-stock.mjs'
+import { clearCrates } from './map-stock.mjs'
 
 // Tout le parc de la ville et son mobilier tiennent dans un seul lot, quel
 // que soit le nombre de modèles différents.
@@ -37,13 +38,14 @@ export function parked(map, economy) {
   const lot = map.parking
   const root = new T.Group()
   root.name = 'Terre · véhicules immobilisés et mobilier'
-  const goods = forgeStock({ economy, shadows: false, budget: 1 })
+  const goods = forgeStock({ economy, shadows: false })
   root.add(goods.root)
   const bodies = []
   for (const v of lot.cars) bodies.push({ v, item: stock(goods, { ...v, y: v.y + 0.02 }) })
   for (const v of lot.heavy ?? [])
     bodies.push({ v, item: stock(goods, { ...v, y: v.y + 0.02, yaw: v.yaw + v.turn }) })
   const known = new Map()
+  const tidy = clearCrates()
   const batch = (geo, mat, n = cap) => {
     const mesh = new T.InstancedMesh(geo, mat, n)
     mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
@@ -74,7 +76,8 @@ export function parked(map, economy) {
   root.userData.update = (g, economy) => {
     // Les quartiers diffusés apportent leur mobilier en arrivant.
     for (const [id, list] of map.dressing ?? [])
-      if (!known.has(id)) known.set(id, list.map((o) => stock(goods, o)))
+      if (!known.has(id)) known.set(id, list.map((o) => tidy.watch(o, stock(goods, o))))
+    tidy.update(g.crates)
     contact.count = lamps.count = 0
     const radius = economy ? 60 : 105
     const eye = g.player

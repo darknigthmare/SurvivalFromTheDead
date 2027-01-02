@@ -2,6 +2,7 @@ import { validWard } from '../src/aster-record.mjs'
 import { validTrails } from '../src/port-routes.mjs'
 import { validCouriers } from '../src/manhattan-couriers.mjs'
 import { restoreMonaco } from '../src/monaco-team.mjs'
+import { unpark } from '../src/earth-parking.mjs'
 import { restoreDispatch } from '../src/dispatch.mjs'
 import { validCrossing } from '../src/crossing-team.mjs'
 import { validateTokyo, restoreTokyo } from '../src/tokyo-team.mjs'
@@ -122,6 +123,7 @@ export function decode(text) {
   restoreParis(g)
   restoreManhattan(g)
   restoreMonaco(g)
+  if (g.phase === 'earth' && (!g.manhattan || g.manhattan.room === 'street')) unpark(g)
   restoreTokyo(g)
   g.navigate = navigator(g)
   const metro = g.metro ?? g.subway

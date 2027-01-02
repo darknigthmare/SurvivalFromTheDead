@@ -15,22 +15,23 @@ export function forgeMaterial(economy = false, hurt = false) {
   const wear = (material.userData.wear = { value: 1 })
   const scorch = { value: new T.Vector4(0, 0, 0, 2.2) },
     panes = { value: 0 },
-    hit = { value: new T.Vector4(0, 0, 0, 0) }
+    hit = { value: new T.Vector4(0, 0, 0, 0) },
+    paint = { value: new T.Color(0xffffff) }
   if (hurt) {
-    Object.assign(material.userData, { scorch, panes, hit })
+    Object.assign(material.userData, { scorch, panes, hit, paint })
     material.side = T.DoubleSide
   }
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, { grime, wear })
-    if (hurt) Object.assign(shader.uniforms, { scorch, panes, hit })
+    if (hurt) Object.assign(shader.uniforms, { scorch, panes, hit, paint })
     shader.vertexShader =
-      (hurt ? 'uniform vec4 hit;\nuniform vec4 scorch;\n' : '') +
+      (hurt ? 'uniform vec4 hit;\nuniform vec4 scorch;\nuniform vec3 paint;\n' : '') +
       'attribute vec4 finish;\nvarying vec4 vFinish;\nvarying vec3 vSpot;\nvarying vec3 vUp;\nvarying float vSeed;\n' +
       shader.vertexShader
         .replace(
           '#include <color_vertex>',
           `#include <color_vertex>
-          vColor.rgb=mix(color.rgb,vColor.rgb,finish.z);
+          vColor.rgb=mix(color.rgb,vColor.rgb${hurt ? '*paint' : ''},finish.z);
           vFinish=finish;
           vUp=normal;
           vSpot=position;
@@ -109,9 +110,14 @@ export function forgeMaterial(economy = false, hurt = false) {
 // par lot quel que soit le nombre de modèles. Chaque forme est fabriquée à sa
 // première apparition, d'abord simple, puis détaillée quand on l'approche.
 const shapes = new Map()
+// Formes commencées, reprises d'une image à l'autre.
+const works = new Map()
 export function shape(key, make, fine) {
   const id = key + (fine ? '+' : '-')
-  if (!shapes.has(id)) shapes.set(id, make(fine).geometry())
+  if (!shapes.has(id)) {
+    shapes.set(id, (works.get(id) ?? make(fine)).geometry())
+    works.delete(id)
+  }
   return shapes.get(id)
 }
 const fabrics = {
@@ -159,7 +165,7 @@ export function stock(target, o) {
   })
 }
 
-export function forgeStock({ economy = false, shadows = true, capacity = 256, budget = 1 } = {}) {
+export function forgeStock({ economy = false, shadows = true, capacity = 256, budget = 2 } = {}) {
   const material = forgeMaterial(economy)
   const root = new T.Group()
   root.name = 'Forge · véhicules et mobilier'
@@ -234,12 +240,24 @@ export function forgeStock({ economy = false, shadows = true, capacity = 256, bu
       }
       items.delete(item)
     },
-    // Au plus `budget` formes neuves par image : pas d'à-coup en roulant. Les
-    // objets lointains rendent leur place dans le lot.
+    // `budget` millisecondes de fabrication par image, la forme la plus proche
+    // d'abord : pas d'à-coup en roulant. Le modèle simple reste affiché tant
+    // que le détail n'est pas prêt.
     update(eye, all = false) {
-      let spare = all ? Infinity : fresh ? 24 : budget
+      let spare = all ? Infinity : fresh ? 24 : 0
       fresh = false
       const reach = economy ? 0.55 : 1
+      let want = null,
+        rank = Infinity
+      const ready = (item, fine, d) => {
+        const id = item.key + (fine ? '+' : '-')
+        if (ids.has(id) || shapes.has(id) || spare-- > 0) return true
+        if (d < rank) {
+          rank = d
+          want = { item, fine, id }
+        }
+        return false
+      }
       for (const item of items) {
         const d = Math.hypot(eye.x - item.x, eye.z - item.z)
         const shown = !item.hidden && d < item.far * reach * (item.shown ? 1.06 : 1)
@@ -248,10 +266,7 @@ export function forgeStock({ economy = false, shadows = true, capacity = 256, bu
           continue
         }
         if (item.id < 0) {
-          if (!ids.has(item.key + '-')) {
-            if (spare <= 0) continue
-            spare--
-          }
+          if (!ready(item, false, d)) continue
           if (placed >= slots) mesh.setInstanceCount((slots *= 2))
           const g = geometry(item.key, item.make, false)
           item.id = mesh.addInstance(g)
@@ -262,13 +277,16 @@ export function forgeStock({ economy = false, shadows = true, capacity = 256, bu
         } else if (!item.shown) mesh.setVisibleAt(item.id, (item.shown = true))
         if (economy) continue
         const fine = d < item.near * (item.fine ? 1.15 : 1)
-        if (fine === item.fine) continue
-        if (fine && !ids.has(item.key + '+')) {
-          if (spare <= 0) continue
-          spare--
-        }
+        if (fine === item.fine || (fine && !ready(item, true, d + 6))) continue
         mesh.setGeometryIdAt(item.id, geometry(item.key, item.make, fine))
         item.fine = fine
+      }
+      if (want) {
+        if (!works.has(want.id)) works.set(want.id, want.item.make(want.fine))
+        else if (works.get(want.id).run(performance.now() + budget)) {
+          shapes.set(want.id, works.get(want.id).geometry())
+          works.delete(want.id)
+        }
       }
       mesh.visible = placed > 0
     },

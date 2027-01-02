@@ -77,6 +77,8 @@ Le **Quai Nord** est proche, exposé et peu payé. C’est la sortie de la premi
 | **E** · Docks | Hangars et couloirs de conteneurs | 40, 70, 110 CR | Digue Est |
 | **N** · Douanes | Quais de fret, mur d’eau au nord | 40, 70, 110 CR | Embarcadère |
 
+En Escouade, les crédits d’une cache sont partagés une seule fois entre les membres encore présents. La prime de sortie, elle, est versée entière à chaque évadé.
+
 Chaque cache ouverte ajoute **30 CR** à la sortie de sa piste, jusqu’à 90. L’ordre est libre. Chaque piste a **trois dispositions**, et la graine de la partie en choisit une. Un jalon avec fanion et feu signale la cache, la carte affiche sa lettre et son numéro.
 
 ### Règles pour tout niveau
@@ -86,7 +88,7 @@ Chaque cache ouverte ajoute **30 CR** à la sortie de sa piste, jusqu’à 90. L
 3. **Deux issues au moins** autour de chaque récompense. Une impasse se signale avant d’y entrer.
 4. **Le paiement suit le risque.** Plus loin, plus bruyant ou moins de replis, donc mieux payé.
 5. **Un repli gratuit.** Le joueur peut renoncer sans être puni par la géométrie.
-6. **Une seule source.** Collisions, carte et décor utilisent le même plan en mètres.
+6. **Une seule source.** Collisions, carte et décor utilisent le même plan en mètres. Un véhicule affiché a l’empreinte de son volume solide.
 7. **L’information ne dépend jamais de la couleur seule.** Lettre, forme ou son la doublent.
 
 Les règles 2 et 3, le chemin vers la sortie et l’accès au sol sont vérifiés automatiquement pour les 27 emplacements.
@@ -119,7 +121,7 @@ Les sept **rivaux** cherchent le même butin. Ils s’usent lentement entre eux 
 
 ## 9. Les tirs
 
-En **Survie extrême** et en **Escouade** au port, la balle avance à chaque pas de la simulation : 360 à 400 m/s pour un pistolet, un pistolet-mitrailleur ou un fusil lisse, 800 à 880 m/s pour les autres familles. Une cible qui traverse se vise en avance. Un tir déjà parti touche même si le tireur tombe.
+En **Survie extrême** et en **Escouade** au port, la balle avance à chaque pas de la simulation : 360 à 400 m/s pour un pistolet, un pistolet-mitrailleur ou un fusil lisse, 800 à 880 m/s pour les autres familles. Une cible qui traverse se vise en avance. Un tir déjà parti touche même si le tireur tombe. Les rivaux suivent la même règle et ne visent pas en avance : bouger protège.
 
 La **Survie classique** et les autres modes gardent l’impact immédiat. Les duels aussi, car leur trêve se juge au moment du tir. Il n’y a ni chute ni perte d’énergie.
 
@@ -129,6 +131,7 @@ La **Survie classique** et les autres modes gardent l’impact immédiat. Les du
 - **Corps** : proportions, visages, mains et plis réels. Une silhouette se reconnaît à son métier et à sa carrure, jamais à une forme simplifiée.
 - **Façades** : la vitre recule, les persiennes et les linteaux avancent, la génoise ferme le mur. Le relief ne coûte aucun appel de dessin.
 - **Formes** : aucune arête de taille visible n’est parfaitement vive. Chanfrein de 3 cm au plus, courbes continues, silhouettes rondes de près.
+- **Parc et mobilier** : un seul catalogue pour toutes les cartes, choisi par région et par usage. Jamais de marque ni de logo. Un petit objet habille un mur, il ne barre pas une route.
 - **Distance** : près de la caméra, le volume adouci. Au loin, le volume simple. Aucun objet n’est dessiné deux fois.
 - **Égalité** : tous les profils graphiques gardent les mêmes collisions, les mêmes zones de tir et le même danger.
 - **Son** : tout danger hors champ s’entend, et se lit en sous-titre directionnel.
@@ -139,7 +142,7 @@ Le photoréalisme est une direction de travail. Massilia est un **prototype joua
 
 `npm run balance -- 200` fait jouer des robots avec la vraie simulation. Une modification de rythme, de prime ou de dégâts s’accompagne des chiffres avant et après.
 
-| Critère | Cible | Mesure 0.21 (40 parties par ligne) |
+| Critère | Cible | Mesure 0.22 (40 parties par ligne) |
 | --- | --- | --- |
 | Quai Nord | Plus de 95 % de survie, petit gain | 100 %, 50 CR |
 | Une piste | 70 à 90 % de survie | O 65 %, E 73 %, N 85 %, environ 365 CR |
@@ -160,7 +163,8 @@ Un robot ne ressent ni peur ni hésitation. Ces chiffres comparent deux réglage
 
 ## 13. Ce qui n’est pas acquis
 
-- Les pistes concernent seulement la Survie classique en solo. Le rythme ne couvre pas les autres destinations ni les salons de plus de quatre joueurs.
+- Les pistes concernent la Survie classique en solo et l’Escouade au port, de deux à quatre. À Manhattan, Monaco et Tokyo, le rythme suit les alarmes des missions. Il ne couvre ni Paris, ni les Alpes, ni Utrecht, ni les salons de plus de quatre.
+- La Terre compte quatre secteurs jouables. Le catalogue couvre huit régions du monde, mais les autres villes restent à construire.
 - Aucune mesure sur carte graphique physique n’accompagne cette version.
 - Les parties de 25 à 45 minutes et les 100 joueurs sur Internet restent des objectifs.
 - L’équilibrage attend des joueurs réels, débutants compris.

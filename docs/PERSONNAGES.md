@@ -143,3 +143,7 @@ Les tests couvrent notamment les tirs à plusieurs couches, le véhicule derriè
 ## Corps humains en 0.21
 
 Les volumes modelés décrits plus haut sont remplacés par huit corps MakeHuman (CC0), habillés et recalés sur le même squelette. Les courbes de mouvement, les contraintes d’appui, les blessures et les niveaux de détail sont conservés. `models-human.mjs` découpe gilets, plaques et sangles dans la surface du corps. [Origine, mesures et limites](MASSILIA21.md).
+
+## Silhouettes et ombres en 0.22
+
+Treize silhouettes remplacent les huit premières. Les tenues sont teintées par personne, le sang et le teint suivent des taches irrégulières. Près du joueur, l’ombre vient du corps simple, qui partage le squelette et les blessures du corps détaillé. Il n’est jamais dessiné à l’écran. [Mesures et limites](MASSILIA22.md).

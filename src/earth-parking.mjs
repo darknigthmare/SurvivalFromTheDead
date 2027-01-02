@@ -1,3 +1,4 @@
+import { shellHeight } from './vehicle-shell.mjs'
 import { flights, gallery, span } from './earth-altitude.mjs'
 import { distance, clear } from './sim-space.mjs'
 import { loot } from './match.mjs'
@@ -26,8 +27,7 @@ export function parkStreets(city, road, index, ground, route = [], shops = [], r
       const length = dx * c.dx + dz * c.dz,
         across = dz * c.dx - dx * c.dz
       if (Math.abs(length) > c.l + pad || Math.abs(across) > c.w + pad) continue
-      const cabin = c.bulk || (length < c.l * 0.51 && length > -c.l * 0.92)
-      const height = cabin ? c.h : 1.04
+      const height = c.bulk ? c.h : shellHeight(c, length)
       if (!h || h - (ground ? 128 : 0) <= c.y + c.slope * length + c.bank * across + height) return c
     }
   }
@@ -173,6 +173,20 @@ export function parkStreets(city, road, index, ground, route = [], shops = [], r
     settle(entry, room + 1)
   }
   return { cars, heavy, carAt }
+}
+// Une partie enregistrée peut précéder un véhicule ajouté depuis : chacun
+// rejoint alors la chaussée libre la plus proche au lieu de rester pris dedans.
+export function unpark(g) {
+  const map = g.baseSpace
+  if (!map?.parking || !map.street) return
+  const free = (a, r) => {
+    if (!a || !map.parking.carAt(a.x, a.z, r)) return
+    Object.assign(a, map.street(a.x, a.z))
+    if (Number.isFinite(a.y) && map.ground) a.y = map.ground(a.x, a.z)
+  }
+  for (const p of g.squad ?? [g.player]) free(p, 0.32)
+  for (const a of g.actors ?? []) free(a, a.radius ?? 0.32)
+  for (const c of g.crates ?? []) free(c, 0.4)
 }
 export function bootUse(g, input) {
   const q = g.earth,

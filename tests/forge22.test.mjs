@@ -82,8 +82,20 @@ test('Catalogue · chaque objet et chaque forme réglable reste dans sa place', 
     }
 })
 
+test('Forge · le calcul étalé donne exactement la même forme', () => {
+  const v = vehicleById.get('berline')
+  const whole = forgeVehicle(v, true).geometry(),
+    slow = forgeVehicle(v, true)
+  let steps = 0
+  while (!slow.run(0)) steps++
+  assert.ok(steps > 30)
+  for (const k of ['position', 'normal', 'color', 'finish'])
+    assert.deepEqual(slow.geometry().attributes[k].array, whole.attributes[k].array)
+  assert.deepEqual(slow.geometry().index.array, whole.index.array)
+})
+
 test('Stock · un seul lot, fabrication étalée et détail selon la distance', () => {
-  const goods = forgeStock({ budget: 1 })
+  const goods = forgeStock()
   const ids = vehicles.slice(0, 40).map((v) => v.id)
   const items = ids.map((model, i) => stock(goods, { model, x: i * 3, z: 0 }))
   assert.equal(goods.root.children.length, 1)
@@ -92,17 +104,19 @@ test('Stock · un seul lot, fabrication étalée et détail selon la distance', 
   goods.update(eye)
   const first = goods.mesh.instanceCount
   assert.ok(first > 0 && first < items.length)
-  let last = first
-  for (let i = 0; i < 120; i++) {
-    goods.update(eye)
-    assert.ok(goods.mesh.instanceCount - last <= 1, 'une forme nouvelle par image')
-    last = goods.mesh.instanceCount
+  // Le reste arrive image après image, jamais deux formes à la fois.
+  const settle = (at) => {
+    for (let i = 0; i < 4000; i++) {
+      const before = goods.mesh.instanceCount
+      goods.update(at)
+      assert.ok(goods.mesh.instanceCount - before <= 1)
+      if (items.every((o) => o.shown && o.fine === Math.abs(o.x - at.x) < 24)) return
+    }
+    assert.fail('le stock ne se complète pas')
   }
-  assert.equal(last, items.length)
-  assert.ok(items[0].fine && !items.at(-1).fine)
-  goods.update({ x: 117, z: 0 })
-  for (let i = 0; i < 60; i++) goods.update({ x: 117, z: 0 })
-  assert.ok(!items[0].fine && items.at(-1).fine)
+  settle(eye)
+  assert.equal(goods.mesh.instanceCount, items.length)
+  settle({ x: 117, z: 0 })
   goods.update({ x: 9000, z: 0 })
   assert.ok(items.every((i) => !i.shown))
   goods.remove(items[0])

@@ -75,6 +75,9 @@ export class Forge {
     this.finish = []
     this.index = []
     this.matrix = new T.Matrix4()
+    // Le dessin s'inscrit d'abord, le calcul suit : il peut donc s'étaler sur
+    // plusieurs images sans changer le résultat.
+    this.work = []
     this.stack = []
   }
   // Repère local d'un module. `fn` y dessine, puis le repère revient.
@@ -95,6 +98,20 @@ export class Forge {
     fn(-1)
   }
   emit(P, N, I, mat) {
+    this.work.push([this.matrix, () => this.write(P, N, I, mat)])
+  }
+  // Avance jusqu'à l'heure dite. Vrai quand la forme est terminée.
+  run(until = Infinity) {
+    this.done ??= 0
+    while (this.done < this.work.length) {
+      const [matrix, job] = this.work[this.done++]
+      this.matrix = matrix
+      job()
+      if (until < Infinity && performance.now() > until) break
+    }
+    return this.done >= this.work.length
+  }
+  write(P, N, I, mat) {
     const base = this.position.length / 3
     const flip = this.matrix.determinant() < 0
     const normal = new T.Matrix3().getNormalMatrix(this.matrix)
@@ -111,6 +128,11 @@ export class Forge {
   }
   // Volume fermé : orienté vers l'extérieur, puis lissé sous l'angle de pli.
   solid(P, I, mat, crease = 40, smooth = true) {
+    const shell = {}
+    this.work.push([this.matrix, () => Object.assign(shell, this.weld(P, I, mat, crease, smooth))])
+    return shell
+  }
+  weld(P, I, mat, crease, smooth) {
     let volume = 0
     for (let i = 0; i < I.length; i += 3) {
       const [a, b, c] = [I[i] * 3, I[i + 1] * 3, I[i + 2] * 3]
@@ -157,7 +179,7 @@ export class Forge {
       }
       index.push(at)
     }
-    this.emit(p, n, index, mat)
+    this.write(p, n, index, mat)
     return { p, n, index }
   }
   // Anneaux successifs, même nombre de points, extrémités bouchées.
@@ -330,6 +352,9 @@ export class Forge {
   // Découpe un polygone convexe dans la coque, vu depuis un axe. Les points
   // sont (z, y) depuis ±x, (x, y) depuis ±z et (x, z) depuis le dessus.
   decal(hull, axis, poly, mat, lift = 0.004) {
+    this.work.push([this.matrix, () => this.carve(hull, axis, poly, mat, lift)])
+  }
+  carve(hull, axis, poly, mat, lift) {
     const a = 'xyz'.indexOf(axis[0]),
       s = axis[1] === '-' ? -1 : 1
     const [u, v] = a === 0 ? [2, 1] : a === 2 ? [0, 1] : [0, 2]
@@ -340,20 +365,29 @@ export class Forge {
       area += p[0] * q[1] - q[0] * p[1]
     }
     const ring = area < 0 ? poly.slice().reverse() : poly
+    const low = [0, 1].map((k) => Math.min(...ring.map((q) => q[k]))),
+      high = [0, 1].map((k) => Math.max(...ring.map((q) => q[k])))
+    const b = (a + 1) % 3,
+      c = (a + 2) % 3
     const { p, n, index } = hull
     const P = [],
       N = [],
       I = []
     for (let i = 0; i < index.length; i += 3) {
-      let shape = [0, 1, 2].map((k) => {
-        const j = index[i + k] * 3
-        return [p[j], p[j + 1], p[j + 2], n[j], n[j + 1], n[j + 2]]
-      })
-      const [A, B, C] = shape
-      const b = (a + 1) % 3,
-        c = (a + 2) % 3
-      const face = (B[b] - A[b]) * (C[c] - A[c]) - (B[c] - A[c]) * (C[b] - A[b])
+      const A = index[i] * 3,
+        B = index[i + 1] * 3,
+        C = index[i + 2] * 3
+      // Rejet sur l'encadrement : presque toute la coque est ailleurs.
+      if (
+        Math.max(p[A + u], p[B + u], p[C + u]) < low[0] ||
+        Math.min(p[A + u], p[B + u], p[C + u]) > high[0] ||
+        Math.max(p[A + v], p[B + v], p[C + v]) < low[1] ||
+        Math.min(p[A + v], p[B + v], p[C + v]) > high[1]
+      )
+        continue
+      const face = (p[B + b] - p[A + b]) * (p[C + c] - p[A + c]) - (p[B + c] - p[A + c]) * (p[C + b] - p[A + b])
       if (face * s <= 1e-7) continue
+      let shape = [A, B, C].map((j) => [p[j], p[j + 1], p[j + 2], n[j], n[j + 1], n[j + 2]])
       for (let k = 0; k < ring.length && shape.length; k++) {
         const q = ring[k],
           r = ring[(k + 1) % ring.length]
@@ -381,8 +415,7 @@ export class Forge {
       }
       for (let k = 2; k < shape.length; k++) I.push(base, base + k - 1, base + k)
     }
-    if (I.length) this.emit(P, N, I, mat)
-    return I.length / 3
+    if (I.length) this.write(P, N, I, mat)
   }
   rect(hull, axis, a, b, c, d, mat, lift) {
     return this.decal(hull, axis, [[a, b], [c, b], [c, d], [a, d]], mat, lift)
@@ -468,6 +501,7 @@ export class Forge {
     if (dual) this.wheel(x - out * w * 1.08, y, z, r, w, 'steel', out)
   }
   geometry() {
+    this.run()
     const g = new T.BufferGeometry()
     g.setAttribute('position', new T.Float32BufferAttribute(this.position, 3))
     g.setAttribute('normal', new T.Float32BufferAttribute(this.normal, 3))
